@@ -1,0 +1,71 @@
+%% A08 - External Integration Architecture
+%% Purpose: External technical connections, tenant-context propagation, webhooks, logging and retry handling.
+%% Legend: solid arrow = outbound request or data import; dashed arrow = asynchronous callback, log or control.
+%% Exclusion: no external laundry platform, no QR/RFID, no third-party business integration (R-05).
+flowchart TB
+  accTitle: A08 - External Integration Architecture
+  accDescr: Integration layer with versioned API, webhook receiver, registry, logs, background jobs, retries and tenant context connecting to payment, bank, messaging and storage providers.
+
+  TITLE(["A08 - EXTERNAL INTEGRATION ARCHITECTURE"])
+
+  subgraph MODULES["Modules"]
+    direction LR
+    FIN["H Finance<br/>guest payments and bank reconciliation"]
+    BILL["SaaS Billing<br/>subscription payments - separate ledger"]
+    NOTIF["Notifications<br/>email and SMS"]
+    DOC["Platform documents"]
+  end
+
+  subgraph LAYER["ERP Integration Layer"]
+    direction TB
+    API["Versioned REST API / OpenAPI"]
+    WH["Webhook receiver<br/>idempotent callbacks"]
+    REG["Integration connection registry"]
+    CTX["Verified tenant context propagation"]
+    JOBS["Background job runner"]
+    LOGS["Integration logs"]
+    RETRY["Error handling and retry / dead-letter"]
+  end
+
+  subgraph EXTERNAL["External Technical Systems"]
+    direction LR
+    PAY["Payment Processor"]
+    BANK["Bank<br/>statements"]
+    MSG["Email / SMS Provider"]
+    S3["S3-compatible Object Storage"]
+  end
+
+  EXCLUDED["EXCLUDED by R-05<br/>External laundry platform - QR / RFID - third-party business integration"]
+
+  subgraph LEGEND["Legend"]
+    direction LR
+    L1["Solid = outbound request or data import"]
+    L2["Dashed = callback, log or control"]
+  end
+
+  FIN --> API
+  BILL --> API
+  NOTIF --> JOBS
+  DOC --> JOBS
+
+  API -->|"payment request"| PAY
+  BANK -->|"statement import"| API
+  JOBS -->|"send message"| MSG
+  JOBS -->|"store document"| S3
+
+  PAY -.->|"webhook confirmation"| WH
+  WH -.->|"verified payment result"| FIN
+  WH -.->|"verified subscription result"| BILL
+
+  REG -.->|"connection settings"| API
+  CTX -.->|"tenant id preserved"| API
+  CTX -.->|"tenant id preserved"| JOBS
+  API -.-> LOGS
+  JOBS -.-> LOGS
+  LOGS -.->|"failure"| RETRY
+  RETRY -.->|"retry or dead-letter"| JOBS
+
+  classDef title fill:#e8eef7,stroke:#2f5496,stroke-width:2px,color:#1f3864,font-weight:bold
+  class TITLE title
+  classDef exclude fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#7f1d1d,font-weight:bold
+  class EXCLUDED exclude

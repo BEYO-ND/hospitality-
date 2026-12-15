@@ -1,0 +1,55 @@
+# Requirements Register
+
+**Document ID:** OV-05
+**Purpose:** Single decision log for the whole architecture. Statuses are Confirmed, Proposed, Pending or Rejected. An assumption is never silently promoted to Confirmed.
+**Update rule:** When a status changes, update this register, `business-requirements.md`, `assumptions.md`, `project-scope.md`, `glossary.md` and every affected diagram source, then re-render and revalidate those diagrams.
+
+---
+
+## 1. Decision log
+
+| ID | Decision | Status | Detail / impact | Affected artifacts |
+|---|---|---|---|---|
+| R-01 | Independent Hospitality ERP | **Confirmed** | Greenfield; no reuse of any existing platform | OV-01, OV-02, README |
+| R-02 | Tenant → Organizations → Legal entities → Properties → Departments | **Confirmed** | Parent-child organizations; explicit property-legal-entity mapping | B02, B03, C01, C02 |
+| R-03 | Modular monolith first | **Confirmed** | No microservices without demonstrated need | A03, A04 |
+| R-04 | Weighted-average costing first, FIFO later | **Confirmed** | Schema must not block future FIFO | C08, D16, E08, H07 |
+| R-05 | No QR/RFID, no external laundry integration | **Confirmed (exclusion)** | Native laundry only | OV-01, B12, C10, D22–D24 |
+| R-06 | Hybrid SaaS fees: base + property + modules + usage | **Confirmed** | SaaS billing separate from hotel billing | B01, C14, D31, E15 |
+| R-07 | Currency model | **Confirmed** | **Single currency per tenant.** Amounts stored in tenant currency; no FX-rate tables; no external FX provider. Multi-currency with stored rates and external FX provider rejected for v1; may be revisited as a later migration. | OV-02 BR-ACC-10, OV-03, OV-01 §7, OV-04, C11, H09 |
+| R-08 | Fiscal period calendar | **Confirmed** | **Fixed calendar year:** 1 January – 31 December, 12 monthly periods. No custom fiscal-year start and no 13-period templates in v1. | C11, D26, D32, E11, F13 |
+| R-09 | Target tax jurisdictions | **Confirmed** | **Generic configurable tax framework only.** Tenant-defined tax codes, rates, effective dates and compound rules; no seeded jurisdiction templates, no country-specific assumptions. Rates are never hardcoded (BR-ACC-08). | C11, B13, D12, D13 |
+| R-10 | Identity model | **Confirmed** | **Global users with tenant memberships.** One identity per email; a user may belong to multiple tenants, each membership carrying roles and property/department scope. `created_by` references the global user in the `identity` schema. | C03, D01, D05, G02, G03 |
+| R-11 | Session strategy | **Proposed** | Server-side sessions + short-lived access tokens | D01, G02, G05 |
+| R-12 | Per-property / per-department role assignment | **Proposed** | User may hold different roles per property/department | C03, D05, G03 |
+| R-13 | Meaning of "confirmed" reservation | **Confirmed** | **Explicit lifecycle:** `tentative`, `confirmed`, `checked_in`, `checked_out`, `cancelled`, `no_show`. Overlap prevention applies only to `confirmed` and `checked_in`; `tentative` holds do not block and may expire. | C04, D06–D08, F01 |
+| R-14 | Billable SaaS usage units | **Confirmed** | **Metered business events.** One `usage_record` per billable event (e.g. `reservation.confirmed`, `restaurant.order.completed`, `laundry.job.completed`), aggregated monthly by tenant, property and metric. Uses internal outbox events; no external metering service. | B01, C14, D31, E15 |
+| R-15 | Hosting region / data residency | **Confirmed** | **Per-tenant region tag.** Tenant record carries a region code; deployment routes tenant data accordingly. Backup/DR must respect the tenant's region. No multi-region active-passive in v1. | A10, G10, C01 |
+| R-16 | Five editable Draw.io diagrams (A02, A10, G04, G10, H09) | **Proposed** | Bounds manual diagram effort | A02, A10, G04, G10, H09 |
+| R-17 | API versioning prefix `/api/v1` | **Proposed** | Affects endpoint catalog | 06-api, G05 |
+| R-18 | Async reporting read models via outbox | **Proposed** | Reporting never writes operational tables | B17, A09, H10 |
+| R-19 | Git repository for documentation | **Confirmed** | **No Git** — owner decision 2026-12-15 | README §6 |
+
+---
+
+## 2. Resolution order
+
+Questions are asked one at a time, in dependency order:
+
+1. ✅ R-07 — Currency model → **resolved 2026-12-15**
+2. ✅ R-08 — Fiscal period calendar → **resolved 2026-12-15**
+3. ✅ R-09 — Target tax jurisdictions → **resolved 2026-12-15**
+4. ✅ R-10 — Identity model → **resolved 2026-12-15**
+5. ✅ R-13 — Confirmed reservation statuses → **resolved 2026-12-15**
+6. ✅ R-14 — Billable SaaS usage units → **resolved 2026-12-15**
+7. ✅ R-15 — Hosting region / data residency → **resolved 2026-12-15**
+
+Proposals R-11, R-12, R-16, R-17 and R-18 will be confirmed or rejected after the blocking decisions are settled.
+
+---
+
+## 3. Rules
+
+- Pending decisions block the diagrams listed in the impact column; do not draw those entities as if resolved.
+- Rejected-for-v1 items may be revisited, but only by a new decision entry that supersedes the old one.
+- Every resolved decision must name the date and the documents changed.

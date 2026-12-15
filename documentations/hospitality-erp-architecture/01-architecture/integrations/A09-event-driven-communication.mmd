@@ -1,0 +1,66 @@
+%% A09 - Event-Driven Communication Architecture
+%% Purpose: Transactional outbox, event envelope, publisher, broker, idempotent consumers and dead-letter handling.
+%% Legend: solid arrow = data or event flow; dashed arrow = validation, correlation or error control.
+flowchart TB
+  accTitle: A09 - Event-Driven Communication Architecture
+  accDescr: Domain events written to a transactional outbox in the same database transaction, published through Redis and consumed idempotently with dead-letter handling.
+
+  TITLE(["A09 - EVENT-DRIVEN COMMUNICATION ARCHITECTURE"])
+
+  subgraph PROD["Producer Modules"]
+    direction LR
+    M1["Restaurant / PMS / Inventory<br/>Procurement / Laundry<br/>each owns its business transaction"]
+  end
+
+  subgraph DB["PostgreSQL - Single Database Transaction"]
+    direction TB
+    BIZ["Business tables"]
+    OUT["Transactional outbox<br/>event_id, event_type, event_version, tenant_id,<br/>property_id, occurred_at, aggregate_type,<br/>aggregate_id, correlation_id, payload"]
+    CTX["Server-derived tenant context<br/>never accepted from the client"]
+  end
+
+  subgraph PUB["Event Infrastructure"]
+    direction LR
+    PUBW["Outbox publisher<br/>verified tenant context preserved"]
+    CAT["Event catalog<br/>versioned event schemas"]
+    BRK[("Redis broker<br/>partition by tenant_id + aggregate_id")]
+    CORR["Correlation ID and audit trail"]
+  end
+
+  subgraph CONS["Consumers - Idempotent"]
+    direction TB
+    IDEM["Idempotency guard<br/>deduplicate by event_id"]
+    HAND["Module event handlers"]
+    RM["Reporting read models"]
+    NOT["Notifications"]
+    DLQ["Dead-letter queue<br/>retry and error handling"]
+  end
+
+  subgraph LEGEND["Legend"]
+    direction LR
+    L1["Solid = data or event flow"]
+    L2["Dashed = validation, correlation or error control"]
+  end
+
+  M1 --> BIZ
+  BIZ -->|"atomic write"| OUT
+  CTX --> OUT
+  OUT --> PUBW
+  CAT -.->|"schema version check"| PUBW
+  PUBW --> BRK
+  PUBW -.-> CORR
+  BRK --> IDEM
+  CAT -.->|"schema version check"| IDEM
+  CORR -.-> IDEM
+  IDEM --> HAND
+  HAND --> RM
+  HAND --> NOT
+  HAND -.->|"failure"| DLQ
+  DLQ -.->|"retry"| IDEM
+
+  classDef title fill:#e8eef7,stroke:#2f5496,stroke-width:2px,color:#1f3864,font-weight:bold
+  class TITLE title
+  classDef envelope fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#4c1d95
+  class OUT envelope
+  classDef guard fill:#fff4d6,stroke:#bf8f00,stroke-width:1px,color:#7f6000
+  class IDEM,CTX guard

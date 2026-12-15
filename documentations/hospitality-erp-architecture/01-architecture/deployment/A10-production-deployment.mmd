@@ -1,0 +1,78 @@
+%% A10 - Production Deployment Architecture
+%% Purpose: Deployable AWS topology, CI/CD, tenant region routing, data services, secrets and backup.
+%% Legend: solid arrow = deployment or runtime flow; dashed arrow = configuration, region selection or telemetry.
+flowchart TB
+  accTitle: A10 - Production Deployment Architecture
+  accDescr: AWS production topology with GitHub Actions, container registry, load balancer, API and worker containers, managed PostgreSQL and Redis, object storage, tenant region routing and backups.
+
+  TITLE(["A10 - PRODUCTION DEPLOYMENT ARCHITECTURE"])
+
+  subgraph CICD["CI/CD"]
+    direction LR
+    DEV["Developers"]
+    GH["GitHub Actions<br/>test, build, push"]
+    REG["Container Registry"]
+  end
+
+  subgraph EDGE["Edge"]
+    direction LR
+    DNS["DNS"]
+    CDN["CDN and static web hosting"]
+    ALB["Load Balancer"]
+  end
+
+  subgraph APP["Application - Region A stack, repeated per tenant region"]
+    direction LR
+    API["API service container<br/>FastAPI modular monolith"]
+    WORK["Worker service container<br/>Celery jobs"]
+  end
+
+  subgraph DATA["Data - Region A stack, repeated per tenant region"]
+    direction LR
+    PG[("Managed PostgreSQL<br/>RLS and tenant-aware FKs")]
+    REPLICA[("Read replica<br/>reporting read models")]
+    REDIS[("Managed Redis<br/>broker and cache")]
+    S3[("Object storage<br/>assets, documents, backups")]
+  end
+
+  TENANT["Tenant with region tag - R-15"]
+  ROUTER["Tenant Region Router"]
+  SECRETS["Secrets Manager"]
+  OBS["Monitoring, logging and alarms"]
+  BACKUP["Backup and restore<br/>per tenant region"]
+
+  subgraph LEGEND["Legend"]
+    direction LR
+    L1["Solid = deployment or runtime flow"]
+    L2["Dashed = config, selection or telemetry"]
+  end
+
+  DEV --> GH
+  GH --> REG
+  REG --> API
+  REG --> WORK
+  DNS --> CDN
+  CDN --> ALB
+  ALB --> API
+
+  API --> PG
+  API --> REDIS
+  WORK --> PG
+  WORK --> REDIS
+  WORK --> S3
+  REPLICA -.->|"approved read models"| API
+
+  TENANT --> ROUTER
+  ROUTER -.->|"selects regional compute"| APP
+  ROUTER -.->|"selects regional data stack"| DATA
+  SECRETS -.-> API
+  SECRETS -.-> WORK
+  API -.-> OBS
+  WORK -.-> OBS
+  PG -.-> BACKUP
+  S3 -.-> BACKUP
+
+  classDef title fill:#e8eef7,stroke:#2f5496,stroke-width:2px,color:#1f3864,font-weight:bold
+  class TITLE title
+  classDef region fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#4c1d95
+  class TENANT,ROUTER region

@@ -1,0 +1,80 @@
+%% A04 - Module Dependency Diagram
+%% Purpose: Allowed dependency direction, cross-module interfaces, runtime events and the no-cycle rule.
+%% Legend: solid arrow = allowed module dependency, downward only; dashed arrow = runtime event or interface callback, idempotent.
+flowchart TB
+  accTitle: A04 - Module Dependency Diagram
+  accDescr: Layered module dependency graph from shared kernel through foundation and operational modules to finance and insight, with no cycles in solid dependencies.
+
+  TITLE(["A04 - MODULE DEPENDENCY DIAGRAM"])
+
+  subgraph L0["L0 - Shared Platform Kernel"]
+    direction LR
+    K1["Tenant context and RLS"]
+    K2["Audit logs"]
+    K3["Transactional outbox and event dispatcher"]
+    K4["Module catalog and settings"]
+  end
+
+  subgraph L1["L1 - Foundation Modules"]
+    direction LR
+    A["A Platform and SaaS"]
+    B["B Organization"]
+    C["C Identity and Security"]
+  end
+
+  subgraph L2["L2 - Operational Modules"]
+    direction LR
+    D["D PMS"]
+    E["E Restaurant and POS"]
+    F["F Inventory"]
+    G["G Procurement"]
+    I["I Laundry"]
+    J["J HR"]
+    K["K Housekeeping"]
+    L["L Maintenance"]
+  end
+
+  subgraph L3["L3 - Financial and Insight Modules"]
+    direction LR
+    H["H Finance"]
+    M["M Reporting"]
+    N["N Notifications and Integrations"]
+    RM["M-owned reporting read models"]
+  end
+
+  subgraph RULES["Dependency Rules"]
+    direction LR
+    R1["Solid arrows never point upward"]
+    R2["Dashed arrows are runtime events or callbacks"]
+    R3["No cycles in solid dependencies"]
+    R4["No module imports another module's tables"]
+    R5["Consumers must be idempotent"]
+  end
+
+  L1 --> L0
+  L2 --> L1
+  L2 --> L0
+  L3 --> L0
+
+  D --> H
+  J --> H
+  L --> H
+  E --> F
+  G --> F
+  I --> F
+  E --> D
+  K --> D
+  M --> RM
+
+  H -.->|"payment and refund status event"| D
+  H -.->|"supplier payment status event"| G
+  K3 -.->|"idempotent domain events"| M
+  K3 -.->|"idempotent domain events"| N
+  K3 -.->|"idempotent domain events"| RM
+
+  classDef title fill:#e8eef7,stroke:#2f5496,stroke-width:2px,color:#1f3864,font-weight:bold
+  class TITLE title
+  classDef rule fill:#fff4d6,stroke:#bf8f00,stroke-width:1px,color:#7f6000
+  class R1,R2,R3,R4,R5 rule
+  classDef layer0 fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#4c1d95
+  class K1,K2,K3,K4 layer0

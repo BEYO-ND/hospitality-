@@ -1,0 +1,71 @@
+%% A06 - Multi-Property Architecture
+%% Purpose: Shared tenant services versus property-owned data, cross-property flows and group consolidation.
+%% Legend: solid arrow = ownership, config propagation or accounting flow; dashed arrow = scoped access or cross-property interface.
+flowchart TB
+  accTitle: A06 - Multi-Property Architecture
+  accDescr: One tenant with shared masters and subscriptions and multiple properties with local operational data, per-property books, scoped access and group consolidation.
+
+  TITLE(["A06 - MULTI-PROPERTY ARCHITECTURE"])
+
+  subgraph TENANT["Tenant - shared platform and master data"]
+    direction LR
+    SET["Tenant settings<br/>region code, single currency"]
+    USR["Global users and memberships<br/>property-scoped roles"]
+    SUB["Subscription and module catalog<br/>base + per-property + modules + usage"]
+    MASTER["Shared masters<br/>suppliers, chart-of-accounts template, guest profiles"]
+    GROUP["Group reporting read models<br/>consolidation and eliminations"]
+  end
+
+  subgraph P1["Property A - Hotel"]
+    direction TB
+    P1S["Property settings"]
+    P1U["Accommodation units and rate plans"]
+    P1I["Warehouses and stock batches"]
+    P1R["Restaurant menus and orders"]
+    P1F["Reservations and guest folios"]
+    P1L["Linen inventory and laundry jobs"]
+    P1B["Accounting book A"]
+  end
+
+  subgraph P2["Property B - Resort"]
+    direction TB
+    P2S["Property settings"]
+    P2U["Accommodation units and rate plans"]
+    P2I["Warehouses and stock batches"]
+    P2R["Restaurant menus and orders"]
+    P2F["Reservations and guest folios"]
+    P2L["Linen inventory and laundry jobs"]
+    P2B["Accounting book B"]
+  end
+
+  ACCESS["Property-level authorization filter"]
+  XFER["Inter-property stock transfer via Inventory"]
+  CONS["Organization / group consolidation"]
+
+  subgraph LEGEND["Legend"]
+    direction LR
+    L1["Solid = ownership, config or accounting flow"]
+    L2["Dashed = scoped access or cross-property interface"]
+  end
+
+  TENANT --> P1
+  TENANT --> P2
+  USR --> ACCESS
+  ACCESS -.->|"visible property scope"| P1
+  ACCESS -.->|"visible property scope"| P2
+  SUB -.->|"per-property fees"| P1
+  SUB -.->|"per-property fees"| P2
+
+  P1I -->|"transfer request"| XFER
+  XFER -->|"goods receipt"| P2I
+
+  P1B --> CONS
+  P2B --> CONS
+  CONS -->|"intercompany eliminations"| GROUP
+
+  classDef title fill:#e8eef7,stroke:#2f5496,stroke-width:2px,color:#1f3864,font-weight:bold
+  class TITLE title
+  classDef tenant fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#4c1d95
+  class SET,USR,SUB,MASTER,GROUP tenant
+  classDef book fill:#d5e8d4,stroke:#82b366,stroke-width:1px,color:#276221
+  class P1B,P2B book

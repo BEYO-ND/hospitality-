@@ -1,0 +1,62 @@
+%% A01 - Complete System Context Diagram
+%% Purpose: Show the ERP boundary, its human actors, external systems and the nature of each interaction.
+%% Legend: solid arrow = synchronous request/response; dashed arrow = asynchronous event or notification.
+%% Assumption: payment processor, bank, email/SMS provider and object storage are technical infrastructure required by confirmed modules; no business-platform integration is assumed.
+flowchart LR
+  accTitle: A01 - Complete System Context Diagram
+  accDescr: Context of the independent Hospitality Management ERP showing actors, external systems and the tenant-isolated system boundary.
+
+  TITLE(["A01 - COMPLETE SYSTEM CONTEXT DIAGRAM"])
+
+  subgraph ERP["Hospitality Management ERP - SaaS modular monolith"]
+    direction TB
+    CORE["Modules<br/>Platform and SaaS / Organization / Identity and RBAC<br/>PMS / Restaurant and POS / Inventory / Procurement<br/>Finance / Laundry / HR / Housekeeping / Maintenance<br/>Reporting / Notifications and Integrations"]
+    BILL["SaaS Billing<br/>subscription invoices and payments"]
+    HOTEL["Hotel guest billing and<br/>operational accounting"]
+    NOTE["SaaS invoices are NOT hotel invoices<br/>Separate ledgers and reports"]
+    CORE -->|"approved charges via internal interface"| HOTEL
+    CORE -->|"subscription charges"| BILL
+    NOTE -.- HOTEL
+    NOTE -.- BILL
+  end
+
+  PA(["Platform Administrator"])
+  TA(["Tenant Administrator"])
+  STAFF(["Hotel Staff<br/>front desk / restaurant / housekeeping<br/>laundry / finance / HR"])
+  GUEST(["Hotel Guest"])
+  CUSTOMER(["External Restaurant Customer"])
+  SUPPLIER(["Supplier"])
+  LAUNDRY(["Laundry Provider<br/>outsourced supplier"])
+  PAY["Payment Processor<br/>technical infrastructure"]
+  BANK["Bank<br/>statements"]
+  NOTIF["Email / SMS Provider<br/>technical infrastructure"]
+  STORE["S3-compatible Object Storage"]
+  MON["Monitoring and Logging"]
+
+  PA -->|"tenants, plans, modules, usage"| CORE
+  PA -->|"platform audit"| CORE
+  TA -->|"organizations, properties, users, roles"| CORE
+  STAFF -->|"operational workflows"| CORE
+  GUEST -->|"reservations, check-in and check-out"| CORE
+  GUEST -->|"meal orders"| CORE
+  GUEST -->|"folio settlement"| HOTEL
+  CUSTOMER -->|"direct restaurant sales"| CORE
+  SUPPLIER -->|"purchase orders and invoices"| CORE
+  LAUNDRY -->|"outsourced laundry service"| CORE
+  CORE -->|"guest and subscription payments"| PAY
+  PAY -->|"payment confirmation"| CORE
+  BANK -->|"bank statements"| CORE
+  CORE -.->|"email and SMS notifications"| NOTIF
+  CORE -.->|"outbox events and metrics"| MON
+  CORE -->|"documents and attachments"| STORE
+
+  subgraph LEG["Legend"]
+    direction LR
+    L1(["Human actor"]) -->|"synchronous"| L2["System or module"]
+    L3["System"] -.->|"asynchronous event / notification"| L4["External system"]
+  end
+
+  classDef title fill:#e8eef7,stroke:#2f5496,stroke-width:2px,color:#1f3864,font-weight:bold
+  class TITLE title
+  classDef note fill:#fff4d6,stroke:#bf8f00,stroke-width:1px,color:#7f6000
+  class NOTE note

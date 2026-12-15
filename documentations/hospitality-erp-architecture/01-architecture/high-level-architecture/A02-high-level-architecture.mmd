@@ -1,0 +1,68 @@
+%% A02 - High-Level System Architecture
+%% Purpose: Layers, request flow, module grouping, background processing and shared infrastructure.
+%% Legend: solid arrow = synchronous call; dashed arrow = asynchronous outbox event or job.
+%% Assumption: static web hosting and a load balancer are infrastructure required by the confirmed stack; no business-platform integration is assumed.
+flowchart TB
+  accTitle: A02 - High-Level System Architecture
+  accDescr: Layered view of the FastAPI modular monolith, tenant context enforcement, module ownership, transactional outbox and shared data infrastructure.
+
+  TITLE(["A02 - HIGH-LEVEL SYSTEM ARCHITECTURE"])
+
+  subgraph CLIENTS["Clients"]
+    WEB["Web Client<br/>React + TypeScript + Vite<br/>TanStack Query / Zustand"]
+  end
+
+  subgraph EDGE["Edge"]
+    HOST["Static Web Hosting"]
+    LB["Load Balancer / Reverse Proxy"]
+  end
+
+  subgraph APP["Application - FastAPI modular monolith"]
+    direction TB
+    API["API Layer<br/>versioned REST / OpenAPI<br/>/api/v1"]
+    CTX["Tenant Context Guard<br/>verify tenant from token<br/>SET LOCAL app.tenant_id"]
+    AUTH["Authentication and RBAC<br/>global users + memberships<br/>property / department scope"]
+    MODULES["Business Modules<br/>A Platform and SaaS / B Organization / C Identity / D PMS<br/>E Restaurant / F Inventory / G Procurement / I Laundry<br/>J HR / K Housekeeping / L Maintenance / N Notifications"]
+    FIN["H Finance<br/>sole owner of journal posting"]
+    REPORT["M Reporting<br/>approved read models only"]
+    OUTBOX["Transactional Outbox<br/>same DB transaction as business data"]
+  end
+
+  subgraph DATA["Data and Infrastructure"]
+    direction LR
+    PG[("PostgreSQL<br/>logical schemas<br/>RLS + composite tenant FKs")]
+    REDIS[("Redis<br/>broker and cache")]
+    WORKER["Celery Workers<br/>verified tenant context<br/>idempotent consumers"]
+    S3[("S3-compatible Object Storage<br/>documents and attachments")]
+    EXT["Email / SMS Provider"]
+  end
+
+  subgraph OBS["Observability"]
+    LOG["Logs / Metrics / Tracing"]
+  end
+
+  HOST -->|"serves static assets"| WEB
+  WEB -->|"HTTPS"| LB
+  LB -->|"REST /api/v1"| API
+  API --> CTX
+  CTX --> AUTH
+  AUTH --> MODULES
+  MODULES -->|"approved charges via interface"| FIN
+  MODULES --> OUTBOX
+  OUTBOX -->|"written in same transaction"| PG
+  FIN -->|"balanced journal entries"| PG
+  API -.->|"read approved read models"| REPORT
+  REPORT -.->|"projections"| PG
+  OUTBOX -.->|"poll and publish"| WORKER
+  WORKER --> REDIS
+  REDIS -.->|"consume idempotently"| WORKER
+  WORKER -.->|"project"| PG
+  WORKER --> S3
+  WORKER --> EXT
+  API -.-> LOG
+  WORKER -.-> LOG
+
+  classDef title fill:#e8eef7,stroke:#2f5496,stroke-width:2px,color:#1f3864,font-weight:bold
+  class TITLE title
+  classDef guard fill:#fff4d6,stroke:#bf8f00,stroke-width:1px,color:#7f6000
+  class CTX guard

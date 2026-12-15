@@ -1,0 +1,76 @@
+%% A05 - Tenant and Organization Hierarchy
+%% Purpose: Boundary chain, parent-child organizations, explicit property to legal-entity mapping, subscription and user scope.
+%% Legend: solid arrow = hierarchy or ownership; dashed arrow = explicit mapping, membership or intercompany relation.
+flowchart TB
+  accTitle: A05 - Tenant and Organization Hierarchy
+  accDescr: Tenant to organizations to properties to departments with legal entities as accounting boundaries and explicit property mappings.
+
+  TITLE(["A05 - TENANT AND ORGANIZATION HIERARCHY"])
+
+  TEN["Tenant<br/>SaaS security and subscription boundary<br/>region code (R-15), single currency (R-07), RLS root"]
+
+  subgraph ORGS["Organizations - business-management boundary"]
+    direction LR
+    O1["Organization - Parent / group"]
+    O2["Organization - Child A"]
+    O3["Organization - Child B"]
+  end
+
+  subgraph LEGALS["Legal Entities - accounting boundary"]
+    direction LR
+    LE1["Legal Entity 1"]
+    LE2["Legal Entity 2"]
+  end
+
+  subgraph PROPS["Properties - operational boundary"]
+    direction LR
+    P1["Property 1 - Hotel"]
+    P2["Property 2 - Resort"]
+    P3["Property 3 - Villa"]
+  end
+
+  subgraph DEPTS["Departments - operational subunits"]
+    direction LR
+    D1["Front Desk"]
+    D2["Restaurant"]
+    D3["Housekeeping"]
+    D4["Laundry"]
+  end
+
+  SUB["SaaS Subscription<br/>base + per-property + modules + usage<br/>separate from hotel billing"]
+  USER["Global User<br/>tenant membership with roles<br/>property / department scope"]
+
+  subgraph LEGEND["Legend"]
+    direction LR
+    L1["Solid = hierarchy or ownership"]
+    L2["Dashed = explicit mapping, membership or intercompany"]
+  end
+
+  TEN --> O1
+  O1 --> O2
+  O1 --> O3
+  TEN --> LE1
+  TEN --> LE2
+  O2 --> P1
+  O2 --> P2
+  O3 --> P3
+  P1 --> D1
+  P1 --> D2
+  P2 --> D3
+  P3 --> D4
+
+  P1 -.->|"explicit accounting mapping"| LE1
+  P2 -.->|"explicit accounting mapping"| LE1
+  P3 -.->|"explicit accounting mapping"| LE2
+  LE1 -.->|"intercompany transactions"| LE2
+
+  TEN --> SUB
+  USER -.->|"membership and roles"| TEN
+  USER -.->|"property / department scope"| DEPTS
+
+  classDef title fill:#e8eef7,stroke:#2f5496,stroke-width:2px,color:#1f3864,font-weight:bold
+  class TITLE title
+  classDef tenant fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#4c1d95
+  class TEN tenant
+  classDef sub fill:#fff4d6,stroke:#bf8f00,stroke-width:1px,color:#7f6000
+  class SUB sub

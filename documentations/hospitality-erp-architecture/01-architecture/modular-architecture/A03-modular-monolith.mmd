@@ -1,0 +1,95 @@
+%% A03 - Modular Monolith Architecture
+%% Purpose: Module ownership, shared kernel, allowed interfaces, outbox events and forbidden direct writes.
+%% Legend: solid arrow = internal service interface; dashed arrow = asynchronous event or forbidden path.
+flowchart TB
+  accTitle: A03 - Modular Monolith Architecture
+  accDescr: Internal module boundaries of the single deployable application with a shared platform kernel and explicit communication rules.
+
+  TITLE(["A03 - MODULAR MONOLITH ARCHITECTURE"])
+
+  subgraph KERNEL["Shared Platform Kernel - no business logic owned"]
+    direction LR
+    TEN["Tenant context and RLS"]
+    AUD["Audit logs"]
+    OUT["Transactional outbox"]
+    DISP["Event dispatcher and internal interfaces"]
+    CAT["Module catalog and settings"]
+  end
+
+  subgraph MODULES["Business Modules - each owns its schema and logic"]
+    direction TB
+    subgraph FOUND["Foundation modules"]
+      direction LR
+      PLAT["A Platform and SaaS<br/>owns platform, billing"]
+      ORG["B Organization<br/>owns organization, property"]
+      SEC["C User Management and Security<br/>owns identity - users, roles, permissions"]
+    end
+    subgraph OPS["Operational modules"]
+      direction LR
+      PMS["D PMS<br/>owns pms, guests"]
+      RES["E Restaurant and POS<br/>owns restaurant"]
+      INV["F Inventory<br/>owns inventory"]
+      PRO["G Procurement<br/>owns procurement"]
+      LAU["I Laundry<br/>owns laundry"]
+      HRM["J HR<br/>owns hr"]
+      HK["K Housekeeping<br/>owns operations"]
+      MT["L Maintenance<br/>owns operations"]
+    end
+    subgraph FINR["Financial and insight modules"]
+      direction LR
+      FIN["H Finance<br/>owns finance - sole journal writer"]
+      REP["M Reporting<br/>read models only"]
+      NOT["N Notifications and Integrations<br/>owns integrations, notifications"]
+    end
+  end
+
+  FORBID["FORBIDDEN<br/>direct write to Finance journal tables"]
+
+  subgraph RULES["Communication rules"]
+    direction LR
+    R1["No direct cross-module table writes"]
+    R2["Finance alone writes journal tables"]
+    R3["Interfaces plus outbox events"]
+    R4["Consumers are idempotent"]
+  end
+
+  PLAT --> ORG
+  PLAT --> SEC
+  ORG --> SEC
+  SEC --> TEN
+  SEC --> AUD
+  PMS -->|"approved charges via interface"| FIN
+  RES -->|"folio charge via interface"| PMS
+  RES -->|"stock movement request"| INV
+  PRO -->|"goods receipt"| INV
+  LAU -->|"linen movement request"| INV
+  FIN -->|"payment and refund status"| PMS
+  FIN -->|"supplier payment status"| PRO
+  HRM -->|"employee and cost centre data"| FIN
+  HK -->|"room status"| PMS
+  MT -->|"asset repair cost"| FIN
+
+  PMS --> OUT
+  RES --> OUT
+  INV --> OUT
+  PRO --> OUT
+  LAU --> OUT
+  FIN --> OUT
+  OUT --> DISP
+  DISP -.->|"domain events - idempotent"| REP
+  DISP -.->|"domain events - idempotent"| NOT
+  DISP -.->|"domain events - idempotent"| INV
+  AUD -.->|"audit trail"| REP
+
+  RES -.->|"not allowed"| FORBID
+  INV -.->|"not allowed"| FORBID
+  LAU -.->|"not allowed"| FORBID
+
+  classDef title fill:#e8eef7,stroke:#2f5496,stroke-width:2px,color:#1f3864,font-weight:bold
+  class TITLE title
+  classDef kernel fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#4c1d95
+  class TEN,AUD,OUT,DISP,CAT kernel
+  classDef forbidden fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#7f1d1d,font-weight:bold
+  class FORBID forbidden
+  classDef rule fill:#fff4d6,stroke:#bf8f00,stroke-width:1px,color:#7f6000
+  class R1,R2,R3,R4 rule

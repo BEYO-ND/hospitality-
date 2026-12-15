@@ -1,0 +1,70 @@
+%% A07 - User Access and Authorization Architecture
+%% Purpose: Authentication versus authorization, role and scope resolution, application checks and RLS enforcement.
+%% Legend: solid arrow = request or control flow; dashed arrow = decision result or audit record.
+%% Status note: R-11 session strategy and R-12 property-level roles are Proposed, not Confirmed.
+flowchart TB
+  accTitle: A07 - User Access and Authorization Architecture
+  accDescr: Global user authentication through tenant membership, role and permission resolution, API policy checks, tenant context guard, RLS and audit.
+
+  TITLE(["A07 - USER ACCESS AND AUTHORIZATION ARCHITECTURE"])
+
+  U(["Global User<br/>one identity per email - R-10 confirmed"])
+
+  subgraph AUTHN["Authentication - confirms who the user is"]
+    direction LR
+    CRED["Credentials and password management"]
+    SESS["Session store<br/>short-lived access token - proposed R-11"]
+    TOKEN["Verified access token"]
+  end
+
+  subgraph AUTHZ["Authorization - decides what the user may do"]
+    direction LR
+    MEMB["Tenant membership<br/>R-10 confirmed"]
+    ROLES["Roles per tenant, property and department<br/>proposed R-12"]
+    PERM["Permission set"]
+    SCOPE["Property / department data scope"]
+  end
+
+  subgraph ENFORCE["Enforcement layers"]
+    direction TB
+    POLICY["API application policy check"]
+    GUARD["Tenant Context Guard<br/>SET LOCAL app.tenant_id"]
+    RLS["PostgreSQL RLS<br/>tenant isolation"]
+    FILTER["Property / department row filter"]
+  end
+
+  subgraph GOV["Governance"]
+    direction LR
+    APPROVE["Approval workflow<br/>sensitive actions"]
+    AUDIT["Audit trail"]
+  end
+
+  NOTE["Authentication confirms identity.<br/>Authorization decides access."]
+
+  U --> CRED
+  CRED --> SESS
+  SESS --> TOKEN
+  TOKEN --> MEMB
+  MEMB --> ROLES
+  ROLES --> PERM
+  PERM --> SCOPE
+  TOKEN --> POLICY
+  SCOPE --> POLICY
+  POLICY --> GUARD
+  GUARD --> RLS
+  SCOPE --> FILTER
+  FILTER --> RLS
+  POLICY -.->|"requires approval"| APPROVE
+  APPROVE -.->|"approved or rejected"| POLICY
+  POLICY -.-> AUDIT
+  APPROVE -.-> AUDIT
+  RLS -.-> AUDIT
+  NOTE -.-> AUTHN
+  NOTE -.-> AUTHZ
+
+  classDef title fill:#e8eef7,stroke:#2f5496,stroke-width:2px,color:#1f3864,font-weight:bold
+  class TITLE title
+  classDef proposed fill:#fff4d6,stroke:#bf8f00,stroke-width:1px,color:#7f6000
+  class SESS,ROLES proposed
+  classDef enforce fill:#ede9fe,stroke:#7c3aed,stroke-width:1px,color:#4c1d95
+  class POLICY,GUARD,RLS,FILTER enforce
