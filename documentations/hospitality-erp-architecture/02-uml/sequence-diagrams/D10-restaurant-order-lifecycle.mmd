@@ -1,0 +1,44 @@
+%% D10 - Restaurant Order Lifecycle sequence (Mermaid)
+%% Sources: DB-06 (order lifecycle, snapshots), DB-08 (ingredient consumption interface),
+%% DB-14 (usage record), DB-15 (outbox). Folio charging is covered by D06.
+sequenceDiagram
+    autonumber
+    actor W as Waiter
+    participant POS as POS API
+    participant AUTH as Authorization
+    participant RS as Restaurant Service
+    participant KIT as Kitchen Display
+    participant INV as Inventory
+    participant OB as Outbox
+    participant BILL as Billing Consumer
+
+    W->>POS: create order and order lines
+    POS->>AUTH: verify membership and restaurant.order.create
+    AUTH-->>POS: allowed
+    POS->>RS: create order
+    RS->>RS: snapshot menu prices, taxes, package and recipe versions
+    alt Menu item or price not active
+        RS-->>POS: 409 rejected
+        POS-->>W: show error
+    else Valid
+        RS-->>POS: order open
+        W->>POS: submit to kitchen
+        POS->>RS: submit order
+        RS->>KIT: create kitchen ticket and ticket lines
+        KIT-->>RS: in_kitchen then ready updates
+        W->>POS: settle payment
+        POS->>RS: record payment (or folio charge, D06)
+        RS->>RS: complete order and snapshot totals
+        RS->>INV: request ingredient consumption through approved interface
+        INV-->>RS: stock movement ids
+        RS->>OB: append restaurant.order.completed event in same transaction
+        OB->>BILL: deliver event idempotently
+        BILL->>BILL: create one usage_record for the metric
+        RS-->>POS: order completed
+        POS-->>W: receipt
+    end
+    opt Order cancelled or voided
+        W->>POS: cancel order
+        POS->>RS: cancel with reason
+        Note over OB: No billable usage event is emitted.
+    end

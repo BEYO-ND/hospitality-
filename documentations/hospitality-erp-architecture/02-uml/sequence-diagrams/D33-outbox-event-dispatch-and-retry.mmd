@@ -1,0 +1,27 @@
+%% D33 - Outbox Event Dispatch and Retry sequence (Mermaid)
+%% Sources: DB-15 (outbox_event, outbox_dead_letter, webhook_delivery, background_job). Consumers are idempotent (BR-INT-09).
+sequenceDiagram
+    autonumber
+    participant SCH as Scheduler
+    participant DSP as Outbox Dispatcher
+    participant OB as Outbox Table
+    participant CON as Event Consumer
+    participant DLQ as Dead Letter Store
+
+    SCH->>DSP: trigger dispatcher job
+    DSP->>OB: select pending or failed events due now
+    loop Each due event
+        DSP->>CON: publish event with event_id
+        alt Consumer acknowledges
+            CON-->>DSP: ack
+            DSP->>OB: set published and published_at
+        else Delivery fails
+            CON-->>DSP: error
+            DSP->>OB: attempts = attempts + 1, set next_attempt_at backoff
+            alt Attempts reached retry limit
+                DSP->>OB: set status dead_letter with reason
+                DSP->>DLQ: insert outbox_dead_letter
+            end
+        end
+    end
+    Note over CON: Duplicate deliveries are ignored by deduplicating on event_id.

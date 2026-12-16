@@ -1,0 +1,46 @@
+%% D29 - Payroll Run Calculation and Posting sequence (Mermaid)
+%% Sources: DB-12 (payroll_run, payroll_run_line, payroll_line_detail), DB-03 (sensitive approval),
+%% DB-11 (journal posting), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor PO as Payroll Officer
+    actor FM as Finance Manager
+    participant API as HR API
+    participant AUTH as Authorization
+    participant HRS as HR Service
+    participant FIN as Finance Interface
+    participant OB as Outbox
+
+    PO->>API: POST /payroll-runs
+    API->>AUTH: verify membership and hr.payroll.create
+    AUTH-->>API: allowed
+    API->>HRS: create payroll run (period, dates)
+    HRS->>HRS: validate dates inside finance financial period (R-08)
+    PO->>API: POST /payroll-runs/{id}/calculate
+    API->>HRS: calculate
+    HRS->>HRS: gather active contracts, attendance, leave and compensation
+    loop Each employee
+        HRS->>HRS: create payroll_run_line with cost centre snapshot
+        HRS->>HRS: create payroll_line_detail per component with rate and taxable snapshot
+    end
+    HRS->>HRS: validate totals gross, deductions and net
+    alt Totals inconsistent
+        HRS-->>API: 409 rejected
+    else Calculated
+        PO->>API: POST /payroll-runs/{id}/approve
+        API->>AUTH: verify membership and hr.payroll.approve
+        AUTH-->>API: allowed
+        API->>HRS: approve run
+        HRS->>HRS: complete sensitive_action_approval and set approved_by, approved_at
+        FM->>API: POST /payroll-runs/{id}/post
+        API->>AUTH: verify membership and finance.payroll.post
+        AUTH-->>API: allowed
+        API->>FIN: send approved payroll interface
+        FIN->>FIN: post journal entry
+        FIN-->>HRS: journal_entry_id and journal_line ids
+        HRS->>HRS: store journal references and set posted_by, posted_at
+        HRS->>OB: append payroll.posted event in same transaction
+        HRS-->>API: 200 posted
+        API-->>FM: confirmation
+        Note over HRS: A posted run is immutable. Corrections use a new off-cycle run.
+    end

@@ -1,0 +1,34 @@
+%% D11 - Kitchen Ticket Preparation sequence (Mermaid)
+%% Sources: DB-06 (kitchen_ticket, kitchen_ticket_line, order status), DB-15 (outbox and notifications).
+sequenceDiagram
+    autonumber
+    actor CH as Chef
+    participant KDS as Kitchen Display
+    participant AUTH as Authorization
+    participant RS as Restaurant Service
+    participant OB as Outbox
+    participant N as Notifications
+
+    CH->>KDS: open station queue
+    KDS->>RS: GET tickets by station and status
+    RS-->>KDS: tickets with order lines
+    CH->>KDS: start ticket
+    KDS->>AUTH: verify membership and restaurant.kitchen.update
+    AUTH-->>KDS: allowed
+    KDS->>RS: mark ticket in progress
+    RS->>RS: set order status in_kitchen
+    CH->>KDS: record prepared quantities
+    KDS->>RS: update ticket line prepared quantities
+    alt Prepared quantity exceeds ordered quantity
+        RS-->>KDS: 409 rejected
+        KDS-->>CH: show error
+    else Valid quantities
+        RS->>RS: update ticket line and ticket status
+        opt All lines fully prepared
+            RS->>RS: mark ticket ready and order status ready
+            RS->>OB: append kitchen.ticket.ready event in same transaction
+            OB->>N: deliver internal notification to waiter
+            N-->>CH: ready ticket acknowledged
+        end
+        RS-->>KDS: 200 updated
+    end

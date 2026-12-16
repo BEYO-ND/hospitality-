@@ -1,0 +1,24 @@
+@startuml
+' E09 - Stock count and adjustment activity
+' Sources: DB-08 (stock count, count lines, adjustment movements), DB-15 (outbox).
+
+start
+:Create count for warehouse scope;
+:Snapshot system quantities into count lines;
+:Record counted quantities;
+:Compute variance per line;
+:Review variances with supervisor;
+if (Count approved for posting?) then (yes)
+  :For each line with non-zero variance;
+  :Insert count_adjustment movement;
+  :Update stock_balance;
+  :Store adjustment_movement_id on the line;
+  :Set posted_by, posted_at and status posted;
+  :Append inventory.count_posted outbox event;
+  :Return posting summary;
+else (no)
+  :Keep count open or cancel it;
+endif
+stop
+
+@enduml

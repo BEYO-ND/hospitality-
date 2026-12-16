@@ -1,0 +1,24 @@
+@startuml
+' F06 - Stock movement state machine
+' Sources: DB-08 (immutable stock_movement, reversal_of_movement_id, count_adjustment).
+' The original movement row is never edited. "reversed" describes the effective state after
+' a separate compensating movement is posted.
+
+hide empty description
+
+[*] --> posted : post receipt, issue, transfer or consumption
+[*] --> posted : post count_adjustment from approved stock count
+posted --> reversed : post reversal movement referencing the original
+posted --> [*] : no further change
+reversed --> [*]
+
+note right of posted
+  Immutable row.
+  quantity is signed (+ increases stock, - decreases).
+end note
+note right of reversed
+  Effective state only.
+  A new movement with reversal_of_movement_id offsets the original.
+end note
+
+@enduml

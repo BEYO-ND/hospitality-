@@ -1,0 +1,35 @@
+%% D14 - Stock Count and Adjustment sequence (Mermaid)
+%% Sources: DB-08 (stock_count, stock_count_line, count adjustment movement), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor WC as Warehouse Clerk
+    participant API as Inventory API
+    participant AUTH as Authorization
+    participant IS as Inventory Service
+    participant OB as Outbox
+
+    WC->>API: POST /stock-counts
+    API->>AUTH: verify membership and inventory.count.create
+    AUTH-->>API: allowed
+    API->>IS: create count for warehouse scope
+    IS->>IS: snapshot system quantities into count lines
+    IS-->>API: 201 count (draft)
+    WC->>API: PUT /stock-counts/{id}/lines
+    API->>IS: record counted quantities
+    IS->>IS: compute variance per line
+    WC->>API: POST /stock-counts/{id}/post
+    API->>AUTH: verify membership and inventory.count.post
+    AUTH-->>API: allowed
+    API->>IS: post count
+    alt Count already posted
+        IS-->>API: 409 rejected
+    else Open count
+        loop Each line with non-zero variance
+            IS->>IS: insert count_adjustment movement and update stock_balance
+            IS->>IS: store adjustment_movement_id on the line
+        end
+        IS->>IS: set posted_by, posted_at and status posted
+        IS->>OB: append inventory.count_posted event in same transaction
+        IS-->>API: 200 posted
+        API-->>WC: confirmation
+    end

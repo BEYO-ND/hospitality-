@@ -1,0 +1,298 @@
+%% C12 - HR ERD (from DB-12 hr.md)
+%% HR is not an identity provider: no employee-to-user or employee-to-membership link is modelled (R-10).
+%% HR sends employee and cost-centre data to Finance through approved interfaces and stores only returned references.
+%% Cross-diagram references: property_id/department_id/legal_entity_id -> C02;
+%% cost_center_id/accounting_book_id/financial_period_id/journal_entry_id/journal_line_id/payment_id/tax_code_id -> C11;
+%% approval_id -> identity.sensitive_action_approval (C03); created_by/requested_by/approved_by/posted_by -> identity.user (C03).
+erDiagram
+    HR_EMPLOYEE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid department_id FK
+        uuid created_by FK
+        varchar employee_number
+        varchar first_name
+        varchar last_name
+        varchar display_name
+        varchar work_email
+        date hire_date
+        date termination_date
+        varchar status
+    }
+    HR_POSITION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar grade
+        varchar status
+    }
+    HR_EMPLOYMENT_CONTRACT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid employee_id FK
+        uuid position_id FK
+        uuid created_by FK
+        varchar contract_number
+        varchar contract_type
+        date start_date
+        date end_date
+        numeric work_hours_per_week
+        numeric base_salary_amount
+        varchar pay_frequency
+        varchar status
+    }
+    HR_EMPLOYEE_ASSIGNMENT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid employee_id FK
+        uuid property_id FK
+        uuid department_id FK
+        uuid position_id FK
+        uuid cost_center_id FK
+        uuid created_by FK
+        varchar assignment_type
+        date effective_from
+        date effective_to
+        varchar status
+    }
+    HR_SHIFT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid department_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        time start_time
+        time end_time
+        integer break_minutes
+        integer grace_minutes
+        varchar status
+    }
+    HR_SHIFT_ASSIGNMENT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid employee_id FK
+        uuid shift_id FK
+        uuid department_id FK
+        uuid created_by FK
+        varchar recurrence_rule
+        date effective_from
+        date effective_to
+        varchar status
+    }
+    HR_ATTENDANCE_RECORD {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid employee_id FK
+        uuid shift_id FK
+        uuid replaced_by_id FK
+        uuid created_by FK
+        date work_date
+        timestamptz clock_in_at
+        timestamptz clock_out_at
+        numeric break_minutes
+        numeric hours_worked
+        numeric overtime_hours
+        varchar source
+        varchar status
+    }
+    HR_LEAVE_TYPE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        boolean is_paid
+        boolean requires_approval
+        varchar accrual_rule
+        numeric default_entitlement_days
+        boolean carry_over_allowed
+        varchar status
+    }
+    HR_LEAVE_BALANCE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid employee_id FK
+        uuid leave_type_id FK
+        uuid created_by FK
+        integer year
+        numeric opening_days
+        numeric accrued_days
+        numeric used_days
+        numeric closing_days
+    }
+    HR_LEAVE_REQUEST {
+        uuid id PK
+        uuid tenant_id FK
+        uuid employee_id FK
+        uuid leave_type_id FK
+        uuid approval_id FK
+        uuid requested_by FK
+        uuid approved_by FK
+        varchar request_number
+        date start_date
+        date end_date
+        numeric days_requested
+        text reason
+        varchar status
+        timestamptz approved_at
+        text rejection_reason
+    }
+    HR_LEAVE_TRANSACTION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid employee_id FK
+        uuid leave_type_id FK
+        uuid leave_request_id FK
+        uuid leave_balance_id FK
+        uuid created_by FK
+        varchar transaction_type
+        numeric days
+        date transaction_date
+        integer year
+        varchar reference
+    }
+    HR_PAYROLL_COMPONENT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar component_type
+        varchar calculation_type
+        boolean is_taxable
+        varchar status
+    }
+    HR_EMPLOYEE_COMPENSATION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid employee_id FK
+        uuid payroll_component_id FK
+        uuid created_by FK
+        numeric amount
+        numeric percentage
+        date effective_from
+        date effective_to
+        varchar status
+    }
+    HR_PAYROLL_RUN {
+        uuid id PK
+        uuid tenant_id FK
+        uuid legal_entity_id FK
+        uuid accounting_book_id FK
+        uuid financial_period_id FK
+        uuid approval_id FK
+        uuid approved_by FK
+        uuid posted_by FK
+        uuid journal_entry_id FK
+        uuid created_by FK
+        varchar run_number
+        varchar run_type
+        date period_start
+        date period_end
+        numeric total_gross
+        numeric total_deductions
+        numeric total_net
+        varchar status
+        timestamptz calculated_at
+        timestamptz approved_at
+        timestamptz posted_at
+    }
+    HR_PAYROLL_RUN_LINE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid payroll_run_id FK
+        uuid employee_id FK
+        uuid cost_center_id FK
+        uuid department_id FK
+        uuid journal_line_id FK
+        uuid created_by FK
+        numeric gross_amount
+        numeric deductions_amount
+        numeric net_amount
+        varchar status
+    }
+    HR_PAYROLL_LINE_DETAIL {
+        uuid id PK
+        uuid tenant_id FK
+        uuid payroll_run_line_id FK
+        uuid payroll_component_id FK
+        numeric quantity
+        numeric rate
+        numeric amount
+        boolean is_taxable_snapshot
+    }
+    HR_EXPENSE_CATEGORY {
+        uuid id PK
+        uuid tenant_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        boolean requires_receipt
+        varchar status
+    }
+    HR_EMPLOYEE_EXPENSE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid employee_id FK
+        uuid approval_id FK
+        uuid approved_by FK
+        uuid payment_id FK
+        uuid journal_entry_id FK
+        uuid created_by FK
+        varchar expense_number
+        timestamptz submitted_at
+        numeric total_amount
+        varchar status
+        timestamptz approved_at
+    }
+    HR_EMPLOYEE_EXPENSE_LINE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid expense_id FK
+        uuid expense_category_id FK
+        uuid tax_code_id FK
+        integer line_no
+        date expense_date
+        varchar description
+        numeric amount
+        numeric tax_rate
+        numeric tax_amount
+        varchar receipt_reference
+    }
+
+    HR_EMPLOYEE ||--o{ HR_EMPLOYMENT_CONTRACT : "employee_id"
+    HR_POSITION |o--o{ HR_EMPLOYMENT_CONTRACT : "position_id"
+    HR_EMPLOYEE ||--o{ HR_EMPLOYEE_ASSIGNMENT : "employee_id"
+    HR_POSITION |o--o{ HR_EMPLOYEE_ASSIGNMENT : "position_id"
+    HR_SHIFT ||--o{ HR_SHIFT_ASSIGNMENT : "shift_id"
+    HR_EMPLOYEE ||--o{ HR_SHIFT_ASSIGNMENT : "employee_id"
+    HR_EMPLOYEE ||--o{ HR_ATTENDANCE_RECORD : "employee_id"
+    HR_SHIFT |o--o{ HR_ATTENDANCE_RECORD : "shift_id"
+    HR_ATTENDANCE_RECORD |o--o{ HR_ATTENDANCE_RECORD : "replaced_by_id"
+    HR_LEAVE_TYPE ||--o{ HR_LEAVE_BALANCE : "leave_type_id"
+    HR_EMPLOYEE ||--o{ HR_LEAVE_BALANCE : "employee_id"
+    HR_LEAVE_TYPE ||--o{ HR_LEAVE_REQUEST : "leave_type_id"
+    HR_EMPLOYEE ||--o{ HR_LEAVE_REQUEST : "employee_id"
+    HR_LEAVE_BALANCE ||--o{ HR_LEAVE_TRANSACTION : "leave_balance_id"
+    HR_LEAVE_REQUEST |o--o{ HR_LEAVE_TRANSACTION : "leave_request_id"
+    HR_LEAVE_TYPE ||--o{ HR_LEAVE_TRANSACTION : "leave_type_id"
+    HR_EMPLOYEE ||--o{ HR_LEAVE_TRANSACTION : "employee_id"
+    HR_PAYROLL_COMPONENT ||--o{ HR_EMPLOYEE_COMPENSATION : "payroll_component_id"
+    HR_EMPLOYEE ||--o{ HR_EMPLOYEE_COMPENSATION : "employee_id"
+    HR_PAYROLL_RUN ||--o{ HR_PAYROLL_RUN_LINE : "payroll_run_id"
+    HR_EMPLOYEE ||--o{ HR_PAYROLL_RUN_LINE : "employee_id"
+    HR_PAYROLL_RUN_LINE ||--o{ HR_PAYROLL_LINE_DETAIL : "payroll_run_line_id"
+    HR_PAYROLL_COMPONENT ||--o{ HR_PAYROLL_LINE_DETAIL : "payroll_component_id"
+    HR_EXPENSE_CATEGORY ||--o{ HR_EMPLOYEE_EXPENSE_LINE : "expense_category_id"
+    HR_EMPLOYEE_EXPENSE ||--o{ HR_EMPLOYEE_EXPENSE_LINE : "expense_id"
+    HR_EMPLOYEE ||--o{ HR_EMPLOYEE_EXPENSE : "employee_id"

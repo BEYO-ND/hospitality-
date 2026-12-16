@@ -1,0 +1,250 @@
+%% C13 - Housekeeping and Maintenance ERD (from DB-13 operations.md)
+%% Housekeeping owns the authoritative room status; PMS receives idempotent status events.
+%% Maintenance assets link optionally to finance.asset but never duplicate cost/depreciation.
+%% Cross-diagram references: accommodation_unit_id/accommodation_category_id -> pms (C04);
+%% property_id/department_id -> C02; employee ids -> hr (C12); inventory ids -> C08;
+%% supplier/supplier_invoice -> procurement (C09); finance_asset_id/journal_line_id -> finance (C11);
+%% created_by/changed_by -> identity.user (C03).
+erDiagram
+    OPERATIONS_HOUSEKEEPING_STATUS {
+        varchar code PK
+        varchar name
+        boolean is_available
+        integer sort_order
+    }
+    OPERATIONS_ASSET_CONDITION {
+        varchar code PK
+        varchar name
+        boolean is_operational
+        integer sort_order
+    }
+    OPERATIONS_ROOM_STATUS {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid accommodation_unit_id FK
+        varchar status_code FK
+        uuid created_by FK
+        timestamptz status_changed_at
+        varchar source
+        text notes
+    }
+    OPERATIONS_ROOM_STATUS_LOG {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid accommodation_unit_id FK
+        uuid room_status_id FK
+        varchar from_code FK
+        varchar to_code FK
+        uuid changed_by FK
+        varchar reason
+        timestamptz occurred_at
+        uuid correlation_id
+    }
+    OPERATIONS_HOUSEKEEPING_TASK_TYPE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        integer default_duration_minutes
+        varchar status
+    }
+    OPERATIONS_HOUSEKEEPING_SCHEDULE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid accommodation_unit_id FK
+        uuid accommodation_category_id FK
+        uuid task_type_id FK
+        uuid created_by FK
+        varchar schedule_number
+        varchar recurrence_rule
+        time preferred_time
+        date effective_from
+        date effective_to
+        varchar status
+    }
+    OPERATIONS_HOUSEKEEPING_TASK {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid accommodation_unit_id FK
+        uuid task_type_id FK
+        uuid schedule_id FK
+        uuid assigned_to_employee_id FK
+        uuid created_by FK
+        varchar task_number
+        varchar source
+        uuid source_id
+        varchar status
+        varchar priority
+        timestamptz due_at
+        timestamptz started_at
+        timestamptz completed_at
+    }
+    OPERATIONS_ROOM_INSPECTION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid accommodation_unit_id FK
+        uuid housekeeping_task_id FK
+        uuid inspector_employee_id FK
+        uuid created_by FK
+        varchar inspection_number
+        timestamptz inspected_at
+        varchar result
+        varchar status
+        text notes
+    }
+    OPERATIONS_ROOM_INSPECTION_ITEM {
+        uuid id PK
+        uuid tenant_id FK
+        uuid room_inspection_id FK
+        integer line_no
+        varchar item_name
+        varchar result
+        text notes
+    }
+    OPERATIONS_MAINTENANCE_ASSET_CATEGORY {
+        uuid id PK
+        uuid tenant_id FK
+        uuid parent_category_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar status
+    }
+    OPERATIONS_MAINTENANCE_ASSET {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid department_id FK
+        uuid category_id FK
+        uuid finance_asset_id FK
+        varchar condition_code FK
+        uuid created_by FK
+        varchar asset_number
+        varchar name
+        varchar location_reference
+        varchar serial_number
+        date installed_at
+        varchar status
+    }
+    OPERATIONS_ASSET_CONDITION_LOG {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid asset_id FK
+        varchar from_code FK
+        varchar to_code FK
+        uuid changed_by FK
+        varchar reason
+        timestamptz occurred_at
+        uuid correlation_id
+    }
+    OPERATIONS_MAINTENANCE_REQUEST {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid asset_id FK
+        uuid accommodation_unit_id FK
+        uuid requested_by_employee_id FK
+        uuid assigned_to_employee_id FK
+        uuid created_by FK
+        varchar request_number
+        varchar source_module
+        uuid source_id
+        varchar title
+        text description
+        varchar priority
+        varchar status
+        timestamptz requested_at
+    }
+    OPERATIONS_WORK_ORDER {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid maintenance_request_id FK
+        uuid asset_id FK
+        uuid accommodation_unit_id FK
+        uuid assigned_to_employee_id FK
+        uuid supplier_id FK
+        uuid supplier_invoice_id FK
+        uuid journal_line_id FK
+        uuid created_by FK
+        varchar work_order_number
+        varchar work_order_type
+        varchar status
+        varchar priority
+        timestamptz scheduled_at
+        timestamptz started_at
+        timestamptz completed_at
+        text resolution_notes
+        numeric estimated_cost
+        numeric total_cost
+    }
+    OPERATIONS_WORK_ORDER_LINE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid work_order_id FK
+        uuid part_item_id FK
+        uuid stock_movement_id FK
+        integer line_no
+        varchar description
+        numeric labor_hours
+        numeric labor_rate
+        numeric quantity
+        numeric unit_cost
+        numeric line_cost
+    }
+    OPERATIONS_MAINTENANCE_SCHEDULE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid asset_id FK
+        uuid accommodation_unit_id FK
+        uuid created_by FK
+        varchar schedule_number
+        varchar schedule_type
+        varchar recurrence_rule
+        date next_due_date
+        date effective_from
+        date effective_to
+        varchar status
+    }
+    OPERATIONS_MAINTENANCE_SCHEDULE_RUN {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid maintenance_schedule_id FK
+        uuid work_order_id FK
+        uuid created_by FK
+        date due_date
+        varchar status
+        timestamptz generated_at
+        text notes
+    }
+
+    OPERATIONS_HOUSEKEEPING_STATUS ||--o{ OPERATIONS_ROOM_STATUS : "status_code"
+    OPERATIONS_ROOM_STATUS ||--o{ OPERATIONS_ROOM_STATUS_LOG : "room_status_id"
+    OPERATIONS_HOUSEKEEPING_STATUS ||--o{ OPERATIONS_ROOM_STATUS_LOG : "from_code / to_code"
+    OPERATIONS_HOUSEKEEPING_TASK_TYPE ||--o{ OPERATIONS_HOUSEKEEPING_SCHEDULE : "task_type_id"
+    OPERATIONS_HOUSEKEEPING_TASK_TYPE ||--o{ OPERATIONS_HOUSEKEEPING_TASK : "task_type_id"
+    OPERATIONS_HOUSEKEEPING_SCHEDULE |o--o{ OPERATIONS_HOUSEKEEPING_TASK : "schedule_id"
+    OPERATIONS_HOUSEKEEPING_TASK |o--o{ OPERATIONS_ROOM_INSPECTION : "housekeeping_task_id"
+    OPERATIONS_ROOM_INSPECTION ||--o{ OPERATIONS_ROOM_INSPECTION_ITEM : "room_inspection_id"
+    OPERATIONS_MAINTENANCE_ASSET_CATEGORY ||--o{ OPERATIONS_MAINTENANCE_ASSET_CATEGORY : "parent_category_id"
+    OPERATIONS_MAINTENANCE_ASSET_CATEGORY ||--o{ OPERATIONS_MAINTENANCE_ASSET : "category_id"
+    OPERATIONS_ASSET_CONDITION ||--o{ OPERATIONS_MAINTENANCE_ASSET : "condition_code"
+    OPERATIONS_MAINTENANCE_ASSET ||--o{ OPERATIONS_ASSET_CONDITION_LOG : "asset_id"
+    OPERATIONS_ASSET_CONDITION ||--o{ OPERATIONS_ASSET_CONDITION_LOG : "from_code / to_code"
+    OPERATIONS_MAINTENANCE_ASSET |o--o{ OPERATIONS_MAINTENANCE_REQUEST : "asset_id"
+    OPERATIONS_MAINTENANCE_REQUEST |o--o{ OPERATIONS_WORK_ORDER : "maintenance_request_id"
+    OPERATIONS_MAINTENANCE_ASSET |o--o{ OPERATIONS_WORK_ORDER : "asset_id"
+    OPERATIONS_WORK_ORDER ||--o{ OPERATIONS_WORK_ORDER_LINE : "work_order_id"
+    OPERATIONS_MAINTENANCE_ASSET |o--o{ OPERATIONS_MAINTENANCE_SCHEDULE : "asset_id"
+    OPERATIONS_MAINTENANCE_SCHEDULE ||--o{ OPERATIONS_MAINTENANCE_SCHEDULE_RUN : "maintenance_schedule_id"
+    OPERATIONS_WORK_ORDER |o--o{ OPERATIONS_MAINTENANCE_SCHEDULE_RUN : "work_order_id"

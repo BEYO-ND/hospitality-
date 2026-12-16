@@ -1,0 +1,38 @@
+%% D23 - Laundry Job Dispatch and Return sequence (Mermaid)
+%% Sources: DB-10 (job, job_line, provider R-22), DB-14 (usage record), DB-15 (outbox).
+%% The provider is a native record. No external laundry platform is called.
+sequenceDiagram
+    autonumber
+    actor LS as Laundry Supervisor
+    participant API as Laundry API
+    participant AUTH as Authorization
+    participant LSvc as Laundry Service
+    participant OB as Outbox
+    participant BILL as Billing Consumer
+
+    LS->>API: POST /laundry-jobs (service_mode, lines)
+    API->>AUTH: verify membership and laundry.job.create
+    AUTH-->>API: allowed
+    API->>LSvc: create job
+    LSvc->>LSvc: validate service mode and provider
+    alt Outsourced without active provider
+        LSvc-->>API: 409 rejected
+        API-->>LS: select an active provider
+    else Valid
+        LSvc->>LSvc: add job lines from linen batches
+        LS->>API: POST /laundry-jobs/{id}/dispatch
+        API->>LSvc: set dispatch_at and status dispatched
+        LS->>API: POST /laundry-jobs/{id}/receive
+        API->>LSvc: set received_at and returned line quantities
+        LSvc->>LSvc: snapshot unit cost from provider price when outsourced
+        LS->>API: POST /laundry-jobs/{id}/complete
+        API->>LSvc: complete job and total cost
+        LSvc->>OB: append laundry.job.completed event in same transaction
+        OB->>BILL: deliver event idempotently
+        BILL->>BILL: create one usage_record for the metric
+        opt Outsourced with supplier invoice
+            LSvc->>LSvc: link supplier_invoice_id returned by Procurement
+        end
+        LSvc-->>API: 200 completed
+        API-->>LS: confirmation
+    end

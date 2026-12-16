@@ -1,0 +1,32 @@
+%% D12 - Inventory Receipt from Goods Receipt sequence (Mermaid)
+%% Sources: DB-09 (goods receipt), DB-08 (stock movement, batch, cost layer, balance), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor WC as Warehouse Clerk
+    participant API as Procurement API
+    participant AUTH as Authorization
+    participant PS as Procurement Service
+    participant INV as Inventory Service
+    participant OB as Outbox
+
+    WC->>API: POST /goods-receipts
+    API->>AUTH: verify membership and procurement.receipt.create
+    AUTH-->>API: allowed
+    API->>PS: create receipt with lines
+    PS->>PS: validate purchase order and remaining quantities
+    alt Received quantity exceeds ordered remainder
+        PS-->>API: 409 rejected
+        API-->>WC: show error
+    else Valid receipt
+        loop Each receipt line
+            PS->>INV: post stock receipt (item, warehouse, location, quantity, unit cost, batch)
+            INV->>INV: insert stock_movement receipt
+            INV->>INV: create batch when tracked and cost_layer at unit cost
+            INV->>INV: update stock_balance weighted average
+            INV-->>PS: stock movement id
+        end
+        PS->>PS: store movement ids, update received quantities, receipt posted
+        PS->>OB: append goods_receipt.posted event in same transaction
+        PS-->>API: 201 receipt
+        API-->>WC: receipt posted
+    end

@@ -1,0 +1,31 @@
+@startuml
+' F13 - SaaS invoice state machine
+' Sources: DB-14 (saas_invoice status, issued immutability, allocations).
+
+hide empty description
+
+[*] --> draft : create invoice
+draft --> issued : issue (issued_at set)
+issued --> partially_paid : partial allocation
+issued --> paid : full payment
+issued --> overdue : due date passed unpaid
+partially_paid --> paid : fully allocated
+partially_paid --> overdue : due date passed
+overdue --> partially_paid : partial payment
+overdue --> paid : paid late
+issued --> void : void
+draft --> void : void
+overdue --> written_off : write off
+paid --> [*]
+void --> [*]
+written_off --> [*]
+
+note right of issued
+  Issued invoices are immutable.
+  Corrections use adjustment or credit invoices.
+end note
+note right of paid
+  paid_at is set and balance_amount is zero.
+end note
+
+@enduml

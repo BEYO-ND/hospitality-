@@ -1,0 +1,37 @@
+%% D15 - Purchase Request and Approval sequence (Mermaid)
+%% Sources: DB-09 (purchase_request, purchase_approval, purchase_order), DB-03 (authorization), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor RQ as Requester
+    actor AP as Approver
+    participant API as Procurement API
+    participant AUTH as Authorization
+    participant PS as Procurement Service
+    participant OB as Outbox
+
+    RQ->>API: POST /purchase-requests with lines
+    API->>AUTH: verify membership and procurement.request.create
+    AUTH-->>API: allowed
+    API->>PS: create request (draft)
+    RQ->>API: POST /purchase-requests/{id}/submit
+    API->>PS: submit request
+    PS->>PS: set submitted and create approval step rows (pending)
+    AP->>API: POST /purchase-requests/{id}/approve or /reject
+    API->>AUTH: verify membership and procurement.request.approve
+    AUTH-->>API: allowed
+    API->>PS: record decision
+    alt Approval step already decided
+        PS-->>API: 409 rejected
+    else Pending step
+        PS->>PS: record decision, approver and decided_at
+        alt All steps approved
+            PS->>PS: set request approved
+            PS->>PS: create draft purchase order for chosen supplier
+            PS->>OB: append purchase_request.approved event in same transaction
+            PS-->>API: 200 approved
+        else Rejected
+            PS->>PS: set request rejected
+            PS-->>API: 200 rejected
+        end
+        API-->>AP: confirmation
+    end

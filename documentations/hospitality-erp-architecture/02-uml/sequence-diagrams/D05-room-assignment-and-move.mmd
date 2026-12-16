@@ -1,0 +1,36 @@
+%% D05 - Room Assignment and Move sequence (Mermaid)
+%% Sources: DB-04 (unit assignment, overlap exclusion), DB-13 (room status), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor FD as Front Desk User
+    participant API as PMS API
+    participant AUTH as Authorization
+    participant PMS as PMS Service
+    participant HK as Housekeeping
+    participant OB as Outbox
+
+    FD->>API: PUT /reservations/{id}/unit
+    API->>AUTH: verify membership and pms.reservation.assign_unit
+    AUTH-->>API: allowed
+    API->>PMS: assign or move unit
+    PMS->>PMS: load reservation and target unit
+    alt Unit inactive, other property or wrong category
+        PMS-->>API: 409 rejected
+        API-->>FD: show error
+    else Unit valid
+        PMS->>PMS: check active availability block and overlapping blocking reservation
+        alt Overlap or block exists
+            PMS-->>API: 409 unit not available
+            API-->>FD: suggest another unit
+        else Unit free for the stay window
+            opt Reservation is checked_in (in-house move)
+                PMS->>HK: read target room status and create cleaning tasks for old and new units
+                HK-->>PMS: target room ready
+            end
+            PMS->>PMS: update accommodation_unit_id
+            PMS->>PMS: append reservation_change with change_type unit_changed
+            PMS->>OB: append reservation.unit_changed event in same transaction
+            PMS-->>API: 200 updated
+            API-->>FD: confirmation
+        end
+    end

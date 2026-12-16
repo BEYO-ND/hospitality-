@@ -1,0 +1,28 @@
+@startuml
+' F01 - Reservation state machine
+' Sources: DB-04 (R-13 reservation_status and reservation_status_transition).
+' Only confirmed and checked_in block availability.
+
+hide empty description
+
+[*] --> tentative : create hold
+tentative --> confirmed : confirm
+tentative --> cancelled : cancel or expire
+tentative --> no_show : no show
+confirmed --> checked_in : check in
+confirmed --> cancelled : cancel
+confirmed --> no_show : no show
+checked_in --> checked_out : check out
+checked_out --> [*]
+cancelled --> [*]
+no_show --> [*]
+
+note right of tentative
+  Does not block availability.
+  May expire into cancelled with reason tentative_expired.
+end note
+note right of checked_in
+  Blocks availability together with confirmed.
+end note
+
+@enduml

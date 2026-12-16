@@ -1,0 +1,42 @@
+%% D34 - Tenant Provisioning and Invitation sequence (Mermaid)
+%% Sources: DB-01 (tenant, subscription), DB-03 (invitation, membership, role), DB-15 (outbox and notifications).
+sequenceDiagram
+    autonumber
+    actor PA as Platform Admin
+    actor INV as Invitee
+    participant API as Platform API
+    participant AUTH as Authorization
+    participant TS as Tenancy Service
+    participant ID as Identity Service
+    participant N as Notifications
+    participant OB as Outbox
+
+    PA->>API: POST /tenants
+    API->>AUTH: verify platform admin
+    AUTH-->>API: allowed
+    API->>TS: create tenant
+    TS->>TS: check tenant code uniqueness and set region, currency, timezone
+    alt Duplicate tenant code
+        TS-->>API: 409 rejected
+        API-->>PA: show error
+    else New tenant
+        TS->>TS: provision system roles and defaults
+        TS->>TS: create trial subscription for selected plan
+        PA->>API: POST /tenants/{id}/invitations
+        API->>ID: create tenant invitation (email, initial role, token hash, expiry)
+        ID->>OB: append invitation.created event
+        OB->>N: deliver invitation email from template
+        N-->>INV: invitation message
+        INV->>API: POST /invitations/{token}/accept
+        API->>ID: accept invitation
+        ID->>ID: resolve or create global user by email
+        alt Invitation expired, revoked or already accepted
+            ID-->>API: 409 rejected
+        else Valid invitation
+            ID->>ID: create or activate tenant membership
+            ID->>ID: assign initial membership role
+            ID->>ID: set accepted_at and status accepted
+            ID-->>API: 200 membership active
+            API-->>INV: welcome and login
+        end
+    end

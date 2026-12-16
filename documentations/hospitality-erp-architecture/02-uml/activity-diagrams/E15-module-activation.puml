@@ -1,0 +1,25 @@
+@startuml
+' E15 - Module activation activity
+' Sources: DB-01 (subscription_module, subscription_change, core modules), DB-15 (outbox).
+
+start
+:Tenant admin selects a module;
+:Load subscription and module state;
+if (Module is core?) then (yes)
+  :Refuse: core modules cannot be disabled;
+else (no)
+  if (Module currently enabled?) then (yes)
+    :Disable: set is_enabled false and disabled_at;
+    :Append subscription_change with module_toggle;
+    :Hide UI and API but preserve historical data;
+  else (no)
+    :Enable: set is_enabled true and enabled_at as a new state;
+    :Set optional module fee amount;
+    :Append subscription_change with module_toggle;
+  endif
+endif
+:Append subscription.changed outbox event;
+:Return updated module state;
+stop
+
+@enduml

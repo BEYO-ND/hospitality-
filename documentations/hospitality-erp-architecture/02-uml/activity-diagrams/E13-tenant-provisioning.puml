@@ -1,0 +1,29 @@
+@startuml
+' E13 - Tenant provisioning activity
+' Sources: DB-01 (tenant, subscription), DB-03 (invitation, membership, role), DB-15 (outbox, notifications).
+
+start
+:Platform admin creates tenant;
+if (Tenant code unique?) then (yes)
+  :Set region, currency and timezone;
+  :Provision system roles and defaults;
+  :Create trial subscription for the selected plan;
+  :Invite first admin with token hash and expiry;
+  :Append invitation.created outbox event;
+  :Notification delivers the invitation email;
+  if (Invitation accepted before expiry?) then (yes)
+    :Resolve or create global user by email;
+    :Create or activate tenant membership;
+    :Assign initial membership role;
+    :Set invitation accepted;
+    :Tenant ready;
+  else (no)
+    :Invitation expired or revoked;
+    :Resend or revoke invitation;
+  endif
+else (no)
+  :Reject duplicate tenant code;
+endif
+stop
+
+@enduml

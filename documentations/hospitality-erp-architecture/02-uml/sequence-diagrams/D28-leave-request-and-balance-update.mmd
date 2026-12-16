@@ -1,0 +1,47 @@
+%% D28 - Leave Request and Balance Update sequence (Mermaid)
+%% Sources: DB-12 (leave_request, leave_balance, leave_transaction), DB-03 (sensitive approval), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor E as Employee
+    actor MGR as Manager
+    participant API as HR API
+    participant AUTH as Authorization
+    participant HRS as HR Service
+    participant OB as Outbox
+
+    E->>API: POST /leave-requests (type, dates, days)
+    API->>AUTH: verify membership and hr.leave.request
+    AUTH-->>API: allowed
+    API->>HRS: create leave request (draft)
+    E->>API: POST /leave-requests/{id}/submit
+    API->>HRS: submit request
+    HRS->>HRS: check balance and overlapping approved leave
+    alt Insufficient balance or overlap
+        HRS-->>API: 409 rejected
+        API-->>E: show error
+    else Valid request
+        HRS->>HRS: set submitted
+        MGR->>API: POST /leave-requests/{id}/approve or /reject
+        API->>AUTH: verify membership and hr.leave.approve
+        AUTH-->>API: allowed
+        API->>HRS: record decision
+        alt Rejected
+            HRS->>HRS: set rejected with reason
+            HRS-->>API: 200 rejected
+        else Approved
+            HRS->>HRS: set approved with approved_by and approved_at
+            opt Leave type requires generic approval
+                HRS->>HRS: complete sensitive_action_approval
+            end
+            HRS->>HRS: append leave_transaction (usage, negative days)
+            HRS->>HRS: recompute leave_balance snapshot
+            HRS->>OB: append leave.approved event in same transaction
+            HRS-->>API: 200 approved
+        end
+        API-->>MGR: confirmation
+    end
+    opt Approved leave cancelled
+        E->>API: POST /leave-requests/{id}/cancel
+        API->>HRS: cancel and append reversal transaction
+        HRS->>HRS: recompute leave_balance snapshot
+    end

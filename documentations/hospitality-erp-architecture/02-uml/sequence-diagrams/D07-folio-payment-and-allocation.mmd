@@ -1,0 +1,32 @@
+%% D07 - Folio Payment and Allocation sequence (Mermaid)
+%% Sources: DB-05 (immutable payments and allocations, derived balance), DB-11 (finance interface), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor FD as Front Desk User
+    participant API as PMS API
+    participant AUTH as Authorization
+    participant G as Guests Service
+    participant FIN as Finance Interface
+    participant OB as Outbox
+
+    FD->>API: POST /folios/{id}/payments
+    API->>AUTH: verify membership and guests.payment.record
+    AUTH-->>API: allowed
+    API->>G: record payment and allocations
+    G->>G: check idempotency key on folio
+    alt Duplicate idempotency key
+        G-->>API: existing payment (no second receipt)
+    else New payment
+        G->>G: validate amount and active folio lines
+        alt Allocation would exceed payment or line amount
+            G-->>API: 409 rejected
+            API-->>FD: show error
+        else Allocation valid
+            G->>G: insert folio_payment and immutable payment_allocation rows
+            G->>FIN: send approved payment interface
+            FIN-->>G: finance reference
+            G->>OB: append folio.payment_recorded event in same transaction
+            G-->>API: 201 payment with derived balance
+        end
+    end
+    API-->>FD: receipt confirmation

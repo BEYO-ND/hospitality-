@@ -1,0 +1,45 @@
+%% D25 - Maintenance Request to Work Order sequence (Mermaid)
+%% Sources: DB-13 (request, work order, lines, asset condition), DB-08 (parts interface),
+%% DB-11 (repair cost interface), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor RQ as Requester
+    actor TECH as Technician
+    participant API as Operations API
+    participant AUTH as Authorization
+    participant MS as Maintenance Service
+    participant INV as Inventory
+    participant FIN as Finance Interface
+    participant OB as Outbox
+
+    RQ->>API: POST /maintenance-requests
+    API->>AUTH: verify membership and operations.maintenance.request
+    AUTH-->>API: allowed
+    API->>MS: create request (asset, unit or description)
+    MS-->>API: 201 request
+    TECH->>API: POST /work-orders from request
+    API->>AUTH: verify membership and operations.work_order.create
+    AUTH-->>API: allowed
+    API->>MS: create corrective work order
+    MS->>MS: assign employee, schedule and priority
+    TECH->>API: add work order lines (labor and parts)
+    API->>MS: record lines
+    opt Part item used
+        MS->>INV: request stock issue
+        INV-->>MS: stock movement id
+        MS->>MS: store movement id on the line
+    end
+    TECH->>API: POST /work-orders/{id}/complete
+    API->>MS: complete work order
+    alt Work order already completed
+        MS-->>API: 409 rejected
+    else Open work order
+        MS->>MS: validate total cost equals line costs
+        MS->>FIN: send repair cost interface
+        FIN-->>MS: journal line id
+        MS->>MS: store journal line id, set completed_at
+        MS->>MS: resolve maintenance request and update asset condition if needed
+        MS->>OB: append work_order.completed event in same transaction
+        MS-->>API: 200 completed
+        API-->>TECH: confirmation
+    end

@@ -1,0 +1,27 @@
+@startuml
+' F08 - Supplier invoice state machine
+' Sources: DB-09 (supplier_invoice status), DB-11 (Finance posts AP journal), E11 (three-way match).
+
+hide empty description
+
+[*] --> draft : record supplier invoice
+draft --> submitted : submit for matching
+submitted --> approved : three-way match passed and approved
+submitted --> draft : mismatch returned on hold
+approved --> posted : Finance posts AP invoice and journal
+posted --> paid : Finance payment event
+draft --> cancelled : cancel
+submitted --> cancelled : cancel
+approved --> cancelled : void before posting
+paid --> [*]
+cancelled --> [*]
+
+note right of posted
+  finance_ap_invoice_id is stored from the
+  approved Finance interface.
+end note
+note right of paid
+  Set only from a Finance event.
+end note
+
+@enduml

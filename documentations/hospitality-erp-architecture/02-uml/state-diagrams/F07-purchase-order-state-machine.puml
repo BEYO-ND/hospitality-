@@ -1,0 +1,30 @@
+@startuml
+' F07 - Purchase order state machine
+' Sources: DB-09 (purchase_order status, approvals, receipts, amendments).
+
+hide empty description
+
+[*] --> draft : create purchase order
+draft --> pending_approval : submit for approval
+pending_approval --> approved : approval granted
+pending_approval --> draft : returned for changes
+pending_approval --> cancelled : rejected or cancelled
+approved --> issued : issue to supplier
+issued --> partially_received : some lines received
+partially_received --> received : all lines received
+issued --> received : all lines received at once
+received --> closed : close order
+draft --> cancelled : cancel
+approved --> cancelled : cancel before issue
+closed --> [*]
+cancelled --> [*]
+
+note right of draft
+  Amendments create a new order
+  referencing amends_purchase_order_id.
+end note
+note right of received
+  Supplier invoice matching follows (E11).
+end note
+
+@enduml

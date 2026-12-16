@@ -1,0 +1,33 @@
+%% D06 - Folio Charge Posting sequence (Mermaid)
+%% Sources: DB-06 (folio_charge_request), DB-05 (folio authorization and idempotent lines), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor W as Waiter
+    participant POS as POS API
+    participant AUTH as Authorization
+    participant RS as Restaurant Service
+    participant G as Guests Service
+    participant OB as Outbox
+
+    W->>POS: POST /orders/{id}/folio-charge
+    POS->>AUTH: verify membership and restaurant.order.charge_folio
+    AUTH-->>POS: allowed
+    POS->>RS: request folio charge
+    RS->>G: check active folio authorization for guest and module
+    alt No active authorization
+        G-->>RS: not authorized
+        RS-->>POS: 403 rejected
+        POS-->>W: offer another payment method
+    else Authorized
+        RS->>G: verify cap and post folio line with idempotency key
+        alt Cap exceeded
+            G-->>RS: 409 rejected
+            RS-->>POS: show error
+        else Posted or duplicate key
+            G-->>RS: folio line id (existing line on duplicate)
+            RS->>RS: mark order paid by folio_charge and record folio_charge_request
+            RS->>OB: append folio.charge_posted event in same transaction
+            RS-->>POS: 200 charge posted
+            POS-->>W: confirmation
+        end
+    end

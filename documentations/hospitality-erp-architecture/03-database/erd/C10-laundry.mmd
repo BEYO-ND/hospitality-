@@ -1,0 +1,153 @@
+%% C10 - Laundry ERD (from DB-10 laundry.md)
+%% R-21: six explicit linen condition states, no QR/RFID. R-22: native provider with optional supplier link.
+%% Cross-diagram references: inventory_item_id/inventory_batch_id/stock_movement_id -> inventory (C08);
+%% supplier_id/supplier_invoice_id -> procurement (C09); property_id -> property (C02);
+%% finance_journal_line_id -> finance (C11); created_by/recorded_by/changed_by -> identity.user (C03).
+erDiagram
+    LAUNDRY_LINEN_CONDITION {
+        varchar code PK
+        varchar name
+        boolean is_terminal
+        integer sort_order
+    }
+    LAUNDRY_LINEN_CONDITION_TRANSITION {
+        uuid id PK
+        varchar from_code FK
+        varchar to_code FK
+        boolean is_allowed
+        text description
+    }
+    LAUNDRY_LINEN_TYPE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid inventory_item_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar size
+        varchar status
+    }
+    LAUNDRY_LINEN_BATCH {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid linen_type_id FK
+        uuid inventory_batch_id FK
+        varchar condition_code FK
+        varchar batch_number
+        numeric quantity
+        timestamptz received_at
+        text notes
+    }
+    LAUNDRY_PROVIDER {
+        uuid id PK
+        uuid tenant_id FK
+        uuid supplier_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        jsonb contact
+        integer turnaround_days
+        varchar status
+    }
+    LAUNDRY_PROVIDER_PRICE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid provider_id FK
+        uuid linen_type_id FK
+        numeric unit_price
+        date effective_from
+        date effective_to
+        varchar status
+    }
+    LAUNDRY_JOB {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid provider_id FK
+        uuid supplier_invoice_id FK
+        uuid created_by FK
+        varchar job_number
+        varchar service_mode
+        varchar job_type
+        varchar status
+        timestamptz collected_at
+        timestamptz dispatch_at
+        timestamptz expected_at
+        timestamptz received_at
+        timestamptz completed_at
+        numeric total_cost
+    }
+    LAUNDRY_JOB_LINE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid job_id FK
+        uuid linen_type_id FK
+        uuid linen_batch_id FK
+        varchar condition_code FK
+        uuid stock_movement_id FK
+        numeric quantity
+        numeric unit_cost
+        numeric total_cost
+    }
+    LAUNDRY_JOB_EVENT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid job_id FK
+        uuid recorded_by FK
+        uuid correlation_id
+        varchar event_type
+        jsonb details
+        timestamptz occurred_at
+    }
+    LAUNDRY_LINEN_CONDITION_LOG {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid linen_batch_id FK
+        uuid job_line_id FK
+        varchar from_code FK
+        varchar to_code FK
+        uuid changed_by FK
+        numeric quantity
+        varchar reason
+        timestamptz changed_at
+    }
+    LAUNDRY_LINEN_EXCEPTION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid linen_batch_id FK
+        uuid job_line_id FK
+        uuid replacement_linen_type_id FK
+        uuid stock_movement_id FK
+        uuid finance_journal_line_id FK
+        uuid created_by FK
+        varchar exception_type
+        numeric quantity
+        numeric cost_amount
+        varchar status
+        timestamptz occurred_at
+    }
+
+    LAUNDRY_LINEN_CONDITION ||--o{ LAUNDRY_LINEN_CONDITION_TRANSITION : "from_code"
+    LAUNDRY_LINEN_CONDITION ||--o{ LAUNDRY_LINEN_CONDITION_TRANSITION : "to_code"
+    LAUNDRY_LINEN_TYPE ||--o{ LAUNDRY_LINEN_BATCH : "linen_type_id"
+    LAUNDRY_LINEN_CONDITION ||--o{ LAUNDRY_LINEN_BATCH : "condition_code"
+    LAUNDRY_PROVIDER ||--o{ LAUNDRY_PROVIDER_PRICE : "provider_id"
+    LAUNDRY_LINEN_TYPE ||--o{ LAUNDRY_PROVIDER_PRICE : "linen_type_id"
+    LAUNDRY_PROVIDER |o--o{ LAUNDRY_JOB : "provider_id"
+    LAUNDRY_JOB ||--o{ LAUNDRY_JOB_LINE : "job_id"
+    LAUNDRY_LINEN_TYPE ||--o{ LAUNDRY_JOB_LINE : "linen_type_id"
+    LAUNDRY_LINEN_BATCH |o--o{ LAUNDRY_JOB_LINE : "linen_batch_id"
+    LAUNDRY_LINEN_CONDITION ||--o{ LAUNDRY_JOB_LINE : "condition_code"
+    LAUNDRY_JOB ||--o{ LAUNDRY_JOB_EVENT : "job_id"
+    LAUNDRY_LINEN_BATCH ||--o{ LAUNDRY_LINEN_CONDITION_LOG : "linen_batch_id"
+    LAUNDRY_JOB_LINE |o--o{ LAUNDRY_LINEN_CONDITION_LOG : "job_line_id"
+    LAUNDRY_LINEN_CONDITION ||--o{ LAUNDRY_LINEN_CONDITION_LOG : "from_code"
+    LAUNDRY_LINEN_CONDITION ||--o{ LAUNDRY_LINEN_CONDITION_LOG : "to_code"
+    LAUNDRY_LINEN_BATCH |o--o{ LAUNDRY_LINEN_EXCEPTION : "linen_batch_id"
+    LAUNDRY_JOB_LINE |o--o{ LAUNDRY_LINEN_EXCEPTION : "job_line_id"
+    LAUNDRY_LINEN_TYPE |o--o{ LAUNDRY_LINEN_EXCEPTION : "replacement_linen_type_id"

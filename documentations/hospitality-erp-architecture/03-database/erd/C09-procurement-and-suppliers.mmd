@@ -1,0 +1,243 @@
+%% C09 - Procurement and Suppliers ERD (from DB-09 procurement-suppliers.md)
+%% Procurement owns purchasing decisions; Finance executes payments from payment requests.
+%% Cross-diagram references: property_id/department_id/legal_entity_id -> organization/property (C02);
+%% inventory_item_id/uom_id/warehouse_id/location_id/batch_id/stock_movement_id -> inventory (C08);
+%% tax_code_id/ap_invoice_id/payment_id -> finance (C11); all user references -> identity.user (C03).
+erDiagram
+    PROCUREMENT_SUPPLIER {
+        uuid id PK
+        uuid tenant_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar legal_name
+        varchar supplier_type
+        varchar tax_id
+        integer payment_term_days
+        varchar status
+        jsonb address
+        text notes
+    }
+    PROCUREMENT_SUPPLIER_CONTACT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid supplier_id FK
+        varchar contact_name
+        varchar role
+        varchar email
+        varchar phone
+        boolean is_primary
+    }
+    PROCUREMENT_PURCHASE_REQUEST {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid department_id FK
+        uuid requested_by FK
+        varchar request_number
+        date needed_by
+        varchar status
+        text notes
+    }
+    PROCUREMENT_PURCHASE_REQUEST_LINE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid purchase_request_id FK
+        uuid inventory_item_id FK
+        uuid uom_id FK
+        uuid tax_code_id FK
+        integer line_no
+        varchar description
+        numeric quantity
+        numeric estimated_unit_cost
+        date needed_by
+    }
+    PROCUREMENT_PURCHASE_ORDER {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid legal_entity_id FK
+        uuid supplier_id FK
+        uuid purchase_request_id FK
+        uuid amends_purchase_order_id FK
+        uuid issued_by FK
+        uuid created_by FK
+        varchar order_number
+        date order_date
+        date expected_date
+        varchar status
+    }
+    PROCUREMENT_PURCHASE_ORDER_LINE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid purchase_order_id FK
+        uuid inventory_item_id FK
+        uuid uom_id FK
+        uuid tax_code_id FK
+        integer line_no
+        numeric ordered_quantity
+        numeric received_quantity
+        numeric returned_quantity
+        numeric unit_cost
+        varchar status
+    }
+    PROCUREMENT_PURCHASE_APPROVAL {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid purchase_request_id FK
+        uuid purchase_order_id FK
+        uuid approver_id FK
+        integer step_no
+        varchar decision
+        timestamptz decided_at
+    }
+    PROCUREMENT_GOODS_RECEIPT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid legal_entity_id FK
+        uuid supplier_id FK
+        uuid purchase_order_id FK
+        uuid warehouse_id FK
+        uuid posted_by FK
+        uuid created_by FK
+        varchar receipt_number
+        date received_date
+        varchar status
+    }
+    PROCUREMENT_GOODS_RECEIPT_LINE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid goods_receipt_id FK
+        uuid purchase_order_line_id FK
+        uuid inventory_item_id FK
+        uuid uom_id FK
+        uuid location_id FK
+        uuid batch_id FK
+        uuid stock_movement_id FK
+        integer line_no
+        numeric received_quantity
+        numeric unit_cost
+        numeric total_cost
+        varchar status
+    }
+    PROCUREMENT_SUPPLIER_INVOICE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid legal_entity_id FK
+        uuid supplier_id FK
+        uuid purchase_order_id FK
+        uuid goods_receipt_id FK
+        uuid finance_ap_invoice_id FK
+        uuid created_by FK
+        varchar invoice_number
+        date invoice_date
+        date due_date
+        numeric total_amount
+        numeric tax_amount
+        varchar status
+    }
+    PROCUREMENT_SUPPLIER_INVOICE_LINE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid supplier_invoice_id FK
+        uuid purchase_order_line_id FK
+        uuid goods_receipt_line_id FK
+        uuid inventory_item_id FK
+        uuid uom_id FK
+        uuid tax_code_id FK
+        uuid expense_account_id FK
+        integer line_no
+        numeric quantity
+        numeric unit_cost
+        numeric tax_amount
+    }
+    PROCUREMENT_SUPPLIER_RETURN {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid legal_entity_id FK
+        uuid supplier_id FK
+        uuid goods_receipt_id FK
+        uuid posted_by FK
+        uuid created_by FK
+        varchar return_number
+        date return_date
+        varchar status
+    }
+    PROCUREMENT_SUPPLIER_RETURN_LINE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid supplier_return_id FK
+        uuid goods_receipt_line_id FK
+        uuid inventory_item_id FK
+        uuid uom_id FK
+        uuid location_id FK
+        uuid batch_id FK
+        uuid stock_movement_id FK
+        integer line_no
+        numeric returned_quantity
+        numeric unit_cost
+        numeric total_cost
+        varchar status
+    }
+    PROCUREMENT_SUPPLIER_STATEMENT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid legal_entity_id FK
+        uuid supplier_id FK
+        uuid created_by FK
+        varchar statement_number
+        date period_start
+        date period_end
+        date statement_date
+        numeric total_amount
+        varchar status
+    }
+    PROCUREMENT_SUPPLIER_PAYMENT_REQUEST {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid legal_entity_id FK
+        uuid supplier_id FK
+        uuid supplier_invoice_id FK
+        uuid finance_payment_id FK
+        uuid approved_by FK
+        uuid created_by FK
+        numeric amount
+        varchar status
+    }
+
+    PROCUREMENT_SUPPLIER ||--o{ PROCUREMENT_SUPPLIER_CONTACT : "supplier_id"
+    PROCUREMENT_PURCHASE_REQUEST ||--o{ PROCUREMENT_PURCHASE_REQUEST_LINE : "purchase_request_id"
+    PROCUREMENT_PURCHASE_REQUEST |o--o{ PROCUREMENT_PURCHASE_ORDER : "purchase_request_id"
+    PROCUREMENT_PURCHASE_REQUEST |o--o{ PROCUREMENT_PURCHASE_APPROVAL : "purchase_request_id"
+    PROCUREMENT_PURCHASE_ORDER ||--o{ PROCUREMENT_PURCHASE_ORDER_LINE : "purchase_order_id"
+    PROCUREMENT_PURCHASE_ORDER |o--o{ PROCUREMENT_PURCHASE_APPROVAL : "purchase_order_id"
+    PROCUREMENT_PURCHASE_ORDER |o--o{ PROCUREMENT_PURCHASE_ORDER : "amends_purchase_order_id"
+    PROCUREMENT_SUPPLIER ||--o{ PROCUREMENT_PURCHASE_ORDER : "supplier_id"
+    PROCUREMENT_SUPPLIER ||--o{ PROCUREMENT_GOODS_RECEIPT : "supplier_id"
+    PROCUREMENT_SUPPLIER ||--o{ PROCUREMENT_SUPPLIER_INVOICE : "supplier_id"
+    PROCUREMENT_SUPPLIER ||--o{ PROCUREMENT_SUPPLIER_RETURN : "supplier_id"
+    PROCUREMENT_SUPPLIER ||--o{ PROCUREMENT_SUPPLIER_STATEMENT : "supplier_id"
+    PROCUREMENT_SUPPLIER ||--o{ PROCUREMENT_SUPPLIER_PAYMENT_REQUEST : "supplier_id"
+    PROCUREMENT_PURCHASE_ORDER |o--o{ PROCUREMENT_GOODS_RECEIPT : "purchase_order_id"
+    PROCUREMENT_GOODS_RECEIPT ||--o{ PROCUREMENT_GOODS_RECEIPT_LINE : "goods_receipt_id"
+    PROCUREMENT_PURCHASE_ORDER_LINE |o--o{ PROCUREMENT_GOODS_RECEIPT_LINE : "purchase_order_line_id"
+    PROCUREMENT_PURCHASE_ORDER |o--o{ PROCUREMENT_SUPPLIER_INVOICE : "purchase_order_id"
+    PROCUREMENT_GOODS_RECEIPT |o--o{ PROCUREMENT_SUPPLIER_INVOICE : "goods_receipt_id"
+    PROCUREMENT_SUPPLIER_INVOICE ||--o{ PROCUREMENT_SUPPLIER_INVOICE_LINE : "supplier_invoice_id"
+    PROCUREMENT_PURCHASE_ORDER_LINE |o--o{ PROCUREMENT_SUPPLIER_INVOICE_LINE : "purchase_order_line_id"
+    PROCUREMENT_GOODS_RECEIPT_LINE |o--o{ PROCUREMENT_SUPPLIER_INVOICE_LINE : "goods_receipt_line_id"
+    PROCUREMENT_SUPPLIER_INVOICE |o--o{ PROCUREMENT_SUPPLIER_PAYMENT_REQUEST : "supplier_invoice_id"
+    PROCUREMENT_GOODS_RECEIPT |o--o{ PROCUREMENT_SUPPLIER_RETURN : "goods_receipt_id"
+    PROCUREMENT_SUPPLIER_RETURN ||--o{ PROCUREMENT_SUPPLIER_RETURN_LINE : "supplier_return_id"
+    PROCUREMENT_GOODS_RECEIPT_LINE ||--o{ PROCUREMENT_SUPPLIER_RETURN_LINE : "goods_receipt_line_id"

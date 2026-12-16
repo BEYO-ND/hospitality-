@@ -1,0 +1,34 @@
+%% D04 - Reservation Cancellation and No-show sequence (Mermaid)
+%% Sources: DB-04 (R-13 status transitions), DB-05 (folio and deposit), DB-11 (finance interface), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor FD as Front Desk User
+    participant API as PMS API
+    participant AUTH as Authorization
+    participant PMS as PMS Service
+    participant G as Guests Service
+    participant FIN as Finance Interface
+    participant OB as Outbox
+
+    FD->>API: POST /reservations/{id}/cancel or /no-show
+    API->>AUTH: verify membership and pms.reservation.cancel
+    AUTH-->>API: allowed
+    API->>PMS: cancel reservation with reason
+    PMS->>PMS: load reservation and requested target status
+    PMS->>PMS: check reservation_status_transition.is_allowed
+    alt Transition not allowed (e.g. already checked_in or terminal)
+        PMS-->>API: 409 rejected
+        API-->>FD: show error
+    else Allowed
+        PMS->>PMS: set status, cancelled_at and cancel_reason
+        PMS->>G: cancel open folio if one exists
+        G-->>PMS: folio cancelled
+        opt Held deposit must be refunded
+            PMS->>FIN: request approved deposit refund
+            FIN-->>PMS: finance reference
+        end
+        PMS->>OB: append reservation.cancelled or reservation.no_show event
+        Note over OB: No billable usage event is created for cancellation or no-show.
+        PMS-->>API: 200 updated
+        API-->>FD: confirmation
+    end

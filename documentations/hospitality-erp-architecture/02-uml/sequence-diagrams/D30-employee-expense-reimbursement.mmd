@@ -1,0 +1,45 @@
+%% D30 - Employee Expense Reimbursement sequence (Mermaid)
+%% Sources: DB-12 (employee_expense, expense lines), DB-11 (payment and journal), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor E as Employee
+    actor MGR as Manager
+    participant API as HR API
+    participant AUTH as Authorization
+    participant HRS as HR Service
+    participant FIN as Finance Interface
+    participant OB as Outbox
+
+    E->>API: POST /employee-expenses with lines
+    API->>AUTH: verify membership and hr.expense.create
+    AUTH-->>API: allowed
+    API->>HRS: create expense claim (draft)
+    HRS->>HRS: snapshot tax rate and amount per line
+    E->>API: POST /employee-expenses/{id}/submit
+    API->>HRS: submit claim
+    alt Required receipt missing or line totals mismatch
+        HRS-->>API: 409 rejected
+        API-->>E: show error
+    else Valid claim
+        HRS->>HRS: set submitted
+        MGR->>API: POST /employee-expenses/{id}/approve or /reject
+        API->>AUTH: verify membership and hr.expense.approve
+        AUTH-->>API: allowed
+        API->>HRS: record decision
+        alt Rejected
+            HRS->>HRS: set rejected
+            HRS-->>API: 200 rejected
+        else Approved
+            HRS->>HRS: set approved with approved_by and approved_at
+            opt Configured threshold requires generic approval
+                HRS->>HRS: complete sensitive_action_approval
+            end
+            HRS->>FIN: request reimbursement
+            FIN->>FIN: post journal entry and execute payment
+            FIN-->>HRS: journal_entry_id and payment_id
+            HRS->>HRS: store references and set reimbursed
+            HRS->>OB: append expense.reimbursed event in same transaction
+            HRS-->>API: 200 reimbursed
+        end
+        API-->>MGR: confirmation
+    end

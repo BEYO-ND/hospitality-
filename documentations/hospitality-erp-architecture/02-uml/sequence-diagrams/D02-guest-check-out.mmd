@@ -1,0 +1,39 @@
+%% D02 - Guest Check-out sequence (Mermaid)
+%% Sources: DB-04 (lifecycle R-13), DB-05 (derived folio balance), DB-13 (housekeeping), DB-11 (finance interface), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor FD as Front Desk User
+    participant API as PMS API
+    participant AUTH as Authorization
+    participant PMS as PMS Service
+    participant G as Guests Service
+    participant HK as Housekeeping
+    participant FIN as Finance Interface
+    participant OB as Outbox
+
+    FD->>API: POST /reservations/{id}/check-out
+    API->>AUTH: verify membership and pms.reservation.checkout
+    AUTH-->>API: allowed
+    API->>PMS: check out reservation
+    PMS->>PMS: load reservation
+    alt Reservation not checked in
+        PMS-->>API: 409 rejected
+        API-->>FD: show error
+    else Reservation checked in
+        PMS->>G: derive folio balance from lines, allocations and refunds
+        G-->>PMS: outstanding balance
+        alt Outstanding balance is not zero
+            PMS-->>API: 409 balance outstanding
+            API-->>FD: request settlement or transfer to AR
+        else Folio settled
+            PMS->>PMS: status = checked_out, checked_out_at = now
+            PMS->>G: close folio
+            G->>FIN: send approved folio-close interface
+            FIN-->>G: finance reference
+            PMS->>HK: create checkout cleaning task, set room dirty
+            HK-->>PMS: task accepted
+            PMS->>OB: append reservation.checked_out event in same transaction
+            PMS-->>API: 200 checked out
+            API-->>FD: confirmation
+        end
+    end

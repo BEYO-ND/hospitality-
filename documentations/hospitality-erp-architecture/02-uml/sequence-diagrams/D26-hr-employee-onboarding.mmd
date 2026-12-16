@@ -1,0 +1,38 @@
+%% D26 - HR Employee Onboarding sequence (Mermaid)
+%% Sources: DB-12 (employee, contract, assignment, compensation, leave balance), DB-15 (outbox).
+%% No employee-to-user link is created. Access provisioning is owned by module C (R-10).
+sequenceDiagram
+    autonumber
+    actor HRO as HR Officer
+    participant API as HR API
+    participant AUTH as Authorization
+    participant HRS as HR Service
+    participant OB as Outbox
+
+    HRO->>API: POST /employees
+    API->>AUTH: verify membership and hr.employee.create
+    AUTH-->>API: allowed
+    API->>HRS: create employee
+    HRS->>HRS: check employee number and work email uniqueness
+    alt Duplicate employee number or email
+        HRS-->>API: 409 rejected
+        API-->>HRO: show existing record
+    else New employee
+        HRS-->>API: 201 employee
+        HRO->>API: POST /employees/{id}/contracts
+        API->>HRS: create employment contract
+        alt Active contract already exists
+            HRS-->>API: 409 rejected
+        else First active contract
+            HRS->>HRS: validate dates, position and salary
+            HRO->>API: POST /employees/{id}/assignments
+            API->>HRS: create primary assignment (property, optional department and cost centre)
+            HRO->>API: POST /employees/{id}/compensation (optional)
+            API->>HRS: add effective-dated allowances and deductions
+            HRS->>HRS: initialize leave balances for the calendar year
+            HRS->>OB: append employee.onboarded event in same transaction
+            HRS-->>API: 200 onboarding complete
+            API-->>HRO: confirmation
+            Note over HRO, HRS: System access is requested separately from module C. No user or membership is created here.
+        end
+    end

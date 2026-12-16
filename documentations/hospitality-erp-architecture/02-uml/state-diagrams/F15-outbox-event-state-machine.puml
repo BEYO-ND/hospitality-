@@ -1,0 +1,25 @@
+@startuml
+' F15 - Outbox event state machine
+' Sources: DB-15 (outbox_event status, attempts, next_attempt_at, outbox_dead_letter).
+
+hide empty description
+
+[*] --> pending : business transaction writes event
+pending --> published : dispatcher delivers and consumer acknowledges
+pending --> failed : delivery error
+failed --> published : retry succeeds
+failed --> dead_letter : retry limit reached
+published --> [*]
+dead_letter --> [*]
+
+note right of failed
+  attempts is incremented and
+  next_attempt_at is set by backoff.
+end note
+note right of dead_letter
+  dead_letter_reason is required and
+  a row is inserted into outbox_dead_letter.
+  The original event is never deleted.
+end note
+
+@enduml

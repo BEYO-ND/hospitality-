@@ -1,0 +1,34 @@
+%% D18 - Journal Entry Posting sequence (Mermaid)
+%% Sources: DB-11 (journal_entry, journal_line, financial_period), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor ACC as Accountant
+    participant API as Finance API
+    participant AUTH as Authorization
+    participant FS as Finance Service
+    participant OB as Outbox
+
+    ACC->>API: POST /journal-entries with lines
+    API->>AUTH: verify membership and finance.journal.create
+    AUTH-->>API: allowed
+    API->>FS: create journal entry (draft)
+    FS->>FS: resolve financial period from posting date (R-08)
+    FS->>FS: validate accounts, cost centres and property context
+    FS->>FS: validate debits equal credits and one side per line
+    alt Unbalanced or invalid line
+        FS-->>API: 409 rejected
+        API-->>ACC: show error
+    else Balanced draft
+        ACC->>API: POST /journal-entries/{id}/post
+        API->>FS: post entry
+        FS->>FS: check idempotency key and period status
+        alt Period closed or locked
+            FS-->>API: 409 period closed
+        else Open period
+            FS->>FS: set posted, posted_by and posted_at
+            Note over FS: Posted entry and lines are immutable. Corrections use a reversal entry.
+            FS->>OB: append finance.journal_posted event in same transaction
+            FS-->>API: 200 posted
+            API-->>ACC: confirmation
+        end
+    end

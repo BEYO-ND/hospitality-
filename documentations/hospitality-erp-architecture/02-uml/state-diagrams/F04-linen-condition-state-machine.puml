@@ -1,0 +1,29 @@
+@startuml
+' F04 - Linen condition state machine
+' Sources: DB-10 (R-21 six condition states and linen_condition_transition).
+
+hide empty description
+
+[*] --> clean : new linen batch
+clean --> used : issued into service
+clean --> damaged : damage found
+used --> soiled : returned soiled
+used --> damaged : damage found
+used --> missing : not returned
+soiled --> clean : washed and returned
+soiled --> damaged : damage found
+soiled --> missing : not returned
+damaged --> discarded : discard
+missing --> clean : recovered
+discarded --> [*]
+
+note right of discarded
+  Terminal state.
+  A replacement is a new linen batch.
+end note
+note right of clean
+  Only allowed targets are enforced by
+  linen_condition_transition.
+end note
+
+@enduml

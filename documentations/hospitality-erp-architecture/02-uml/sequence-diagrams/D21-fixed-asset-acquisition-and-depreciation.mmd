@@ -1,0 +1,42 @@
+%% D21 - Fixed Asset Acquisition and Depreciation sequence (Mermaid)
+%% Sources: DB-11 (asset, asset_category, asset_depreciation, journal), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor ACC as Accountant
+    participant API as Finance API
+    participant AUTH as Authorization
+    participant FS as Finance Service
+    participant OB as Outbox
+
+    ACC->>API: POST /assets
+    API->>AUTH: verify membership and finance.asset.create
+    AUTH-->>API: allowed
+    API->>FS: create asset
+    FS->>FS: validate category, legal entity, book, cost and dates
+    FS-->>API: 201 asset (in_service)
+    opt Acquisition journal
+        ACC->>API: POST /journal-entries (D18)
+        API->>FS: post acquisition entry and link journal_entry_id
+    end
+    ACC->>API: POST /depreciation-runs
+    API->>AUTH: verify membership and finance.depreciation.run
+    AUTH-->>API: allowed
+    API->>FS: run depreciation for period
+    loop Each in-service asset with depreciation method
+        FS->>FS: compute straight-line amount from category life and cost
+        alt Already depreciated for this period
+            FS->>FS: skip (unique asset and period)
+        else New amount and accumulated <= cost
+            FS->>FS: insert asset_depreciation (planned)
+            FS->>FS: post journal and set journal_entry_id, posted_at, posted
+            FS->>FS: update asset accumulated_depreciation
+        end
+    end
+    FS->>OB: append asset.depreciation_posted events in same transaction
+    FS-->>API: 200 run summary
+    API-->>ACC: confirmation
+    opt Disposal or write-off
+        ACC->>API: POST /assets/{id}/dispose
+        API->>FS: post disposal journal and set status disposed
+        Note over FS: History is preserved. The asset row is not deleted.
+    end

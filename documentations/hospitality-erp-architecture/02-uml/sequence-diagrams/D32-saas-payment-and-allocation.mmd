@@ -1,0 +1,41 @@
+%% D32 - SaaS Payment and Allocation sequence (Mermaid)
+%% Sources: DB-14 (saas_payment, allocation, invoice balances), DB-15 (webhook delivery, outbox).
+%% The processor is external infrastructure. No credentials are stored in the database.
+sequenceDiagram
+    autonumber
+    actor TA as Tenant Admin
+    participant API as Platform API
+    participant AUTH as Authorization
+    participant BILL as Billing Service
+    participant N as Notifications and Integrations
+    participant OB as Outbox
+
+    TA->>API: POST /saas-payments
+    API->>AUTH: verify membership and platform.billing.pay
+    AUTH-->>API: allowed
+    API->>BILL: initiate payment
+    BILL->>BILL: create saas_payment (pending) with provider reference
+    BILL-->>API: payment instructions
+    API-->>TA: redirect or manual instructions
+    N->>N: receive provider callback
+    N->>BILL: verified callback with provider reference
+    BILL->>BILL: check provider reference idempotency
+    alt Duplicate callback
+        BILL-->>N: already processed
+    else New callback
+        alt Payment failed
+            BILL->>BILL: set failed with failure reason
+        else Payment succeeded
+            BILL->>BILL: set succeeded and paid_at
+            TA->>API: POST /saas-payments/{id}/allocations
+            API->>BILL: allocate to invoices
+            alt Allocation exceeds invoice balance
+                BILL-->>API: 409 rejected
+            else Valid allocation
+                BILL->>BILL: insert allocation and update invoice amount_paid, balance and status
+                BILL->>OB: append saas_payment.allocated event in same transaction
+                BILL-->>API: 200 allocated
+                API-->>TA: confirmation
+            end
+        end
+    end

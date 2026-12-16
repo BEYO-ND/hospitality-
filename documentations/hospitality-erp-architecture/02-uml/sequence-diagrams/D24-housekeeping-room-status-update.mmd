@@ -1,0 +1,33 @@
+%% D24 - Housekeeping Room Status Update sequence (Mermaid)
+%% Sources: DB-13 (authoritative room status, append-only log, maintenance request), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor HK as Housekeeper
+    participant API as Operations API
+    participant AUTH as Authorization
+    participant HS as Housekeeping Service
+    participant MT as Maintenance
+    participant OB as Outbox
+    participant PMSC as PMS Consumer
+
+    HK->>API: PUT /room-status/{unit}
+    API->>AUTH: verify membership and operations.room_status.update
+    AUTH-->>API: allowed
+    API->>HS: change room status
+    HS->>HS: load current status and requested status
+    alt Requested status equals current status
+        HS-->>API: 409 rejected
+        API-->>HK: show current status
+    else Different status
+        HS->>HS: append room_status_log with from and to codes
+        HS->>HS: update current room_status row in same transaction
+        opt New status is out_of_order
+            HS->>MT: create maintenance request
+            MT-->>HS: request id
+        end
+        HS->>OB: append room.status.changed event with correlation id
+        OB->>PMSC: deliver event idempotently
+        PMSC->>PMSC: apply availability effect without storing a duplicate status
+        HS-->>API: 200 updated
+        API-->>HK: confirmation
+    end

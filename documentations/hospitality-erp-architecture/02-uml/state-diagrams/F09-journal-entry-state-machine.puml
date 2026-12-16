@@ -1,0 +1,22 @@
+@startuml
+' F09 - Journal entry state machine
+' Sources: DB-11 (journal_entry status, immutable posted entries, reversal entries).
+
+hide empty description
+
+[*] --> draft : create entry with lines
+draft --> posted : post (balanced lines, open period)
+posted --> reversed : reversal entry posted
+posted --> [*]
+reversed --> [*]
+
+note right of posted
+  Posted entry and lines are immutable.
+  Corrections are new reversal or adjustment entries.
+end note
+note right of reversed
+  Status marker only.
+  Amounts are unchanged and the reversal entry carries opposite lines.
+end note
+
+@enduml

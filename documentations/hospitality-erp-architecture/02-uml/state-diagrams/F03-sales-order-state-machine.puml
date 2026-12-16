@@ -1,0 +1,35 @@
+@startuml
+' F03 - Sales order state machine
+' Sources: DB-06 (restaurant.order_status codes and terminal flags).
+' completed emits the billable restaurant.order.completed event. cancelled and voided do not.
+
+hide empty description
+
+[*] --> open : create order
+open --> submitted : submit to kitchen
+submitted --> in_kitchen : kitchen starts preparation
+in_kitchen --> ready : all lines prepared
+ready --> completed : settle payment or folio charge and complete
+open --> cancelled : cancel before submission
+submitted --> cancelled : cancel
+in_kitchen --> cancelled : cancel
+ready --> cancelled : cancel
+open --> voided : void by manager
+submitted --> voided : void by manager
+in_kitchen --> voided : void by manager
+ready --> voided : void by manager
+completed --> [*]
+cancelled --> [*]
+voided --> [*]
+
+note right of completed
+  Emits restaurant.order.completed (billable usage, R-14).
+end note
+note right of cancelled
+  No billable usage event.
+end note
+note right of voided
+  No billable usage event.
+end note
+
+@enduml

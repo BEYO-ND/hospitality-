@@ -1,0 +1,32 @@
+%% D22 - Linen Condition Change sequence (Mermaid)
+%% Sources: DB-10 (R-21 condition states and transitions, condition log, exceptions), DB-08 (stock movement interface),
+%% DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor LS as Laundry Staff
+    participant API as Laundry API
+    participant AUTH as Authorization
+    participant LSvc as Laundry Service
+    participant INV as Inventory
+    participant OB as Outbox
+
+    LS->>API: POST /linen-batches/{id}/condition
+    API->>AUTH: verify membership and laundry.condition.change
+    AUTH-->>API: allowed
+    API->>LSvc: change condition
+    LSvc->>LSvc: load batch and requested from_code, to_code
+    LSvc->>LSvc: check linen_condition_transition.is_allowed
+    alt Transition not allowed
+        LSvc-->>API: 409 rejected
+        API-->>LS: show valid target states
+    else Allowed
+        LSvc->>LSvc: append linen_condition_log and update batch condition in same transaction
+        opt Condition affects stock (damaged, missing, discarded)
+            LSvc->>INV: request approved stock movement
+            INV-->>LSvc: stock movement id
+            LSvc->>LSvc: record linen_exception with movement id
+        end
+        LSvc->>OB: append linen.condition_changed event in same transaction
+        LSvc-->>API: 200 updated
+        API-->>LS: confirmation
+    end

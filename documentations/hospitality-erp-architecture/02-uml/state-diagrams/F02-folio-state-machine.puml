@@ -1,0 +1,26 @@
+@startuml
+' F02 - Folio state machine
+' Sources: DB-05 (folio status, immutable lines, derived balance).
+
+hide empty description
+
+[*] --> open : create folio for stay or sale
+open --> closed : balance settled and close
+open --> cancelled : cancel with reason
+closed --> [*]
+cancelled --> [*]
+
+note right of open
+  Active lines may be added.
+  Lines are corrected by reversal lines,
+  never edited or deleted.
+end note
+note right of closed
+  closed_at is set (closed iff closed_at is not null).
+  New active lines are rejected.
+end note
+note right of cancelled
+  closed_at is also set on cancellation.
+end note
+
+@enduml

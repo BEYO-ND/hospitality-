@@ -1,0 +1,327 @@
+%% C11 - Finance ERD (from DB-11 finance.md)
+%% R-07 single tenant currency (no FX); R-08 calendar year with 12 monthly periods; R-09 generic tax framework.
+%% Posted journals and lines are immutable; corrections use reversal/adjustment entries.
+%% Cross-diagram references: legal_entity_id/organization_id -> C02; property_id/department_id -> C02;
+%% supplier_id -> procurement (C09); folio_id/folio_payment_id -> guests (C05); all user references -> identity.user (C03).
+erDiagram
+    FINANCE_ACCOUNTING_BOOK {
+        uuid id PK
+        uuid tenant_id FK
+        uuid legal_entity_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar book_type
+        varchar status
+    }
+    FINANCE_FINANCIAL_PERIOD {
+        uuid id PK
+        uuid tenant_id FK
+        uuid accounting_book_id FK
+        uuid closed_by FK
+        integer year
+        integer month
+        date start_date
+        date end_date
+        varchar status
+        timestamptz closed_at
+    }
+    FINANCE_ACCOUNT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid parent_account_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar account_type
+        boolean is_control
+        varchar status
+    }
+    FINANCE_COST_CENTER {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid department_id FK
+        varchar code
+        varchar name
+        varchar status
+    }
+    FINANCE_DEPOSIT_POLICY {
+        uuid id PK
+        uuid tenant_id FK
+        varchar code
+        varchar name
+        varchar recognition_rule
+        boolean is_liability
+        varchar status
+    }
+    FINANCE_TAX_CODE {
+        uuid id PK
+        uuid tenant_id FK
+        varchar code
+        varchar name
+        text description
+        varchar status
+    }
+    FINANCE_TAX_RULE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid tax_code_id FK
+        numeric rate
+        integer calculation_order
+        date effective_from
+        date effective_to
+        varchar status
+    }
+    FINANCE_TAX_COMPONENT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid tax_rule_id FK
+        uuid component_tax_code_id FK
+        integer calculation_order
+        boolean base_includes_prior_components
+    }
+    FINANCE_JOURNAL_ENTRY {
+        uuid id PK
+        uuid tenant_id FK
+        uuid accounting_book_id FK
+        uuid financial_period_id FK
+        uuid reversal_of_journal_entry_id FK
+        uuid posted_by FK
+        uuid created_by FK
+        varchar journal_number
+        date posting_date
+        text description
+        varchar source_module
+        uuid source_id
+        varchar idempotency_key
+        varchar status
+        timestamptz posted_at
+    }
+    FINANCE_JOURNAL_LINE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid accounting_book_id FK
+        uuid journal_entry_id FK
+        uuid account_id FK
+        uuid cost_center_id FK
+        uuid property_id FK
+        uuid department_id FK
+        uuid tax_code_id FK
+        integer line_no
+        numeric debit_amount
+        numeric credit_amount
+        numeric tax_rate
+        numeric tax_amount
+        text description
+    }
+    FINANCE_AP_INVOICE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid legal_entity_id FK
+        uuid accounting_book_id FK
+        uuid supplier_id FK
+        uuid journal_entry_id FK
+        uuid created_by FK
+        varchar invoice_number
+        date invoice_date
+        date due_date
+        numeric total_amount
+        numeric balance_amount
+        varchar status
+    }
+    FINANCE_AR_INVOICE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid legal_entity_id FK
+        uuid accounting_book_id FK
+        uuid folio_id FK
+        uuid journal_entry_id FK
+        varchar customer_type
+        varchar invoice_number
+        date invoice_date
+        date due_date
+        numeric total_amount
+        numeric balance_amount
+        varchar status
+    }
+    FINANCE_BANK_ACCOUNT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid legal_entity_id FK
+        uuid created_by FK
+        varchar bank_name
+        varchar account_number_masked
+        varchar account_type
+        varchar status
+    }
+    FINANCE_PAYMENT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid legal_entity_id FK
+        uuid bank_account_id FK
+        uuid supplier_id FK
+        uuid folio_payment_id FK
+        uuid accounting_book_id FK
+        uuid journal_entry_id FK
+        uuid created_by FK
+        varchar payment_type
+        varchar direction
+        numeric amount
+        timestamptz paid_at
+        varchar reference
+        varchar status
+        varchar source_module
+        uuid source_id
+        varchar idempotency_key
+    }
+    FINANCE_PAYMENT_ALLOCATION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid payment_id FK
+        uuid ap_invoice_id FK
+        uuid ar_invoice_id FK
+        uuid created_by FK
+        numeric amount
+        timestamptz allocated_at
+    }
+    FINANCE_BANK_RECONCILIATION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid bank_account_id FK
+        uuid financial_period_id FK
+        uuid created_by FK
+        date statement_date
+        numeric statement_balance
+        numeric book_balance
+        numeric difference_amount
+        varchar status
+        text notes
+    }
+    FINANCE_BUDGET {
+        uuid id PK
+        uuid tenant_id FK
+        uuid accounting_book_id FK
+        uuid financial_period_id FK
+        uuid cost_center_id FK
+        uuid account_id FK
+        numeric amount
+        varchar status
+    }
+    FINANCE_ASSET_CATEGORY {
+        uuid id PK
+        uuid tenant_id FK
+        varchar code
+        varchar name
+        integer useful_life_months
+        varchar depreciation_method
+        varchar status
+    }
+    FINANCE_ASSET {
+        uuid id PK
+        uuid tenant_id FK
+        uuid category_id FK
+        uuid property_id FK
+        uuid legal_entity_id FK
+        uuid accounting_book_id FK
+        uuid journal_entry_id FK
+        varchar asset_number
+        date acquisition_date
+        numeric acquisition_cost
+        numeric accumulated_depreciation
+        varchar status
+    }
+    FINANCE_ASSET_DEPRECIATION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid asset_id FK
+        uuid financial_period_id FK
+        uuid journal_entry_id FK
+        numeric amount
+        numeric accumulated_amount
+        varchar status
+        timestamptz posted_at
+    }
+    FINANCE_CONSOLIDATION_GROUP {
+        uuid id PK
+        uuid tenant_id FK
+        uuid organization_id FK
+        varchar code
+        varchar name
+        varchar status
+    }
+    FINANCE_CONSOLIDATION_GROUP_MEMBER {
+        uuid id PK
+        uuid tenant_id FK
+        uuid consolidation_group_id FK
+        uuid legal_entity_id FK
+        date effective_from
+        date effective_to
+    }
+    FINANCE_INTERCOMPANY_TRANSACTION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid from_legal_entity_id FK
+        uuid to_legal_entity_id FK
+        uuid property_id FK
+        uuid journal_entry_id FK
+        date transaction_date
+        numeric amount
+        text description
+        varchar status
+    }
+    FINANCE_ELIMINATION_ENTRY {
+        uuid id PK
+        uuid tenant_id FK
+        uuid consolidation_group_id FK
+        uuid financial_period_id FK
+        uuid intercompany_transaction_id FK
+        uuid journal_entry_id FK
+        uuid created_by FK
+        numeric amount
+        text description
+        varchar status
+    }
+
+    FINANCE_ACCOUNTING_BOOK ||--o{ FINANCE_FINANCIAL_PERIOD : "accounting_book_id"
+    FINANCE_ACCOUNT ||--o{ FINANCE_ACCOUNT : "parent_account_id"
+    FINANCE_ACCOUNTING_BOOK ||--o{ FINANCE_JOURNAL_ENTRY : "accounting_book_id"
+    FINANCE_FINANCIAL_PERIOD ||--o{ FINANCE_JOURNAL_ENTRY : "financial_period_id"
+    FINANCE_JOURNAL_ENTRY |o--o{ FINANCE_JOURNAL_ENTRY : "reversal_of_journal_entry_id"
+    FINANCE_JOURNAL_ENTRY ||--o{ FINANCE_JOURNAL_LINE : "journal_entry_id"
+    FINANCE_ACCOUNT ||--o{ FINANCE_JOURNAL_LINE : "account_id"
+    FINANCE_COST_CENTER |o--o{ FINANCE_JOURNAL_LINE : "cost_center_id"
+    FINANCE_TAX_CODE |o--o{ FINANCE_JOURNAL_LINE : "tax_code_id"
+    FINANCE_TAX_CODE ||--o{ FINANCE_TAX_RULE : "tax_code_id"
+    FINANCE_TAX_RULE ||--o{ FINANCE_TAX_COMPONENT : "tax_rule_id"
+    FINANCE_TAX_CODE ||--o{ FINANCE_TAX_COMPONENT : "component_tax_code_id"
+    FINANCE_ACCOUNTING_BOOK ||--o{ FINANCE_AP_INVOICE : "accounting_book_id"
+    FINANCE_JOURNAL_ENTRY |o--o{ FINANCE_AP_INVOICE : "journal_entry_id"
+    FINANCE_ACCOUNTING_BOOK ||--o{ FINANCE_AR_INVOICE : "accounting_book_id"
+    FINANCE_JOURNAL_ENTRY |o--o{ FINANCE_AR_INVOICE : "journal_entry_id"
+    FINANCE_BANK_ACCOUNT ||--o{ FINANCE_PAYMENT : "bank_account_id"
+    FINANCE_ACCOUNTING_BOOK |o--o{ FINANCE_PAYMENT : "accounting_book_id"
+    FINANCE_JOURNAL_ENTRY |o--o{ FINANCE_PAYMENT : "journal_entry_id"
+    FINANCE_PAYMENT ||--o{ FINANCE_PAYMENT_ALLOCATION : "payment_id"
+    FINANCE_AP_INVOICE |o--o{ FINANCE_PAYMENT_ALLOCATION : "ap_invoice_id"
+    FINANCE_AR_INVOICE |o--o{ FINANCE_PAYMENT_ALLOCATION : "ar_invoice_id"
+    FINANCE_BANK_ACCOUNT ||--o{ FINANCE_BANK_RECONCILIATION : "bank_account_id"
+    FINANCE_FINANCIAL_PERIOD ||--o{ FINANCE_BANK_RECONCILIATION : "financial_period_id"
+    FINANCE_ACCOUNTING_BOOK ||--o{ FINANCE_BUDGET : "accounting_book_id"
+    FINANCE_FINANCIAL_PERIOD ||--o{ FINANCE_BUDGET : "financial_period_id"
+    FINANCE_COST_CENTER |o--o{ FINANCE_BUDGET : "cost_center_id"
+    FINANCE_ACCOUNT |o--o{ FINANCE_BUDGET : "account_id"
+    FINANCE_ASSET_CATEGORY ||--o{ FINANCE_ASSET : "category_id"
+    FINANCE_ACCOUNTING_BOOK ||--o{ FINANCE_ASSET : "accounting_book_id"
+    FINANCE_JOURNAL_ENTRY |o--o{ FINANCE_ASSET : "journal_entry_id"
+    FINANCE_ASSET ||--o{ FINANCE_ASSET_DEPRECIATION : "asset_id"
+    FINANCE_FINANCIAL_PERIOD ||--o{ FINANCE_ASSET_DEPRECIATION : "financial_period_id"
+    FINANCE_JOURNAL_ENTRY |o--o{ FINANCE_ASSET_DEPRECIATION : "journal_entry_id"
+    FINANCE_CONSOLIDATION_GROUP ||--o{ FINANCE_CONSOLIDATION_GROUP_MEMBER : "consolidation_group_id"
+    FINANCE_CONSOLIDATION_GROUP ||--o{ FINANCE_ELIMINATION_ENTRY : "consolidation_group_id"
+    FINANCE_FINANCIAL_PERIOD ||--o{ FINANCE_ELIMINATION_ENTRY : "financial_period_id"
+    FINANCE_INTERCOMPANY_TRANSACTION |o--o{ FINANCE_ELIMINATION_ENTRY : "intercompany_transaction_id"
+    FINANCE_JOURNAL_ENTRY |o--o{ FINANCE_ELIMINATION_ENTRY : "journal_entry_id"
+    FINANCE_JOURNAL_ENTRY |o--o{ FINANCE_INTERCOMPANY_TRANSACTION : "journal_entry_id"

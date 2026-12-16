@@ -1,0 +1,26 @@
+@startuml
+' E12 - Journal entry preparation and posting activity
+' Sources: DB-11 (journal entry and lines, financial period), DB-15 (outbox).
+
+start
+:Accountant prepares journal entry;
+:Add lines with account, debit or credit, cost centre and property;
+:Resolve financial period from posting date (R-08);
+if (Period open?) then (yes)
+  if (Debits equal credits?) then (yes)
+    if (All accounts active?) then (yes)
+      :Post entry with posted_by and posted_at;
+      :Append finance.journal_posted outbox event;
+      :Posted entry and lines become immutable;
+    else (no)
+      :Reject inactive account;
+    endif
+  else (no)
+    :Reject unbalanced entry;
+  endif
+else (no)
+  :Reject closed or locked period;
+endif
+stop
+
+@enduml

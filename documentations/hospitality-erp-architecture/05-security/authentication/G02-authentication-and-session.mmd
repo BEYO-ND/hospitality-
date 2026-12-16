@@ -1,0 +1,19 @@
+%% G02 - Authentication and session data flow (Mermaid)
+%% Sources: DB-03 (global user, credential, membership, R-11 session reserve). No external identity provider.
+%% Legend: solid arrow = flow; dashed = conditional on a pending decision.
+flowchart TD
+    U["User"] --> LOGIN["Login with email and password"]
+    LOGIN --> CRED["identity.user_credential verification"]
+    CRED -->|"failure"| LOCK["Failed attempts and lockout"]
+    CRED -->|"success"| USER["Global identity.user (R-10)"]
+    USER --> MEMBERSHIPS["Active tenant memberships"]
+    MEMBERSHIPS --> SELECT["Select tenant"]
+    SELECT --> CTX["Server-derived tenant context"]
+    CTX --> SESS{"Session strategy"}
+    SESS -.->|"R-11 proposed"| SERVER["identity.user_session with hashed refresh token"]
+    SESS -.->|"alternative"| ALT["Alternative token strategy"]
+    SERVER --> TOKEN["Short-lived access token with tenant, membership and sid"]
+    ALT --> TOKEN
+    TOKEN --> API["Authorized API request"]
+    RESET["Password reset"] --> REVOKE["Revoke sessions"]
+    REVOKE --> SERVER

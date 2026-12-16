@@ -1,0 +1,36 @@
+%% D09 - Refund Approval and Processing sequence (Mermaid)
+%% Sources: DB-05 (refund targets and approval), DB-03 (sensitive_action_approval), DB-11 (finance interface), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor FD as Front Desk User
+    actor MG as Manager
+    participant API as PMS API
+    participant AUTH as Authorization
+    participant G as Guests Service
+    participant FIN as Finance Interface
+    participant OB as Outbox
+
+    FD->>API: POST /refunds
+    API->>AUTH: verify membership and guests.refund.request
+    AUTH-->>API: allowed
+    API->>G: request refund against payment or deposit
+    G->>G: validate amount against remaining refundable target
+    alt Amount exceeds refundable amount
+        G-->>API: 409 rejected
+        API-->>FD: show error
+    else Valid request
+        G->>G: insert refund (pending) and sensitive_action_approval (pending)
+        G-->>API: 201 refund request
+        API-->>FD: awaiting approval
+    end
+    MG->>API: POST /refunds/{id}/approve
+    API->>AUTH: verify membership and guests.refund.approve
+    AUTH-->>API: allowed
+    API->>G: approve refund
+    G->>G: set approval approved_by and decided_at, refund approved
+    G->>FIN: request refund execution
+    FIN-->>G: finance reference and processed result
+    G->>G: set processed_at, mark payment or deposit refunded
+    G->>OB: append refund.processed event in same transaction
+    G-->>API: 200 processed
+    API-->>MG: confirmation

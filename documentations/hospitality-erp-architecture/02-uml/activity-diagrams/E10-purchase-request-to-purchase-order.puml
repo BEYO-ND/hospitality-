@@ -1,0 +1,24 @@
+@startuml
+' E10 - Purchase request to purchase order activity
+' Sources: DB-09 (purchase_request, purchase_approval, purchase_order), DB-15 (outbox).
+
+start
+:Requester creates purchase request with lines;
+:Submit request;
+:Create approval step rows (pending);
+while (Pending approval steps?) is (yes)
+  :Approver reviews request;
+  if (Approved?) then (yes)
+    :Record decision, approver and decided time;
+  else (no)
+    :Set request rejected;
+    stop
+  endif
+endwhile (no)
+:Set request approved;
+:Select supplier and create draft purchase order;
+:Issue purchase order to supplier;
+:Append purchase_request.approved outbox event;
+stop
+
+@enduml

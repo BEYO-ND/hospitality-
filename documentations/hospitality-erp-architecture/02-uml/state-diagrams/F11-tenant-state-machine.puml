@@ -1,0 +1,28 @@
+@startuml
+' F11 - Tenant state machine
+' Sources: DB-01 (tenancy.tenant status). Tenants are never deleted.
+
+hide empty description
+
+[*] --> trial : provision tenant
+trial --> active : convert trial subscription
+trial --> suspended : suspend for policy or billing
+active --> suspended : suspend for policy or billing
+suspended --> active : reactivate
+trial --> cancelled : cancel
+active --> cancelled : cancel
+suspended --> cancelled : cancel
+cancelled --> [*]
+
+note right of trial
+  Trial subscription. One active or trial
+  subscription per tenant.
+end note
+note right of suspended
+  Access denied until reactivated.
+end note
+note right of cancelled
+  Terminal. Data is retained, not deleted.
+end note
+
+@enduml

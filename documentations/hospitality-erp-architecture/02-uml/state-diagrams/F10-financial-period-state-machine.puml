@@ -1,0 +1,23 @@
+@startuml
+' F10 - Financial period state machine
+' Sources: DB-11 (financial_period status, closed_by/closed_at, R-08 calendar months).
+
+hide empty description
+
+[*] --> open : create monthly period (12 per year)
+open --> closed : close with closed_by and closed_at
+closed --> locked : lock after close
+closed --> open : reopen (audited administrative action)
+locked --> open : unlock (audited administrative action)
+
+note right of open
+  Accepts new postings.
+end note
+note right of closed
+  Rejects new postings.
+end note
+note right of locked
+  Rejects new postings and stronger changes.
+end note
+
+@enduml

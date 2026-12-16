@@ -1,0 +1,37 @@
+%% D31 - Subscription Change and SaaS Invoice sequence (Mermaid)
+%% Sources: DB-01 (subscription, subscription_change, module and property fees),
+%% DB-14 (billing period, usage summary, SaaS invoice), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor TA as Tenant Admin
+    participant API as Platform API
+    participant AUTH as Authorization
+    participant SAAS as Billing Service
+    participant OB as Outbox
+
+    TA->>API: POST /subscriptions/{id}/changes (plan, module, property or status)
+    API->>AUTH: verify membership and platform.subscription.change
+    AUTH-->>API: allowed
+    API->>SAAS: apply subscription change
+    SAAS->>SAAS: validate one active subscription and snapshot from/to values
+    SAAS->>SAAS: append subscription_change (effective_at, approved_by)
+    SAAS->>SAAS: update subscription, module and property fee state (effective-dated)
+    SAAS->>OB: append subscription.changed event
+    SAAS-->>API: 200 applied
+    API-->>TA: confirmation
+    Note over SAAS: Monthly billing
+    TA->>API: POST /billing-periods/{id}/invoice
+    API->>AUTH: verify membership and platform.billing.issue
+    AUTH-->>API: allowed
+    API->>SAAS: generate regular invoice
+    SAAS->>SAAS: check billing period is open
+    alt Period locked or closed or regular invoice exists
+        SAAS-->>API: 409 rejected
+    else Open period
+        SAAS->>SAAS: aggregate usage records into usage summaries by metric and property
+        SAAS->>SAAS: add base, property fee, module fee and usage lines with tax snapshots
+        SAAS->>SAAS: validate line sums against invoice totals and issue
+        SAAS->>OB: append saas_invoice.issued event in same transaction
+        SAAS-->>API: 201 invoice
+        API-->>TA: invoice issued
+    end

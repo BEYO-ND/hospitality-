@@ -1,0 +1,26 @@
+@startuml
+' E03 - Guest check-out activity
+' Sources: DB-04 (R-13 lifecycle), DB-05 (derived folio balance), DB-13 (housekeeping), DB-11 (finance interface), DB-15 (outbox).
+
+start
+:Front desk opens checked-in reservation;
+:Verify permission pms.reservation.checkout;
+:Derive folio balance from lines, allocations and refunds;
+while (Balance not zero?) is (yes)
+  :Offer settlement or transfer to AR;
+  if (Settlement or AR invoice recorded?) then (yes)
+    :Post payment or create AR invoice;
+  else (no)
+    :Stop check-out with outstanding balance;
+    stop
+  endif
+endwhile (no)
+:Set status checked_out and checked_out_at;
+:Close folio;
+:Send approved folio-close interface to Finance;
+:Create checkout cleaning task and set room dirty;
+:Append reservation.checked_out outbox event in same transaction;
+:Return check-out confirmation;
+stop
+
+@enduml

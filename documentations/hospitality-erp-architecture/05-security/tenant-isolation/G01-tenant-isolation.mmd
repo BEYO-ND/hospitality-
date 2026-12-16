@@ -1,0 +1,20 @@
+%% G01 - Tenant isolation data flow (Mermaid)
+%% Sources: DB-00 (RLS and application authorization), DB-01 (tenant root), DB-03 (memberships), DB-15 (audit and outbox).
+%% Legend: solid arrow = data or control flow; dotted arrow = untrusted or bypass-attempt input.
+flowchart TD
+    REQ["Client request"] --> GW["API gateway"]
+    GW --> AUTHN["Authentication"]
+    AUTHN --> MEM["Verified tenant membership"]
+    MEM --> CTX["Server-derived tenant context"]
+    BODY["tenant_id in request body"] -.->|"never trusted"| CTX
+    CTX --> APP["Application service"]
+    APP --> POL["Authorization policy"]
+    POL --> DB[("PostgreSQL")]
+    DB --> RLS{"RLS: row tenant_id = context"}
+    RLS -->|"match"| DATA["Tenant-owned rows"]
+    RLS -->|"no match"| DENY["No rows returned"]
+    JOB["Background job or webhook"] --> ENV["Verified event envelope"]
+    ENV --> CTX
+    ADMIN["Platform admin"] --> PLAT["Platform operations"]
+    PLAT --> AUDIT["audit.platform_audit_log"]
+    PLAT -.->|"never disables RLS"| DB

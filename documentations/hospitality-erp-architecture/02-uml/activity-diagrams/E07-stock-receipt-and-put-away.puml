@@ -1,0 +1,26 @@
+@startuml
+' E07 - Stock receipt and put-away activity
+' Sources: DB-09 (goods receipt), DB-08 (stock movement, batch, cost layer, balance), DB-15 (outbox).
+
+start
+:Receive goods at the warehouse;
+:Match delivery to purchase order lines;
+if (Quantity within ordered remainder?) then (yes)
+  :Post goods receipt;
+  :For each receipt line;
+  if (Batch tracked?) then (yes)
+    :Create or select batch (expiry when tracked);
+  endif
+  :Insert stock_movement receipt with positive quantity;
+  :Create cost_layer at unit cost;
+  :Update stock_balance weighted average;
+  :Store movement id on the receipt line;
+  :Append goods_receipt.posted outbox event;
+  :Put away to the storage location;
+  :Return receipt confirmation;
+else (no)
+  :Reject excess quantity and show ordered remainder;
+endif
+stop
+
+@enduml

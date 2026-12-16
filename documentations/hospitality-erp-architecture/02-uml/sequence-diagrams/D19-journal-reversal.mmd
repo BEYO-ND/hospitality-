@@ -1,0 +1,31 @@
+%% D19 - Journal Reversal sequence (Mermaid)
+%% Sources: DB-11 (posted entries immutable, reversal entries), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor ACC as Accountant
+    participant API as Finance API
+    participant AUTH as Authorization
+    participant FS as Finance Service
+    participant OB as Outbox
+
+    ACC->>API: POST /journal-entries/{id}/reverse
+    API->>AUTH: verify membership and finance.journal.reverse
+    AUTH-->>API: allowed
+    API->>FS: reverse posted entry
+    FS->>FS: load original entry and lines
+    alt Original not posted or already reversed
+        FS-->>API: 409 rejected
+        API-->>ACC: show error
+    else Posted and not reversed
+        FS->>FS: resolve open period for reversal date
+        alt Period closed or locked
+            FS-->>API: 409 period closed
+        else Open period
+            FS->>FS: create reversal entry with swapped debit and credit lines
+            FS->>FS: link reversal_of_journal_entry_id and post reversal
+            FS->>FS: set original status marker reversed (amounts unchanged)
+            FS->>OB: append finance.journal_reversed event in same transaction
+            FS-->>API: 200 reversal posted
+            API-->>ACC: confirmation
+        end
+    end

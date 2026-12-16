@@ -1,0 +1,29 @@
+@startuml
+' F12 - Subscription state machine
+' Sources: DB-01 (tenancy.subscription status and one active or trial subscription per tenant).
+
+hide empty description
+
+[*] --> trial : create subscription
+trial --> active : activate
+trial --> expired : trial ends without activation
+trial --> cancelled : cancel
+active --> suspended : suspend
+suspended --> active : reactivate
+active --> expired : end date reached
+suspended --> expired : end date reached
+active --> cancelled : cancel
+suspended --> cancelled : cancel
+expired --> [*]
+cancelled --> [*]
+
+note right of trial
+  At most one trial or active subscription
+  exists per tenant.
+end note
+note right of active
+  SaaS invoices are issued from billing,
+  never from hotel folios.
+end note
+
+@enduml

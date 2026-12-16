@@ -1,0 +1,26 @@
+@startuml
+' E11 - Supplier invoice three-way match activity
+' Sources: DB-09 (supplier invoice, PO lines, receipt lines), DB-11 (AP invoice interface), DB-15 (outbox).
+
+start
+:Receive supplier invoice;
+:Enter invoice header and lines;
+if (Duplicate invoice number?) then (yes)
+  :Reject duplicate and show existing invoice;
+  stop
+else (no)
+  :Match each line to PO line and goods receipt line;
+  if (Quantity and price within tolerance?) then (yes)
+    :Send approved interface to Finance;
+    :Finance creates AP invoice and journal entry;
+    :Store returned finance ap_invoice_id;
+    :Mark invoice matched;
+    :Append supplier_invoice.matched outbox event;
+  else (no)
+    :Put invoice on hold with mismatch reason;
+    :Resolve with supplier or adjust quantities;
+  endif
+endif
+stop
+
+@enduml

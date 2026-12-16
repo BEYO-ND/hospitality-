@@ -1,0 +1,30 @@
+@startuml
+' E06 - Restaurant order fulfilment activity
+' Sources: DB-06 (order lifecycle and snapshots), DB-08 (ingredient consumption), DB-14 (usage record), DB-15 (outbox).
+
+start
+:Waiter creates order and order lines;
+:Snapshot menu prices, taxes, package and recipe versions;
+if (Menu item and price valid?) then (yes)
+  :Submit order to kitchen;
+  :Kitchen prepares and marks ticket ready;
+  if (Payment method is folio charge?) then (yes)
+    :Request folio charge authorization (D06);
+  else (no)
+    :Take direct payment;
+  endif
+  if (Order settled?) then (yes)
+    :Complete order and snapshot totals;
+    :Request ingredient consumption through Inventory interface;
+    :Append restaurant.order.completed outbox event;
+    :Billing consumer creates one usage record;
+    :Return receipt;
+  else (no)
+    :Keep order open with unpaid status;
+  endif
+else (no)
+  :Reject and show error;
+endif
+stop
+
+@enduml

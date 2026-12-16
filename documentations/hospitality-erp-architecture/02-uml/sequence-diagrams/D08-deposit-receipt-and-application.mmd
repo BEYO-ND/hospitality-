@@ -1,0 +1,39 @@
+%% D08 - Deposit Receipt and Application sequence (Mermaid)
+%% Sources: DB-05 (deposit, folio_payment funded by deposit), DB-11 (deposit_policy catalog), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor FD as Front Desk User
+    participant API as PMS API
+    participant AUTH as Authorization
+    participant G as Guests Service
+    participant FIN as Finance Interface
+    participant OB as Outbox
+
+    FD->>API: POST /deposits
+    API->>AUTH: verify membership and guests.deposit.record
+    AUTH-->>API: allowed
+    API->>G: record deposit
+    G->>G: validate deposit_policy_code against finance.deposit_policy
+    alt Unknown or inactive policy
+        G-->>API: 409 rejected
+        API-->>FD: show error
+    else Policy valid
+        G->>G: insert deposit (held) and one captured folio_payment funding it
+        G->>FIN: send approved deposit accounting interface
+        FIN-->>G: finance reference
+        G->>OB: append deposit.received event in same transaction
+        G-->>API: 201 deposit
+        API-->>FD: receipt
+    end
+    opt Apply deposit to folio
+        FD->>API: POST /deposits/{id}/apply
+        API->>G: apply held deposit to folio
+        alt Deposit not held
+            G-->>API: 409 rejected
+        else Held
+            G->>G: set folio_id and applied_at, keep amount unchanged
+            G->>OB: append deposit.applied event
+            G-->>API: 200 applied
+        end
+        API-->>FD: confirmation
+    end

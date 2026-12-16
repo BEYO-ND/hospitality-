@@ -1,0 +1,34 @@
+%% D03 - Reservation Creation and Confirmation sequence (Mermaid)
+%% Sources: DB-04 (R-13 overlap rules, rate/season lookup, price snapshots), DB-05 (guest profile),
+%% DB-14 (usage record), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor FD as Front Desk User
+    participant API as PMS API
+    participant AUTH as Authorization
+    participant PMS as PMS Service
+    participant G as Guests Service
+    participant OB as Outbox
+    participant BILL as Billing Consumer
+
+    FD->>API: POST /reservations
+    API->>AUTH: verify membership and pms.reservation.create
+    AUTH-->>API: allowed
+    API->>PMS: create reservation
+    PMS->>G: resolve guest profile
+    G-->>PMS: guest profile id
+    PMS->>PMS: validate dates, category and optional unit
+    PMS->>PMS: resolve rate plan version and season, snapshot nightly prices and tax
+    alt Status is confirmed and unit overlaps a blocking reservation
+        PMS-->>API: 409 overlap rejected by exclusion constraint
+        API-->>FD: show alternative units or dates
+    else Accepted (tentative holds do not block, R-13)
+        PMS->>PMS: insert reservation and reservation_nightly_rate rows
+        alt Status is confirmed
+            PMS->>OB: append reservation.confirmed event in same transaction
+            OB->>BILL: deliver event idempotently
+            BILL->>BILL: create one usage_record for the metric
+        end
+        PMS-->>API: 201 reservation
+        API-->>FD: confirmation with booking code
+    end

@@ -1,0 +1,24 @@
+@startuml
+' E02 - Guest check-in activity
+' Sources: DB-04 (R-13 lifecycle), DB-13 (authoritative room status), DB-05 (folio), DB-15 (outbox).
+
+start
+:Front desk opens reservation;
+:Verify permission pms.reservation.checkin;
+if (Reservation confirmed and unit assigned?) then (yes)
+  :Read housekeeping room status for the unit;
+  if (Room clean or inspected?) then (yes)
+    :Set status checked_in and checked_in_at;
+    :Append reservation.checked_in outbox event in same transaction;
+    :Ensure folio is open for the reservation;
+    :Return check-in confirmation;
+  else (no)
+    :Ask housekeeping to clean or reassign the unit;
+    :Return room-not-ready message;
+  endif
+else (no)
+  :Reject with reason (wrong status or unassigned unit);
+endif
+stop
+
+@enduml

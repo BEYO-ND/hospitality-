@@ -1,0 +1,30 @@
+%% D20 - Bank Reconciliation sequence (Mermaid)
+%% Sources: DB-11 (bank_reconciliation, bank_account, financial_period). No external bank feed.
+sequenceDiagram
+    autonumber
+    actor ACC as Accountant
+    participant API as Finance API
+    participant AUTH as Authorization
+    participant FS as Finance Service
+
+    ACC->>API: POST /bank-reconciliations
+    API->>AUTH: verify membership and finance.reconciliation.create
+    AUTH-->>API: allowed
+    API->>FS: create reconciliation
+    FS->>FS: load bank account, period, statement date and book balance
+    FS->>FS: compute difference_amount = statement_balance - book_balance
+    alt Difference is not zero
+        FS->>FS: keep status draft or disputed with notes
+        FS-->>API: 200 draft with difference
+        API-->>ACC: investigate unmatched items
+    else Difference is zero
+        FS->>FS: set status reconciled
+        FS-->>API: 200 reconciled
+        API-->>ACC: confirmation
+    end
+    opt Manual correction required
+        ACC->>API: POST /journal-entries for correction (D18)
+        API->>FS: post correction entry
+        FS-->>API: posted
+        API-->>ACC: re-run reconciliation
+    end

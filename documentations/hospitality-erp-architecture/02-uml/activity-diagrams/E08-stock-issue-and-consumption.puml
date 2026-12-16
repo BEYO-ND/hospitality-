@@ -1,0 +1,23 @@
+@startuml
+' E08 - Stock issue and consumption activity
+' Sources: DB-08 (stock movement, balance, UoM conversion), DB-15 (outbox).
+
+start
+:Requester submits issue or consumption (item, quantity, UoM, source);
+if (Idempotency key already used?) then (yes)
+  :Return existing stock movement;
+  stop
+else (no)
+  :Resolve UoM conversion when needed;
+  if (Available balance sufficient?) then (yes)
+    :Insert issue or consumption movement with negative quantity;
+    :Update stock_balance;
+    :Append inventory.stock_issued outbox event;
+    :Return movement id;
+  else (no)
+    :Reject with insufficient stock or missing conversion;
+  endif
+endif
+stop
+
+@enduml

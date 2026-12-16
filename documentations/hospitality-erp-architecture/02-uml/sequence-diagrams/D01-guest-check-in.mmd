@@ -1,0 +1,35 @@
+%% D01 - Guest Check-in sequence (Mermaid)
+%% Sources: DB-04 (reservation lifecycle R-13), DB-13 (authoritative room status), DB-05 (folio), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor FD as Front Desk User
+    participant API as PMS API
+    participant AUTH as Authorization
+    participant PMS as PMS Service
+    participant HK as Housekeeping
+    participant G as Guests Service
+    participant OB as Outbox
+
+    FD->>API: POST /reservations/{id}/check-in
+    API->>AUTH: verify membership and pms.reservation.checkin
+    AUTH-->>API: allowed
+    API->>PMS: check in reservation
+    PMS->>PMS: load reservation
+    alt Reservation not confirmed or unit not assigned
+        PMS-->>API: 409 rejected
+        API-->>FD: show error
+    else Reservation ready
+        PMS->>HK: read room status for unit
+        HK-->>PMS: clean, inspected or not ready
+        alt Room not available
+            PMS-->>API: 409 room not ready
+            API-->>FD: show error
+        else Room available
+            PMS->>PMS: status = checked_in, checked_in_at = now
+            PMS->>OB: append reservation.checked_in event in same transaction
+            PMS->>G: ensure folio is open for reservation
+            G-->>PMS: folio id
+            PMS-->>API: 200 checked in
+            API-->>FD: confirmation
+        end
+    end

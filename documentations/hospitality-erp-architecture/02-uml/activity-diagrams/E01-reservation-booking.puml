@@ -1,0 +1,32 @@
+@startuml
+' E01 - Reservation booking activity
+' Sources: DB-04 (R-13 overlap rules, rate snapshots), DB-14 (usage record), DB-15 (outbox).
+
+start
+:Receive booking request;
+:Enter guest, stay dates, category and optional unit;
+if (Dates and category valid?) then (yes)
+  :Look up rate plan version and season;
+  :Snapshot nightly prices and tax;
+  if (Requested status confirmed?) then (yes)
+    :Check overlapping confirmed or checked-in reservation on unit;
+    if (Overlap detected?) then (yes)
+      :Reject and suggest alternative dates or units;
+      stop
+    else (no)
+      :Insert reservation and reservation_nightly_rate rows;
+      :Append reservation.confirmed outbox event;
+      :Billing consumer creates one usage record;
+      :Return booking code;
+    endif
+  else (tentative)
+    :Insert tentative hold with expiry time;
+    :No availability block is applied (R-13);
+    :Return booking code;
+  endif
+else (no)
+  :Show validation errors;
+endif
+stop
+
+@enduml

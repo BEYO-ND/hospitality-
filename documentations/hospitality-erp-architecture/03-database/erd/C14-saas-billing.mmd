@@ -1,0 +1,159 @@
+%% C14 - SaaS Billing ERD (from DB-14 billing.md)
+%% Separate SaaS ledger: no FK to guests.folio, finance.journal_entry, finance.payment or finance.tax_code (BR-SAS-02).
+%% R-06 charges: base + property + modules + usage. R-14 usage comes from internal outbox events.
+%% Cross-diagram references: subscription_id -> tenancy.subscription (C01); metric_id -> platform.usage_metric (C01);
+%% module_id -> platform.module (C01); property_id -> property (C02); event_id -> integrations.outbox_event (C15);
+%% created_by/closed_by -> identity.user (C03).
+erDiagram
+    BILLING_BILLING_PERIOD {
+        uuid id PK
+        uuid tenant_id FK
+        uuid closed_by FK
+        uuid created_by FK
+        integer year
+        integer month
+        varchar status
+        timestamptz locked_at
+        timestamptz closed_at
+    }
+    BILLING_USAGE_RATE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid metric_id FK
+        uuid property_id FK
+        uuid created_by FK
+        numeric unit_price_amount
+        date effective_from
+        date effective_to
+        varchar status
+    }
+    BILLING_USAGE_RECORD {
+        uuid id PK
+        uuid tenant_id FK
+        uuid billing_period_id FK
+        uuid metric_id FK
+        uuid property_id FK
+        uuid event_id FK
+        uuid created_by FK
+        varchar event_type
+        varchar aggregate_type
+        uuid aggregate_id
+        timestamptz occurred_at
+        numeric quantity
+        varchar unit
+        varchar status
+        text exclusion_reason
+    }
+    BILLING_USAGE_SUMMARY {
+        uuid id PK
+        uuid tenant_id FK
+        uuid billing_period_id FK
+        uuid metric_id FK
+        uuid property_id FK
+        uuid usage_rate_id FK
+        uuid created_by FK
+        integer event_count
+        numeric quantity
+        varchar unit
+        numeric rate_snapshot
+        numeric amount
+        varchar status
+        timestamptz finalized_at
+        timestamptz billed_at
+    }
+    BILLING_USAGE_ADJUSTMENT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid usage_summary_id FK
+        uuid applied_invoice_line_id FK
+        uuid created_by FK
+        varchar reference
+        numeric delta_quantity
+        numeric amount
+        text reason
+        varchar status
+    }
+    BILLING_SAAS_TAX_RULE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        numeric rate
+        date effective_from
+        date effective_to
+        varchar status
+    }
+    BILLING_SAAS_INVOICE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid subscription_id FK
+        uuid billing_period_id FK
+        uuid created_by FK
+        varchar invoice_number
+        varchar invoice_type
+        date issue_date
+        date due_date
+        numeric subtotal_amount
+        numeric tax_amount
+        numeric total_amount
+        numeric amount_paid
+        numeric balance_amount
+        varchar status
+        timestamptz issued_at
+        timestamptz paid_at
+        timestamptz voided_at
+    }
+    BILLING_SAAS_INVOICE_LINE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid invoice_id FK
+        uuid tax_rule_id FK
+        uuid source_property_id FK
+        uuid source_module_id FK
+        uuid usage_summary_id FK
+        integer line_no
+        varchar line_type
+        varchar description
+        numeric quantity
+        numeric unit_rate
+        numeric amount
+        numeric tax_rate
+        numeric tax_amount
+        date service_start_date
+        date service_end_date
+    }
+    BILLING_SAAS_PAYMENT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid created_by FK
+        varchar payment_number
+        numeric amount
+        varchar method
+        varchar provider
+        varchar provider_reference
+        timestamptz paid_at
+        varchar status
+        text failure_reason
+    }
+    BILLING_SAAS_PAYMENT_ALLOCATION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid payment_id FK
+        uuid invoice_id FK
+        uuid created_by FK
+        numeric amount
+        timestamptz allocated_at
+    }
+
+    BILLING_BILLING_PERIOD ||--o{ BILLING_USAGE_RECORD : "billing_period_id"
+    BILLING_BILLING_PERIOD ||--o{ BILLING_USAGE_SUMMARY : "billing_period_id"
+    BILLING_BILLING_PERIOD ||--o{ BILLING_SAAS_INVOICE : "billing_period_id"
+    BILLING_USAGE_RATE ||--o{ BILLING_USAGE_SUMMARY : "usage_rate_id"
+    BILLING_USAGE_SUMMARY ||--o{ BILLING_USAGE_ADJUSTMENT : "usage_summary_id"
+    BILLING_SAAS_INVOICE_LINE |o--o{ BILLING_USAGE_ADJUSTMENT : "applied_invoice_line_id"
+    BILLING_SAAS_TAX_RULE |o--o{ BILLING_SAAS_INVOICE_LINE : "tax_rule_id"
+    BILLING_SAAS_INVOICE ||--o{ BILLING_SAAS_INVOICE_LINE : "invoice_id"
+    BILLING_USAGE_SUMMARY |o--o| BILLING_SAAS_INVOICE_LINE : "usage_summary_id"
+    BILLING_SAAS_PAYMENT ||--o{ BILLING_SAAS_PAYMENT_ALLOCATION : "payment_id"
+    BILLING_SAAS_INVOICE ||--o{ BILLING_SAAS_PAYMENT_ALLOCATION : "invoice_id"

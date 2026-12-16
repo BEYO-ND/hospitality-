@@ -1,0 +1,27 @@
+@startuml
+' F05 - Laundry job state machine
+' Sources: DB-10 (job status, service mode R-22). completed emits the billable laundry.job.completed event.
+
+hide empty description
+
+[*] --> draft : create job
+draft --> collected : linen collected
+collected --> dispatched : dispatch to provider (outsourced)
+collected --> received : returned from internal wash
+dispatched --> received : returned from provider
+received --> completed : complete job
+draft --> cancelled : cancel
+collected --> cancelled : cancel
+dispatched --> cancelled : cancel
+received --> cancelled : cancel
+completed --> [*]
+cancelled --> [*]
+
+note right of dispatched
+  Outsourced jobs only (provider required).
+end note
+note right of completed
+  Emits laundry.job.completed (billable usage, R-14).
+end note
+
+@enduml

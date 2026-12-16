@@ -1,0 +1,25 @@
+@startuml
+' E14 - Platform admin operation activity
+' Sources: DB-01 (platform catalog and settings), DB-15 (platform audit log and outbox), DB-03 (platform admin is not a tenant role).
+
+start
+:Platform admin signs in;
+:Verify platform_admin status (separate from tenant roles);
+:Select operation (tenant, plan, module or platform settings);
+:Load target record;
+:Validate input;
+if (Input valid?) then (yes)
+  :Apply the change;
+  :Write platform_audit_log with actor, action, result and tenant scope when applicable;
+  :Append outbox event when other modules must react;
+  :Return result;
+else (no)
+  :Reject and show validation errors;
+endif
+Note right
+  Platform-admin actions never disable RLS
+  and are always audited.
+end note
+stop
+
+@enduml

@@ -1,0 +1,29 @@
+@startuml
+' F14 - SaaS payment state machine
+' Sources: DB-14 (saas_payment status, idempotent provider reference, refunds).
+
+hide empty description
+
+[*] --> pending : initiate payment
+pending --> succeeded : provider confirms
+pending --> failed : provider declines
+succeeded --> reconciled : matched to statement
+succeeded --> refunded : refund processed
+reconciled --> refunded : refund after reconciliation
+failed --> [*]
+refunded --> [*]
+reconciled --> [*]
+
+note right of pending
+  Duplicate callbacks are idempotent
+  by provider reference.
+end note
+note right of failed
+  A retry is a new payment, never an edit.
+end note
+note right of refunded
+  A credit invoice line is created.
+  The original payment is not edited.
+end note
+
+@enduml

@@ -1,0 +1,26 @@
+@startuml
+' E05 - Housekeeping cleaning workflow activity
+' Sources: DB-13 (schedule, task, inspection, authoritative room status), DB-15 (outbox).
+
+start
+:Schedule or checkout event creates task (idempotent by source id);
+:Assign housekeeper;
+:Housekeeper starts task;
+:Clean the unit;
+if (Inspection required?) then (yes)
+  :Create room inspection;
+  if (Inspection pass?) then (yes)
+    :Set room status inspected;
+  else (no)
+    :Set room status dirty;
+    :Create follow-up task with source inspection_followup;
+  endif
+else (no)
+  :Set room status clean;
+endif
+:Complete task (consistent timestamp);
+:Append room_status_log in same transaction;
+:Append room.status.changed outbox event;
+stop
+
+@enduml

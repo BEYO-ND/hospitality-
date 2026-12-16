@@ -1,0 +1,31 @@
+%% D13 - Stock Issue and Consumption sequence (Mermaid)
+%% Sources: DB-08 (stock movement, balance, UoM conversion), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor RQ as Department Requester
+    participant API as Inventory API
+    participant AUTH as Authorization
+    participant IS as Inventory Service
+    participant OB as Outbox
+
+    RQ->>API: POST /stock-issues
+    API->>AUTH: verify membership and inventory.movement.create
+    AUTH-->>API: allowed
+    API->>IS: issue or consume stock
+    IS->>IS: check idempotency (source module and key)
+    alt Duplicate request
+        IS-->>API: existing stock movement
+    else New request
+        IS->>IS: resolve UoM conversion when needed
+        IS->>IS: check available balance and select batch (expiry first)
+        alt Insufficient stock or missing conversion
+            IS-->>API: 409 rejected
+            API-->>RQ: show error
+        else Stock available
+            IS->>IS: insert issue or consumption movement (negative quantity)
+            IS->>IS: update stock_balance
+            IS->>OB: append inventory.stock_issued event in same transaction
+            IS-->>API: 201 movement id
+            API-->>RQ: confirmation
+        end
+    end

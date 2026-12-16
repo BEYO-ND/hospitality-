@@ -1,0 +1,41 @@
+%% D27 - Attendance Recording and Correction sequence (Mermaid)
+%% Sources: DB-12 (attendance_record, append-only correction chain).
+sequenceDiagram
+    autonumber
+    actor E as Employee
+    actor MGR as Manager
+    participant API as HR API
+    participant AUTH as Authorization
+    participant HRS as HR Service
+
+    E->>API: POST /attendance/clock-in
+    API->>AUTH: verify membership and hr.attendance.record
+    AUTH-->>API: allowed
+    API->>HRS: open attendance record
+    HRS->>HRS: insert record (open) with work date and optional shift
+    HRS-->>API: 201 record
+    E->>API: POST /attendance/{id}/clock-out
+    API->>HRS: complete attendance record
+    HRS->>HRS: derive hours_worked from clock times and break minutes
+    alt Clock out before clock in or duplicate employee, date and shift
+        HRS-->>API: 409 rejected
+        API-->>E: show error
+    else Valid completion
+        HRS->>HRS: set status completed
+        HRS-->>API: 200 completed
+        API-->>E: confirmation
+    end
+    opt Correction required
+        MGR->>API: POST /attendance/{id}/corrections
+        API->>AUTH: verify membership and hr.attendance.correct
+        AUTH-->>API: allowed
+        API->>HRS: append correction
+        alt Original not completed
+            HRS-->>API: 409 rejected
+        else Completed original
+            HRS->>HRS: insert new record with corrected times
+            HRS->>HRS: set original status replaced and replaced_by_id
+            HRS-->>API: 201 correction
+            API-->>MGR: confirmation
+        end
+    end

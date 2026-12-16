@@ -1,0 +1,131 @@
+%% C15 - Integrations, Notifications and Audit ERD (from DB-15 integrations.md)
+%% Transactional outbox uses the standard event envelope; consumers deduplicate on event_id.
+%% External provider calls and credentials stay outside the database model.
+%% Cross-diagram references: tenant_id -> tenancy.tenant (C01); property_id -> property (C02);
+%% event_id is referenced by billing.usage_record (C14); created_by/actor_id -> identity.user (C03).
+erDiagram
+    INTEGRATIONS_OUTBOX_EVENT {
+        uuid event_id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        varchar event_type
+        integer event_version
+        timestamptz occurred_at
+        varchar aggregate_type
+        uuid aggregate_id
+        uuid correlation_id
+        jsonb payload
+        varchar status
+        timestamptz published_at
+        integer attempts
+        timestamptz next_attempt_at
+        text dead_letter_reason
+    }
+    INTEGRATIONS_OUTBOX_DEAD_LETTER {
+        uuid id PK
+        uuid event_id FK
+        uuid tenant_id FK
+        text reason
+        timestamptz dead_lettered_at
+    }
+    INTEGRATIONS_INTEGRATION_CONNECTION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid created_by FK
+        varchar provider
+        varchar name
+        boolean is_active
+        jsonb config
+    }
+    INTEGRATIONS_WEBHOOK_ENDPOINT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid integration_connection_id FK
+        uuid created_by FK
+        varchar endpoint_url
+        varchar secret_ref
+        boolean is_active
+    }
+    INTEGRATIONS_WEBHOOK_DELIVERY {
+        uuid id PK
+        uuid tenant_id FK
+        uuid event_id FK
+        uuid endpoint_id FK
+        varchar status
+        integer attempts
+        timestamptz last_attempt_at
+        integer response_status_code
+        text response_body
+    }
+    INTEGRATIONS_INTEGRATION_LOG {
+        uuid id PK
+        uuid tenant_id FK
+        uuid integration_connection_id FK
+        varchar action
+        varchar target_type
+        uuid target_id
+        varchar status
+        text message
+        timestamptz occurred_at
+    }
+    INTEGRATIONS_BACKGROUND_JOB {
+        uuid id PK
+        uuid tenant_id FK
+        uuid created_by FK
+        varchar job_type
+        varchar schedule
+        varchar status
+        timestamptz last_run_at
+        timestamptz next_run_at
+    }
+    NOTIFICATIONS_NOTIFICATION_TEMPLATE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar channel
+        text subject_template
+        text body_template
+        boolean is_active
+    }
+    NOTIFICATIONS_NOTIFICATION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid template_id FK
+        uuid event_id FK
+        uuid created_by FK
+        varchar recipient_code
+        jsonb payload
+        varchar status
+    }
+    NOTIFICATIONS_NOTIFICATION_DELIVERY {
+        uuid id PK
+        uuid tenant_id FK
+        uuid notification_id FK
+        varchar channel
+        varchar status
+        integer attempts
+        timestamptz delivered_at
+        text error_reason
+    }
+    AUDIT_PLATFORM_AUDIT_LOG {
+        uuid id PK
+        uuid tenant_id FK
+        uuid actor_id FK
+        varchar action_code
+        varchar resource_type
+        uuid resource_id
+        timestamptz performed_at
+        varchar result
+        jsonb details
+    }
+
+    INTEGRATIONS_OUTBOX_EVENT ||--o| INTEGRATIONS_OUTBOX_DEAD_LETTER : "event_id"
+    INTEGRATIONS_INTEGRATION_CONNECTION ||--o{ INTEGRATIONS_WEBHOOK_ENDPOINT : "integration_connection_id"
+    INTEGRATIONS_OUTBOX_EVENT ||--o{ INTEGRATIONS_WEBHOOK_DELIVERY : "event_id"
+    INTEGRATIONS_WEBHOOK_ENDPOINT ||--o{ INTEGRATIONS_WEBHOOK_DELIVERY : "endpoint_id"
+    INTEGRATIONS_INTEGRATION_CONNECTION ||--o{ INTEGRATIONS_INTEGRATION_LOG : "integration_connection_id"
+    NOTIFICATIONS_NOTIFICATION_TEMPLATE ||--o{ NOTIFICATIONS_NOTIFICATION : "template_id"
+    INTEGRATIONS_OUTBOX_EVENT |o--o{ NOTIFICATIONS_NOTIFICATION : "event_id"
+    NOTIFICATIONS_NOTIFICATION ||--o{ NOTIFICATIONS_NOTIFICATION_DELIVERY : "notification_id"

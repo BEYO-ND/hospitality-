@@ -1,0 +1,192 @@
+%% C08 - Inventory ERD (from DB-08 inventory.md)
+%% Weighted-average costing in v1 (R-04); FIFO reserved. Stock balances are updated only through stock movements.
+%% Cross-diagram references: property_id -> property (C02); supplier_id -> procurement.supplier (C09);
+%% created_by/posted_by -> identity.user (C03).
+erDiagram
+    INVENTORY_CATEGORY {
+        uuid id PK
+        uuid tenant_id FK
+        uuid parent_category_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar status
+    }
+    INVENTORY_UOM {
+        uuid id PK
+        uuid tenant_id FK
+        varchar code
+        varchar name
+        varchar dimension
+        varchar status
+    }
+    INVENTORY_UOM_CONVERSION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid from_uom_id FK
+        uuid to_uom_id FK
+        numeric factor
+        date effective_from
+        date effective_to
+        varchar status
+    }
+    INVENTORY_ITEM {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid category_id FK
+        uuid base_uom_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        text description
+        varchar valuation_method
+        boolean is_stock_tracked
+        boolean is_batch_tracked
+        boolean is_expiry_tracked
+        numeric reorder_level
+        numeric standard_cost
+        varchar status
+    }
+    INVENTORY_WAREHOUSE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar warehouse_type
+        varchar status
+    }
+    INVENTORY_LOCATION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid warehouse_id FK
+        varchar code
+        varchar name
+        varchar status
+    }
+    INVENTORY_BATCH {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid item_id FK
+        uuid supplier_id FK
+        varchar batch_number
+        timestamptz received_at
+        date expiry_date
+        varchar status
+    }
+    INVENTORY_STOCK_MOVEMENT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid item_id FK
+        uuid warehouse_id FK
+        uuid location_id FK
+        uuid batch_id FK
+        uuid uom_id FK
+        uuid reversal_of_movement_id FK
+        varchar idempotency_key
+        varchar movement_type
+        varchar source_module
+        uuid source_id
+        uuid source_event_id
+        numeric quantity
+        numeric unit_cost
+        numeric total_cost
+        uuid transfer_group_id
+        date movement_date
+        timestamptz posted_at
+    }
+    INVENTORY_STOCK_BALANCE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid item_id FK
+        uuid warehouse_id FK
+        uuid location_id FK
+        uuid batch_id FK
+        uuid last_movement_id FK
+        numeric quantity
+        numeric average_cost
+    }
+    INVENTORY_COST_LAYER {
+        uuid id PK
+        uuid tenant_id FK
+        uuid item_id FK
+        uuid warehouse_id FK
+        uuid batch_id FK
+        uuid receipt_movement_id FK
+        numeric quantity_opening
+        numeric quantity_remaining
+        numeric unit_cost
+        timestamptz received_at
+        varchar status
+    }
+    INVENTORY_STOCK_COUNT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid warehouse_id FK
+        uuid posted_by FK
+        uuid created_by FK
+        varchar count_number
+        timestamptz counted_at
+        timestamptz posted_at
+        varchar status
+    }
+    INVENTORY_STOCK_COUNT_LINE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid stock_count_id FK
+        uuid item_id FK
+        uuid location_id FK
+        uuid batch_id FK
+        uuid adjustment_movement_id FK
+        numeric counted_quantity
+        numeric system_quantity
+        numeric variance_quantity
+        numeric unit_cost
+    }
+    INVENTORY_REORDER_RULE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid item_id FK
+        uuid warehouse_id FK
+        uuid created_by FK
+        numeric reorder_level
+        numeric reorder_quantity
+        varchar status
+    }
+
+    INVENTORY_CATEGORY ||--o{ INVENTORY_CATEGORY : "parent_category_id"
+    INVENTORY_CATEGORY ||--o{ INVENTORY_ITEM : "category_id"
+    INVENTORY_UOM ||--o{ INVENTORY_UOM_CONVERSION : "from_uom_id"
+    INVENTORY_UOM ||--o{ INVENTORY_UOM_CONVERSION : "to_uom_id"
+    INVENTORY_UOM ||--o{ INVENTORY_ITEM : "base_uom_id"
+    INVENTORY_WAREHOUSE ||--o{ INVENTORY_LOCATION : "warehouse_id"
+    INVENTORY_ITEM ||--o{ INVENTORY_BATCH : "item_id"
+    INVENTORY_ITEM ||--o{ INVENTORY_STOCK_MOVEMENT : "item_id"
+    INVENTORY_WAREHOUSE ||--o{ INVENTORY_STOCK_MOVEMENT : "warehouse_id"
+    INVENTORY_LOCATION |o--o{ INVENTORY_STOCK_MOVEMENT : "location_id"
+    INVENTORY_BATCH |o--o{ INVENTORY_STOCK_MOVEMENT : "batch_id"
+    INVENTORY_UOM ||--o{ INVENTORY_STOCK_MOVEMENT : "uom_id"
+    INVENTORY_STOCK_MOVEMENT |o--o{ INVENTORY_STOCK_MOVEMENT : "reversal_of_movement_id"
+    INVENTORY_ITEM ||--o{ INVENTORY_STOCK_BALANCE : "item_id"
+    INVENTORY_WAREHOUSE ||--o{ INVENTORY_STOCK_BALANCE : "warehouse_id"
+    INVENTORY_LOCATION |o--o{ INVENTORY_STOCK_BALANCE : "location_id"
+    INVENTORY_BATCH |o--o{ INVENTORY_STOCK_BALANCE : "batch_id"
+    INVENTORY_STOCK_MOVEMENT |o--o{ INVENTORY_STOCK_BALANCE : "last_movement_id"
+    INVENTORY_ITEM ||--o{ INVENTORY_COST_LAYER : "item_id"
+    INVENTORY_WAREHOUSE ||--o{ INVENTORY_COST_LAYER : "warehouse_id"
+    INVENTORY_BATCH |o--o{ INVENTORY_COST_LAYER : "batch_id"
+    INVENTORY_STOCK_MOVEMENT ||--|| INVENTORY_COST_LAYER : "receipt_movement_id"
+    INVENTORY_WAREHOUSE ||--o{ INVENTORY_STOCK_COUNT : "warehouse_id"
+    INVENTORY_STOCK_COUNT ||--o{ INVENTORY_STOCK_COUNT_LINE : "stock_count_id"
+    INVENTORY_ITEM ||--o{ INVENTORY_STOCK_COUNT_LINE : "item_id"
+    INVENTORY_STOCK_MOVEMENT |o--o{ INVENTORY_STOCK_COUNT_LINE : "adjustment_movement_id"
+    INVENTORY_ITEM ||--o{ INVENTORY_REORDER_RULE : "item_id"
+    INVENTORY_WAREHOUSE |o--o{ INVENTORY_REORDER_RULE : "warehouse_id"

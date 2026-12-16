@@ -1,0 +1,33 @@
+%% D17 - Supplier Payment Request and Execution sequence (Mermaid)
+%% Sources: DB-09 (supplier_payment_request), DB-11 (payment execution), DB-15 (outbox).
+sequenceDiagram
+    autonumber
+    actor APC as AP Clerk
+    actor FM as Finance Manager
+    participant API as Procurement API
+    participant AUTH as Authorization
+    participant PS as Procurement Service
+    participant FIN as Finance Interface
+    participant OB as Outbox
+
+    APC->>API: POST /supplier-payment-requests
+    API->>AUTH: verify membership and procurement.payment.request
+    AUTH-->>API: allowed
+    API->>PS: create payment request
+    PS->>PS: validate amount against invoice balance
+    alt Amount exceeds outstanding balance
+        PS-->>API: 409 rejected
+        API-->>APC: show error
+    else Valid request
+        PS->>PS: store request (pending)
+        FM->>API: POST /supplier-payment-requests/{id}/execute
+        API->>AUTH: verify membership and finance.payment.execute
+        AUTH-->>API: allowed
+        API->>FIN: execute approved payment
+        FIN->>FIN: create finance.payment and post journal entry
+        FIN-->>PS: finance_payment_id and journal reference
+        PS->>PS: store finance_payment_id and mark executed
+        PS->>OB: append supplier_payment.executed event in same transaction
+        PS-->>API: 200 executed
+        API-->>FM: confirmation
+    end

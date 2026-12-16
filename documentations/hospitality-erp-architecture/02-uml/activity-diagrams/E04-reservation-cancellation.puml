@@ -1,0 +1,26 @@
+@startuml
+' E04 - Reservation cancellation activity
+' Sources: DB-04 (R-13 transition rules), DB-05 (folio and deposit), DB-11 (finance interface), DB-15 (outbox).
+
+start
+:Front desk opens reservation;
+:Verify permission pms.reservation.cancel;
+:Read requested target status (cancelled or no_show);
+:Check pms.reservation_status_transition.is_allowed;
+if (Transition allowed?) then (yes)
+  :Set status, cancelled_at and cancel reason;
+  if (Open folio exists?) then (yes)
+    :Cancel open folio;
+  endif
+  if (Held deposit must be refunded?) then (yes)
+    :Request approved deposit refund through Finance interface;
+  endif
+  :Append reservation.cancelled or reservation.no_show outbox event;
+  :Create no billable usage event;
+  :Return confirmation;
+else (no)
+  :Reject with current status and allowed target statuses;
+endif
+stop
+
+@enduml
