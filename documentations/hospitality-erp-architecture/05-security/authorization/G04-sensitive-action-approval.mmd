@@ -1,0 +1,13 @@
+%% G04 - Sensitive action approval data flow (Mermaid)
+%% Sources: DB-03 (identity.sensitive_action_approval), DB-15 (audit), DB-09 (domain approvals remain separate).
+flowchart TD
+    A["Actor requests a sensitive action"] --> B["Domain service detects threshold or policy"]
+    B --> C["Insert sensitive_action_approval (pending)"]
+    C --> D["Notify approver"]
+    D --> E{"Approver decision"}
+    E -->|"approved"| F["Set approved_by and decided_at"]
+    F --> G["Domain executes the action"]
+    G --> H["audit.platform_audit_log"]
+    E -->|"rejected"| I["Action blocked"]
+    E -->|"cancelled"| J["Request cancelled"]
+    K["Domain approval (e.g. purchase order)"] -.->|"separate engine"| G

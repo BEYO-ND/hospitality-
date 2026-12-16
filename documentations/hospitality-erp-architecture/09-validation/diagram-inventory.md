@@ -134,9 +134,24 @@ Total: **126** diagram sources, plus 5 editable Draw.io files.
 | F14 | SaaS Payment State Machine Diagram | `02-uml/state-diagrams/F14-saas-payment-state-machine.puml` | ✅ | ✅ | rendered 2026-12-16 |
 | F15 | Outbox Event State Machine Diagram | `02-uml/state-diagrams/F15-outbox-event-state-machine.puml` | ✅ | ✅ | rendered 2026-12-16; final F-group diagram |
 | G01 | Tenant Isolation Data Flow Diagram | `05-security/tenant-isolation/G01-tenant-isolation.mmd` | ✅ | ✅ | rendered 2026-12-16; first G-group diagram |
+| G02 | Authentication and Session Data Flow Diagram | `05-security/authentication/G02-authentication-and-session.mmd` | ✅ | ✅ | rendered 2026-12-16; R-11 reserve marked |
+| G03 | Authorization Decision Data Flow Diagram | `05-security/authorization/G03-authorization-decision.mmd` | ✅ | ✅ | rendered 2026-12-16; R-12 reserve marked |
+| G04 | Sensitive Action Approval Data Flow Diagram | `05-security/authorization/G04-sensitive-action-approval.mmd` | ✅ | ✅ | rendered 2026-12-16 |
+| G05 | Audit Trail Data Flow Diagram | `05-security/data-flow/G05-audit-trail.mmd` | ✅ | ✅ | rendered 2026-12-16 |
+| G06 | Backup and Recovery Data Flow Diagram | `05-security/backup-recovery/G06-backup-and-recovery.mmd` | ✅ | ✅ | rendered 2026-12-16 |
+| G07 | Secrets and Credentials Data Flow Diagram | `05-security/data-flow/G07-secrets-and-credentials.mmd` | ✅ | ✅ | rendered 2026-12-16 |
+| G08 | Data Classification and Retention Data Flow Diagram | `05-security/data-flow/G08-data-classification-and-retention.mmd` | ✅ | ✅ | rendered 2026-12-16 |
+| G09 | Financial Controls and Segregation of Duties Data Flow Diagram | `05-security/data-flow/G09-financial-controls-and-segregation-of-duties.mmd` | ✅ | ✅ | rendered 2026-12-16 |
+| G10 | PII and Guest Data Protection Data Flow Diagram | `05-security/data-flow/G10-pii-and-guest-data-protection.mmd` | ✅ | ✅ | rendered 2026-12-16; final G-group diagram |
+| H01 | Reservation to Check-in Business Process Diagram | `04-business-processes/reservation/H01-reservation-to-check-in.mmd` | ✅ | ✅ | rendered 2026-12-16; first H-group diagram |
+| H02 | Check-out to Folio Settlement Business Process Diagram | `04-business-processes/reservation/H02-check-out-to-folio-settlement.mmd` | ✅ | ✅ | rendered 2026-12-16 |
+| H03 | Restaurant Service to Folio Charge Business Process Diagram | `04-business-processes/restaurant/H03-restaurant-service-to-folio-charge.mmd` | ✅ | ✅ | rendered 2026-12-16 |
+| H04 | Procure to Pay Business Process Diagram | `04-business-processes/procurement/H04-procure-to-pay.mmd` | ✅ | ✅ | rendered 2026-12-16 |
+| H05 | Monthly Financial Close Business Process Diagram | `04-business-processes/finance/H05-monthly-financial-close.mmd` | ✅ | ✅ | rendered 2026-12-16 |
+| H06 | Payroll to Payment Business Process Diagram | `04-business-processes/hr/H06-payroll-to-payment.mmd` | ✅ | ✅ | rendered 2026-12-16 |
 
 ---
 
 ## 3. Remaining work
 
-G02–G10, H01–H10, plus five Draw.io edits.
+H07–H10, plus five Draw.io edits.

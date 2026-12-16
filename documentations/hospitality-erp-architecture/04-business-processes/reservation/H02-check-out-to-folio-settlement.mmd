@@ -1,0 +1,21 @@
+%% H02 - Check-out to folio settlement business process (Mermaid)
+%% Sources: DB-05 (derived folio balance), DB-04 (R-13), DB-06 (outstanding charges), DB-11 (finance interface), DB-13 (housekeeping).
+flowchart TD
+    A["Guest requests check-out"] --> B["Front desk opens checked-in reservation"]
+    B --> C["Derive folio balance from lines, allocations and refunds"]
+    C --> D{"Missing charges?"}
+    D -->|"yes"| E["Review lines and post missing charges"]
+    E --> C
+    D -->|"no"| F{"Balance zero?"}
+    F -->|"no"| G{"Guest settles?"}
+    G -->|"payment"| H["Record payment and allocate to lines"]
+    H --> F
+    G -->|"transfer to AR"| I["Create AR invoice through Finance interface"]
+    I --> F
+    G -->|"no"| J["Hold check-out and show balance"]
+    F -->|"yes"| K["Set status checked_out"]
+    K --> L["Close folio"]
+    L --> M["Send folio-close interface to Finance"]
+    M --> N["Create checkout cleaning task"]
+    N --> O["Room status dirty"]
+    O --> P["Room available for next sale after cleaning"]

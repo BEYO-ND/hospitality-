@@ -1,0 +1,14 @@
+%% G05 - Audit trail data flow (Mermaid)
+%% Sources: DB-15 (audit.platform_audit_log, append-only), DB-03 (approval decisions), DB-01 (platform admin).
+flowchart TD
+    A["Tenant action"] --> W["Audit writer in same transaction"]
+    B["Platform admin action"] --> W
+    C["Approval decision"] --> W
+    D["Authentication event"] --> W
+    W --> L["audit.platform_audit_log (append-only)"]
+    L --> R1["Compliance review"]
+    L --> R2["Support investigation"]
+    L --> R3["Security monitoring"]
+    L --> RET["Retention and archive"]
+    X["Update or delete audit row"] -.->|"not allowed"| L
+    L -.->|"tenant_id set for tenant actions, null for platform actions"| R1

@@ -1,0 +1,21 @@
+%% H01 - Reservation to check-in business process (Mermaid)
+%% Sources: DB-04 (R-13 lifecycle), DB-13 (room status), DB-05 (folio), DB-14 (usage event).
+flowchart TD
+    A["Guest requests a stay"] --> B["Front desk creates reservation"]
+    B --> C{"Status requested?"}
+    C -->|"tentative"| D["Hold with expiry time (does not block)"]
+    C -->|"confirmed"| E["Confirm booking and emit usage event"]
+    D --> F{"Expired before arrival?"}
+    F -->|"yes"| G["Cancelled with tentative_expired"]
+    F -->|"no"| H["Guest arrives"]
+    E --> H
+    H --> I["Identify reservation and guest"]
+    I --> J{"Unit assigned?"}
+    J -->|"no"| K["Assign unit"]
+    K --> L{"Room clean or inspected?"}
+    J -->|"yes"| L
+    L -->|"no"| M["Housekeeping cleans or reassigns"]
+    M --> L
+    L -->|"yes"| N["Check-in: status checked_in"]
+    N --> O["Open folio"]
+    O --> P["Guest in house"]

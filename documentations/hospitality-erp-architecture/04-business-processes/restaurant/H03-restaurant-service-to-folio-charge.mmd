@@ -1,0 +1,22 @@
+%% H03 - Restaurant service to folio charge business process (Mermaid)
+%% Sources: DB-06 (order lifecycle), DB-05 (folio authorization and idempotent lines), DB-14 (usage event), DB-08 (consumption).
+flowchart TD
+    A["Guest seated or room service"] --> B["Waiter creates order"]
+    B --> C["Add lines: menu items or meal package"]
+    C --> D["Snapshot price, tax, package and recipe versions"]
+    D --> E["Submit to kitchen"]
+    E --> F["Kitchen prepares and marks ready"]
+    F --> G["Serve guest"]
+    G --> H{"Payment method?"}
+    H -->|"cash or card"| I["Take direct payment"]
+    H -->|"folio charge"| J{"Active folio authorization?"}
+    J -->|"no"| K["Offer another payment method"]
+    J -->|"yes"| L{"Within authorized cap?"}
+    L -->|"no"| K
+    L -->|"yes"| M["Post folio line with idempotency key"]
+    M --> N["Record folio charge request"]
+    I --> O["Complete order and snapshot totals"]
+    N --> O
+    O --> P["Emit restaurant.order.completed usage event"]
+    P --> Q["Request ingredient consumption"]
+    Q --> R["Order closed"]

@@ -1,0 +1,14 @@
+%% G10 - PII and guest data protection data flow (Mermaid)
+%% Sources: DB-05 (guest profile), DB-03 (global user R-10), DB-00 (RLS), DB-15 (audit).
+flowchart TD
+    A["Guest interaction (booking, check-in, service)"] --> C["Capture minimum PII"]
+    B["Employee or user data"] --> C
+    C --> S["Tenant-scoped storage with tenant_id and RLS"]
+    S --> P["Purpose-limited access (reservation, folio, service)"]
+    P --> AU["Audit and access logs"]
+    S --> R["Retention policy"]
+    R --> AN["Anonymize or purge"]
+    AN --> AU
+    X["guest_profile.user_id"] -.->|"optional, never grants access"| P
+    Y["Cross-tenant access"] -.->|"blocked by RLS"| S
+    Z["PII in reports"] -.->|"derived read models only"| P

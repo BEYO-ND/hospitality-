@@ -1,0 +1,18 @@
+%% G08 - Data classification and retention data flow (Mermaid)
+%% Sources: DB-00 (tenant data, audit), DB-15 (audit), DB-11 (finance records), DB-05/DB-12 (PII).
+%% No retention durations are fixed in the blueprint.
+flowchart TD
+    D1["Identity and PII (users, guests, employees)"] --> CL["Classification"]
+    D2["Financial records (folios, invoices, journals)"] --> CL
+    D3["Operational records (reservations, orders, rooms, tasks)"] --> CL
+    D4["SaaS billing and usage records"] --> CL
+    D5["Audit records"] --> CL
+    CL --> ST["Tenant-scoped storage with tenant_id and RLS"]
+    ST --> RET["Retention policy"]
+    RET --> A["Archive"]
+    RET --> P["Purge or anonymize"]
+    RET --> H["Legal hold"]
+    A --> AUD["Audit evidence"]
+    P --> AUD
+    H --> AUD
+    S["Secrets"] -.->|"never stored"| ST

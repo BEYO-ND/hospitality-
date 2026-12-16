@@ -1,0 +1,18 @@
+%% H05 - Monthly financial close business process (Mermaid)
+%% Sources: DB-11 (financial period R-08, reconciliations, depreciation, derived reports), DB-15 (audit).
+flowchart TD
+    A["Month end reached"] --> B["Verify all module interfaces posted"]
+    B --> C["Post accruals and adjustments"]
+    C --> D["Run asset depreciation"]
+    D --> E["Reconcile bank accounts"]
+    E --> F{"Reconciliations balanced?"}
+    F -->|"no"| G["Investigate and post corrections"]
+    G --> E
+    F -->|"yes"| H["Review trial balance"]
+    H --> I{"Suspense or unexpected balances?"}
+    I -->|"yes"| J["Resolve before close"]
+    J --> H
+    I -->|"no"| K["Close financial period with closed_by and closed_at"]
+    K --> L["Lock period"]
+    L --> M["Generate derived reports: P&L, balance sheet, cash flow"]
+    M --> N["Archive and record audit evidence"]

@@ -1,0 +1,15 @@
+%% G06 - Backup and recovery data flow (Mermaid)
+%% Sources: DB-00 (tenant data, RLS), README (backup/recovery scope). No vendor or cloud provider is named.
+flowchart LR
+    DB[("PostgreSQL primary")] --> SNAP["Consistent snapshot and point-in-time WAL"]
+    KEYS["Key management"] --> ENC["Encryption at rest"]
+    SNAP --> ENC
+    ENC --> STORE[("Encrypted backup storage")]
+    STORE --> RET["Retention policy"]
+    RET --> RESTORE["Restore to isolated environment"]
+    ACC["Access control"] --> RESTORE
+    RESTORE --> RLS["RLS and tenant context re-applied"]
+    RLS --> VER{"Verification checks"}
+    VER -->|"pass"| PROD["Promote restore or recover service"]
+    VER -->|"fail"| INC["Incident and reattempt"]
+    PROD --> DB

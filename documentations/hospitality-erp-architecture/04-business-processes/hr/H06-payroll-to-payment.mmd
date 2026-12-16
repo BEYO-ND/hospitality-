@@ -1,0 +1,15 @@
+%% H06 - Payroll to payment business process (Mermaid)
+%% Sources: DB-12 (payroll run and lines), DB-03 (sensitive approval), DB-11 (journal and payment), DB-15 (outbox).
+flowchart TD
+    A["Payroll period opens"] --> B["Gather contracts, attendance, leave and compensation"]
+    B --> C["Calculate payroll run and lines"]
+    C --> D{"Totals valid?"}
+    D -->|"no"| E["Correct inputs and recalculate"]
+    E --> C
+    D -->|"yes"| F["Approve run through sensitive approval"]
+    F --> G["Send approved interface to Finance"]
+    G --> H["Finance posts payroll journal"]
+    H --> I["Finance executes employee payments"]
+    I --> J["Return journal and payment references to HR"]
+    J --> K["Mark run posted"]
+    K --> L["Produce payslips and audit evidence"]

@@ -1,6 +1,6 @@
 # Render Log
 
-Last run: 2026-12-16 17:23 UTC
+Last run: 2026-12-16 17:44 UTC
 
 Sources selected: 1
 Rendered successfully: 1
@@ -8,7 +8,7 @@ Failed: 0
 
 ## Successful
 
-- `G01-tenant-isolation`
+- `H06-payroll-to-payment`
 
 ## Failed
 

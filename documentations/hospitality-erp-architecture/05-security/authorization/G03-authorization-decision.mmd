@@ -1,0 +1,21 @@
+%% G03 - Authorization decision data flow (Mermaid)
+%% Sources: DB-03 (deny-by-default, additive permissions, R-12 scope reserve), DB-00 (RLS), DB-01 (platform admin).
+%% Legend: solid arrow = flow; dotted arrow = gated by a proposed decision.
+flowchart TD
+    REQ["API request"] --> CTX["Tenant context from verified membership"]
+    CTX --> M["identity.tenant_membership"]
+    M --> MR["identity.tenant_membership_role (active)"]
+    MR --> R["identity.role"]
+    R --> RP["identity.role_permission"]
+    RP --> PS["Union of granted permissions"]
+    PS --> CHECK{"Endpoint permission granted?"}
+    CHECK -->|"no"| DENY["403 denied (deny by default)"]
+    CHECK -->|"yes"| SCOPE["Data scope resolution"]
+    SCOPE --> T["Tenant-wide scope"]
+    SCOPE -.->|"R-12 proposed"| PD["Property or department scope"]
+    T --> Q["Query with tenant context"]
+    PD --> Q
+    Q --> RLS["RLS enforcement"]
+    RLS --> RES["Authorized rows"]
+    PA["platform_admin"] --> PACHK["Platform operation"]
+    PACHK --> AUD["audit.platform_audit_log"]

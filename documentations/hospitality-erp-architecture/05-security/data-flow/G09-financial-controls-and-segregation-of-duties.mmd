@@ -1,0 +1,23 @@
+%% G09 - Financial controls and segregation of duties data flow (Mermaid)
+%% Sources: DB-11 (Finance alone posts journals), DB-09 (domain approvals and payment requests),
+%% DB-03 (sensitive-action approval), DB-15 (audit and outbox).
+flowchart TD
+    O["Operational module (PMS, POS, procurement, HR, laundry, maintenance)"] --> I["Approved interface or outbox event"]
+    I --> FI["Finance interface service"]
+    FI --> V{"Validated? source, idempotency, amounts"}
+    V -->|"no"| REJ["Rejected and returned to source"]
+    V -->|"yes"| JE["Journal entry prepared in Finance"]
+    JE --> BAL{"Balanced and period open?"}
+    BAL -->|"no"| REJ
+    BAL -->|"yes"| POST["Posted entry (immutable)"]
+    POST --> AUD["Audit log"]
+    POST --> REP["Derived reporting read models"]
+    PREP["Preparer"] --> DOC["Prepare business document"]
+    DOC --> APPR["Approver"]
+    APPR --> DEC["Approval decision"]
+    DEC --> JE
+    PAYREQ["Procurement payment request"] --> PAY["Finance executes payment"]
+    PAY --> RET["Return payment and journal references"]
+    RET --> O
+    X["Direct write to finance tables"] -.->|"not allowed"| JE
+    Y["One person prepares and approves"] -.->|"policy-enforced separation"| DEC

@@ -1,0 +1,20 @@
+%% H04 - Procure to pay business process (Mermaid)
+%% Sources: DB-09 (request, order, receipt, invoice, payment request), DB-08 (stock), DB-11 (AP invoice and payment).
+flowchart TD
+    A["Department identifies a need"] --> B["Create purchase request"]
+    B --> C["Submit for approval"]
+    C --> D{"Approved?"}
+    D -->|"no"| E["Rejected or returned for revision"]
+    E --> B
+    D -->|"yes"| F["Create and issue purchase order"]
+    F --> G["Supplier delivers goods or services"]
+    G --> H["Post goods receipt and stock movements"]
+    H --> I["Supplier invoice received"]
+    I --> J{"Three-way match within tolerance?"}
+    J -->|"no"| K["Hold invoice and resolve with supplier"]
+    K --> I
+    J -->|"yes"| L["Finance creates AP invoice and journal entry"]
+    L --> M["Create supplier payment request"]
+    M --> N["Finance approves and executes payment"]
+    N --> O["Post payment journal entry"]
+    O --> P["Supplier paid"]
