@@ -1,0 +1,51 @@
+@startuml
+' B15 - Procurement and Supplier class diagram
+
+class Supplier
+class SupplierContact
+class PurchaseRequest
+class PurchaseRequestLine
+class PurchaseOrder
+class PurchaseOrderLine
+class PurchaseApproval
+class GoodsReceipt
+class GoodsReceiptLine
+class SupplierInvoice
+class SupplierInvoiceLine
+class SupplierReturn
+class SupplierReturnLine
+class SupplierStatement
+class SupplierPaymentRequest
+
+Supplier "1" --> "0..*" SupplierContact : supplier_id
+
+PurchaseRequest "1" --> "0..*" PurchaseRequestLine : purchase_request_id
+PurchaseRequest "0..1" --> "0..*" PurchaseOrder : purchase_request_id
+PurchaseRequest "0..1" --> "0..*" PurchaseApproval : purchase_request_id
+PurchaseOrder "1" --> "0..*" PurchaseOrderLine : purchase_order_id
+PurchaseOrder "0..1" --> "0..*" PurchaseApproval : purchase_order_id
+PurchaseOrder "1" --> "0..*" PurchaseOrder : amends_purchase_order_id
+
+Supplier "1" --> "0..*" PurchaseOrder : supplier_id
+Supplier "1" --> "0..*" GoodsReceipt : supplier_id
+Supplier "1" --> "0..*" SupplierInvoice : supplier_id
+Supplier "1" --> "0..*" SupplierReturn : supplier_id
+Supplier "1" --> "0..*" SupplierStatement : supplier_id
+Supplier "1" --> "0..*" SupplierPaymentRequest : supplier_id
+
+PurchaseOrder "0..1" --> "0..*" GoodsReceipt : purchase_order_id
+GoodsReceipt "1" --> "0..*" GoodsReceiptLine : goods_receipt_id
+PurchaseOrderLine "0..1" --> "0..*" GoodsReceiptLine : purchase_order_line_id
+
+PurchaseOrder "0..1" --> "0..*" SupplierInvoice : purchase_order_id
+GoodsReceipt "0..1" --> "0..*" SupplierInvoice : goods_receipt_id
+SupplierInvoice "1" --> "0..*" SupplierInvoiceLine : supplier_invoice_id
+PurchaseOrderLine "0..1" --> "0..*" SupplierInvoiceLine : purchase_order_line_id
+GoodsReceiptLine "0..1" --> "0..*" SupplierInvoiceLine : goods_receipt_line_id
+SupplierInvoice "0..1" --> "0..*" SupplierPaymentRequest : supplier_invoice_id
+
+GoodsReceipt "0..1" --> "0..*" SupplierReturn : goods_receipt_id
+SupplierReturn "1" --> "0..*" SupplierReturnLine : supplier_return_id
+GoodsReceiptLine "1" --> "0..*" SupplierReturnLine : goods_receipt_line_id
+
+@enduml

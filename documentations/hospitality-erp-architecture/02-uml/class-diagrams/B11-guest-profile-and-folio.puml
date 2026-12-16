@@ -1,0 +1,31 @@
+@startuml
+' B11 - Guest Profile and Folio class diagram
+
+class GuestProfile
+class ReservationGuest
+class Reservation
+class Folio
+class FolioAuthorization
+class FolioLine
+class FolioLineTax
+class Deposit
+class FolioPayment
+class PaymentAllocation
+class Refund
+
+GuestProfile "1" --> "0..*" ReservationGuest : guest_profile_id
+Reservation "1" --> "0..*" ReservationGuest : reservation_id
+GuestProfile "1" --> "0..*" Folio : guest_profile_id
+Reservation "0..1" --> "0..*" Folio : reservation_id
+Folio "1" --> "0..*" FolioAuthorization : folio_id
+Folio "1" --> "0..*" FolioLine : folio_id
+FolioLine "1" --> "0..*" FolioLineTax : folio_line_id
+GuestProfile "1" --> "0..*" Deposit : guest_profile_id
+Deposit "0..1" --> "0..*" FolioPayment : deposit_id
+Folio "1" --> "0..*" FolioPayment : folio_id
+FolioPayment "1" --> "0..*" PaymentAllocation : payment_id
+FolioLine "1" --> "0..*" PaymentAllocation : folio_line_id
+FolioPayment "0..1" --> "0..*" Refund : payment_id
+Deposit "0..1" --> "0..*" Refund : deposit_id
+
+@enduml

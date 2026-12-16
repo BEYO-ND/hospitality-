@@ -1,0 +1,94 @@
+%% C02 - Organization and Property ERD (from DB-02 organization-property.md)
+%% Cross-diagram references: created_by -> identity.user (C03); legal_entity 1:N finance.accounting_book (C11);
+%% property 1:N tenancy.subscription_property_fee (C01); property 1:N pms.accommodation_unit (C04).
+erDiagram
+    ORGANIZATION_ORGANIZATION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid parent_organization_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar organization_type
+        varchar status
+    }
+    ORGANIZATION_ORGANIZATION_SETTING {
+        uuid id PK
+        uuid tenant_id FK
+        uuid organization_id FK
+        varchar key
+        jsonb value
+    }
+    ORGANIZATION_LEGAL_ENTITY {
+        uuid id PK
+        uuid tenant_id FK
+        uuid organization_id FK
+        uuid created_by FK
+        varchar code
+        varchar legal_name
+        varchar registration_number
+        varchar tax_id
+        varchar status
+        jsonb address
+    }
+    ORGANIZATION_BUSINESS_REGISTRATION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid legal_entity_id FK
+        varchar registration_type
+        varchar registration_number
+        varchar issuing_authority
+        date issued_at
+        date expires_at
+        varchar document_reference
+    }
+    PROPERTY_PROPERTY {
+        uuid id PK
+        uuid tenant_id FK
+        uuid organization_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar property_type
+        varchar timezone
+        varchar status
+        jsonb address
+    }
+    PROPERTY_PROPERTY_LEGAL_ENTITY {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid legal_entity_id FK
+        varchar relationship_type
+        boolean is_primary
+        date effective_from
+        date effective_to
+    }
+    PROPERTY_DEPARTMENT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid parent_department_id FK
+        varchar code
+        varchar name
+        varchar department_type
+        varchar status
+    }
+    PROPERTY_PROPERTY_SETTING {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        varchar key
+        jsonb value
+    }
+
+    ORGANIZATION_ORGANIZATION ||--o{ ORGANIZATION_ORGANIZATION : "parent_organization_id"
+    ORGANIZATION_ORGANIZATION ||--o{ ORGANIZATION_ORGANIZATION_SETTING : "organization_id"
+    ORGANIZATION_ORGANIZATION ||--o{ ORGANIZATION_LEGAL_ENTITY : "organization_id"
+    ORGANIZATION_LEGAL_ENTITY ||--o{ ORGANIZATION_BUSINESS_REGISTRATION : "legal_entity_id"
+    ORGANIZATION_ORGANIZATION ||--o{ PROPERTY_PROPERTY : "organization_id"
+    PROPERTY_PROPERTY ||--o{ PROPERTY_PROPERTY_LEGAL_ENTITY : "property_id"
+    ORGANIZATION_LEGAL_ENTITY ||--o{ PROPERTY_PROPERTY_LEGAL_ENTITY : "legal_entity_id"
+    PROPERTY_PROPERTY ||--o{ PROPERTY_DEPARTMENT : "property_id"
+    PROPERTY_DEPARTMENT ||--o{ PROPERTY_DEPARTMENT : "parent_department_id"
+    PROPERTY_PROPERTY ||--o{ PROPERTY_PROPERTY_SETTING : "property_id"

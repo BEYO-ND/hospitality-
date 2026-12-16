@@ -15,9 +15,9 @@ These are needed to keep drafting, but may be wrong. Each must be validated.
 | A-02 | No existing data is being migrated; the blueprint is greenfield. | Assumption | Adds migration/legacy schemas | Confirm in Phase 2 |
 | A-03 | `created_by` references an identity user in the `identity` schema. | **Confirmed by R-10** | — | Resolved 2026-12-15 |
 | A-04 | Property-to-legal-entity is a many-to-one relationship by default, with explicit mapping records. | Assumption | Changes accounting ownership | Confirm with R-08 |
-| A-05 | A meal package version is immutable once ordered; price edits create a new version. | Assumption | Changes B09 and C07 | Confirm in Phase 2 |
-| A-06 | Linen is modelled as an inventory item category with separate linen-condition tracking. | Assumption | Changes laundry/ownership boundary | Confirm in Phase 2 |
-| A-07 | Outsourced laundry provider is a native record, optionally linked to a Procurement supplier for AP. | Assumption | Changes B12/C10/D23 | Confirm in Phase 2 |
+| A-05 | Meal package versioning model. | **Confirmed by R-20** | — | Resolved 2026-12-15: version history is kept; current package remains editable in place; order snapshots preserve what was applied. |
+| A-06 | Linen condition tracking model. | **Confirmed by R-21** | — | Resolved 2026-12-15: explicit condition states on linen batches/job lines; no QR/RFID. |
+| A-07 | Outsourced laundry provider representation. | **Confirmed by R-22** | — | Resolved 2026-12-15: native provider record with optional Procurement supplier link for AP. |
 | A-08 | Reservation statuses are `tentative`, `confirmed`, `checked_in`, `checked_out`, `cancelled`, `no_show`. | **Confirmed by R-13** | — | Resolved 2026-12-15; overlap applies to `confirmed` and `checked_in` only |
 | A-09 | Organisation-level reports aggregate properties; group reports aggregate organizations. | Assumption | Changes reporting read models | Confirm in Phase 2 |
 
@@ -44,6 +44,9 @@ These are needed to keep drafting, but may be wrong. Each must be validated.
 | R-13 | Meaning of "confirmed" reservation | **Explicit lifecycle:** tentative → confirmed → checked_in → checked_out; cancelled and no_show are terminal. Overlap applies to `confirmed` and `checked_in`. | 2026-12-15 |
 | R-14 | Billable SaaS usage units | **Metered business events**, aggregated monthly by tenant, property and metric; internal outbox only. | 2026-12-15 |
 | R-15 | Hosting region / data residency | **Per-tenant region tag** on the tenant record; no multi-region active-passive in v1. | 2026-12-15 |
+| R-20 | Meal package version history | **Version history with editable current.** Each edit appends a revision; the current package is edited in place; historical orders keep the applied snapshot. | 2026-12-15 |
+| R-21 | Linen condition tracking | **Explicit condition states:** `clean`, `used`, `soiled`, `damaged`, `missing`, `discarded`; no QR/RFID. Damage/missing/replacement records derive from state changes. | 2026-12-15 |
+| R-22 | Outsourced laundry provider | **Native provider + optional supplier link.** `laundry.provider` with nullable `supplier_id` to `procurement.supplier`; no external laundry platform integration. | 2026-12-15 |
 
 ## 4. Pending decisions that block detailed design
 

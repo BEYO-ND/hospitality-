@@ -1,0 +1,18 @@
+@startuml
+' B06 - User, Membership and Role class diagram
+
+class User
+class TenantMembership
+class Role
+class Permission
+class RolePermission
+class TenantMembershipRole
+
+User "1" --> "0..*" TenantMembership : user_id
+TenantMembership "1" --> "0..*" TenantMembershipRole : membership_id
+Role "1" --> "0..*" TenantMembershipRole : role_id
+
+Role "1" --> "0..*" RolePermission : role_id
+Permission "1" --> "0..*" RolePermission : permission_id
+
+@enduml

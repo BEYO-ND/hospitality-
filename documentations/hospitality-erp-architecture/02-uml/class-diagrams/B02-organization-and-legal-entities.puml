@@ -1,0 +1,13 @@
+@startuml
+' B02 - Organization and Legal Entity class diagram
+
+class Organization
+class LegalEntity
+class BusinessRegistration
+
+Organization "1" --> "0..*" LegalEntity : organization_id
+LegalEntity "1" --> "0..*" BusinessRegistration : legal_entity_id
+
+Organization "1" --> "0..*" Organization : parent_organization_id
+
+@enduml

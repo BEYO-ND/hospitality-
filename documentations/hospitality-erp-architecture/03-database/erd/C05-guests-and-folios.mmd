@@ -1,0 +1,173 @@
+%% C05 - Guests and Folios ERD (from DB-05 guests-folios.md)
+%% Folio balances are derived from allocations, never stored as a mutable total.
+%% Cross-diagram references: reservation_id -> pms.reservation (C04); legal_entity_id -> organization.legal_entity (C02);
+%% accounting_book_id/tax_code_id -> finance (C11); module_code -> platform.module (C01);
+%% user_id/created_by/requested_by/approved_by/approval_id -> identity (C03).
+erDiagram
+    GUESTS_GUEST_PROFILE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid user_id FK
+        uuid created_by FK
+        varchar guest_type
+        varchar first_name
+        varchar last_name
+        varchar company_name
+        varchar email
+        varchar phone
+        varchar id_type
+        varchar id_number
+        date date_of_birth
+        jsonb address
+        jsonb preferences
+        varchar status
+    }
+    GUESTS_RESERVATION_GUEST {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid reservation_id FK
+        uuid guest_profile_id FK
+        varchar guest_role
+        boolean is_folio_authorized
+    }
+    GUESTS_FOLIO {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid guest_profile_id FK
+        uuid reservation_id FK
+        uuid legal_entity_id FK
+        uuid accounting_book_id FK
+        uuid created_by FK
+        varchar code
+        varchar source_type
+        varchar status
+        timestamptz opened_at
+        timestamptz closed_at
+        varchar finance_reference
+    }
+    GUESTS_FOLIO_AUTHORIZATION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid folio_id FK
+        uuid guest_profile_id FK
+        varchar module_code FK
+        uuid granted_by FK
+        numeric max_amount
+        timestamptz valid_from
+        timestamptz valid_to
+        varchar status
+    }
+    GUESTS_FOLIO_LINE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid folio_id FK
+        uuid tax_code_id FK
+        uuid reversal_of_line_id FK
+        uuid created_by FK
+        varchar idempotency_key
+        varchar line_type
+        varchar source_module
+        uuid source_id
+        uuid source_event_id
+        varchar description
+        numeric quantity
+        numeric unit_amount
+        numeric discount_amount
+        numeric tax_rate
+        numeric tax_amount
+        numeric amount
+        varchar status
+        varchar finance_reference
+        uuid correlation_id
+    }
+    GUESTS_FOLIO_LINE_TAX {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid folio_id FK
+        uuid folio_line_id FK
+        uuid tax_code_id FK
+        integer calculation_order
+        numeric tax_rate
+        numeric tax_amount
+    }
+    GUESTS_DEPOSIT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid guest_profile_id FK
+        uuid reservation_id FK
+        uuid folio_id FK
+        uuid created_by FK
+        numeric amount
+        varchar deposit_policy_code
+        timestamptz received_at
+        varchar method
+        varchar reference
+        varchar status
+        timestamptz applied_at
+        timestamptz refunded_at
+        varchar finance_reference
+    }
+    GUESTS_FOLIO_PAYMENT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid folio_id FK
+        uuid deposit_id FK
+        uuid created_by FK
+        varchar idempotency_key
+        varchar method
+        numeric amount
+        timestamptz paid_at
+        varchar reference
+        varchar status
+        varchar finance_reference
+        uuid correlation_id
+    }
+    GUESTS_PAYMENT_ALLOCATION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid payment_id FK
+        uuid folio_line_id FK
+        numeric amount
+        timestamptz allocated_at
+    }
+    GUESTS_REFUND {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid folio_id FK
+        uuid payment_id FK
+        uuid deposit_id FK
+        uuid approval_id FK
+        uuid requested_by FK
+        uuid approved_by FK
+        numeric amount
+        varchar reason
+        varchar status
+        timestamptz processed_at
+        varchar finance_reference
+    }
+
+    GUESTS_GUEST_PROFILE ||--o{ GUESTS_RESERVATION_GUEST : "guest_profile_id"
+    GUESTS_GUEST_PROFILE ||--o{ GUESTS_FOLIO : "guest_profile_id"
+    GUESTS_GUEST_PROFILE ||--o{ GUESTS_FOLIO_AUTHORIZATION : "guest_profile_id"
+    GUESTS_FOLIO ||--o{ GUESTS_FOLIO_AUTHORIZATION : "folio_id"
+    GUESTS_FOLIO ||--o{ GUESTS_FOLIO_LINE : "folio_id"
+    GUESTS_FOLIO_LINE ||--o{ GUESTS_FOLIO_LINE_TAX : "folio_line_id"
+    GUESTS_FOLIO_LINE |o--o{ GUESTS_FOLIO_LINE : "reversal_of_line_id"
+    GUESTS_GUEST_PROFILE ||--o{ GUESTS_DEPOSIT : "guest_profile_id"
+    GUESTS_FOLIO |o--o{ GUESTS_DEPOSIT : "folio_id"
+    GUESTS_FOLIO ||--o{ GUESTS_FOLIO_PAYMENT : "folio_id"
+    GUESTS_DEPOSIT |o--o{ GUESTS_FOLIO_PAYMENT : "deposit_id"
+    GUESTS_FOLIO_PAYMENT ||--o{ GUESTS_PAYMENT_ALLOCATION : "payment_id"
+    GUESTS_FOLIO_LINE ||--o{ GUESTS_PAYMENT_ALLOCATION : "folio_line_id"
+    GUESTS_FOLIO ||--o{ GUESTS_REFUND : "folio_id"
+    GUESTS_FOLIO_PAYMENT |o--o{ GUESTS_REFUND : "payment_id"
+    GUESTS_DEPOSIT |o--o{ GUESTS_REFUND : "deposit_id"

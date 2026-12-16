@@ -37,9 +37,33 @@ Total: **126** diagram sources, plus 5 editable Draw.io files.
 | A08 | External Integration Architecture | `01-architecture/integrations/A08-external-integration.mmd` | ✅ | ✅ | rendered 2026-12-15; R-05 exclusion shown |
 | A09 | Event-Driven Communication Architecture | `01-architecture/integrations/A09-event-driven-communication.mmd` | ✅ | ✅ | rendered 2026-12-15; full event envelope shown |
 | A10 | Production Deployment Architecture | `01-architecture/deployment/A10-production-deployment.mmd` | ✅ | ✅ | rendered 2026-12-15; editable `10-exports/drawio/A10-production-deployment.drawio` |
+| B01 | Platform and SaaS Class Diagram | `02-uml/class-diagrams/B01-platform-and-saas.puml` | ✅ | ✅ | rendered 2026-12-16 |
+| B02 | Organization and Legal Entity Class Diagram | `02-uml/class-diagrams/B02-organization-and-legal-entities.puml` | ✅ | ✅ | rendered 2026-12-16 |
+| B03 | Property and Department Class Diagram | `02-uml/class-diagrams/B03-property-and-department.puml` | ✅ | ✅ | rendered 2026-12-16 |
+| B04 | Property and Legal Entity Mapping Class Diagram | `02-uml/class-diagrams/B04-property-and-legal-entity-mapping.puml` | ✅ | ✅ | rendered 2026-12-16 |
+| B05 | Property Settings and Department Role Scopes Class Diagram | `02-uml/class-diagrams/B05-property-settings-and-department-role-scopes.puml` | ✅ | ✅ | rendered 2026-12-16; `ScopedRoleAssignment` is the gated R-12 reserve |
+| B06 | User, Membership and Role Class Diagram | `02-uml/class-diagrams/B06-user-membership-and-role.puml` | ✅ | ✅ | rendered 2026-12-16 |
+| B07 | Invitation and Session Class Diagram | `02-uml/class-diagrams/B07-invitation-and-session.puml` | ✅ | ✅ | rendered 2026-12-16; `UserSession` is the gated R-11 reserve |
+| B08 | Accommodation Unit and Room Type Class Diagram | `02-uml/class-diagrams/B08-accommodation-unit-and-room-type.puml` | ✅ | ✅ | rendered 2026-12-16 |
+| B09 | Rate Plan, Season and Rate Class Diagram | `02-uml/class-diagrams/B09-rate-plan-season-and-rate.puml` | ✅ | ✅ | rendered 2026-12-16 |
+| B10 | Reservation Lifecycle and Status Class Diagram | `02-uml/class-diagrams/B10-reservation-lifecycle-and-status.puml` | ✅ | ✅ | rendered 2026-12-16 |
+| B11 | Guest Profile and Folio Class Diagram | `02-uml/class-diagrams/B11-guest-profile-and-folio.puml` | ✅ | ✅ | rendered 2026-12-16 |
+| B12 | Restaurant Order and POS Class Diagram | `02-uml/class-diagrams/B12-restaurant-order-and-pos.puml` | ✅ | ✅ | rendered 2026-12-16 |
+| B13 | Meal Packages and Recipes Class Diagram | `02-uml/class-diagrams/B13-meal-packages-and-recipes.puml` | ✅ | ✅ | rendered 2026-12-16; R-20 version history with editable current |
+| B14 | Inventory Item and Stock Movement Class Diagram | `02-uml/class-diagrams/B14-inventory-item-and-stock-movement.puml` | ✅ | ✅ | rendered 2026-12-16 |
+| B15 | Procurement and Supplier Class Diagram | `02-uml/class-diagrams/B15-procurement-and-supplier.puml` | ✅ | ✅ | rendered 2026-12-16 |
+| B16 | Laundry Job, Linen and Provider Class Diagram | `02-uml/class-diagrams/B16-laundry-job-linen-and-provider.puml` | ✅ | ✅ | rendered 2026-12-16; R-21 condition states, R-22 provider |
+| B17 | Finance Ledger and Accounting Book Class Diagram | `02-uml/class-diagrams/B17-finance-ledger-and-accounting-book.puml` | ✅ | ✅ | rendered 2026-12-16; final B-group diagram |
+| C01 | Platform and Tenancy ERD | `03-database/erd/C01-platform-and-tenancy.mmd` | ✅ | ✅ | rendered 2026-12-16; first C-group ERD |
+| C02 | Organization and Property ERD | `03-database/erd/C02-organization-and-property.mmd` | ✅ | ✅ | rendered 2026-12-16 |
+| C03 | Identity and Access ERD | `03-database/erd/C03-identity-and-access.mmd` | ✅ | ✅ | rendered 2026-12-16; R-11/R-12 gated reserves marked |
+| C04 | PMS Core ERD | `03-database/erd/C04-pms-core.mmd` | ✅ | ✅ | rendered 2026-12-16; R-13 lifecycle |
+| C05 | Guests and Folios ERD | `03-database/erd/C05-guests-and-folios.mmd` | ✅ | ✅ | rendered 2026-12-16; derived balances |
+| C06 | Restaurant and POS ERD | `03-database/erd/C06-restaurant-and-pos.mmd` | ✅ | ✅ | rendered 2026-12-16 |
+| C07 | Meal Packages and Recipes ERD | `03-database/erd/C07-meal-packages-and-recipes.mmd` | ✅ | ✅ | rendered 2026-12-16; R-20 versioning |
 
 ---
 
 ## 3. Remaining work
 
-A02–A10, B01–B17, C01–C15, D01–D34, E01–E15, F01–F15, G01–G10, H01–H10, plus five Draw.io edits.
+C08–C15, D01–D34, E01–E15, F01–F15, G01–G10, H01–H10, plus five Draw.io edits.

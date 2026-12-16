@@ -71,6 +71,8 @@ Property-to-legal-entity relationships are explicit. Consolidated group financia
 - **Finance conventions:** single currency per tenant, a fixed calendar year with 12 monthly periods, and a generic configurable tax framework (decisions R-07, R-08 and R-09).
 - **Identity:** global users with tenant memberships carrying roles and property/department scope (decision R-10).
 - **Reservations:** explicit lifecycle; overlap prevention applies only to `confirmed` and `checked_in` (decision R-13).
+- **Meal packages:** version history is kept but the current package is editable in place; historical orders preserve the applied snapshot (decision R-20).
+- **Laundry:** linen uses explicit condition states; outsourced providers are native records with an optional Procurement supplier link for AP (decisions R-21 and R-22). No QR/RFID or external laundry platform integration.
 - **SaaS billing:** hybrid model with metered business-event usage records (decision R-14).
 - **Documentation:** 126 diagram sources across groups A–H, plus five editable Draw.io files, data dictionary, constraints/indexes, API/event catalogs, validation report and development roadmap.
 

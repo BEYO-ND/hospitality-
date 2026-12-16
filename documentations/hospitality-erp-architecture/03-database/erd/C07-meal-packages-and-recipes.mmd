@@ -1,0 +1,117 @@
+%% C07 - Meal Packages and Recipes ERD (from DB-07 meal-packages-recipes.md)
+%% R-20: the current meal package is editable in place; every edit appends an immutable revision.
+%% Recipe versions are immutable; order lines snapshot the version used.
+%% Cross-diagram references: outlet_id/menu_item_id -> restaurant (C06); property_id -> property (C02);
+%% tax_code_id -> finance (C11); uom_id/inventory_item_id -> inventory (C08); created_by/changed_by -> identity.user (C03).
+erDiagram
+    RESTAURANT_MEAL_PACKAGE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid outlet_id FK
+        uuid tax_code_id FK
+        uuid created_by FK
+        uuid updated_by FK
+        varchar code
+        varchar name
+        text description
+        varchar status
+        numeric current_price_amount
+        integer current_revision_no
+        date effective_from
+        date effective_to
+    }
+    RESTAURANT_MEAL_PACKAGE_REVISION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid meal_package_id FK
+        uuid tax_code_id FK
+        uuid changed_by FK
+        integer revision_no
+        varchar code_snapshot
+        varchar name_snapshot
+        text description_snapshot
+        numeric price_amount
+        varchar status_snapshot
+        date effective_from
+        date effective_to
+        varchar change_reason
+        timestamptz changed_at
+    }
+    RESTAURANT_MEAL_PACKAGE_ITEM {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid meal_package_id FK
+        uuid menu_item_id FK
+        numeric quantity
+        integer sort_order
+        varchar status
+    }
+    RESTAURANT_MEAL_PACKAGE_REVISION_ITEM {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid meal_package_revision_id FK
+        uuid menu_item_id FK
+        numeric quantity
+        numeric unit_price_snapshot
+        integer sort_order
+    }
+    RESTAURANT_RECIPE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid outlet_id FK
+        uuid created_by FK
+        uuid updated_by FK
+        varchar code
+        varchar name
+        integer current_version_no
+        varchar status
+    }
+    RESTAURANT_RECIPE_VERSION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid recipe_id FK
+        uuid uom_id FK
+        uuid created_by FK
+        integer version_no
+        numeric yield_quantity
+        text instructions
+        varchar status
+        date effective_from
+        date effective_to
+    }
+    RESTAURANT_RECIPE_VERSION_INGREDIENT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid recipe_version_id FK
+        uuid inventory_item_id FK
+        uuid uom_id FK
+        numeric quantity
+        numeric unit_cost
+        numeric waste_factor
+        integer sort_order
+    }
+    RESTAURANT_MENU_ITEM_RECIPE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid menu_item_id FK
+        uuid recipe_version_id FK
+        uuid created_by FK
+        date effective_from
+        date effective_to
+        varchar status
+    }
+
+    RESTAURANT_MEAL_PACKAGE ||--o{ RESTAURANT_MEAL_PACKAGE_REVISION : "meal_package_id"
+    RESTAURANT_MEAL_PACKAGE ||--o{ RESTAURANT_MEAL_PACKAGE_ITEM : "meal_package_id"
+    RESTAURANT_MEAL_PACKAGE_REVISION ||--o{ RESTAURANT_MEAL_PACKAGE_REVISION_ITEM : "meal_package_revision_id"
+    RESTAURANT_RECIPE ||--o{ RESTAURANT_RECIPE_VERSION : "recipe_id"
+    RESTAURANT_RECIPE_VERSION ||--o{ RESTAURANT_RECIPE_VERSION_INGREDIENT : "recipe_version_id"
+    RESTAURANT_RECIPE_VERSION ||--o{ RESTAURANT_MENU_ITEM_RECIPE : "recipe_version_id"

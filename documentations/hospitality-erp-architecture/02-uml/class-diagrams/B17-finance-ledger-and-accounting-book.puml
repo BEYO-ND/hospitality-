@@ -1,0 +1,78 @@
+@startuml
+' B17 - Finance Ledger and Accounting Book class diagram
+
+class AccountingBook
+class FinancialPeriod
+class Account
+class CostCenter
+class DepositPolicy
+class TaxCode
+class TaxRule
+class TaxComponent
+class JournalEntry
+class JournalLine
+class ApInvoice
+class ArInvoice
+class BankAccount
+class Payment
+class PaymentAllocation
+class BankReconciliation
+class Budget
+class AssetCategory
+class Asset
+class AssetDepreciation
+class ConsolidationGroup
+class ConsolidationGroupMember
+class IntercompanyTransaction
+class EliminationEntry
+
+AccountingBook "1" --> "0..*" FinancialPeriod : accounting_book_id
+Account "0..1" --> "0..*" Account : parent_account_id
+
+AccountingBook "1" --> "0..*" JournalEntry : accounting_book_id
+FinancialPeriod "1" --> "0..*" JournalEntry : financial_period_id
+JournalEntry "0..1" --> "0..*" JournalEntry : reversal_of_journal_entry_id
+JournalEntry "1" --> "0..*" JournalLine : journal_entry_id
+Account "1" --> "0..*" JournalLine : account_id
+CostCenter "0..1" --> "0..*" JournalLine : cost_center_id
+TaxCode "0..1" --> "0..*" JournalLine : tax_code_id
+
+TaxCode "1" --> "0..*" TaxRule : tax_code_id
+TaxRule "1" --> "0..*" TaxComponent : tax_rule_id
+TaxCode "1" --> "0..*" TaxComponent : component_tax_code_id
+
+AccountingBook "1" --> "0..*" ApInvoice : accounting_book_id
+JournalEntry "0..1" --> "0..*" ApInvoice : journal_entry_id
+AccountingBook "1" --> "0..*" ArInvoice : accounting_book_id
+JournalEntry "0..1" --> "0..*" ArInvoice : journal_entry_id
+
+BankAccount "1" --> "0..*" Payment : bank_account_id
+AccountingBook "1" --> "0..*" Payment : accounting_book_id
+JournalEntry "0..1" --> "0..*" Payment : journal_entry_id
+Payment "1" --> "0..*" PaymentAllocation : payment_id
+ApInvoice "0..1" --> "0..*" PaymentAllocation : ap_invoice_id
+ArInvoice "0..1" --> "0..*" PaymentAllocation : ar_invoice_id
+
+BankAccount "1" --> "0..*" BankReconciliation : bank_account_id
+FinancialPeriod "1" --> "0..*" BankReconciliation : financial_period_id
+
+AccountingBook "1" --> "0..*" Budget : accounting_book_id
+FinancialPeriod "1" --> "0..*" Budget : financial_period_id
+CostCenter "0..1" --> "0..*" Budget : cost_center_id
+Account "1" --> "0..*" Budget : account_id
+
+AssetCategory "1" --> "0..*" Asset : category_id
+AccountingBook "1" --> "0..*" Asset : accounting_book_id
+JournalEntry "0..1" --> "0..*" Asset : journal_entry_id
+Asset "1" --> "0..*" AssetDepreciation : asset_id
+FinancialPeriod "1" --> "0..*" AssetDepreciation : financial_period_id
+JournalEntry "0..1" --> "0..*" AssetDepreciation : journal_entry_id
+
+ConsolidationGroup "1" --> "0..*" ConsolidationGroupMember : consolidation_group_id
+ConsolidationGroup "1" --> "0..*" EliminationEntry : consolidation_group_id
+FinancialPeriod "1" --> "0..*" EliminationEntry : financial_period_id
+IntercompanyTransaction "1" --> "0..*" EliminationEntry : intercompany_transaction_id
+JournalEntry "0..1" --> "0..*" EliminationEntry : journal_entry_id
+JournalEntry "0..1" --> "0..*" IntercompanyTransaction : journal_entry_id
+
+@enduml

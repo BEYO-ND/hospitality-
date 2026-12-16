@@ -1,0 +1,24 @@
+@startuml
+' B13 - Meal Packages and Recipes class diagram (R-20: version history, editable current)
+
+class MealPackage
+class MealPackageRevision
+class MealPackageItem
+class MealPackageRevisionItem
+class MenuItem
+class Recipe
+class RecipeVersion
+class RecipeVersionIngredient
+class MenuItemRecipe
+
+MealPackage "1" --> "0..*" MealPackageRevision : meal_package_id
+MealPackage "1" --> "0..*" MealPackageItem : meal_package_id
+MenuItem "1" --> "0..*" MealPackageItem : menu_item_id
+MealPackageRevision "1" --> "0..*" MealPackageRevisionItem : meal_package_revision_id
+MenuItem "1" --> "0..*" MealPackageRevisionItem : menu_item_id
+Recipe "1" --> "0..*" RecipeVersion : recipe_id
+RecipeVersion "1" --> "0..*" RecipeVersionIngredient : recipe_version_id
+MenuItem "1" --> "0..*" MenuItemRecipe : menu_item_id
+RecipeVersion "1" --> "0..*" MenuItemRecipe : recipe_version_id
+
+@enduml

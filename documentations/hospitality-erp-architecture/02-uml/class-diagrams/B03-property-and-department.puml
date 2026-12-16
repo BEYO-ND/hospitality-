@@ -1,0 +1,10 @@
+@startuml
+' B03 - Property and Department class diagram
+
+class Property
+class Department
+
+Property "1" --> "0..*" Department : property_id
+Department "1" --> "0..*" Department : parent_department_id
+
+@enduml

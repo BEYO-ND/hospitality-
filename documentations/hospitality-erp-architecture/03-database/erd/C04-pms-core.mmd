@@ -1,0 +1,183 @@
+%% C04 - PMS Core ERD (from DB-04 pms.md)
+%% R-13: overlap blocks availability only for confirmed and checked_in reservations.
+%% Cross-diagram references: guest_profile_id -> guests.guest_profile (C05); tax_code_id -> finance.tax_code (C11);
+%% created_by/changed_by -> identity.user (C03); property_id -> property.property (C02).
+erDiagram
+    PMS_ACCOMMODATION_CATEGORY {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar category_type
+        integer capacity_adults
+        integer capacity_children
+        varchar status
+    }
+    PMS_ACCOMMODATION_UNIT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid accommodation_category_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar status
+        varchar floor
+        numeric area_sqm
+    }
+    PMS_ACCOMMODATION_UNIT_ATTRIBUTE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid accommodation_unit_id FK
+        varchar key
+        jsonb value
+    }
+    PMS_RATE_PLAN {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar status
+        text description
+    }
+    PMS_RATE_PLAN_VERSION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid rate_plan_id FK
+        uuid created_by FK
+        integer version_no
+        date effective_from
+        date effective_to
+        varchar status
+        jsonb cancellation_policy
+    }
+    PMS_SEASON {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        date start_date
+        date end_date
+        integer priority
+        varchar status
+    }
+    PMS_RATE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid rate_plan_version_id FK
+        uuid accommodation_category_id FK
+        uuid season_id FK
+        numeric amount
+        integer min_stay_nights
+        integer max_stay_nights
+        varchar status
+    }
+    PMS_RESERVATION_STATUS {
+        varchar code PK
+        varchar name
+        boolean blocks_availability
+        boolean is_terminal
+        integer sort_order
+    }
+    PMS_RESERVATION_STATUS_TRANSITION {
+        uuid id PK
+        varchar from_code FK
+        varchar to_code FK
+        boolean is_allowed
+        text description
+    }
+    PMS_AVAILABILITY_BLOCK {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid accommodation_unit_id FK
+        uuid created_by FK
+        date start_date
+        date end_date
+        varchar reason
+        varchar status
+        text notes
+    }
+    PMS_RESERVATION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid guest_profile_id FK
+        uuid accommodation_category_id FK
+        uuid accommodation_unit_id FK
+        uuid rate_plan_version_id FK
+        varchar status_code FK
+        uuid tax_code_id FK
+        uuid correlation_id
+        uuid created_by FK
+        varchar code
+        date check_in_date
+        date check_out_date
+        integer adults
+        integer children
+        varchar source
+        timestamptz tentative_expires_at
+        timestamptz checked_in_at
+        timestamptz checked_out_at
+        timestamptz cancelled_at
+        varchar cancel_reason
+        numeric base_amount
+        numeric discount_amount
+        numeric tax_rate
+        numeric tax_amount
+        numeric total_amount
+    }
+    PMS_RESERVATION_NIGHTLY_RATE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid reservation_id FK
+        uuid tax_code_id FK
+        date stay_date
+        numeric base_amount
+        numeric discount_amount
+        numeric tax_rate
+        numeric tax_amount
+        numeric total_amount
+    }
+    PMS_RESERVATION_CHANGE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid reservation_id FK
+        varchar old_status_code FK
+        varchar new_status_code FK
+        uuid changed_by FK
+        varchar change_type
+        jsonb from_values
+        jsonb to_values
+        varchar reason
+        uuid correlation_id
+        timestamptz changed_at
+    }
+
+    PMS_ACCOMMODATION_CATEGORY ||--o{ PMS_ACCOMMODATION_UNIT : "accommodation_category_id"
+    PMS_ACCOMMODATION_UNIT ||--o{ PMS_ACCOMMODATION_UNIT_ATTRIBUTE : "accommodation_unit_id"
+    PMS_RATE_PLAN ||--o{ PMS_RATE_PLAN_VERSION : "rate_plan_id"
+    PMS_RATE_PLAN_VERSION ||--o{ PMS_RATE : "rate_plan_version_id"
+    PMS_ACCOMMODATION_CATEGORY ||--o{ PMS_RATE : "accommodation_category_id"
+    PMS_SEASON |o--o{ PMS_RATE : "season_id"
+    PMS_RESERVATION_STATUS ||--o{ PMS_RESERVATION_STATUS_TRANSITION : "from_code"
+    PMS_RESERVATION_STATUS ||--o{ PMS_RESERVATION_STATUS_TRANSITION : "to_code"
+    PMS_ACCOMMODATION_UNIT ||--o{ PMS_AVAILABILITY_BLOCK : "accommodation_unit_id"
+    PMS_ACCOMMODATION_CATEGORY ||--o{ PMS_RESERVATION : "accommodation_category_id"
+    PMS_ACCOMMODATION_UNIT |o--o{ PMS_RESERVATION : "accommodation_unit_id"
+    PMS_RATE_PLAN_VERSION |o--o{ PMS_RESERVATION : "rate_plan_version_id"
+    PMS_RESERVATION_STATUS ||--o{ PMS_RESERVATION : "status_code"
+    PMS_RESERVATION ||--o{ PMS_RESERVATION_NIGHTLY_RATE : "reservation_id"
+    PMS_RESERVATION ||--o{ PMS_RESERVATION_CHANGE : "reservation_id"
+    PMS_RESERVATION_STATUS |o--o{ PMS_RESERVATION_CHANGE : "old_status_code / new_status_code"

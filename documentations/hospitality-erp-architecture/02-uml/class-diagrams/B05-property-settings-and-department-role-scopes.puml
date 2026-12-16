@@ -1,0 +1,20 @@
+@startuml
+' B05 - Property Settings and Department Role Scopes class diagram
+
+class Property
+class PropertySetting
+class Department
+class TenantMembership
+class Role
+class ScopedRoleAssignment <<gated reserve R-12>>
+
+Property "1" --> "0..*" PropertySetting : property_id
+Property "1" --> "0..*" Department : property_id
+Department "1" --> "0..*" Department : parent_department_id
+
+TenantMembership "1" --> "0..*" ScopedRoleAssignment : membership_id
+Role "1" --> "0..*" ScopedRoleAssignment : role_id
+Property "1" --> "0..*" ScopedRoleAssignment : property_id
+Department "1" --> "0..*" ScopedRoleAssignment : department_id
+
+@enduml

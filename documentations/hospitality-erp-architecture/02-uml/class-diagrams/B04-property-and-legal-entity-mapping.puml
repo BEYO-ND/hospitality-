@@ -1,0 +1,11 @@
+@startuml
+' B04 - Property and Legal Entity Mapping class diagram
+
+class Property
+class LegalEntity
+class PropertyLegalEntity
+
+Property "1" --> "0..*" PropertyLegalEntity : property_id
+LegalEntity "1" --> "0..*" PropertyLegalEntity : legal_entity_id
+
+@enduml

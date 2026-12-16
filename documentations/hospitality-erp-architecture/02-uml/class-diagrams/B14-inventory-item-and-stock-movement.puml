@@ -1,0 +1,37 @@
+@startuml
+' B14 - Inventory Item and Stock Movement class diagram
+
+class Category
+class Uom
+class UomConversion
+class Item
+class Warehouse
+class Location
+class Batch
+class StockMovement
+class StockBalance
+class CostLayer
+class StockCount
+class StockCountLine
+class ReorderRule
+
+Category "1" --> "0..*" Item : category_id
+Uom "1" --> "0..*" UomConversion : from_uom_id
+Uom "1" --> "0..*" Item : base_uom_id
+Warehouse "1" --> "0..*" Location : warehouse_id
+Item "1" --> "0..*" Batch : item_id
+Location "1" --> "0..*" Batch : location_id
+Item "1" --> "0..*" StockMovement : item_id
+Location "1" --> "0..*" StockMovement : location_id
+Batch "0..1" --> "0..*" StockMovement : batch_id
+Item "1" --> "0..*" StockBalance : item_id
+Location "1" --> "0..*" StockBalance : location_id
+StockMovement "1" --> "0..*" CostLayer : receipt_movement_id
+Item "1" --> "0..*" CostLayer : item_id
+Warehouse "1" --> "0..*" StockCount : warehouse_id
+StockCount "1" --> "0..*" StockCountLine : stock_count_id
+Item "1" --> "0..*" StockCountLine : item_id
+Item "1" --> "0..*" ReorderRule : item_id
+Warehouse "0..1" --> "0..*" ReorderRule : warehouse_id
+
+@enduml

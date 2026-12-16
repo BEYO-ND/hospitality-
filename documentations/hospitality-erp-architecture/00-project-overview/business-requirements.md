@@ -51,7 +51,7 @@
 | ID | Requirement |
 |---|---|
 | BR-RES-01 | Hotel guest sales, external customer sales, walk-in, takeaway, delivery, events and functions. |
-| BR-RES-02 | Predefined meal packages with editable prices and package version history. |
+| BR-RES-02 | Predefined meal packages with editable prices and package version history (decision R-20, 2026-12-15): the current package is editable in place; every change appends a revision; historical orders preserve the applied price and content. |
 | BR-RES-03 | Recipes and ingredients; food stock consumption; food waste; kitchen orders; restaurant expenses and income reports. |
 | BR-RES-04 | Authorized hotel guests may charge restaurant purchases to their folio. |
 | BR-RES-05 | External customers may pay directly without a hotel reservation. |
@@ -71,11 +71,11 @@
 
 | ID | Requirement |
 |---|---|
-| BR-LAU-01 | Native internal laundry and outsourced laundry services. |
-| BR-LAU-02 | Linen inventory, categories and quantities. |
+| BR-LAU-01 | Native internal laundry and outsourced laundry services; outsourced providers are native records with an optional Procurement supplier link (decision R-22, 2026-12-15). |
+| BR-LAU-02 | Linen inventory, categories, quantities and explicit condition states: `clean`, `used`, `soiled`, `damaged`, `missing`, `discarded` (decision R-21, 2026-12-15). |
 | BR-LAU-03 | Linen collection, laundry dispatch and laundry receipt. |
-| BR-LAU-04 | Laundry processing costs, supplier records and laundry expenses. |
-| BR-LAU-05 | Damaged linen, missing linen and linen replacement records. |
+| BR-LAU-04 | Laundry processing costs, supplier records and laundry expenses; AP/payment uses the linked supplier through Finance (decision R-22, 2026-12-15). |
+| BR-LAU-05 | Damaged linen, missing linen and linen replacement records derived from condition-state changes (decision R-21, 2026-12-15). |
 | BR-LAU-06 | Laundry performance/cost reports. |
 | BR-LAU-07 | No QR/RFID tracking and no external laundry platform integration. |
 
@@ -96,7 +96,7 @@
 |---|---|
 | BR-PMS-01 | Rooms, villas and accommodation units use a shared accommodation-unit model with specialized details. |
 | BR-PMS-02 | Prevent overlapping confirmed reservations for the same accommodation unit. |
-| BR-PMS-03 | Preserve booking price snapshots and agreed meal package versions. |
+| BR-PMS-03 | Preserve booking price snapshots and the applied meal package revision snapshot (R-20). |
 | BR-PMS-04 | Track reservation changes and cancellations. |
 | BR-PMS-05 | Support deposits, refunds and outstanding balances. |
 | BR-PMS-06 | Reservation lifecycle (decision R-13, 2026-12-15): `tentative`, `confirmed`, `checked_in`, `checked_out`, `cancelled`, `no_show`. Overlap prevention applies only to `confirmed` and `checked_in`; `tentative` holds do not block and may expire. |

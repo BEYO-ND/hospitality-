@@ -1,0 +1,33 @@
+@startuml
+' B01 - Platform and SaaS class diagram
+
+class Tenant
+class Plan
+class Module
+class Subscription
+class SubscriptionPropertyFee
+class Property
+class UsageMetric
+class BillingPeriod
+class UsageRate
+class UsageRecord
+class UsageSummary
+class SaasInvoice
+class SaasInvoiceLine
+class SaasPayment
+class SaasPaymentAllocation
+
+Tenant "1" --> "0..*" Subscription : tenant_id
+Subscription "1" --> "0..*" Plan : plan_id
+Plan "1" --> "0..*" Module : module_id
+Subscription "1" --> "0..*" SubscriptionPropertyFee : subscription_id
+SubscriptionPropertyFee "N" --> "1" Property : property_id
+UsageMetric "1" --> "0..*" UsageRate : metric_id
+BillingPeriod "1" --> "0..*" UsageRecord : period_id
+UsageRecord "N" --> "0..*" UsageSummary : metric/property/period
+UsageSummary "1" --> "0..*" SaasInvoiceLine : usage_summary_id
+SaasInvoice "1" --> "0..*" SaasInvoiceLine : invoice_id
+SaasPayment "1" --> "0..*" SaasPaymentAllocation : payment_id
+SaasPaymentAllocation "N" --> "1" SaasInvoice : invoice_id
+
+@enduml

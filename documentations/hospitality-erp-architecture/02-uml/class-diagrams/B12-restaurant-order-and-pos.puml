@@ -1,0 +1,43 @@
+@startuml
+' B12 - Restaurant Order and POS class diagram
+
+class Outlet
+class Menu
+class MenuSection
+class MenuItem
+class MenuItemPrice
+class MenuSectionItem
+class OrderStatus
+class SalesOrder
+class OrderLine
+class OrderLineTax
+class OrderDiscount
+class KitchenTicket
+class KitchenTicketLine
+class IngredientConsumption
+class WasteRecord
+class RestaurantPayment
+class FolioChargeRequest
+class Folio
+
+Outlet "1" --> "0..*" Menu : outlet_id
+Menu "1" --> "0..*" MenuSection : menu_id
+MenuSection "1" --> "0..*" MenuSectionItem : menu_section_id
+MenuItem "1" --> "0..*" MenuSectionItem : menu_item_id
+MenuItem "1" --> "0..*" MenuItemPrice : menu_item_id
+Outlet "1" --> "0..*" SalesOrder : outlet_id
+OrderStatus "1" --> "0..*" SalesOrder : status_code
+SalesOrder "1" --> "0..*" OrderLine : sales_order_id
+MenuItem "1" --> "0..*" OrderLine : menu_item_id
+OrderLine "1" --> "0..*" OrderLineTax : order_line_id
+SalesOrder "1" --> "0..*" OrderDiscount : sales_order_id
+SalesOrder "1" --> "0..*" KitchenTicket : sales_order_id
+KitchenTicket "1" --> "0..*" KitchenTicketLine : kitchen_ticket_id
+OrderLine "1" --> "0..*" KitchenTicketLine : order_line_id
+OrderLine "1" --> "0..*" IngredientConsumption : order_line_id
+Outlet "1" --> "0..*" WasteRecord : outlet_id
+SalesOrder "1" --> "0..*" RestaurantPayment : sales_order_id
+SalesOrder "1" --> "0..*" FolioChargeRequest : sales_order_id
+Folio "1" --> "0..*" FolioChargeRequest : folio_id
+
+@enduml

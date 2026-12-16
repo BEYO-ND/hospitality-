@@ -1,0 +1,241 @@
+%% C06 - Restaurant and POS ERD (from DB-06 restaurant-pos.md)
+%% Order lines snapshot prices, package revisions and taxes; payment status is derived.
+%% Cross-diagram references: property_id/department_id -> property (C02); guest_profile_id/folio_id/folio_payment_id -> guests (C05);
+%% reservation_id -> pms.reservation (C04); inventory_item_id/uom_id/stock_movement_id -> inventory (C08);
+%% tax_code_id -> finance (C11); meal_package_revision_id/recipe_version_id -> restaurant packages/recipes (C07);
+%% created_by -> identity.user (C03).
+erDiagram
+    RESTAURANT_ORDER_STATUS {
+        varchar code PK
+        varchar name
+        boolean is_terminal
+        boolean requires_kitchen
+        integer sort_order
+    }
+    RESTAURANT_OUTLET {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid department_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar outlet_type
+        varchar service_charge_policy_code
+        varchar status
+    }
+    RESTAURANT_MENU {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid outlet_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar menu_type
+        date effective_from
+        date effective_to
+        varchar status
+    }
+    RESTAURANT_MENU_SECTION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid menu_id FK
+        varchar code
+        varchar name
+        integer sort_order
+        varchar status
+    }
+    RESTAURANT_MENU_ITEM {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid outlet_id FK
+        uuid inventory_item_id FK
+        uuid tax_code_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        text description
+        varchar item_type
+        boolean is_stock_tracked
+        varchar status
+    }
+    RESTAURANT_MENU_ITEM_PRICE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid outlet_id FK
+        uuid menu_item_id FK
+        uuid menu_id FK
+        numeric amount
+        date effective_from
+        date effective_to
+        varchar status
+    }
+    RESTAURANT_MENU_SECTION_ITEM {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid menu_section_id FK
+        uuid menu_item_id FK
+        integer sort_order
+        varchar status
+    }
+    RESTAURANT_SALES_ORDER {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid outlet_id FK
+        uuid guest_profile_id FK
+        uuid reservation_id FK
+        uuid folio_id FK
+        varchar status_code FK
+        uuid created_by FK
+        varchar order_number
+        varchar order_type
+        varchar customer_type
+        varchar source
+        varchar table_reference
+        timestamptz ordered_at
+        timestamptz completed_at
+        timestamptz cancelled_at
+        numeric subtotal_amount
+        numeric discount_amount
+        numeric tax_amount
+        numeric service_charge_amount
+        numeric total_amount
+        uuid correlation_id
+    }
+    RESTAURANT_ORDER_LINE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid sales_order_id FK
+        uuid menu_item_id FK
+        uuid meal_package_revision_id FK
+        uuid recipe_version_id FK
+        varchar idempotency_key
+        integer line_no
+        varchar description
+        numeric quantity
+        numeric unit_price
+        numeric discount_amount
+        numeric tax_amount
+        varchar status
+    }
+    RESTAURANT_ORDER_LINE_TAX {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid order_line_id FK
+        uuid tax_code_id FK
+        integer calculation_order
+        numeric tax_rate
+        numeric tax_amount
+    }
+    RESTAURANT_ORDER_DISCOUNT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid sales_order_id FK
+        uuid order_line_id FK
+        uuid applied_by FK
+        varchar code
+        varchar discount_type
+        numeric amount
+    }
+    RESTAURANT_KITCHEN_TICKET {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid sales_order_id FK
+        varchar station
+        varchar status
+        timestamptz created_at
+    }
+    RESTAURANT_KITCHEN_TICKET_LINE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid kitchen_ticket_id FK
+        uuid order_line_id FK
+        numeric quantity
+        numeric prepared_quantity
+        varchar status
+    }
+    RESTAURANT_INGREDIENT_CONSUMPTION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid order_line_id FK
+        uuid recipe_version_id FK
+        uuid inventory_item_id FK
+        uuid uom_id FK
+        uuid stock_movement_id FK
+        numeric quantity
+        numeric unit_cost
+    }
+    RESTAURANT_WASTE_RECORD {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid outlet_id FK
+        uuid inventory_item_id FK
+        uuid menu_item_id FK
+        uuid uom_id FK
+        uuid stock_movement_id FK
+        uuid created_by FK
+        numeric quantity
+        numeric cost_amount
+        varchar reason
+        timestamptz occurred_at
+    }
+    RESTAURANT_PAYMENT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid sales_order_id FK
+        uuid folio_payment_id FK
+        uuid created_by FK
+        varchar idempotency_key
+        varchar method
+        numeric amount
+        timestamptz paid_at
+        varchar status
+    }
+    RESTAURANT_FOLIO_CHARGE_REQUEST {
+        uuid id PK
+        uuid tenant_id FK
+        uuid property_id FK
+        uuid sales_order_id FK
+        uuid folio_id FK
+        uuid guest_profile_id FK
+        varchar idempotency_key
+        numeric amount
+        varchar status
+        timestamptz created_at
+    }
+
+    RESTAURANT_OUTLET ||--o{ RESTAURANT_MENU : "outlet_id"
+    RESTAURANT_MENU ||--o{ RESTAURANT_MENU_SECTION : "menu_id"
+    RESTAURANT_MENU_SECTION ||--o{ RESTAURANT_MENU_SECTION_ITEM : "menu_section_id"
+    RESTAURANT_MENU_ITEM ||--o{ RESTAURANT_MENU_SECTION_ITEM : "menu_item_id"
+    RESTAURANT_OUTLET ||--o{ RESTAURANT_MENU_ITEM : "outlet_id"
+    RESTAURANT_MENU_ITEM ||--o{ RESTAURANT_MENU_ITEM_PRICE : "menu_item_id"
+    RESTAURANT_MENU |o--o{ RESTAURANT_MENU_ITEM_PRICE : "menu_id"
+    RESTAURANT_OUTLET ||--o{ RESTAURANT_SALES_ORDER : "outlet_id"
+    RESTAURANT_ORDER_STATUS ||--o{ RESTAURANT_SALES_ORDER : "status_code"
+    RESTAURANT_SALES_ORDER ||--o{ RESTAURANT_ORDER_LINE : "sales_order_id"
+    RESTAURANT_MENU_ITEM |o--o{ RESTAURANT_ORDER_LINE : "menu_item_id"
+    RESTAURANT_ORDER_LINE ||--o{ RESTAURANT_ORDER_LINE_TAX : "order_line_id"
+    RESTAURANT_SALES_ORDER ||--o{ RESTAURANT_ORDER_DISCOUNT : "sales_order_id"
+    RESTAURANT_ORDER_LINE |o--o{ RESTAURANT_ORDER_DISCOUNT : "order_line_id"
+    RESTAURANT_SALES_ORDER ||--o{ RESTAURANT_KITCHEN_TICKET : "sales_order_id"
+    RESTAURANT_KITCHEN_TICKET ||--o{ RESTAURANT_KITCHEN_TICKET_LINE : "kitchen_ticket_id"
+    RESTAURANT_ORDER_LINE ||--o{ RESTAURANT_KITCHEN_TICKET_LINE : "order_line_id"
+    RESTAURANT_ORDER_LINE ||--o{ RESTAURANT_INGREDIENT_CONSUMPTION : "order_line_id"
+    RESTAURANT_OUTLET ||--o{ RESTAURANT_WASTE_RECORD : "outlet_id"
+    RESTAURANT_SALES_ORDER ||--o{ RESTAURANT_PAYMENT : "sales_order_id"
+    RESTAURANT_SALES_ORDER ||--o{ RESTAURANT_FOLIO_CHARGE_REQUEST : "sales_order_id"

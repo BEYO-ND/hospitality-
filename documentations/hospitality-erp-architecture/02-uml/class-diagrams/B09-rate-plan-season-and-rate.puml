@@ -1,0 +1,15 @@
+@startuml
+' B09 - Rate Plan, Season and Rate class diagram
+
+class RatePlan
+class RatePlanVersion
+class Season
+class Rate
+class AccommodationCategory
+
+RatePlan "1" --> "0..*" RatePlanVersion : rate_plan_id
+RatePlanVersion "1" --> "0..*" Rate : rate_plan_version_id
+AccommodationCategory "1" --> "0..*" Rate : accommodation_category_id
+Season "0..1" --> "0..*" Rate : season_id
+
+@enduml

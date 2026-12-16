@@ -1,0 +1,16 @@
+@startuml
+' B10 - Reservation Lifecycle and Status class diagram
+
+class Reservation
+class ReservationStatus
+class ReservationStatusTransition
+class ReservationChange
+class ReservationNightlyRate
+
+ReservationStatus "1" --> "0..*" Reservation : status_code
+ReservationStatus "1" --> "0..*" ReservationStatusTransition : from_code
+ReservationStatus "1" --> "0..*" ReservationStatusTransition : to_code
+Reservation "1" --> "0..*" ReservationChange : reservation_id
+Reservation "1" --> "0..*" ReservationNightlyRate : reservation_id
+
+@enduml

@@ -1,0 +1,110 @@
+%% C01 - Platform and Tenancy ERD (from DB-01 platform-tenancy.md)
+%% Cross-diagram references: platform_admin.user_id -> identity.user (C03);
+%% usage_metric 1:N billing.usage_record (C14); subscription_property_fee -> property.property (C02).
+erDiagram
+    PLATFORM_PLAN {
+        uuid id PK
+        varchar code
+        varchar name
+        varchar billing_interval
+        boolean is_active
+    }
+    PLATFORM_MODULE {
+        uuid id PK
+        varchar code
+        varchar name
+        boolean is_core
+    }
+    PLATFORM_PLAN_MODULE {
+        uuid id PK
+        uuid plan_id FK
+        uuid module_id FK
+        boolean is_included
+        integer sort_order
+    }
+    PLATFORM_ADMIN {
+        uuid id PK
+        uuid user_id FK
+        uuid created_by FK
+        varchar status
+    }
+    PLATFORM_SETTING {
+        uuid id PK
+        varchar key
+        jsonb value
+        timestamptz updated_at
+    }
+    PLATFORM_USAGE_METRIC {
+        uuid id PK
+        varchar code
+        varchar event_type
+        varchar unit
+        boolean is_billable
+    }
+    TENANCY_TENANT {
+        uuid id PK
+        uuid created_by FK
+        varchar code
+        varchar name
+        varchar region_code
+        char currency_code
+        varchar timezone
+        varchar status
+    }
+    TENANCY_TENANT_SETTING {
+        uuid id PK
+        uuid tenant_id FK
+        varchar key
+        jsonb value
+    }
+    TENANCY_SUBSCRIPTION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid plan_id FK
+        uuid created_by FK
+        varchar status
+        varchar billing_interval
+        numeric base_amount
+        char currency_code
+        date start_date
+        date end_date
+    }
+    TENANCY_SUBSCRIPTION_PROPERTY_FEE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid subscription_id FK
+        uuid property_id FK
+        numeric amount
+        date effective_from
+        date effective_to
+    }
+    TENANCY_SUBSCRIPTION_MODULE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid subscription_id FK
+        uuid module_id FK
+        boolean is_enabled
+        timestamptz enabled_at
+        timestamptz disabled_at
+        numeric fee_amount
+    }
+    TENANCY_SUBSCRIPTION_CHANGE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid subscription_id FK
+        uuid approved_by FK
+        varchar change_type
+        jsonb from_value
+        jsonb to_value
+        timestamptz effective_at
+    }
+
+    PLATFORM_PLAN ||--o{ PLATFORM_PLAN_MODULE : "plan_id"
+    PLATFORM_MODULE ||--o{ PLATFORM_PLAN_MODULE : "module_id"
+    PLATFORM_PLAN ||--o{ TENANCY_SUBSCRIPTION : "plan_id"
+    TENANCY_TENANT ||--o{ TENANCY_TENANT_SETTING : "tenant_id"
+    TENANCY_TENANT ||--o{ TENANCY_SUBSCRIPTION : "tenant_id"
+    TENANCY_SUBSCRIPTION ||--o{ TENANCY_SUBSCRIPTION_PROPERTY_FEE : "subscription_id"
+    TENANCY_SUBSCRIPTION ||--o{ TENANCY_SUBSCRIPTION_MODULE : "subscription_id"
+    PLATFORM_MODULE ||--o{ TENANCY_SUBSCRIPTION_MODULE : "module_id"
+    TENANCY_SUBSCRIPTION ||--o{ TENANCY_SUBSCRIPTION_CHANGE : "subscription_id"

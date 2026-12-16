@@ -1,0 +1,14 @@
+@startuml
+' B08 - Accommodation Unit and Room Type class diagram
+
+class Property
+class AccommodationCategory
+class AccommodationUnit
+class AccommodationUnitAttribute
+
+Property "1" --> "0..*" AccommodationCategory : property_id
+Property "1" --> "0..*" AccommodationUnit : property_id
+AccommodationCategory "1" --> "0..*" AccommodationUnit : accommodation_category_id
+AccommodationUnit "1" --> "0..*" AccommodationUnitAttribute : accommodation_unit_id
+
+@enduml

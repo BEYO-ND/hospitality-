@@ -1,0 +1,137 @@
+%% C03 - Identity and Access ERD (from DB-03 identity-access.md)
+%% R-10 confirmed: global users with tenant memberships.
+%% Gated reserves: IDENTITY_USER_SESSION (R-11, proposed) and IDENTITY_SCOPED_ROLE_ASSIGNMENT (R-12, proposed)
+%% are not used for access decisions until confirmed.
+%% Cross-diagram references: permission.module_code -> platform.module.code (C01);
+%% scoped_role_assignment.property_id -> property.property (C02); department_id -> property.department (C02).
+erDiagram
+    IDENTITY_USER {
+        uuid id PK
+        varchar email
+        varchar display_name
+        varchar status
+        timestamptz email_verified_at
+        timestamptz last_login_at
+        varchar timezone
+    }
+    IDENTITY_USER_CREDENTIAL {
+        uuid id PK
+        uuid user_id FK
+        varchar password_hash
+        timestamptz password_changed_at
+        boolean must_change_password
+        integer failed_attempts
+        timestamptz locked_until
+    }
+    IDENTITY_PASSWORD_RESET_TOKEN {
+        uuid id PK
+        uuid user_id FK
+        varchar token_hash
+        timestamptz expires_at
+        timestamptz used_at
+        varchar requested_ip
+    }
+    IDENTITY_TENANT_MEMBERSHIP {
+        uuid id PK
+        uuid tenant_id FK
+        uuid user_id FK
+        uuid invited_by FK
+        uuid created_by FK
+        varchar status
+        timestamptz joined_at
+    }
+    IDENTITY_ROLE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid created_by FK
+        varchar code
+        varchar name
+        text description
+        boolean is_system
+        varchar status
+    }
+    IDENTITY_PERMISSION {
+        uuid id PK
+        varchar code
+        varchar module_code FK
+        text description
+    }
+    IDENTITY_ROLE_PERMISSION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid role_id FK
+        uuid permission_id FK
+        uuid created_by FK
+    }
+    IDENTITY_TENANT_MEMBERSHIP_ROLE {
+        uuid id PK
+        uuid tenant_id FK
+        uuid membership_id FK
+        uuid role_id FK
+        uuid assigned_by FK
+        varchar status
+        timestamptz assigned_at
+        timestamptz revoked_at
+    }
+    IDENTITY_TENANT_INVITATION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid initial_role_id FK
+        uuid created_by FK
+        varchar email
+        varchar status
+        varchar token_hash
+        timestamptz expires_at
+        timestamptz accepted_at
+    }
+    IDENTITY_SCOPED_ROLE_ASSIGNMENT {
+        uuid id PK
+        uuid tenant_id FK
+        uuid membership_id FK
+        uuid role_id FK
+        uuid property_id FK
+        uuid department_id FK
+        uuid assigned_by FK
+        varchar status
+        date effective_from
+        date effective_to
+    }
+    IDENTITY_USER_SESSION {
+        uuid id PK
+        uuid tenant_id FK
+        uuid membership_id FK
+        uuid user_id FK
+        varchar refresh_token_hash
+        varchar access_token_jti
+        timestamptz expires_at
+        timestamptz revoked_at
+        timestamptz last_seen_at
+        varchar ip_address
+        varchar user_agent
+    }
+    IDENTITY_SENSITIVE_ACTION_APPROVAL {
+        uuid id PK
+        uuid tenant_id FK
+        uuid requested_by FK
+        uuid approved_by FK
+        varchar action_code
+        varchar resource_type
+        uuid resource_id
+        varchar status
+        timestamptz requested_at
+        timestamptz decided_at
+        text notes
+    }
+
+    IDENTITY_USER ||--o{ IDENTITY_USER_CREDENTIAL : "user_id"
+    IDENTITY_USER ||--o{ IDENTITY_PASSWORD_RESET_TOKEN : "user_id"
+    IDENTITY_USER ||--o{ IDENTITY_TENANT_MEMBERSHIP : "user_id"
+    IDENTITY_TENANT_MEMBERSHIP ||--o{ IDENTITY_TENANT_MEMBERSHIP_ROLE : "membership_id"
+    IDENTITY_ROLE ||--o{ IDENTITY_TENANT_MEMBERSHIP_ROLE : "role_id"
+    IDENTITY_ROLE ||--o{ IDENTITY_ROLE_PERMISSION : "role_id"
+    IDENTITY_PERMISSION ||--o{ IDENTITY_ROLE_PERMISSION : "permission_id"
+    IDENTITY_ROLE ||--o{ IDENTITY_TENANT_INVITATION : "initial_role_id"
+    IDENTITY_TENANT_MEMBERSHIP ||--o{ IDENTITY_SCOPED_ROLE_ASSIGNMENT : "membership_id"
+    IDENTITY_ROLE ||--o{ IDENTITY_SCOPED_ROLE_ASSIGNMENT : "role_id"
+    IDENTITY_TENANT_MEMBERSHIP ||--o{ IDENTITY_USER_SESSION : "membership_id"
+    IDENTITY_USER ||--o{ IDENTITY_SENSITIVE_ACTION_APPROVAL : "requested_by / approved_by"

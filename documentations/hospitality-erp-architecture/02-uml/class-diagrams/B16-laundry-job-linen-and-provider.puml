@@ -1,0 +1,42 @@
+@startuml
+' B16 - Laundry Job, Linen and Provider class diagram (R-21 condition states, R-22 provider)
+
+class LinenCondition
+class LinenConditionTransition
+class LinenType
+class LinenBatch
+class Provider
+class ProviderPrice
+class Job
+class JobLine
+class JobEvent
+class LinenConditionLog
+class LinenException
+
+LinenCondition "1" --> "0..*" LinenConditionTransition : from_code
+LinenCondition "1" --> "0..*" LinenConditionTransition : to_code
+
+LinenType "1" --> "0..*" LinenBatch : linen_type_id
+LinenCondition "1" --> "0..*" LinenBatch : condition_code
+
+Provider "1" --> "0..*" ProviderPrice : provider_id
+LinenType "1" --> "0..*" ProviderPrice : linen_type_id
+
+Provider "0..1" --> "0..*" Job : provider_id
+Job "1" --> "0..*" JobLine : job_id
+LinenType "1" --> "0..*" JobLine : linen_type_id
+LinenBatch "0..1" --> "0..*" JobLine : linen_batch_id
+LinenCondition "1" --> "0..*" JobLine : condition_code
+
+Job "1" --> "0..*" JobEvent : job_id
+
+LinenBatch "1" --> "0..*" LinenConditionLog : linen_batch_id
+JobLine "0..1" --> "0..*" LinenConditionLog : job_line_id
+LinenCondition "1" --> "0..*" LinenConditionLog : from_code
+LinenCondition "1" --> "0..*" LinenConditionLog : to_code
+
+LinenBatch "0..1" --> "0..*" LinenException : linen_batch_id
+JobLine "0..1" --> "0..*" LinenException : job_line_id
+LinenType "0..1" --> "0..*" LinenException : replacement_linen_type_id
+
+@enduml

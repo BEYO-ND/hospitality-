@@ -29,6 +29,9 @@
 | R-17 | API versioning prefix `/api/v1` | **Proposed** | Affects endpoint catalog | 06-api, G05 |
 | R-18 | Async reporting read models via outbox | **Proposed** | Reporting never writes operational tables | B17, A09, H10 |
 | R-19 | Git repository for documentation | **Confirmed** | **No Git** — owner decision 2026-12-15 | README §6 |
+| R-20 | Meal package version history | **Confirmed** | **Version history with editable current.** The current meal package may be edited in place; every change appends a revision row. Historical orders preserve the applied snapshot and may reference the revision current at ordering time. Immutable-once-ordered version rows are not required. | OV-02 BR-RES-02, OV-03 A-05, OV-04, DB-06, DB-07, B09, C07 |
+| R-21 | Linen condition tracking | **Confirmed** | **Explicit condition states** on linen batches/job lines: `clean`, `used`, `soiled`, `damaged`, `missing`, `discarded`. No QR/RFID. Damage, missing and replacement records derive from state changes. | OV-02 BR-LAU-02/05, OV-03 A-06, OV-04, DB-08, DB-10, B12, C10, D22–D24 |
+| R-22 | Outsourced laundry provider | **Confirmed** | **Native provider + optional supplier link.** `laundry.provider` holds service-specific data; nullable `supplier_id` → `procurement.supplier` supports AP/payment. No external laundry platform integration. | OV-02 BR-LAU-01/04, OV-03 A-07, OV-04, DB-09, DB-10, B12, C10, D23 |
 
 ---
 
@@ -43,6 +46,9 @@ Questions are asked one at a time, in dependency order:
 5. ✅ R-13 — Confirmed reservation statuses → **resolved 2026-12-15**
 6. ✅ R-14 — Billable SaaS usage units → **resolved 2026-12-15**
 7. ✅ R-15 — Hosting region / data residency → **resolved 2026-12-15**
+8. ✅ R-20 — Meal package version history → **resolved 2026-12-15**
+9. ✅ R-21 — Linen condition tracking → **resolved 2026-12-15**
+10. ✅ R-22 — Outsourced laundry provider → **resolved 2026-12-15**
 
 Proposals R-11, R-12, R-16, R-17 and R-18 will be confirmed or rejected after the blocking decisions are settled.
 
