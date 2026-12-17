@@ -2,26 +2,41 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { getPermissions, type LoginResponse } from "../api";
 import { Button } from "../components/ui/button";
-import { FolioDetailPage } from "./FolioDetail";
+import { Page, PageHeader } from "../components/layout/page";
 import { Access } from "./Access";
 import { Billing } from "./Billing";
 import { Finance } from "./Finance";
+import { FolioDetailPage } from "./FolioDetail";
 import { Housekeeping } from "./Housekeeping";
-import { Laundry } from "./Laundry";
-import { PlatformAdmin } from "./PlatformAdmin";
 import { Hr } from "./Hr";
 import { Inventory } from "./Inventory";
+import { Laundry } from "./Laundry";
+import { PlatformAdmin } from "./PlatformAdmin";
 import { Procurement } from "./Procurement";
 import { Reports } from "./Reports";
-import { Restaurant } from "./Restaurant";
 import { Reservations } from "./Reservations";
+import { Restaurant } from "./Restaurant";
 
 interface Props {
   session: LoginResponse;
   onLogout: () => void;
 }
 
-type View = "reservations" | "folio" | "restaurant" | "inventory" | "procurement" | "hr" | "billing" | "housekeeping" | "laundry" | "finance" | "platform" | "access" | "reports" | "permissions";
+type View =
+  | "reservations"
+  | "folio"
+  | "restaurant"
+  | "inventory"
+  | "procurement"
+  | "hr"
+  | "billing"
+  | "housekeeping"
+  | "laundry"
+  | "finance"
+  | "platform"
+  | "access"
+  | "reports"
+  | "permissions";
 
 const views: { id: View; label: string }[] = [
   { id: "reservations", label: "Reservations" },
@@ -48,18 +63,22 @@ export function Dashboard({ session, onLogout }: Props) {
   });
 
   return (
-    <main className="mx-auto mt-10 w-full max-w-5xl rounded-xl border border-gray-200 bg-white p-8 shadow-lg">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold text-gray-900">Hospitality ERP</h1>
-        <Button variant="secondary" onClick={onLogout}>
-          Sign out
-        </Button>
-      </header>
-      <p className="mt-2 text-sm text-gray-600">
-        Tenant <code className="rounded bg-gray-100 px-1">{session.tenant_id}</code> · membership{" "}
-        <code className="rounded bg-gray-100 px-1">{session.membership_id}</code>
-      </p>
-      <nav className="my-6 flex gap-2">
+    <Page>
+      <PageHeader
+        title="Hospitality ERP"
+        subtitle={
+          <>
+            Tenant <code className="rounded bg-canvas px-1">{session.tenant_id}</code> · membership{" "}
+            <code className="rounded bg-canvas px-1">{session.membership_id}</code>
+          </>
+        }
+        actions={
+          <Button variant="secondary" onClick={onLogout}>
+            Sign out
+          </Button>
+        }
+      />
+      <nav className="my-6 flex flex-wrap gap-2">
         {views.map((item) => (
           <Button key={item.id} variant={view === item.id ? "default" : "secondary"} onClick={() => setView(item.id)}>
             {item.label}
@@ -82,9 +101,9 @@ export function Dashboard({ session, onLogout }: Props) {
       {view === "permissions" && (
         <section>
           <h2 className="mb-2 text-lg font-semibold">Permissions</h2>
-          {permissions.error && <p className="text-sm text-red-700">{permissions.error.message}</p>}
+          {permissions.error && <p className="text-sm text-danger">{permissions.error.message}</p>}
           {(permissions.data ?? []).length === 0 ? (
-            <p className="text-sm text-gray-600">No permissions granted.</p>
+            <p className="text-sm text-muted">No permissions granted.</p>
           ) : (
             <ul className="list-disc pl-5 text-sm">
               {(permissions.data ?? []).map((code) => (
@@ -94,6 +113,6 @@ export function Dashboard({ session, onLogout }: Props) {
           )}
         </section>
       )}
-    </main>
+    </Page>
   );
 }
