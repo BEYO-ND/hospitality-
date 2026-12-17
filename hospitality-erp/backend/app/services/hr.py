@@ -1,0 +1,135 @@
+"""HR leave and expense services (DB-12)."""
+import uuid
+from datetime import datetime, timezone
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.hr import EmployeeExpense, LeaveBalance, LeaveRequest, LeaveTransaction
+
+
+class HrError(Exception):
+    """Base class for HR workflow failures."""
+
+
+async def submit_leave_request(session: AsyncSession, *, request_id: uuid.UUID) -> LeaveRequest:
+    request = await session.get(LeaveRequest, request_id)
+    if request is None:
+        raise LookupError("Leave request not found")
+    if request.status != "draft":
+        raise HrError("Only a draft leave request can be submitted")
+    request.status = "submitted"
+    await session.flush()
+    return request
+
+
+async def approve_leave_request(
+    session: AsyncSession,
+    *,
+    request_id: uuid.UUID,
+    approver_id: uuid.UUID,
+    decision: str,
+    rejection_reason: str | None = None,
+) -> LeaveRequest:
+    request = await session.get(LeaveRequest, request_id)
+    if request is None:
+        raise LookupError("Leave request not found")
+    if request.status != "submitted":
+        raise HrError("Only a submitted leave request can be decided")
+    now = datetime.now(timezone.utc)
+    if decision == "rejected":
+        if not rejection_reason:
+            raise HrError("A rejection reason is required")
+        request.status = "rejected"
+        request.approved_by = approver_id
+        request.approved_at = now
+        request.rejection_reason = rejection_reason
+        await session.flush()
+        return request
+    if decision != "approved":
+        raise HrError("Decision must be approved or rejected")
+
+    balance = (
+        await session.execute(
+            select(LeaveBalance).where(
+                LeaveBalance.tenant_id == request.tenant_id,
+                LeaveBalance.employee_id == request.employee_id,
+                LeaveBalance.leave_type_id == request.leave_type_id,
+                LeaveBalance.year == request.start_date.year,
+            )
+        )
+    ).scalars().first()
+    if balance is None:
+        raise HrError("No leave balance for the request year")
+    if balance.closing_days < request.days_requested:
+        raise HrError("Insufficient leave balance")
+
+    request.status = "approved"
+    request.approved_by = approver_id
+    request.approved_at = now
+    session.add(
+        LeaveTransaction(
+            tenant_id=request.tenant_id,
+            employee_id=request.employee_id,
+            leave_type_id=request.leave_type_id,
+            leave_request_id=request.id,
+            leave_balance_id=balance.id,
+            transaction_type="usage",
+            days=-request.days_requested,
+            transaction_date=request.start_date,
+            year=request.start_date.year,
+            reference=f"leave:{request.request_number}",
+            created_by=approver_id,
+        )
+    )
+    balance.used_days += request.days_requested
+    balance.closing_days = balance.opening_days + balance.accrued_days - balance.used_days
+    await session.flush()
+    return request
+
+
+async def submit_expense(session: AsyncSession, *, expense_id: uuid.UUID) -> EmployeeExpense:
+    expense = await session.get(EmployeeExpense, expense_id)
+    if expense is None:
+        raise LookupError("Expense claim not found")
+    if expense.status != "draft":
+        raise HrError("Only a draft claim can be submitted")
+    expense.status = "submitted"
+    expense.submitted_at = expense.submitted_at or datetime.now(timezone.utc)
+    await session.flush()
+    return expense
+
+
+async def approve_expense(
+    session: AsyncSession, *, expense_id: uuid.UUID, approver_id: uuid.UUID
+) -> EmployeeExpense:
+    expense = await session.get(EmployeeExpense, expense_id)
+    if expense is None:
+        raise LookupError("Expense claim not found")
+    if expense.status != "submitted":
+        raise HrError("Only a submitted claim can be approved")
+    expense.status = "approved"
+    expense.approved_by = approver_id
+    expense.approved_at = datetime.now(timezone.utc)
+    await session.flush()
+    return expense
+
+
+async def reimburse_expense(
+    session: AsyncSession,
+    *,
+    expense_id: uuid.UUID,
+    payment_id: uuid.UUID,
+    journal_entry_id: uuid.UUID,
+) -> EmployeeExpense:
+    expense = await session.get(EmployeeExpense, expense_id)
+    if expense is None:
+        raise LookupError("Expense claim not found")
+    if expense.status != "approved":
+        raise HrError("Only an approved claim can be reimbursed")
+    expense.payment_id = payment_id
+    expense.journal_entry_id = journal_entry_id
+    expense.status = "reimbursed"
+    await session.flush()
+    return expense

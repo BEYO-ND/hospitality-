@@ -13,14 +13,38 @@ from sqlalchemy import delete, text
 
 from app.db import get_engine, get_session_factory
 from app.main import app
-from app.models.finance import Account, AccountingBook, FinancialPeriod, JournalEntry, JournalLine
-from app.models.hr import Employee, EmployeeCompensation, EmploymentContract, PayrollComponent, PayrollLineDetail, PayrollRun, PayrollRunLine
+from app.models.finance import Account, AccountingBook, FinancialPeriod, JournalEntry, JournalLine, Payment
+from app.models.hr import (
+    Employee,
+    EmployeeCompensation,
+    EmployeeExpense,
+    EmploymentContract,
+    ExpenseCategory,
+    LeaveBalance,
+    LeaveRequest,
+    LeaveTransaction,
+    LeaveType,
+    PayrollComponent,
+    PayrollLineDetail,
+    PayrollRun,
+    PayrollRunLine,
+)
 from app.models.identity import Permission, Role, RolePermission, SensitiveActionApproval, TenantMembership, TenantMembershipRole, User
-from app.models.organization import LegalEntity, Organization
+from app.models.organization import LegalEntity, Organization, Property
 from app.models.tenancy import Tenant
 from app.tenant_context import tenant_session
 
-PERMISSION_CODES = ["hr.payroll.create", "hr.payroll.calculate", "hr.payroll.approve", "finance.payroll.post"]
+PERMISSION_CODES = [
+    "hr.payroll.create",
+    "hr.payroll.calculate",
+    "hr.payroll.approve",
+    "finance.payroll.post",
+    "hr.leave.request",
+    "hr.leave.approve",
+    "hr.expense.create",
+    "hr.expense.approve",
+    "finance.expense.pay",
+]
 
 
 async def _db_available() -> bool:
@@ -65,6 +89,9 @@ async def _scenario() -> None:
             period = FinancialPeriod(tenant_id=tenant_id, accounting_book_id=book.id, year=2026, month=12, start_date=date(2026, 12, 1), end_date=date(2026, 12, 31))
             expense = Account(tenant_id=tenant_id, code="6000", name="Salaries", account_type="expense", created_by=user_id)
             payable = Account(tenant_id=tenant_id, code="2100", name="Payroll payable", account_type="liability", created_by=user_id)
+            hr_property = Property(tenant_id=tenant_id, organization_id=org.id, code="HRP", name="HR Property", property_type="hotel", created_by=user_id)
+            session.add(hr_property)
+            await session.flush()
             employee = Employee(
                 tenant_id=tenant_id,
                 employee_number="E-1",
@@ -100,6 +127,58 @@ async def _scenario() -> None:
                     created_by=user_id,
                 )
             )
+            leave_type = LeaveType(tenant_id=tenant_id, code="ANNUAL", name="Annual", created_by=user_id)
+            expense_category = ExpenseCategory(tenant_id=tenant_id, code="TRAVEL", name="Travel", created_by=user_id)
+            session.add_all([leave_type, expense_category])
+            await session.flush()
+            leave_balance = LeaveBalance(
+                tenant_id=tenant_id,
+                employee_id=employee.id,
+                leave_type_id=leave_type.id,
+                year=2026,
+                opening_days=Decimal("10.00"),
+                accrued_days=Decimal("0.00"),
+                used_days=Decimal("0.00"),
+                closing_days=Decimal("10.00"),
+                created_by=user_id,
+            )
+            session.add(leave_balance)
+            await session.flush()
+            leave_request = LeaveRequest(
+                tenant_id=tenant_id,
+                employee_id=employee.id,
+                leave_type_id=leave_type.id,
+                request_number="LR-1",
+                start_date=date(2026, 12, 21),
+                end_date=date(2026, 12, 22),
+                days_requested=Decimal("2.00"),
+                status="submitted",
+                requested_by=user_id,
+            )
+            rejected_request = LeaveRequest(
+                tenant_id=tenant_id,
+                employee_id=employee.id,
+                leave_type_id=leave_type.id,
+                request_number="LR-2",
+                start_date=date(2026, 12, 28),
+                end_date=date(2026, 12, 29),
+                days_requested=Decimal("2.00"),
+                status="submitted",
+                requested_by=user_id,
+            )
+            expense_claim = EmployeeExpense(
+                tenant_id=tenant_id,
+                property_id=hr_property.id,
+                employee_id=employee.id,
+                expense_number="EXP-1",
+                submitted_at=datetime.now(timezone.utc),
+                total_amount=Decimal("50.0000"),
+                status="submitted",
+                created_by=user_id,
+            )
+            session.add_all([leave_request, rejected_request, expense_claim])
+            await session.flush()
+            leave_request_id, rejected_request_id, expense_claim_id = leave_request.id, rejected_request.id, expense_claim.id
             role = Role(tenant_id=tenant_id, code="payroll", name="Payroll", created_by=user_id)
             membership = TenantMembership(tenant_id=tenant_id, user_id=user_id, status="active", created_by=user_id)
             session.add_all([role, membership])
@@ -182,7 +261,64 @@ async def _scenario() -> None:
             assert posted.status_code == 200
             assert posted.json()["status"] == "posted"
 
+            leave = await client.post(
+                f"/api/v1/leave-requests/{leave_request_id}/approve", json={"decision": "approved"}, headers=headers
+            )
+            assert leave.status_code == 200
+            assert leave.json()["status"] == "approved"
+            no_reason = await client.post(
+                f"/api/v1/leave-requests/{rejected_request_id}/approve", json={"decision": "rejected"}, headers=headers
+            )
+            assert no_reason.status_code == 409
+            rejected = await client.post(
+                f"/api/v1/leave-requests/{rejected_request_id}/approve",
+                json={"decision": "rejected", "rejection_reason": "Peak season"},
+                headers=headers,
+            )
+            assert rejected.status_code == 200
+            assert rejected.json()["status"] == "rejected"
+
+            expense_approve = await client.post(f"/api/v1/employee-expenses/{expense_claim_id}/approve", headers=headers)
+            assert expense_approve.status_code == 200
+
+            async with tenant_session(tenant_id) as session:
+                payment = Payment(
+                    tenant_id=tenant_id,
+                    payment_type="ap",
+                    direction="outbound",
+                    legal_entity_id=entity_id,
+                    amount=Decimal("50.0000"),
+                    paid_at=datetime.now(timezone.utc),
+                    status="approved",
+                    source_module="test",
+                    idempotency_key="hr-exp-1",
+                    created_by=user_id,
+                )
+                session.add(payment)
+                await session.flush()
+                payment_id = payment.id
+
+            reimburse = await client.post(
+                f"/api/v1/employee-expenses/{expense_claim_id}/reimburse",
+                json={"payment_id": str(payment_id), "journal_entry_id": str(journal_id)},
+                headers=headers,
+            )
+            assert reimburse.status_code == 200
+            reimburse_again = await client.post(
+                f"/api/v1/employee-expenses/{expense_claim_id}/reimburse",
+                json={"payment_id": str(payment_id), "journal_entry_id": str(journal_id)},
+                headers=headers,
+            )
+            assert reimburse_again.status_code == 409
+
         async with tenant_session(tenant_id) as session:
+            balance = (await session.execute(text("SELECT used_days, closing_days FROM hr.leave_balance"))).one()
+            assert balance.used_days == Decimal("2.00")
+            assert balance.closing_days == Decimal("8.00")
+            transactions = (await session.execute(text("SELECT count(*) FROM hr.leave_transaction"))).scalar_one()
+            assert transactions == 1
+            expense_status = (await session.execute(text("SELECT status FROM hr.employee_expense"))).scalar_one()
+            assert expense_status == "reimbursed"
             lines = (await session.execute(text("SELECT count(*) FROM hr.payroll_run_line"))).scalar_one()
             assert lines == 1
             details = (await session.execute(text("SELECT count(*) FROM hr.payroll_line_detail"))).scalar_one()
@@ -191,18 +327,20 @@ async def _scenario() -> None:
         async with tenant_session(tenant_id) as session:
             await session.execute(text("ALTER TABLE finance.journal_entry DISABLE TRIGGER trg_journal_entry_immutable"))
             await session.execute(text("ALTER TABLE finance.journal_line DISABLE TRIGGER trg_journal_line_immutable"))
-            for model in (PayrollLineDetail, PayrollRunLine, PayrollRun, EmployeeCompensation, PayrollComponent, EmploymentContract, Employee):
+            for model in (LeaveTransaction, LeaveRequest, LeaveBalance, LeaveType, EmployeeExpense, ExpenseCategory, PayrollLineDetail, PayrollRunLine, PayrollRun, EmployeeCompensation, PayrollComponent, EmploymentContract, Employee):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(delete(JournalLine).where(JournalLine.tenant_id == tenant_id))
             await session.execute(delete(JournalEntry).where(JournalEntry.tenant_id == tenant_id))
             await session.execute(text("ALTER TABLE finance.journal_entry ENABLE TRIGGER trg_journal_entry_immutable"))
             await session.execute(text("ALTER TABLE finance.journal_line ENABLE TRIGGER trg_journal_line_immutable"))
+            await session.execute(delete(Payment).where(Payment.tenant_id == tenant_id))
             await session.execute(delete(SensitiveActionApproval).where(SensitiveActionApproval.tenant_id == tenant_id))
             for model in (Account, FinancialPeriod, AccountingBook):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             for model in (TenantMembershipRole, RolePermission, TenantMembership, Role):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(delete(LegalEntity).where(LegalEntity.tenant_id == tenant_id))
+            await session.execute(delete(Property).where(Property.tenant_id == tenant_id))
             await session.execute(delete(Organization).where(Organization.tenant_id == tenant_id))
         async with get_session_factory()() as session:
             await session.execute(delete(User).where(User.id == user_id))
