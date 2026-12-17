@@ -15,6 +15,7 @@ from app.api.pms import router as pms_router
 from app.api.guests import router as guests_router
 from app.api.reporting import router as reporting_router
 from app.api.restaurant import router as restaurant_router
+from app.api.inventory import router as inventory_router
 from app.models.identity import Role
 from app.models.tenancy import TenantSetting
 from app.schemas.access import (
@@ -59,6 +60,7 @@ def create_app() -> FastAPI:
     app.include_router(guests_router)
     app.include_router(reporting_router)
     app.include_router(restaurant_router)
+    app.include_router(inventory_router)
 
     @app.get("/health", tags=["system"])
     async def health() -> dict[str, str]:
