@@ -10,7 +10,7 @@ from decimal import Decimal
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.inventory import Item, StockBalance, StockMovement
+from app.models.inventory import Item, StockBalance, StockCount, StockCountLine, StockMovement
 
 INBOUND_TYPES = {"receipt", "transfer_in"}
 OUTBOUND_TYPES = {"issue", "transfer_out", "consumption"}
@@ -82,7 +82,11 @@ async def post_movement(
     ).scalars().first()
     if existing is not None:
         return existing
-    if quantity <= 0:
+    signed_types = {"adjustment", "count_adjustment", "reversal"}
+    if movement_type in signed_types:
+        if quantity == 0:
+            raise InventoryError("Adjustment quantity cannot be zero")
+    elif quantity <= 0:
         raise InventoryError("Quantity must be positive; the sign comes from the movement type")
 
     item = await session.get(Item, item_id)
@@ -91,8 +95,11 @@ async def post_movement(
     if item.property_id is not None and item.property_id != property_id:
         raise InventoryError("Item belongs to another property")
 
-    base_quantity = await _to_base_quantity(session, tenant_id=tenant_id, item=item, uom_id=uom_id, quantity=quantity)
-    signed = -base_quantity if movement_type in OUTBOUND_TYPES else base_quantity
+    base_quantity = await _to_base_quantity(session, tenant_id=tenant_id, item=item, uom_id=uom_id, quantity=abs(quantity))
+    if movement_type in signed_types:
+        signed = base_quantity if quantity > 0 else -base_quantity
+    else:
+        signed = -base_quantity if movement_type in OUTBOUND_TYPES else base_quantity
 
     balance = (
         await session.execute(
@@ -157,3 +164,123 @@ async def post_movement(
     balance.last_movement_id = movement.id
     await session.flush()
     return movement
+
+
+async def create_count(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    property_id: uuid.UUID,
+    warehouse_id: uuid.UUID,
+    count_number: str,
+    counted_at: datetime,
+    created_by: uuid.UUID,
+) -> StockCount:
+    count = StockCount(
+        tenant_id=tenant_id,
+        property_id=property_id,
+        warehouse_id=warehouse_id,
+        count_number=count_number,
+        counted_at=counted_at,
+        created_by=created_by,
+    )
+    session.add(count)
+    await session.flush()
+    return count
+
+
+async def record_count_lines(
+    session: AsyncSession, *, count_id: uuid.UUID, lines: list[dict]
+) -> list[StockCountLine]:
+    count = await session.get(StockCount, count_id)
+    if count is None:
+        raise LookupError("Stock count not found")
+    if count.status == "posted":
+        raise InventoryError("Count is already posted")
+    recorded = []
+    for line in lines:
+        system_quantity = Decimal(
+            (
+                await session.execute(
+                    text(
+                        "SELECT COALESCE(SUM(quantity), 0) FROM inventory.stock_balance "
+                        "WHERE tenant_id = :tenant_id AND item_id = :item_id "
+                        "AND location_id IS NOT DISTINCT FROM :location_id "
+                        "AND batch_id IS NOT DISTINCT FROM :batch_id"
+                    ),
+                    {
+                        "tenant_id": count.tenant_id,
+                        "item_id": line["item_id"],
+                        "location_id": line.get("location_id"),
+                        "batch_id": line.get("batch_id"),
+                    },
+                )
+            ).scalar_one()
+        )
+        unit_cost = Decimal(line.get("unit_cost") or 0)
+        if unit_cost == 0:
+            unit_cost = Decimal(
+                (
+                    await session.execute(
+                        text(
+                            "SELECT COALESCE(AVG(average_cost), 0) FROM inventory.stock_balance "
+                            "WHERE tenant_id = :tenant_id AND item_id = :item_id"
+                        ),
+                        {"tenant_id": count.tenant_id, "item_id": line["item_id"]},
+                    )
+                ).scalar_one()
+            )
+        row = StockCountLine(
+            tenant_id=count.tenant_id,
+            property_id=count.property_id,
+            stock_count_id=count.id,
+            item_id=line["item_id"],
+            location_id=line.get("location_id"),
+            batch_id=line.get("batch_id"),
+            counted_quantity=Decimal(line["counted_quantity"]),
+            system_quantity=system_quantity,
+            variance_quantity=Decimal(line["counted_quantity"]) - system_quantity,
+            unit_cost=unit_cost,
+        )
+        session.add(row)
+        recorded.append(row)
+    await session.flush()
+    return recorded
+
+
+async def post_count(session: AsyncSession, *, count_id: uuid.UUID, posted_by: uuid.UUID) -> StockCount:
+    count = await session.get(StockCount, count_id)
+    if count is None:
+        raise LookupError("Stock count not found")
+    if count.status == "posted":
+        raise InventoryError("Count is already posted")
+    lines = list(
+        (await session.execute(select(StockCountLine).where(StockCountLine.stock_count_id == count.id))).scalars().all()
+    )
+    if not lines:
+        raise InventoryError("Count has no lines")
+    for index, line in enumerate(lines, start=1):
+        if line.variance_quantity == 0:
+            continue
+        movement = await post_movement(
+            session,
+            tenant_id=count.tenant_id,
+            property_id=count.property_id,
+            item_id=line.item_id,
+            warehouse_id=count.warehouse_id,
+            uom_id=(await session.get(Item, line.item_id)).base_uom_id,
+            movement_type="count_adjustment",
+            quantity=line.variance_quantity,
+            unit_cost=line.unit_cost,
+            source_module="inventory",
+            idempotency_key=f"count:{count.id}:{index}",
+            created_by=posted_by,
+            location_id=line.location_id,
+            batch_id=line.batch_id,
+        )
+        line.adjustment_movement_id = movement.id
+    count.status = "posted"
+    count.posted_by = posted_by
+    count.posted_at = datetime.now(timezone.utc)
+    await session.flush()
+    return count

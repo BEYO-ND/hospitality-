@@ -4,7 +4,7 @@ Needs the local PostgreSQL database with migrations applied.
 """
 import asyncio
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timezone, datetime, timezone
 from decimal import Decimal
 
 import httpx
@@ -14,12 +14,19 @@ from sqlalchemy import delete, text
 from app.db import get_engine, get_session_factory
 from app.main import app
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
-from app.models.inventory import Category, Item, StockBalance, StockMovement, Uom, UomConversion, Warehouse
+from app.models.inventory import Category, Item, StockBalance, StockCount, StockCountLine, StockMovement, Uom, UomConversion, Warehouse
 from app.models.organization import Organization, Property
 from app.models.tenancy import Tenant
 from app.tenant_context import tenant_session
 
-PERMISSION_CODES = ["inventory.balance.read", "inventory.movement.read", "inventory.movement.create"]
+PERMISSION_CODES = [
+    "inventory.balance.read",
+    "inventory.movement.read",
+    "inventory.movement.create",
+    "inventory.count.create",
+    "inventory.count.read",
+    "inventory.count.post",
+]
 
 
 async def _db_available() -> bool:
@@ -133,13 +140,40 @@ async def _scenario() -> None:
             assert movements.status_code == 200
             assert len(movements.json()) == 4
 
+            count = await client.post(
+                "/api/v1/stock-counts",
+                json={
+                    "property_id": str(property_id),
+                    "warehouse_id": str(warehouse_id),
+                    "count_number": "CNT-1",
+                    "counted_at": datetime.now(timezone.utc).isoformat(),
+                },
+                headers=headers,
+            )
+            assert count.status_code == 201
+            count_id = count.json()["id"]
+            count_lines = await client.post(
+                f"/api/v1/stock-counts/{count_id}/lines",
+                json={"lines": [{"item_id": str(item_id), "counted_quantity": "7.0000"}]},
+                headers=headers,
+            )
+            assert count_lines.status_code == 201
+            assert count_lines.json()["variance"] == "-9.0000"
+            posted = await client.post(f"/api/v1/stock-counts/{count_id}/post", headers=headers)
+            assert posted.status_code == 200
+            posted_again = await client.post(f"/api/v1/stock-counts/{count_id}/post", headers=headers)
+            assert posted_again.status_code == 409
+            detail = await client.get(f"/api/v1/stock-counts/{count_id}", headers=headers)
+            assert detail.status_code == 200
+            assert detail.json()["lines"][0]["adjustment_movement_id"] is not None
+
         async with tenant_session(tenant_id) as session:
             avg = (await session.execute(text("SELECT average_cost FROM inventory.stock_balance"))).scalar_one()
             # 10@5 + 10@7 = 120/20 = 6.0000; issue 5 keeps 6.0000; +1kg@6 keeps 6.0000
             assert avg == Decimal("6.0000")
     finally:
         async with tenant_session(tenant_id) as session:
-            for model in (StockBalance, StockMovement, Warehouse, Item, UomConversion, Uom, Category):
+            for model in (StockCountLine, StockCount, StockBalance, StockMovement, Warehouse, Item, UomConversion, Uom, Category):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             for model in (TenantMembershipRole, RolePermission, TenantMembership, Role):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
