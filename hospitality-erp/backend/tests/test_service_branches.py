@@ -16,7 +16,16 @@ from app.models.identity import User
 from app.models.integrations import OutboxEvent
 from app.models.organization import Organization, Property
 from app.models.platform import Module, Plan, UsageMetric
-from app.models.restaurant import KitchenTicket, KitchenTicketLine, Menu, MenuItem, MenuItemPrice, OrderLine, Outlet, SalesOrder
+from app.models.restaurant import (
+    KitchenTicket,
+    KitchenTicketLine,
+    Menu,
+    MenuItem,
+    MenuItemPrice,
+    OrderLine,
+    Outlet,
+    SalesOrder,
+)
 from app.models.tenancy import Subscription, SubscriptionChange, SubscriptionModule, SubscriptionPropertyFee, Tenant
 from app.services import restaurant as restaurant_service
 from app.services import subscription as subscription_service
@@ -90,13 +99,13 @@ async def _scenario() -> None:
                 await restaurant_service.add_order_line(
                     session, order=order, menu_item_id=unprice_id, quantity=Decimal("1"), idempotency_key="x1"
                 )
-            line = await restaurant_service.add_order_line(
+            await restaurant_service.add_order_line(
                 session, order=order, menu_item_id=item_id, quantity=Decimal("2"), idempotency_key="x2"
             )
             # Complete before submitting.
             with pytest.raises(restaurant_service.InvalidStatus):
                 await restaurant_service.complete_order(session, order_id=order.id)
-            ticket = await restaurant_service.submit_order(session, order_id=order.id)
+            await restaurant_service.submit_order(session, order_id=order.id)
             # Lines cannot be added after submit.
             with pytest.raises(restaurant_service.InvalidStatus):
                 await restaurant_service.add_order_line(

@@ -11,7 +11,15 @@ import pytest
 from sqlalchemy import delete, text
 
 from app.db import get_engine, get_session_factory
-from app.models.hr import Employee, EmployeeExpense, ExpenseCategory, LeaveBalance, LeaveRequest, LeaveTransaction, LeaveType
+from app.models.hr import (
+    Employee,
+    EmployeeExpense,
+    ExpenseCategory,
+    LeaveBalance,
+    LeaveRequest,
+    LeaveTransaction,
+    LeaveType,
+)
 from app.models.identity import User
 from app.models.organization import Organization, Property
 from app.models.tenancy import Tenant
