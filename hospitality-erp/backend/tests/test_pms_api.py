@@ -32,6 +32,7 @@ PERMISSION_CODES = [
     "pms.reservation.cancel",
     "guests.folio.read",
     "guests.payment.record",
+    "pms.reservation.update",
 ]
 
 
@@ -91,8 +92,9 @@ async def _scenario() -> None:
             session.add(category)
             await session.flush()
             unit = AccommodationUnit(tenant_id=tenant_id, property_id=prop.id, accommodation_category_id=category.id, code="101", created_by=user_id)
+            unit2 = AccommodationUnit(tenant_id=tenant_id, property_id=prop.id, accommodation_category_id=category.id, code="102", created_by=user_id)
             guest = GuestProfile(tenant_id=tenant_id, guest_type="individual", first_name="Ada", last_name="Guest", created_by=user_id)
-            session.add_all([unit, guest])
+            session.add_all([unit, unit2, guest])
             await session.flush()
             role = Role(tenant_id=tenant_id, code="front-desk", name="Front Desk", created_by=user_id)
             membership = TenantMembership(tenant_id=tenant_id, user_id=user_id, status="active", created_by=user_id)
@@ -109,7 +111,7 @@ async def _scenario() -> None:
                     assigned_at=datetime.now(timezone.utc),
                 )
             )
-            property_id, category_id, unit_id, guest_id = prop.id, category.id, unit.id, guest.id
+            property_id, category_id, unit_id, unit2_id, guest_id = prop.id, category.id, unit.id, unit2.id, guest.id
             membership_id = membership.id
 
         headers = {"X-Tenant-Id": str(tenant_id), "X-Membership-Id": str(membership_id)}
@@ -169,6 +171,34 @@ async def _scenario() -> None:
                 headers=headers,
             )
             assert overlap.status_code == 409
+
+            shifted = await client.put(
+                f"/api/v1/reservations/{confirmed_id}",
+                json={"check_in_date": "2027-02-10", "check_out_date": "2027-02-13", "accommodation_unit_id": str(unit2_id)},
+                headers=headers,
+            )
+            assert shifted.status_code == 200
+            blocker = await client.post(
+                "/api/v1/reservations",
+                json={
+                    "property_id": str(property_id),
+                    "guest_profile_id": str(guest_id),
+                    "accommodation_category_id": str(category_id),
+                    "accommodation_unit_id": str(unit2_id),
+                    "status_code": "confirmed",
+                    "check_in_date": "2027-02-20",
+                    "check_out_date": "2027-02-22",
+                    "base_amount": "100.0000",
+                },
+                headers=headers,
+            )
+            assert blocker.status_code == 201
+            conflict_move = await client.put(
+                f"/api/v1/reservations/{blocker.json()['id']}",
+                json={"check_in_date": "2027-02-11", "check_out_date": "2027-02-14"},
+                headers=headers,
+            )
+            assert conflict_move.status_code == 409
 
             checkin = await client.post(f"/api/v1/reservations/{confirmed_id}/check-in", json={}, headers=headers)
             assert checkin.status_code == 200
@@ -247,7 +277,7 @@ async def _scenario() -> None:
 
             listing = await client.get("/api/v1/reservations", headers=headers)
             assert listing.status_code == 200
-            assert len(listing.json()) == 2
+            assert len(listing.json()) == 3
 
         async with tenant_session(tenant_id) as session:
             folio = (await session.execute(text("SELECT status, closed_at, legal_entity_id, accounting_book_id FROM guests.folio"))).one()
@@ -258,11 +288,17 @@ async def _scenario() -> None:
             assert line.amount == Decimal("300.0000")
             assert line.idempotency_key.startswith("reservation:")
             events = (await session.execute(text("SELECT event_type FROM integrations.outbox_event ORDER BY event_type"))).scalars().all()
-            assert events == ["reservation.checked_in", "reservation.checked_out", "reservation.confirmed"]
+            assert events == [
+                "reservation.checked_in",
+                "reservation.checked_out",
+                "reservation.confirmed",
+                "reservation.confirmed",
+                "reservation.unit_changed",
+            ]
             changes = (await session.execute(text("SELECT count(*) FROM pms.reservation_change"))).scalar_one()
-            assert changes == 4
+            assert changes == 7
             nights = (await session.execute(text("SELECT count(*) FROM pms.reservation_nightly_rate"))).scalar_one()
-            assert nights == 4
+            assert nights == 7
     finally:
         async with tenant_session(tenant_id) as session:
             for model in (PaymentAllocation, FolioPayment, FolioLine, Folio):

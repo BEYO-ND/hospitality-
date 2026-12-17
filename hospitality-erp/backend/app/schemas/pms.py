@@ -38,3 +38,11 @@ class ReservationOut(BaseModel):
 
 class ReservationAction(BaseModel):
     reason: str | None = None
+
+
+class ReservationUpdate(BaseModel):
+    check_in_date: date | None = None
+    check_out_date: date | None = None
+    accommodation_unit_id: uuid.UUID | None = None
+    adults: int | None = Field(default=None, ge=1)
+    children: int | None = Field(default=None, ge=0)

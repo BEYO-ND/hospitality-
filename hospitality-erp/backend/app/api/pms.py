@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.models.pms_reservation import Reservation
-from app.schemas.pms import ReservationAction, ReservationCreate, ReservationOut
+from app.schemas.pms import ReservationAction, ReservationCreate, ReservationOut, ReservationUpdate
 from app.services import pms as service
 from app.services.guests import FolioError, OutstandingBalance
 
@@ -83,6 +83,29 @@ async def _transition(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     except FolioError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    except IntegrityError:
+        raise _conflict(IntegrityError)
+    return _out(row)
+
+
+@router.put("/reservations/{reservation_id}", response_model=ReservationOut)
+async def update_reservation(
+    reservation_id: uuid.UUID,
+    payload: ReservationUpdate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.reservation.update"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> ReservationOut:
+    try:
+        row = await service.update_reservation(
+            session,
+            reservation_id=reservation_id,
+            changed_by=principal.user_id,
+            **payload.model_dump(exclude_none=True),
+        )
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reservation not found")
+    except service.ReservationError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     except IntegrityError:
         raise _conflict(IntegrityError)
     return _out(row)

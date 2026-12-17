@@ -49,6 +49,25 @@ async def _assert_transition(session: AsyncSession, from_code: str, to_code: str
         raise TransitionNotAllowed(f"{from_code} -> {to_code} is not allowed")
 
 
+async def _write_nightly_rates(session: AsyncSession, reservation: Reservation) -> None:
+    nights = (reservation.check_out_date - reservation.check_in_date).days
+    per_night = (reservation.base_amount / nights).quantize(Decimal("0.0001"))
+    allocated = Decimal("0")
+    for index in range(nights):
+        amount = per_night if index < nights - 1 else reservation.base_amount - allocated
+        allocated += amount
+        session.add(
+            ReservationNightlyRate(
+                tenant_id=reservation.tenant_id,
+                property_id=reservation.property_id,
+                reservation_id=reservation.id,
+                stay_date=reservation.check_in_date + timedelta(days=index),
+                base_amount=amount,
+                total_amount=amount,
+            )
+        )
+
+
 async def create_reservation(
     session: AsyncSession,
     *,
@@ -102,22 +121,7 @@ async def create_reservation(
     session.add(reservation)
     await session.flush()
 
-    nights = (check_out_date - check_in_date).days
-    per_night = (base_amount / nights).quantize(Decimal("0.0001"))
-    allocated = Decimal("0")
-    for index in range(nights):
-        amount = per_night if index < nights - 1 else base_amount - allocated
-        allocated += amount
-        session.add(
-            ReservationNightlyRate(
-                tenant_id=tenant_id,
-                property_id=property_id,
-                reservation_id=reservation.id,
-                stay_date=check_in_date + timedelta(days=index),
-                base_amount=amount,
-                total_amount=amount,
-            )
-        )
+    await _write_nightly_rates(session, reservation)
     session.add(
         ReservationChange(
             tenant_id=tenant_id,
@@ -214,4 +218,93 @@ async def transition_reservation(
         property_id=reservation.property_id,
         payload={"reservation_id": str(reservation.id), "from": old_code, "to": to_code},
     )
+    return reservation
+
+
+async def update_reservation(
+    session: AsyncSession,
+    *,
+    reservation_id: uuid.UUID,
+    changed_by: uuid.UUID,
+    check_in_date: date | None = None,
+    check_out_date: date | None = None,
+    accommodation_unit_id: uuid.UUID | None = None,
+    adults: int | None = None,
+    children: int | None = None,
+) -> Reservation:
+    """Update dates/unit/occupancy with re-pricing, overlap re-check and history."""
+    reservation = await session.get(Reservation, reservation_id)
+    if reservation is None:
+        raise LookupError("Reservation not found")
+    if reservation.status_code in ("checked_out", "cancelled", "no_show"):
+        raise ReservationError("A terminal reservation cannot be changed")
+
+    from_values = {
+        "check_in_date": str(reservation.check_in_date),
+        "check_out_date": str(reservation.check_out_date),
+        "unit_id": str(reservation.accommodation_unit_id) if reservation.accommodation_unit_id else None,
+        "adults": reservation.adults,
+        "children": reservation.children,
+    }
+    now = datetime.now(timezone.utc)
+
+    new_in = check_in_date or reservation.check_in_date
+    new_out = check_out_date or reservation.check_out_date
+    if new_out <= new_in:
+        raise ReservationError("check_out_date must be after check_in_date")
+    if (new_in, new_out) != (reservation.check_in_date, reservation.check_out_date):
+        if reservation.status_code == "checked_in":
+            raise ReservationError("Dates cannot change after check-in")
+        reservation.check_in_date = new_in
+        reservation.check_out_date = new_out
+        await session.execute(
+            text("DELETE FROM pms.reservation_nightly_rate WHERE reservation_id = :id"), {"id": reservation.id}
+        )
+        await _write_nightly_rates(session, reservation)
+        session.add(
+            ReservationChange(
+                tenant_id=reservation.tenant_id,
+                property_id=reservation.property_id,
+                reservation_id=reservation.id,
+                change_type="dates_changed",
+                from_values=from_values,
+                to_values={"check_in_date": str(new_in), "check_out_date": str(new_out)},
+                changed_by=changed_by,
+                changed_at=now,
+            )
+        )
+
+    if accommodation_unit_id is not None and accommodation_unit_id != reservation.accommodation_unit_id:
+        reservation.accommodation_unit_id = accommodation_unit_id
+        session.add(
+            ReservationChange(
+                tenant_id=reservation.tenant_id,
+                property_id=reservation.property_id,
+                reservation_id=reservation.id,
+                change_type="unit_changed",
+                from_values=from_values,
+                to_values={"unit_id": str(accommodation_unit_id)},
+                changed_by=changed_by,
+                changed_at=now,
+            )
+        )
+        await emit_event(
+            session,
+            tenant_id=reservation.tenant_id,
+            event_type="reservation.unit_changed",
+            aggregate_type="reservation",
+            aggregate_id=reservation.id,
+            property_id=reservation.property_id,
+            payload={"reservation_id": str(reservation.id), "unit_id": str(accommodation_unit_id)},
+        )
+
+    if adults is not None or children is not None:
+        new_adults = adults if adults is not None else reservation.adults
+        new_children = children if children is not None else reservation.children
+        if new_adults < 1 or new_children < 0:
+            raise ReservationError("adults must be at least 1 and children cannot be negative")
+        reservation.adults = new_adults
+        reservation.children = new_children
+
+    await session.flush()
     return reservation
