@@ -1,0 +1,218 @@
+"""API tests for subscriptions and SaaS invoice issuance.
+
+Needs the local PostgreSQL database with migrations applied.
+"""
+import asyncio
+import uuid
+from datetime import date, datetime, timezone
+from decimal import Decimal
+
+import httpx
+import pytest
+from sqlalchemy import delete, text
+
+from app.db import get_engine, get_session_factory
+from app.main import app
+from app.models.billing import BillingPeriod, SaasInvoice, SaasInvoiceLine, UsageRate, UsageSummary
+from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
+from app.models.organization import Organization, Property
+from app.models.platform import Module, Plan, UsageMetric
+from app.models.tenancy import Subscription, SubscriptionChange, SubscriptionModule, SubscriptionPropertyFee, Tenant
+from app.tenant_context import tenant_session
+
+PERMISSION_CODES = [
+    "platform.subscription.read",
+    "platform.subscription.manage",
+    "platform.subscription.change",
+    "platform.billing.issue",
+]
+
+
+async def _db_available() -> bool:
+    try:
+        async with get_session_factory()() as session:
+            await session.execute(text("SELECT 1"))
+        return True
+    except Exception:
+        return False
+
+
+async def _scenario() -> None:
+    suffix = uuid.uuid4().hex[:8]
+    tenant_id = uuid.uuid4()
+    user_id = uuid.uuid4()
+
+    async with get_session_factory()() as session:
+        session.add(Tenant(id=tenant_id, code=f"subapi-{suffix}", name="Subscription API", region_code="eu-west", currency_code="EUR"))
+        session.add(User(id=user_id, email=f"subapi-{suffix}@example.com", display_name="Subscription User"))
+        permission_ids = []
+        for code in PERMISSION_CODES:
+            existing = (await session.execute(text("SELECT id FROM identity.permission WHERE code = :code"), {"code": code})).scalar_one_or_none()
+            if existing is None:
+                row = Permission(code=code, module_code="platform")
+                session.add(row)
+                await session.flush()
+                existing = row.id
+            permission_ids.append(existing)
+        await session.commit()
+
+    try:
+        async with tenant_session(tenant_id) as session:
+            org = Organization(tenant_id=tenant_id, code="org", name="Org", organization_type="operating", created_by=user_id)
+            session.add(org)
+            await session.flush()
+            prop = Property(tenant_id=tenant_id, organization_id=org.id, code="P1", name="P1", property_type="hotel", created_by=user_id)
+            session.add(prop)
+            await session.flush()
+            role = Role(tenant_id=tenant_id, code="platform", name="Platform", created_by=user_id)
+            membership = TenantMembership(tenant_id=tenant_id, user_id=user_id, status="active", created_by=user_id)
+            session.add_all([role, membership])
+            await session.flush()
+            for permission_id in permission_ids:
+                session.add(RolePermission(tenant_id=tenant_id, role_id=role.id, permission_id=permission_id, created_by=user_id))
+            session.add(
+                TenantMembershipRole(
+                    tenant_id=tenant_id,
+                    membership_id=membership.id,
+                    role_id=role.id,
+                    assigned_by=user_id,
+                    assigned_at=datetime.now(timezone.utc),
+                )
+            )
+            property_id = prop.id
+            membership_id = membership.id
+
+        async with get_session_factory()() as session:
+            plan = Plan(code=f"plan-{suffix}", name="Plan", billing_interval="monthly")
+            module = Module(code=f"mod-{suffix}", name="Module")
+            metric = UsageMetric(code=f"metric-{suffix}", name="Metric", event_type="reservation.confirmed", unit="event")
+            session.add_all([plan, module, metric])
+            await session.commit()
+            plan_id, module_id, metric_id = plan.id, module.id, metric.id
+
+        headers = {"X-Tenant-Id": str(tenant_id), "X-Membership-Id": str(membership_id)}
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            subscription = await client.post(
+                "/api/v1/subscriptions",
+                json={"plan_id": str(plan_id), "billing_interval": "monthly", "base_amount": "200.0000", "currency_code": "EUR", "start_date": "2026-12-01"},
+                headers=headers,
+            )
+            assert subscription.status_code == 201
+            subscription_id = subscription.json()["id"]
+
+            module_change = await client.post(
+                f"/api/v1/subscriptions/{subscription_id}/changes",
+                json={"change_type": "module_toggle", "to_value": {"module_id": str(module_id), "is_enabled": True, "fee_amount": "20.0000"}},
+                headers=headers,
+            )
+            assert module_change.status_code == 201
+            property_change = await client.post(
+                f"/api/v1/subscriptions/{subscription_id}/changes",
+                json={"change_type": "property_add", "to_value": {"property_id": str(property_id), "amount": "10.0000"}},
+                headers=headers,
+            )
+            assert property_change.status_code == 201
+            plan_change = await client.post(
+                f"/api/v1/subscriptions/{subscription_id}/changes",
+                json={"change_type": "plan_change", "to_value": {"plan_id": str(plan_id), "base_amount": "200.0000"}},
+                headers=headers,
+            )
+            assert plan_change.status_code == 201
+
+            async with tenant_session(tenant_id) as session:
+                period = BillingPeriod(tenant_id=tenant_id, year=2026, month=12, created_by=user_id)
+                session.add(period)
+                await session.flush()
+                rate = UsageRate(
+                    tenant_id=tenant_id,
+                    metric_id=metric_id,
+                    unit_price_amount=Decimal("5.0000"),
+                    effective_from=date(2026, 1, 1),
+                    created_by=user_id,
+                )
+                session.add(rate)
+                await session.flush()
+                session.add(
+                    UsageSummary(
+                        tenant_id=tenant_id,
+                        billing_period_id=period.id,
+                        metric_id=metric_id,
+                        usage_rate_id=rate.id,
+                        event_count=1,
+                        quantity=Decimal("1.0000"),
+                        unit="event",
+                        rate_snapshot=Decimal("5.0000"),
+                        amount=Decimal("5.0000"),
+                        status="finalized",
+                        finalized_at=datetime.now(timezone.utc),
+                    )
+                )
+                period_id = period.id
+
+            invoice = await client.post(
+                f"/api/v1/billing-periods/{period_id}/invoice",
+                json={"subscription_id": subscription_id, "tax_rate": "0.100000"},
+                headers=headers,
+            )
+            assert invoice.status_code == 201
+            assert invoice.json()["subtotal"] == "235.0000"
+            assert invoice.json()["tax"] == "23.5000"
+            assert invoice.json()["total"] == "258.5000"
+
+            duplicate = await client.post(
+                f"/api/v1/billing-periods/{period_id}/invoice",
+                json={"subscription_id": subscription_id, "tax_rate": "0.100000"},
+                headers=headers,
+            )
+            assert duplicate.status_code == 409
+
+            listing = await client.get("/api/v1/subscriptions", headers=headers)
+            assert listing.status_code == 200
+            assert len(listing.json()) == 1
+
+        async with tenant_session(tenant_id) as session:
+            changes = (await session.execute(text("SELECT count(*) FROM tenancy.subscription_change"))).scalar_one()
+            assert changes == 3
+            lines = (await session.execute(text("SELECT count(*) FROM billing.saas_invoice_line"))).scalar_one()
+            assert lines == 4
+            summary_status = (await session.execute(text("SELECT status FROM billing.usage_summary"))).scalar_one()
+            assert summary_status == "billed"
+    finally:
+        async with tenant_session(tenant_id) as session:
+            for model in (
+                SaasInvoiceLine,
+                SaasInvoice,
+                UsageSummary,
+                UsageRate,
+                BillingPeriod,
+                SubscriptionModule,
+                SubscriptionPropertyFee,
+                SubscriptionChange,
+                Subscription,
+            ):
+                await session.execute(delete(model).where(model.tenant_id == tenant_id))
+            await session.execute(delete(Property).where(Property.tenant_id == tenant_id))
+            for model in (TenantMembershipRole, RolePermission, TenantMembership, Role):
+                await session.execute(delete(model).where(model.tenant_id == tenant_id))
+            await session.execute(delete(Organization).where(Organization.tenant_id == tenant_id))
+        async with get_session_factory()() as session:
+            await session.execute(delete(Plan).where(Plan.id == plan_id))
+            await session.execute(delete(Module).where(Module.id == module_id))
+            await session.execute(delete(UsageMetric).where(UsageMetric.id == metric_id))
+            await session.execute(delete(User).where(User.id == user_id))
+            await session.execute(delete(Tenant).where(Tenant.id == tenant_id))
+            await session.commit()
+
+
+async def _run() -> None:
+    try:
+        if not await _db_available():
+            pytest.skip("PostgreSQL is not reachable")
+        await _scenario()
+    finally:
+        await get_engine().dispose()
+
+
+def test_subscription_and_invoice_api() -> None:
+    asyncio.run(_run())
