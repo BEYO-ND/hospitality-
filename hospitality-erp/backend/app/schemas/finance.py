@@ -69,3 +69,10 @@ class JournalEntryCreate(BaseModel):
     idempotency_key: str
     description: str | None = None
     lines: list[JournalLineCreate] = Field(min_length=2)
+
+
+class BankAccountCreate(BaseModel):
+    legal_entity_id: uuid.UUID
+    bank_name: str = Field(min_length=1, max_length=160)
+    account_number_masked: str = Field(min_length=1, max_length=40)
+    account_type: str = "checking"

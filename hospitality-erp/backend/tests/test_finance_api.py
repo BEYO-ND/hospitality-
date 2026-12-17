@@ -17,6 +17,7 @@ from app.models.finance import (
     AccountingBook,
     ApInvoice,
     ArInvoice,
+    BankAccount,
     FinancialPeriod,
     JournalEntry,
     JournalLine,
@@ -39,6 +40,8 @@ PERMISSION_CODES = [
     "finance.journal.read",
     "finance.journal.create",
     "finance.journal.post",
+    "finance.bank_account.read",
+    "finance.bank_account.create",
 ]
 
 
@@ -230,6 +233,21 @@ async def _scenario() -> None:
             payments = await client.get("/api/v1/payments", headers=headers)
             assert len(payments.json()) == 3
 
+            bank = await client.post(
+                "/api/v1/bank-accounts",
+                json={"legal_entity_id": str(entity_id), "bank_name": "Main Bank", "account_number_masked": "****1234"},
+                headers=headers,
+            )
+            assert bank.status_code == 201
+            duplicate_bank = await client.post(
+                "/api/v1/bank-accounts",
+                json={"legal_entity_id": str(entity_id), "bank_name": "Main Bank", "account_number_masked": "****1234"},
+                headers=headers,
+            )
+            assert duplicate_bank.status_code == 409
+            banks = await client.get("/api/v1/bank-accounts", headers=headers)
+            assert len(banks.json()) == 1
+
             entry = await client.post(
                 "/api/v1/journal-entries",
                 json={
@@ -280,7 +298,7 @@ async def _scenario() -> None:
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(text("ALTER TABLE finance.journal_entry ENABLE TRIGGER trg_journal_entry_immutable"))
             await session.execute(text("ALTER TABLE finance.journal_line ENABLE TRIGGER trg_journal_line_immutable"))
-            for model in (PaymentAllocation, Payment, ApInvoice, ArInvoice, AccountingBook):
+            for model in (PaymentAllocation, Payment, ApInvoice, ArInvoice, BankAccount, AccountingBook):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(delete(Supplier).where(Supplier.tenant_id == tenant_id))
             for model in (Property, LegalEntity, TenantMembershipRole, RolePermission, TenantMembership, Role):

@@ -3,10 +3,13 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.schemas.hr import ExpenseReimburse, LeaveDecision
+from app.models.hr import LeaveType
+from app.schemas.hr import ExpenseReimburse, LeaveDecision, LeaveTypeCreate
 from app.services import hr as service
 
 router = APIRouter(prefix="/api/v1", tags=["hr"])
@@ -94,3 +97,30 @@ async def reimburse_expense(
     except (LookupError, service.HrError) as exc:
         raise _error(exc)
     return {"id": str(row.id), "status": row.status, "payment_id": str(row.payment_id), "journal_entry_id": str(row.journal_entry_id)}
+
+
+@router.get("/leave-types")
+async def list_leave_types(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.leave_type.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(LeaveType).order_by(LeaveType.code))).scalars().all()
+    return [
+        {"id": str(row.id), "code": row.code, "name": row.name, "is_paid": row.is_paid, "status": row.status}
+        for row in rows
+    ]
+
+
+@router.post("/leave-types", status_code=status.HTTP_201_CREATED)
+async def create_leave_type(
+    payload: LeaveTypeCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.leave_type.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = LeaveType(tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump())
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate leave type code")
+    return {"id": str(row.id), "code": row.code}

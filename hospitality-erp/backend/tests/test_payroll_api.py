@@ -53,6 +53,8 @@ PERMISSION_CODES = [
     "hr.expense.create",
     "hr.expense.approve",
     "finance.expense.pay",
+    "hr.leave_type.read",
+    "hr.leave_type.create",
 ]
 
 
@@ -273,6 +275,14 @@ async def _scenario() -> None:
             )
             assert posted.status_code == 200
             assert posted.json()["status"] == "posted"
+
+            leave_types = await client.get("/api/v1/leave-types", headers=headers)
+            assert leave_types.status_code == 200
+            assert len(leave_types.json()) == 1
+            new_leave_type = await client.post("/api/v1/leave-types", json={"code": "SICK", "name": "Sick"}, headers=headers)
+            assert new_leave_type.status_code == 201
+            duplicate_leave_type = await client.post("/api/v1/leave-types", json={"code": "SICK", "name": "Sick"}, headers=headers)
+            assert duplicate_leave_type.status_code == 409
 
             leave = await client.post(
                 f"/api/v1/leave-requests/{leave_request_id}/approve", json={"decision": "approved"}, headers=headers

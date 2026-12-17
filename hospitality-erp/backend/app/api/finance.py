@@ -3,12 +3,19 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.schemas.finance import ApInvoiceCreate, ArInvoiceCreate, JournalEntryCreate, PaymentCreate
+from app.models.finance import BankAccount
+from app.schemas.finance import (
+    ApInvoiceCreate,
+    ArInvoiceCreate,
+    BankAccountCreate,
+    JournalEntryCreate,
+    PaymentCreate,
+)
 from app.services import finance as service
 
 router = APIRouter(prefix="/api/v1", tags=["finance"])
@@ -155,3 +162,30 @@ async def post_journal_entry(
     except DBAPIError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc.orig))
     return {"id": str(entry.id), "status": entry.status, "posted_at": entry.posted_at.isoformat() if entry.posted_at else None}
+
+
+@router.get("/bank-accounts")
+async def list_bank_accounts(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.bank_account.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(BankAccount).order_by(BankAccount.bank_name))).scalars().all()
+    return [
+        {"id": str(row.id), "bank_name": row.bank_name, "account_number_masked": row.account_number_masked, "status": row.status}
+        for row in rows
+    ]
+
+
+@router.post("/bank-accounts", status_code=status.HTTP_201_CREATED)
+async def create_bank_account(
+    payload: BankAccountCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.bank_account.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = BankAccount(tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump())
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate bank account reference")
+    return {"id": str(row.id), "bank_name": row.bank_name}
