@@ -519,3 +519,34 @@ export function recordFinancePayment(
 ): Promise<{ id: string; amount: string; status: string }> {
   return request("/payments", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
+
+export interface LaundryJob {
+  id: string;
+  job_number: string;
+  status: string;
+  service_mode: string;
+  total_cost: string;
+}
+
+export function listLaundryJobs(token: string): Promise<LaundryJob[]> {
+  return request<LaundryJob[]>("/laundry-jobs", { headers: auth(token) });
+}
+
+export function createLaundryJob(
+  token: string,
+  body: { property_id: string; service_mode: string; job_type: string; provider_id?: string },
+): Promise<{ id: string; job_number: string; status: string }> {
+  return request("/laundry-jobs", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function addLaundryLine(
+  token: string,
+  jobId: string,
+  body: { linen_type_id: string; condition_code: string; quantity: string; unit_cost: string },
+): Promise<{ id: string; total_cost: string }> {
+  return request(`/laundry-jobs/${jobId}/lines`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function laundryAction(token: string, jobId: string, action: "dispatch" | "receive" | "complete"): Promise<LaundryJob> {
+  return request<LaundryJob>(`/laundry-jobs/${jobId}/${action}`, { method: "POST", headers: auth(token) });
+}

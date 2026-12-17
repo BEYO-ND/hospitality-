@@ -3,6 +3,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +25,26 @@ def _error(exc: Exception) -> HTTPException:
 
 def _job(row: Job) -> dict:
     return {"id": str(row.id), "job_number": row.job_number, "status": row.status, "total_cost": str(row.total_cost)}
+
+
+@router.get("/laundry-jobs")
+async def list_jobs(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("laundry.job.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(select(Job).order_by(Job.created_at.desc()).limit(100))
+    ).scalars().all()
+    return [
+        {
+            "id": str(row.id),
+            "job_number": row.job_number,
+            "status": row.status,
+            "service_mode": row.service_mode,
+            "total_cost": str(row.total_cost),
+        }
+        for row in rows
+    ]
 
 
 @router.post("/laundry-jobs", status_code=status.HTTP_201_CREATED)

@@ -21,7 +21,7 @@ from app.models.organization import Organization, Property
 from app.models.tenancy import Tenant
 from app.tenant_context import tenant_session
 
-PERMISSION_CODES = ["laundry.job.create", "laundry.job.dispatch", "laundry.job.receive", "laundry.job.complete"]
+PERMISSION_CODES = ["laundry.job.read", "laundry.job.create", "laundry.job.dispatch", "laundry.job.receive", "laundry.job.complete"]
 
 
 async def _db_available() -> bool:
@@ -113,6 +113,9 @@ async def _scenario() -> None:
             )
             assert job.status_code == 201
             job_id = job.json()["id"]
+            jobs = await client.get("/api/v1/laundry-jobs", headers=headers)
+            assert jobs.status_code == 200
+            assert len(jobs.json()) == 1
 
             line = await client.post(
                 f"/api/v1/laundry-jobs/{job_id}/lines",
