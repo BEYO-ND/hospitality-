@@ -38,3 +38,31 @@ class CountLineCreate(BaseModel):
 
 class StockCountLines(BaseModel):
     lines: list[CountLineCreate] = Field(min_length=1)
+
+
+class UomCreate(BaseModel):
+    code: str = Field(min_length=1, max_length=20)
+    name: str = Field(min_length=1, max_length=120)
+    dimension: str = "quantity"
+
+
+class ItemCreate(BaseModel):
+    category_id: uuid.UUID
+    base_uom_id: uuid.UUID
+    code: str = Field(min_length=1, max_length=60)
+    name: str = Field(min_length=1, max_length=160)
+    property_id: uuid.UUID | None = None
+    is_batch_tracked: bool = False
+    is_expiry_tracked: bool = False
+
+
+class WarehouseCreate(BaseModel):
+    property_id: uuid.UUID
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=120)
+    warehouse_type: str = "main_store"
+
+
+class LocationCreate(BaseModel):
+    code: str = Field(min_length=1, max_length=40)
+    name: str | None = None

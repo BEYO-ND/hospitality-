@@ -8,8 +8,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.inventory import StockBalance, StockCount, StockCountLine, StockMovement
-from app.schemas.inventory import MovementCreate, StockCountCreate, StockCountLines
+from app.models.inventory import Item, Location, StockBalance, StockCount, StockCountLine, StockMovement, Uom, Warehouse
+from app.schemas.inventory import (
+    ItemCreate,
+    LocationCreate,
+    MovementCreate,
+    StockCountCreate,
+    StockCountLines,
+    UomCreate,
+    WarehouseCreate,
+)
 from app.services import inventory as service
 
 router = APIRouter(prefix="/api/v1", tags=["inventory"])
@@ -151,3 +159,112 @@ async def post_stock_count(
     except service.InventoryError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     return {"id": str(count.id), "status": count.status, "posted_at": count.posted_at.isoformat() if count.posted_at else None}
+
+
+@router.get("/uoms")
+async def list_uoms(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("inventory.uom.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(Uom).order_by(Uom.code))).scalars().all()
+    return [{"id": str(r.id), "code": r.code, "name": r.name, "dimension": r.dimension} for r in rows]
+
+
+@router.post("/uoms", status_code=status.HTTP_201_CREATED)
+async def create_uom(
+    payload: UomCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("inventory.uom.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = Uom(tenant_id=principal.tenant_id, **payload.model_dump())
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate UoM code")
+    return {"id": str(row.id), "code": row.code}
+
+
+@router.get("/items")
+async def list_items(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("inventory.item.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(Item).order_by(Item.code))).scalars().all()
+    return [{"id": str(r.id), "code": r.code, "name": r.name, "status": r.status} for r in rows]
+
+
+@router.post("/items", status_code=status.HTTP_201_CREATED)
+async def create_item(
+    payload: ItemCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("inventory.item.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = Item(tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump())
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate item code or invalid reference")
+    return {"id": str(row.id), "code": row.code}
+
+
+@router.get("/warehouses")
+async def list_warehouses(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("inventory.warehouse.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(Warehouse).order_by(Warehouse.code))).scalars().all()
+    return [{"id": str(r.id), "code": r.code, "name": r.name, "warehouse_type": r.warehouse_type} for r in rows]
+
+
+@router.post("/warehouses", status_code=status.HTTP_201_CREATED)
+async def create_warehouse(
+    payload: WarehouseCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("inventory.warehouse.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = Warehouse(tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump())
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate warehouse code or invalid property")
+    return {"id": str(row.id), "code": row.code}
+
+
+@router.get("/warehouses/{warehouse_id}/locations")
+async def list_locations(
+    warehouse_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("inventory.location.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(select(Location).where(Location.warehouse_id == warehouse_id).order_by(Location.code))
+    ).scalars().all()
+    return [{"id": str(r.id), "code": r.code, "name": r.name} for r in rows]
+
+
+@router.post("/warehouses/{warehouse_id}/locations", status_code=status.HTTP_201_CREATED)
+async def create_location(
+    warehouse_id: uuid.UUID,
+    payload: LocationCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("inventory.location.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    warehouse = await session.get(Warehouse, warehouse_id)
+    if warehouse is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Warehouse not found")
+    row = Location(
+        tenant_id=principal.tenant_id,
+        property_id=warehouse.property_id,
+        warehouse_id=warehouse.id,
+        code=payload.code,
+        name=payload.name,
+    )
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate location code")
+    return {"id": str(row.id), "code": row.code}

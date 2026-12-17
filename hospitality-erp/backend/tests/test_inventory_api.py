@@ -17,6 +17,7 @@ from app.models.identity import Permission, Role, RolePermission, TenantMembersh
 from app.models.inventory import (
     Category,
     Item,
+    Location,
     StockBalance,
     StockCount,
     StockCountLine,
@@ -36,6 +37,14 @@ PERMISSION_CODES = [
     "inventory.count.create",
     "inventory.count.read",
     "inventory.count.post",
+    "inventory.uom.read",
+    "inventory.uom.create",
+    "inventory.item.read",
+    "inventory.item.create",
+    "inventory.warehouse.read",
+    "inventory.warehouse.create",
+    "inventory.location.read",
+    "inventory.location.create",
 ]
 
 
@@ -105,9 +114,41 @@ async def _scenario() -> None:
                 )
             )
             property_id, item_id, warehouse_id, kg_id, g_id = prop.id, item.id, warehouse.id, kg.id, g.id
+            category_id = category.id
             membership_id = membership.id
 
         headers = {"X-Tenant-Id": str(tenant_id), "X-Membership-Id": str(membership_id)}
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            uoms = await client.get("/api/v1/uoms", headers=headers)
+            assert uoms.status_code == 200
+            assert len(uoms.json()) == 2
+            new_uom = await client.post("/api/v1/uoms", json={"code": "L", "name": "Litre", "dimension": "volume"}, headers=headers)
+            assert new_uom.status_code == 201
+            duplicate_uom = await client.post("/api/v1/uoms", json={"code": "L", "name": "Litre", "dimension": "volume"}, headers=headers)
+            assert duplicate_uom.status_code == 409
+            items = await client.get("/api/v1/items", headers=headers)
+            assert len(items.json()) == 1
+            new_item = await client.post(
+                "/api/v1/items",
+                json={"category_id": str(category_id), "base_uom_id": str(kg_id), "code": "OIL", "name": "Oil"},
+                headers=headers,
+            )
+            assert new_item.status_code == 201
+            warehouses = await client.get("/api/v1/warehouses", headers=headers)
+            assert len(warehouses.json()) == 1
+            new_warehouse = await client.post(
+                "/api/v1/warehouses",
+                json={"property_id": str(property_id), "code": "BAR", "name": "Bar store", "warehouse_type": "kitchen"},
+                headers=headers,
+            )
+            assert new_warehouse.status_code == 201
+            location = await client.post(
+                f"/api/v1/warehouses/{new_warehouse.json()['id']}/locations", json={"code": "B1", "name": "Shelf"}, headers=headers
+            )
+            assert location.status_code == 201
+            locations = await client.get(f"/api/v1/warehouses/{new_warehouse.json()['id']}/locations", headers=headers)
+            assert len(locations.json()) == 1
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             def movement(key: str, qty: str, cost: str | None, uom: str = str(kg_id), mtype: str = "receipt") -> dict:
@@ -183,7 +224,7 @@ async def _scenario() -> None:
             assert avg == Decimal("6.0000")
     finally:
         async with tenant_session(tenant_id) as session:
-            for model in (StockCountLine, StockCount, StockBalance, StockMovement, Warehouse, Item, UomConversion, Uom, Category):
+            for model in (StockCountLine, StockCount, StockBalance, StockMovement, Location, Warehouse, Item, UomConversion, Uom, Category):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             for model in (TenantMembershipRole, RolePermission, TenantMembership, Role):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
