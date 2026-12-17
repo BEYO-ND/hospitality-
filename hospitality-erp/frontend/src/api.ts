@@ -94,3 +94,39 @@ export function postFolioPayment(
     body: JSON.stringify(body),
   });
 }
+
+export interface OccupancyRow {
+  property_id: string;
+  stay_date: string;
+  rooms_occupied: number;
+}
+
+export interface RevenueRow {
+  property_id: string;
+  business_date: string;
+  line_type: string;
+  amount: string;
+}
+
+export interface StockRow {
+  item_id: string;
+  warehouse_id: string;
+  quantity: string;
+  value_amount: string;
+}
+
+function reports<T>(token: string, path: string): Promise<T> {
+  return request<T>(`/reports/${path}`, { headers: auth(token) });
+}
+
+export function getOccupancyReport(token: string, startDate: string, endDate: string): Promise<OccupancyRow[]> {
+  return reports<OccupancyRow[]>(token, `occupancy?start_date=${startDate}&end_date=${endDate}`);
+}
+
+export function getRevenueReport(token: string, startDate: string, endDate: string): Promise<RevenueRow[]> {
+  return reports<RevenueRow[]>(token, `revenue?start_date=${startDate}&end_date=${endDate}`);
+}
+
+export function getStockReport(token: string): Promise<StockRow[]> {
+  return reports<StockRow[]>(token, "stock");
+}
