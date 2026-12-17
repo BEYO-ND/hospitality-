@@ -2,20 +2,31 @@
 
 Implementation workspace for the independent Hospitality Management ERP.
 
-The architecture blueprint lives in `../documentations/hospitality-erp-architecture/` and is the source of truth for:
-requirements and decisions, logical database models, API conventions, security rules and the 14-phase development roadmap.
-
-Setup, migrations, tests and conventions: see `DEVELOPMENT.md`.
+The architecture blueprint lives in `../documentations/hospitality-erp-architecture/` and is the source of truth for
+requirements and decisions, logical database models, API conventions, security rules and the development roadmap.
+Setup and conventions: `DEVELOPMENT.md`. Architecture Decision Records: `docs/adr/`.
 
 ## Layout
 
 ```
-docker-compose.yml      Local PostgreSQL and Redis
-backend/                FastAPI / SQLAlchemy 2 backend skeleton
-frontend/               Frontend (added later in Phase 1)
+docker-compose.yml      PostgreSQL, Redis, API and worker services
+backend/                FastAPI + SQLAlchemy 2 + Alembic (39 migrations)
+frontend/               React + TypeScript + Vite client
+docs/adr/               Architecture Decision Records
+DEVELOPMENT.md          Setup, tests and conventions
 ```
+
+CI runs from the repository root (`.github/workflows/ci.yml`): backend lint, migrations and tests, frontend tests
+and build, and the documentation package validator.
 
 ## Status
 
-Phase 1 (foundation and tooling) in progress: backend dependencies installed, health test passing,
-PostgreSQL and Redis available. No business module is implemented. See `backend/README.md`.
+- Database: all 18 logical schemas of the blueprint (198 tables), forced RLS on every tenant-owned table.
+- Backend: permission-guarded APIs for tenancy, identity/RBAC, organization/property, platform and SaaS billing,
+  PMS, guests/folios, restaurant, inventory, procurement, laundry, Finance, HR, housekeeping/maintenance,
+  reporting, integrations and audit; transactional outbox, dispatcher and consumers.
+- Frontend: login plus pages for reservations, folios, restaurant, inventory, procurement, HR payroll, billing,
+  housekeeping, laundry, Finance, platform administration, reports and permissions.
+- Tests: 59 backend tests (95% coverage, Ruff clean) and 4 frontend tests; production builds verified.
+
+Open blueprint decision: R-23 (module-code taxonomy), recorded in ADR 0006.
