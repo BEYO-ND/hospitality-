@@ -174,16 +174,8 @@ async def _scenario() -> None:
             assert checkin.status_code == 200
             assert checkin.json()["status_code"] == "checked_in"
 
-            checkout = await client.post(f"/api/v1/reservations/{confirmed_id}/check-out", json={}, headers=headers)
-            assert checkout.status_code == 200
-            assert checkout.json()["status_code"] == "checked_out"
-
-            late_cancel = await client.post(f"/api/v1/reservations/{confirmed_id}/cancel", json={}, headers=headers)
-            assert late_cancel.status_code == 409
-
-            listing = await client.get("/api/v1/reservations", headers=headers)
-            assert listing.status_code == 200
-            assert len(listing.json()) == 2
+            early_checkout = await client.post(f"/api/v1/reservations/{confirmed_id}/check-out", json={}, headers=headers)
+            assert early_checkout.status_code == 409
 
             async with tenant_session(tenant_id) as session:
                 folio_id = (await session.execute(text("SELECT id FROM guests.folio"))).scalar_one()
@@ -233,9 +225,34 @@ async def _scenario() -> None:
             )
             assert over.status_code == 409
 
+            settle = await client.post(
+                f"/api/v1/folios/{folio_id}/payments",
+                json={
+                    "method": "cash",
+                    "amount": "200.0000",
+                    "idempotency_key": "pay-settle",
+                    "allocations": [{"folio_line_id": str(line_id), "amount": "200.0000"}],
+                },
+                headers=headers,
+            )
+            assert settle.status_code == 201
+            assert settle.json()["balance"] == "0.0000"
+
+            checkout = await client.post(f"/api/v1/reservations/{confirmed_id}/check-out", json={}, headers=headers)
+            assert checkout.status_code == 200
+            assert checkout.json()["status_code"] == "checked_out"
+
+            late_cancel = await client.post(f"/api/v1/reservations/{confirmed_id}/cancel", json={}, headers=headers)
+            assert late_cancel.status_code == 409
+
+            listing = await client.get("/api/v1/reservations", headers=headers)
+            assert listing.status_code == 200
+            assert len(listing.json()) == 2
+
         async with tenant_session(tenant_id) as session:
-            folio = (await session.execute(text("SELECT status, legal_entity_id, accounting_book_id FROM guests.folio"))).one()
-            assert folio.status == "open"
+            folio = (await session.execute(text("SELECT status, closed_at, legal_entity_id, accounting_book_id FROM guests.folio"))).one()
+            assert folio.status == "closed"
+            assert folio.closed_at is not None
             line = (await session.execute(text("SELECT line_type, amount, idempotency_key FROM guests.folio_line"))).one()
             assert line.line_type == "room_charge"
             assert line.amount == Decimal("300.0000")

@@ -18,15 +18,23 @@ class FolioError(Exception):
     """Raised when a folio cannot be opened or charged."""
 
 
+class OutstandingBalance(FolioError):
+    """Raised when a folio still has a balance at check-out."""
+
+
+async def find_open_reservation_folio(session: AsyncSession, reservation_id: uuid.UUID) -> Folio | None:
+    return (
+        await session.execute(
+            select(Folio).where(Folio.reservation_id == reservation_id, Folio.status == "open").order_by(Folio.opened_at)
+        )
+    ).scalars().first()
+
+
 async def ensure_reservation_folio(
     session: AsyncSession, *, reservation: Reservation, created_by: uuid.UUID
 ) -> Folio:
     """Return the open folio for a reservation, opening one if none exists."""
-    existing = (
-        await session.execute(
-            select(Folio).where(Folio.reservation_id == reservation.id, Folio.status == "open").order_by(Folio.opened_at)
-        )
-    ).scalars().first()
+    existing = await find_open_reservation_folio(session, reservation.id)
     if existing is not None:
         return existing
 

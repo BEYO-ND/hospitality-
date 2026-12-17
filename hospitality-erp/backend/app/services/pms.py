@@ -159,6 +159,16 @@ async def transition_reservation(
     if to_code in ("confirmed", "checked_in", "checked_out") and reservation.accommodation_unit_id is None:
         raise UnitRequired("A confirmed or checked-in reservation requires a unit")
 
+    from app.services import guests as guests_service
+
+    folio = None
+    if to_code == "checked_out":
+        folio = await guests_service.find_open_reservation_folio(session, reservation.id)
+        if folio is not None:
+            balance = await guests_service.folio_balance(session, folio.id)
+            if balance != 0:
+                raise guests_service.OutstandingBalance(f"Outstanding folio balance: {balance}")
+
     now = datetime.now(timezone.utc)
     old_code = reservation.status_code
     reservation.status_code = to_code
@@ -188,10 +198,12 @@ async def transition_reservation(
     await session.flush()
 
     if to_code == "checked_in":
-        from app.services import guests as guests_service
-
         folio = await guests_service.ensure_reservation_folio(session, reservation=reservation, created_by=changed_by)
         await guests_service.post_room_charge(session, folio=folio, reservation=reservation, created_by=changed_by)
+    elif to_code == "checked_out" and folio is not None:
+        folio.status = "closed"
+        folio.closed_at = now
+        await session.flush()
 
     await emit_event(
         session,
