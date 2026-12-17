@@ -11,7 +11,7 @@ from decimal import Decimal
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.pms import RatePlan, RatePlanVersion
+from app.models.pms import Rate, RatePlan, RatePlanVersion
 from app.models.pms_reservation import Reservation, ReservationChange, ReservationNightlyRate
 from app.services.outbox import emit_event
 
@@ -388,3 +388,87 @@ async def create_rate_plan_version(
     session.add(version)
     await session.flush()
     return version
+
+
+async def create_rate(
+    session: AsyncSession,
+    *,
+    rate_plan_version_id: uuid.UUID,
+    accommodation_category_id: uuid.UUID,
+    amount: Decimal,
+    min_stay_nights: int = 1,
+    max_stay_nights: int | None = None,
+    season_id: uuid.UUID | None = None,
+    status_value: str = "active",
+) -> Rate:
+    version = await session.get(RatePlanVersion, rate_plan_version_id)
+    if version is None:
+        raise LookupError("Rate plan version not found")
+    if amount < 0:
+        raise ReservationError("Rate amount cannot be negative")
+    if min_stay_nights < 1 or (max_stay_nights is not None and max_stay_nights < min_stay_nights):
+        raise ReservationError("Invalid stay-length limits")
+    rate = Rate(
+        tenant_id=version.tenant_id,
+        property_id=version.property_id,
+        rate_plan_version_id=version.id,
+        accommodation_category_id=accommodation_category_id,
+        season_id=season_id,
+        amount=amount,
+        min_stay_nights=min_stay_nights,
+        max_stay_nights=max_stay_nights,
+        status=status_value,
+    )
+    session.add(rate)
+    await session.flush()
+    return rate
+
+
+async def quote_rate(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    property_id: uuid.UUID,
+    accommodation_category_id: uuid.UUID,
+    check_in: date,
+    check_out: date,
+) -> Decimal | None:
+    """Best matching nightly rate for a stay: season-specific before base, then stay length."""
+    nights = (check_out - check_in).days
+    if nights <= 0:
+        raise ReservationError("check_out must be after check_in")
+    row = (
+        await session.execute(
+            text(
+                """
+                SELECT r.amount
+                FROM pms.rate r
+                JOIN pms.rate_plan_version v
+                  ON v.id = r.rate_plan_version_id AND v.tenant_id = r.tenant_id
+                LEFT JOIN pms.season s
+                  ON s.id = r.season_id AND s.tenant_id = r.tenant_id
+                WHERE r.tenant_id = :tenant_id
+                  AND r.property_id = :property_id
+                  AND r.accommodation_category_id = :category_id
+                  AND r.status = 'active'
+                  AND v.status = 'active'
+                  AND v.effective_from <= :check_in
+                  AND (v.effective_to IS NULL OR v.effective_to >= :check_out)
+                  AND (s.id IS NULL OR (:check_in >= s.start_date AND :check_out <= s.end_date + 1))
+                  AND r.min_stay_nights <= :nights
+                  AND (r.max_stay_nights IS NULL OR r.max_stay_nights >= :nights)
+                ORDER BY (s.id IS NOT NULL) DESC, COALESCE(s.priority, 0) DESC, r.min_stay_nights DESC, r.amount
+                LIMIT 1
+                """
+            ),
+            {
+                "tenant_id": tenant_id,
+                "property_id": property_id,
+                "category_id": accommodation_category_id,
+                "check_in": check_in,
+                "check_out": check_out,
+                "nights": nights,
+            },
+        )
+    ).first()
+    return Decimal(row[0]) if row is not None else None

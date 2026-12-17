@@ -18,7 +18,7 @@ from app.models.guests import Folio, FolioLine, FolioPayment, GuestProfile, Paym
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
 from app.models.integrations import OutboxEvent
 from app.models.organization import LegalEntity, Organization, Property, PropertyLegalEntity
-from app.models.pms import AccommodationCategory, AccommodationUnit, RatePlan, RatePlanVersion
+from app.models.pms import AccommodationCategory, AccommodationUnit, Rate, RatePlan, RatePlanVersion
 from app.models.pms_reservation import Reservation, ReservationChange, ReservationNightlyRate
 from app.models.tenancy import Tenant
 from app.tenant_context import tenant_session
@@ -38,6 +38,8 @@ PERMISSION_CODES = [
     "pms.rate_plan.read",
     "pms.rate_plan.create",
     "pms.rate_plan.version",
+    "pms.rate.read",
+    "pms.rate.create",
 ]
 
 
@@ -160,6 +162,32 @@ async def _scenario() -> None:
                 headers=headers,
             )
             assert version2.status_code == 409
+
+            version_id = version1.json()["id"]
+            rate = await client.post(
+                f"/api/v1/rate-plan-versions/{version_id}/rates",
+                json={"accommodation_category_id": str(category_id), "amount": "150.0000"},
+                headers=headers,
+            )
+            assert rate.status_code == 201
+            duplicate_rate = await client.post(
+                f"/api/v1/rate-plan-versions/{version_id}/rates",
+                json={"accommodation_category_id": str(category_id), "amount": "180.0000"},
+                headers=headers,
+            )
+            assert duplicate_rate.status_code == 409
+            quote = await client.get(
+                f"/api/v1/rates/quote?property_id={property_id}&accommodation_category_id={category_id}&check_in=2027-01-05&check_out=2027-01-07",
+                headers=headers,
+            )
+            assert quote.status_code == 200
+            assert quote.json()["nightly_amount"] == "150.0000"
+            assert quote.json()["total"] == "300.0000"
+            no_rate = await client.get(
+                f"/api/v1/rates/quote?property_id={property_id}&accommodation_category_id={uuid.uuid4()}&check_in=2027-01-05&check_out=2027-01-07",
+                headers=headers,
+            )
+            assert no_rate.status_code == 404
 
             tentative = await client.post(
                 "/api/v1/reservations",
@@ -346,7 +374,7 @@ async def _scenario() -> None:
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             for model in (ReservationChange, ReservationNightlyRate, Reservation, OutboxEvent, GuestProfile):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
-            for model in (RatePlanVersion, RatePlan):
+            for model in (Rate, RatePlanVersion, RatePlan):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(delete(PropertyLegalEntity).where(PropertyLegalEntity.tenant_id == tenant_id))
             await session.execute(delete(AccountingBook).where(AccountingBook.tenant_id == tenant_id))

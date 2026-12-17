@@ -1,5 +1,6 @@
 """PMS reservation endpoints."""
 import uuid
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -8,9 +9,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.pms import RatePlan, RatePlanVersion
+from app.models.pms import Rate, RatePlan, RatePlanVersion
 from app.models.pms_reservation import Reservation
 from app.schemas.pms import (
+    RateCreate,
     RatePlanCreate,
     RatePlanVersionCreate,
     ReservationAction,
@@ -205,3 +207,80 @@ async def create_rate_plan_version(
     except service.ReservationError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     return {"id": str(row.id), "version_no": row.version_no, "status": row.status}
+
+
+@router.get("/rate-plan-versions/{version_id}/rates")
+async def list_rates(
+    version_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.rate.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(
+            select(Rate).where(Rate.rate_plan_version_id == version_id).order_by(Rate.accommodation_category_id, Rate.amount)
+        )
+    ).scalars().all()
+    return [
+        {
+            "id": str(row.id),
+            "accommodation_category_id": str(row.accommodation_category_id),
+            "season_id": str(row.season_id) if row.season_id else None,
+            "amount": str(row.amount),
+            "min_stay_nights": row.min_stay_nights,
+            "max_stay_nights": row.max_stay_nights,
+            "status": row.status,
+        }
+        for row in rows
+    ]
+
+
+@router.post("/rate-plan-versions/{version_id}/rates", status_code=status.HTTP_201_CREATED)
+async def create_rate(
+    version_id: uuid.UUID,
+    payload: RateCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.rate.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_rate(
+            session,
+            rate_plan_version_id=version_id,
+            accommodation_category_id=payload.accommodation_category_id,
+            amount=payload.amount,
+            min_stay_nights=payload.min_stay_nights,
+            max_stay_nights=payload.max_stay_nights,
+            season_id=payload.season_id,
+            status_value=payload.status,
+        )
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rate plan version not found")
+    except service.ReservationError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    except IntegrityError:
+        raise _conflict(IntegrityError)
+    return {"id": str(row.id), "amount": str(row.amount)}
+
+
+@router.get("/rates/quote")
+async def quote_rate(
+    property_id: uuid.UUID,
+    accommodation_category_id: uuid.UUID,
+    check_in: date,
+    check_out: date,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.rate.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        amount = await service.quote_rate(
+            session,
+            tenant_id=principal.tenant_id,
+            property_id=property_id,
+            accommodation_category_id=accommodation_category_id,
+            check_in=check_in,
+            check_out=check_out,
+        )
+    except service.ReservationError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    if amount is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No rate available for the stay")
+    return {"nightly_amount": str(amount), "nights": (check_out - check_in).days, "total": str(amount * (check_out - check_in).days)}

@@ -60,3 +60,12 @@ class RatePlanVersionCreate(BaseModel):
     effective_to: date | None = None
     status: str = "draft"
     cancellation_policy: dict | None = None
+
+
+class RateCreate(BaseModel):
+    accommodation_category_id: uuid.UUID
+    amount: Decimal = Field(ge=0)
+    min_stay_nights: int = Field(default=1, ge=1)
+    max_stay_nights: int | None = Field(default=None, ge=1)
+    season_id: uuid.UUID | None = None
+    status: str = "active"
