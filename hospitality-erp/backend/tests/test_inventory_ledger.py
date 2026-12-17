@@ -13,7 +13,18 @@ from sqlalchemy.exc import IntegrityError
 
 from app.db import get_engine, get_session_factory
 from app.models.identity import User
-from app.models.inventory import Category, CostLayer, Item, Location, StockBalance, StockCount, StockCountLine, StockMovement, Uom, Warehouse
+from app.models.inventory import (
+    Category,
+    CostLayer,
+    Item,
+    Location,
+    StockBalance,
+    StockCount,
+    StockCountLine,
+    StockMovement,
+    Uom,
+    Warehouse,
+)
 from app.models.organization import Organization, Property
 from app.models.tenancy import Tenant
 from app.tenant_context import tenant_session
@@ -80,7 +91,7 @@ async def _scenario() -> None:
             location = Location(tenant_id=t1, property_id=prop.id, warehouse_id=warehouse.id, code="A1")
             session.add(location)
             await session.flush()
-            property_id, item_id, warehouse_id, location_id, uom_id, category_id = (
+            property_id, item_id, warehouse_id, location_id, uom_id, _category_id = (
                 prop.id,
                 item.id,
                 warehouse.id,
@@ -130,7 +141,6 @@ async def _scenario() -> None:
                     unit_cost=Decimal("5.0000"),
                 )
             )
-            movement_id = movement.id
 
         with pytest.raises(IntegrityError):
             async with tenant_session(t1) as session:

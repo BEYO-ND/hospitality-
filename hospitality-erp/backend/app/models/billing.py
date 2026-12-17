@@ -4,7 +4,6 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    CHAR,
     CheckConstraint,
     Date,
     DateTime,
@@ -58,7 +57,7 @@ class UsageRate(Base):
     __tablename__ = "usage_rate"
     __table_args__ = (
         Index(
-            f"uq_usage_rate__tenant_id__metric_id__property_id__effective_from",
+            "uq_usage_rate__tenant_id__metric_id__property_id__effective_from",
             "tenant_id",
             "metric_id",
             text(f"COALESCE(property_id, '{ZERO_UUID}'::uuid)"),

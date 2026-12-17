@@ -5,7 +5,6 @@ Needs the local PostgreSQL database with migrations applied.
 import asyncio
 import uuid
 from datetime import date, datetime, timezone
-from decimal import Decimal
 
 import httpx
 import pytest

@@ -110,7 +110,7 @@ async def _scenario() -> None:
         with pytest.raises(IntegrityError):
             async with tenant_session(t1) as session:
                 item_id = (await session.execute(text("SELECT id FROM inventory.item"))).scalar_one()
-                warehouse_id = (await session.execute(text("SELECT id FROM inventory.warehouse"))).scalar_one()
+                (await session.execute(text("SELECT id FROM inventory.warehouse"))).scalar_one()
                 session.add(Batch(tenant_id=t1, property_id=property_id, item_id=item_id, batch_number="B-2", supplier_id=uuid.uuid4()))
                 await session.flush()
 

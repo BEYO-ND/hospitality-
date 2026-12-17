@@ -17,7 +17,16 @@ from app.models.finance import TaxCode, TaxRule
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
 from app.models.integrations import OutboxEvent
 from app.models.organization import Organization, Property
-from app.models.restaurant import KitchenTicket, KitchenTicketLine, Menu, MenuItem, MenuItemPrice, OrderLine, Outlet, SalesOrder
+from app.models.restaurant import (
+    KitchenTicket,
+    KitchenTicketLine,
+    Menu,
+    MenuItem,
+    MenuItemPrice,
+    OrderLine,
+    Outlet,
+    SalesOrder,
+)
 from app.models.tenancy import Tenant
 from app.tenant_context import tenant_session
 

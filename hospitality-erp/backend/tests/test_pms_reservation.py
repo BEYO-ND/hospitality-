@@ -12,10 +12,10 @@ from sqlalchemy import delete, text
 from sqlalchemy.exc import IntegrityError
 
 from app.db import get_engine, get_session_factory
+from app.models.guests import GuestProfile
 from app.models.identity import User
 from app.models.organization import Organization, Property
 from app.models.pms import AccommodationCategory, AccommodationUnit
-from app.models.guests import GuestProfile
 from app.models.pms_reservation import Reservation, ReservationChange, ReservationNightlyRate
 from app.models.tenancy import Tenant
 from app.tenant_context import tenant_session

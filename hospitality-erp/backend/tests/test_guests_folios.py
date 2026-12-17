@@ -161,7 +161,6 @@ async def _scenario() -> None:
                     allocated_at=datetime.now(timezone.utc),
                 )
             )
-            line_id = line.id
             deposit_id = deposit.id
 
         with pytest.raises(IntegrityError):

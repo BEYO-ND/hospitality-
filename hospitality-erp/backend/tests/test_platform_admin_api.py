@@ -16,7 +16,6 @@ from app.models.identity import User
 from app.models.platform import PlatformAdmin
 from app.models.tenancy import Tenant
 from app.services.tokens import create_access_token
-from app.tenant_context import tenant_session
 
 
 async def _db_available() -> bool:

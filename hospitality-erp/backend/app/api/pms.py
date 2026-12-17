@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.pms import Rate, RatePlan, RatePlanVersion
+from app.models.pms import Rate, RatePlan
 from app.models.pms_reservation import Reservation
 from app.schemas.pms import (
     RateCreate,

@@ -167,7 +167,7 @@ async def _scenario() -> None:
                     created_by=u1,
                 )
             )
-            order_id, line_id, property_id = order.id, line.id, prop.id
+            order_id, _line_id, property_id = order.id, line.id, prop.id
 
         with pytest.raises(IntegrityError):
             async with tenant_session(t1) as session:

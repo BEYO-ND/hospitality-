@@ -12,7 +12,15 @@ from sqlalchemy import delete, text
 
 from app.db import get_engine, get_session_factory
 from app.main import app
-from app.models.identity import Permission, Role, RolePermission, TenantInvitation, TenantMembership, TenantMembershipRole, User
+from app.models.identity import (
+    Permission,
+    Role,
+    RolePermission,
+    TenantInvitation,
+    TenantMembership,
+    TenantMembershipRole,
+    User,
+)
 from app.models.tenancy import Tenant, TenantSetting
 from app.tenant_context import tenant_session
 

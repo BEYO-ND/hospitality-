@@ -202,7 +202,7 @@ async def _scenario() -> None:
                     tax_rate=Decimal("0.100000"),
                 )
             )
-            run_id, line_id, component_id, expense_id, category_id = run.id, line.id, component.id, expense.id, category.id
+            _run_id, line_id, component_id, expense_id, category_id = run.id, line.id, component.id, expense.id, category.id
 
         with pytest.raises(IntegrityError):
             async with tenant_session(t1) as session:

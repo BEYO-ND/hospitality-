@@ -8,8 +8,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.schemas.procurement import ApprovalDecision, OrderFromRequest, ReceiptCreate, RequestCreate
 from app.models.procurement import PurchaseOrder, PurchaseRequest
+from app.schemas.procurement import ApprovalDecision, OrderFromRequest, ReceiptCreate, RequestCreate
 from app.services import procurement as service
 
 router = APIRouter(prefix="/api/v1", tags=["procurement"])

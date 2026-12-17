@@ -65,7 +65,7 @@ async def _scenario() -> None:
             session.add(location)
             await session.flush()
             session.add(Batch(tenant_id=t1, property_id=prop.id, item_id=item.id, batch_number="B1"))
-            category_id, kg_id, g_id, warehouse_id, item_id = category.id, uom_kg.id, uom_g.id, warehouse.id, item.id
+            category_id, kg_id, g_id, warehouse_id, _item_id = category.id, uom_kg.id, uom_g.id, warehouse.id, item.id
 
         with pytest.raises(IntegrityError):
             async with tenant_session(t1) as session:

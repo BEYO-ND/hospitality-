@@ -4,7 +4,7 @@ Needs the local PostgreSQL database with migrations applied.
 """
 import asyncio
 import uuid
-from datetime import date, datetime, timezone, datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
 import httpx
@@ -14,7 +14,17 @@ from sqlalchemy import delete, text
 from app.db import get_engine, get_session_factory
 from app.main import app
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
-from app.models.inventory import Category, Item, StockBalance, StockCount, StockCountLine, StockMovement, Uom, UomConversion, Warehouse
+from app.models.inventory import (
+    Category,
+    Item,
+    StockBalance,
+    StockCount,
+    StockCountLine,
+    StockMovement,
+    Uom,
+    UomConversion,
+    Warehouse,
+)
 from app.models.organization import Organization, Property
 from app.models.tenancy import Tenant
 from app.tenant_context import tenant_session

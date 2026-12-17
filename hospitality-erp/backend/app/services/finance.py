@@ -6,7 +6,15 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.finance import ApInvoice, ArInvoice, FinancialPeriod, JournalEntry, JournalLine, Payment, PaymentAllocation
+from app.models.finance import (
+    ApInvoice,
+    ArInvoice,
+    FinancialPeriod,
+    JournalEntry,
+    JournalLine,
+    Payment,
+    PaymentAllocation,
+)
 
 
 class FinanceError(Exception):

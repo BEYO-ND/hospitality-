@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.models.inventory import StockBalance, StockCount, StockCountLine, StockMovement
-from app.schemas.inventory import CountLineCreate, MovementCreate, StockCountCreate, StockCountLines
+from app.schemas.inventory import MovementCreate, StockCountCreate, StockCountLines
 from app.services import inventory as service
 
 router = APIRouter(prefix="/api/v1", tags=["inventory"])

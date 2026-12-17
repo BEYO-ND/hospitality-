@@ -10,7 +10,6 @@ import pytest
 from sqlalchemy import delete, text
 
 from app.db import get_engine, get_session_factory
-from app.models.identity import User
 from app.models.integrations import OutboxDeadLetter, OutboxEvent
 from app.models.tenancy import Tenant
 from app.tenant_context import tenant_session

@@ -10,7 +10,7 @@ from decimal import Decimal
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.restaurant import KitchenTicket, KitchenTicketLine, MenuItemPrice, OrderLine, SalesOrder
+from app.models.restaurant import KitchenTicket, KitchenTicketLine, OrderLine, SalesOrder
 from app.services.outbox import emit_event
 
 

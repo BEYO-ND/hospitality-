@@ -14,7 +14,15 @@ from sqlalchemy.exc import IntegrityError
 from app.db import get_engine, get_session_factory
 from app.models.identity import User
 from app.models.inventory import Uom
-from app.models.meal_packages import MealPackage, MealPackageItem, MealPackageRevision, MealPackageRevisionItem, MenuItemRecipe, Recipe, RecipeVersion
+from app.models.meal_packages import (
+    MealPackage,
+    MealPackageItem,
+    MealPackageRevision,
+    MealPackageRevisionItem,
+    MenuItemRecipe,
+    Recipe,
+    RecipeVersion,
+)
 from app.models.organization import Organization, Property
 from app.models.restaurant import MenuItem, Outlet
 from app.models.tenancy import Tenant
@@ -98,7 +106,7 @@ async def _scenario() -> None:
                     unit_price_snapshot=Decimal("10.0000"),
                 )
             )
-            package_id, revision_id, item_id = package.id, revision.id, item.id
+            package_id, _revision_id, item_id = package.id, revision.id, item.id
 
             recipe = Recipe(tenant_id=t1, property_id=prop.id, code="RCP", name="Soup recipe", created_by=u1)
             session.add(recipe)
@@ -125,7 +133,7 @@ async def _scenario() -> None:
                     created_by=u1,
                 )
             )
-            recipe_id, version_id = recipe.id, version.id
+            _recipe_id, version_id = recipe.id, version.id
 
         with pytest.raises(IntegrityError):
             async with tenant_session(t1) as session:

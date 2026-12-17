@@ -111,7 +111,7 @@ async def _scenario() -> None:
                     created_by=u1,
                 )
             )
-            book_id, period_id, asset_id, group_id, intercompany_id = book.id, period.id, asset.id, group.id, intercompany.id
+            book_id, period_id, asset_id, group_id, _intercompany_id = book.id, period.id, asset.id, group.id, intercompany.id
             entity_id = entity.id
 
         with pytest.raises(IntegrityError):

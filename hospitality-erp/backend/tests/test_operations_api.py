@@ -14,7 +14,14 @@ from app.db import get_engine, get_session_factory
 from app.main import app
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
 from app.models.integrations import OutboxEvent
-from app.models.operations import HousekeepingTask, HousekeepingTaskType, RoomInspection, RoomInspectionItem, RoomStatus, RoomStatusLog
+from app.models.operations import (
+    HousekeepingTask,
+    HousekeepingTaskType,
+    RoomInspection,
+    RoomInspectionItem,
+    RoomStatus,
+    RoomStatusLog,
+)
 from app.models.organization import Organization, Property
 from app.models.pms import AccommodationCategory, AccommodationUnit
 from app.models.tenancy import Tenant

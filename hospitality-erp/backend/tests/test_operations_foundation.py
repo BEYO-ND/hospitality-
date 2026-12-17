@@ -220,7 +220,7 @@ async def _scenario() -> None:
                 )
             )
             unit_id, status_id, task_type_id, source_id, inspection_id = unit.id, status_row.id, task_type.id, task.source_id, inspection.id
-            asset_id, request_source, schedule_id, order_id, run_due = asset.id, request.source_id, schedule.id, order.id, datetime.now(timezone.utc).date()
+            _asset_id, request_source, schedule_id, _order_id, run_due = asset.id, request.source_id, schedule.id, order.id, datetime.now(timezone.utc).date()
 
         with pytest.raises(IntegrityError):
             async with tenant_session(t1) as session:

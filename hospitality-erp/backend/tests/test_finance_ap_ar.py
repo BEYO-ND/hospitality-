@@ -12,7 +12,15 @@ from sqlalchemy import delete, text
 from sqlalchemy.exc import IntegrityError
 
 from app.db import get_engine, get_session_factory
-from app.models.finance import ApInvoice, AccountingBook, BankAccount, BankReconciliation, FinancialPeriod, Payment, PaymentAllocation
+from app.models.finance import (
+    AccountingBook,
+    ApInvoice,
+    BankAccount,
+    BankReconciliation,
+    FinancialPeriod,
+    Payment,
+    PaymentAllocation,
+)
 from app.models.identity import User
 from app.models.organization import LegalEntity, Organization, Property
 from app.models.procurement import Supplier

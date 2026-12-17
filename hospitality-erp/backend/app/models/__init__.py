@@ -32,8 +32,8 @@ from app.models.organization import (
     PropertyLegalEntity,
     PropertySetting,
 )
-from app.models.tenancy import Tenant, TenantSetting
 from app.models.platform import Module, Plan, PlanModule, PlatformAdmin, PlatformSetting, UsageMetric
+from app.models.tenancy import Tenant, TenantSetting
 
 __all__ = [
     "Base",

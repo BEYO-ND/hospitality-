@@ -4,7 +4,7 @@ Needs the local PostgreSQL database with migrations applied.
 """
 import asyncio
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
 import httpx
@@ -22,7 +22,6 @@ from app.models.inventory import Item, StockBalance, Uom, Warehouse
 from app.models.organization import LegalEntity, Organization, Property
 from app.models.pms import AccommodationCategory, AccommodationUnit
 from app.models.pms_reservation import Reservation
-from app.models.reporting import OccupancyDaily, RevenueDaily, StockValue
 from app.models.tenancy import Tenant
 from app.services.reporting import project_event, project_revenue, project_stock
 from app.tenant_context import tenant_session

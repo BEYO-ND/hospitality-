@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.guests import FolioLine, FolioPayment, GuestProfile
+from app.models.guests import FolioLine, FolioPayment
 from app.schemas.guests import FolioPaymentCreate, GuestProfileCreate
 from app.services import guests as service
 from app.services.guests import FolioError

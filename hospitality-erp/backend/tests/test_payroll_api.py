@@ -29,7 +29,15 @@ from app.models.hr import (
     PayrollRun,
     PayrollRunLine,
 )
-from app.models.identity import Permission, Role, RolePermission, SensitiveActionApproval, TenantMembership, TenantMembershipRole, User
+from app.models.identity import (
+    Permission,
+    Role,
+    RolePermission,
+    SensitiveActionApproval,
+    TenantMembership,
+    TenantMembershipRole,
+    User,
+)
 from app.models.organization import LegalEntity, Organization, Property
 from app.models.tenancy import Tenant
 from app.tenant_context import tenant_session

@@ -1,7 +1,6 @@
 """HR leave and expense services (DB-12)."""
 import uuid
 from datetime import datetime, timezone
-from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession

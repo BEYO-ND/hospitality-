@@ -14,7 +14,15 @@ from sqlalchemy.exc import IntegrityError
 from app.db import get_engine, get_session_factory
 from app.models.identity import User
 from app.models.organization import Organization, Property
-from app.models.pms import AccommodationCategory, AccommodationUnit, AccommodationUnitAttribute, Rate, RatePlan, RatePlanVersion, Season
+from app.models.pms import (
+    AccommodationCategory,
+    AccommodationUnit,
+    AccommodationUnitAttribute,
+    Rate,
+    RatePlan,
+    RatePlanVersion,
+    Season,
+)
 from app.models.tenancy import Tenant
 from app.tenant_context import tenant_session
 
@@ -87,7 +95,7 @@ async def _scenario() -> None:
                     amount=Decimal("150.0000"),
                 )
             )
-            category_id, unit_id, plan_id, version_id, season_id = category.id, unit.id, plan.id, version.id, season.id
+            category_id, _unit_id, _plan_id, version_id, season_id = category.id, unit.id, plan.id, version.id, season.id
 
         with pytest.raises(IntegrityError):
             async with tenant_session(t1) as session:

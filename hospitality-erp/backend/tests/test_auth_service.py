@@ -110,7 +110,6 @@ async def _scenario() -> None:
 
         async with tenant_session(tenant_id) as session:
             row, _ = await create_session(session, tenant_id=tenant_id, membership_id=membership_id, user_id=user_id)
-            second_id = row.id
         async with tenant_session(tenant_id) as session:
             revoked_count = await revoke_all_for_membership(session, membership_id)
             assert revoked_count == 1

@@ -79,7 +79,6 @@ async def _scenario() -> None:
         async with tenant_session(tenant_id) as session:
             membership = await accept_invitation(session, token=token, user_id=invitee_id)
             assert membership.status == "active"
-            membership_id = membership.id
 
         async with tenant_session(tenant_id) as session:
             roles = (await session.execute(text("SELECT role_id FROM identity.tenant_membership_role"))).scalars().all()

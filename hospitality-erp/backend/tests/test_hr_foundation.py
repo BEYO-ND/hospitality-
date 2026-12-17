@@ -12,7 +12,15 @@ from sqlalchemy import delete, text
 from sqlalchemy.exc import IntegrityError
 
 from app.db import get_engine, get_session_factory
-from app.models.hr import AttendanceRecord, Employee, EmployeeAssignment, EmploymentContract, Position, Shift, ShiftAssignment
+from app.models.hr import (
+    AttendanceRecord,
+    Employee,
+    EmployeeAssignment,
+    EmploymentContract,
+    Position,
+    Shift,
+    ShiftAssignment,
+)
 from app.models.identity import User
 from app.models.organization import Department, Organization, Property
 from app.models.tenancy import Tenant

@@ -12,7 +12,16 @@ from sqlalchemy import delete, text
 from sqlalchemy.exc import IntegrityError
 
 from app.db import get_engine, get_session_factory
-from app.models.finance import Account, AccountingBook, CostCenter, DepositPolicy, FinancialPeriod, TaxCode, TaxComponent, TaxRule
+from app.models.finance import (
+    Account,
+    AccountingBook,
+    CostCenter,
+    DepositPolicy,
+    FinancialPeriod,
+    TaxCode,
+    TaxComponent,
+    TaxRule,
+)
 from app.models.identity import User
 from app.models.organization import LegalEntity, Organization, Property
 from app.models.tenancy import Tenant
@@ -76,7 +85,7 @@ async def _scenario() -> None:
             session.add(
                 TaxComponent(tenant_id=t1, tax_rule_id=rule.id, component_tax_code_id=tax.id, calculation_order=1)
             )
-            book_id, parent_id, tax_id, rule_id = book.id, parent.id, tax.id, rule.id
+            book_id, _parent_id, tax_id, _rule_id = book.id, parent.id, tax.id, rule.id
 
         with pytest.raises(IntegrityError):
             async with tenant_session(t1) as session:
