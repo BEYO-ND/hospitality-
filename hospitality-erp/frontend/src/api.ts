@@ -573,3 +573,28 @@ export function listGuestProfiles(token: string): Promise<GuestProfileRow[]> {
 export function listProperties(token: string): Promise<PropertyRow[]> {
   return request<PropertyRow[]>("/properties", { headers: auth(token) });
 }
+
+export interface AccommodationCategoryRow {
+  id: string;
+  property_id: string;
+  code: string;
+  name: string;
+  category_type: string;
+}
+
+export interface AccommodationUnitRow {
+  id: string;
+  property_id: string;
+  accommodation_category_id: string;
+  code: string;
+  name: string | null;
+  status: string;
+}
+
+export function listAccommodationCategories(token: string): Promise<AccommodationCategoryRow[]> {
+  return request<AccommodationCategoryRow[]>("/accommodation-categories", { headers: auth(token) });
+}
+
+export function listAccommodationUnits(token: string): Promise<AccommodationUnitRow[]> {
+  return request<AccommodationUnitRow[]>("/accommodation-units", { headers: auth(token) });
+}

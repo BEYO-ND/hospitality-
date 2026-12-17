@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { createReservation, listGuestProfiles, listProperties, listReservations } from "../api";
+import { createReservation, listAccommodationCategories, listAccommodationUnits, listGuestProfiles, listProperties, listReservations } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 
@@ -39,10 +39,13 @@ export function Reservations({ token }: Props) {
   const reservations = useQuery({ queryKey: ["reservations"], queryFn: () => listReservations(token) });
   const guests = useQuery({ queryKey: ["guest-profiles"], queryFn: () => listGuestProfiles(token) });
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
+  const categories = useQuery({ queryKey: ["accommodation-categories"], queryFn: () => listAccommodationCategories(token) });
+  const units = useQuery({ queryKey: ["accommodation-units"], queryFn: () => listAccommodationUnits(token) });
   const {
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { errors },
   } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: defaults });
   const create = useMutation({
@@ -110,11 +113,34 @@ export function Reservations({ token }: Props) {
             ))}
           </select>
         </Field>
-        <Field label="Category ID" error={errors.accommodation_category_id?.message}>
-          <Input {...register("accommodation_category_id")} />
+        <Field label="Category" error={errors.accommodation_category_id?.message}>
+          <select
+            {...register("accommodation_category_id")}
+            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm"
+          >
+            <option value="">Select a category</option>
+            {(categories.data ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.code} - {row.name}
+              </option>
+            ))}
+          </select>
         </Field>
-        <Field label="Unit ID (optional)" error={errors.accommodation_unit_id?.message}>
-          <Input {...register("accommodation_unit_id")} />
+        <Field label="Unit (optional)" error={errors.accommodation_unit_id?.message}>
+          <select
+            {...register("accommodation_unit_id")}
+            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm"
+          >
+            <option value="">No unit assigned</option>
+            {(units.data ?? [])
+              .filter((row) => !watch("accommodation_category_id") || row.accommodation_category_id === watch("accommodation_category_id"))
+              .map((row) => (
+                <option key={row.id} value={row.id}>
+                  {row.code}
+                  {row.name ? ` - ${row.name}` : ""}
+                </option>
+              ))}
+          </select>
         </Field>
         <Field label="Status" error={errors.status_code?.message}>
           <select

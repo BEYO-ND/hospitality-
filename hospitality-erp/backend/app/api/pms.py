@@ -12,6 +12,8 @@ from app.dependencies import TenantPrincipal, get_tenant_session, require_permis
 from app.models.pms import Rate, RatePlan
 from app.models.pms_reservation import Reservation
 from app.schemas.pms import (
+    AccommodationCategoryCreate,
+    AccommodationUnitCreate,
     AvailabilityBlockCreate,
     RateCreate,
     RatePlanCreate,
@@ -379,3 +381,66 @@ async def release_availability_block(
     except service.ReservationError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     return {"id": str(row.id), "status": row.status}
+
+
+@router.get("/accommodation-categories")
+async def list_accommodation_categories(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.category.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    property_id: uuid.UUID | None = None,
+) -> list[dict]:
+    rows = await service.list_accommodation_categories(session, property_id=property_id)
+    return [
+        {"id": str(row.id), "property_id": str(row.property_id), "code": row.code, "name": row.name, "category_type": row.category_type}
+        for row in rows
+    ]
+
+
+@router.post("/accommodation-categories", status_code=status.HTTP_201_CREATED)
+async def create_accommodation_category(
+    payload: AccommodationCategoryCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.category.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_accommodation_category(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except IntegrityError:
+        raise _conflict(IntegrityError)
+    return {"id": str(row.id), "code": row.code}
+
+
+@router.get("/accommodation-units")
+async def list_accommodation_units(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.unit.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    property_id: uuid.UUID | None = None,
+) -> list[dict]:
+    rows = await service.list_accommodation_units(session, property_id=property_id)
+    return [
+        {
+            "id": str(row.id),
+            "property_id": str(row.property_id),
+            "accommodation_category_id": str(row.accommodation_category_id),
+            "code": row.code,
+            "name": row.name,
+            "status": row.status,
+        }
+        for row in rows
+    ]
+
+
+@router.post("/accommodation-units", status_code=status.HTTP_201_CREATED)
+async def create_accommodation_unit(
+    payload: AccommodationUnitCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.unit.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_accommodation_unit(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except IntegrityError:
+        raise _conflict(IntegrityError)
+    return {"id": str(row.id), "code": row.code}

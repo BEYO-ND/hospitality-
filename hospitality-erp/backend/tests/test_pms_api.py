@@ -57,6 +57,10 @@ PERMISSION_CODES = [
     "pms.availability_block.read",
     "pms.availability_block.create",
     "pms.availability_block.release",
+    "pms.category.read",
+    "pms.category.create",
+    "pms.unit.read",
+    "pms.unit.create",
 ]
 
 
@@ -143,6 +147,37 @@ async def _scenario() -> None:
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             no_context = await client.get("/api/v1/reservations")
             assert no_context.status_code == 401
+
+            categories = await client.get("/api/v1/accommodation-categories", headers=headers)
+            assert categories.status_code == 200
+            assert len(categories.json()) == 1
+            new_category = await client.post(
+                "/api/v1/accommodation-categories",
+                json={"property_id": str(property_id), "code": "SUITE", "name": "Suite", "category_type": "suite"},
+                headers=headers,
+            )
+            assert new_category.status_code == 201
+            duplicate_category = await client.post(
+                "/api/v1/accommodation-categories",
+                json={"property_id": str(property_id), "code": "SUITE", "name": "Suite", "category_type": "suite"},
+                headers=headers,
+            )
+            assert duplicate_category.status_code == 409
+            units = await client.get("/api/v1/accommodation-units", headers=headers)
+            assert units.status_code == 200
+            assert len(units.json()) == 2
+            new_unit = await client.post(
+                "/api/v1/accommodation-units",
+                json={"property_id": str(property_id), "accommodation_category_id": new_category.json()["id"], "code": "201"},
+                headers=headers,
+            )
+            assert new_unit.status_code == 201
+            duplicate_unit = await client.post(
+                "/api/v1/accommodation-units",
+                json={"property_id": str(property_id), "accommodation_category_id": new_category.json()["id"], "code": "201"},
+                headers=headers,
+            )
+            assert duplicate_unit.status_code == 409
 
             guest_api = await client.post(
                 "/api/v1/guest-profiles",

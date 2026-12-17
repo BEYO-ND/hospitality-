@@ -8,7 +8,6 @@ import argparse
 import asyncio
 import calendar
 import json
-import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
@@ -27,8 +26,8 @@ from app.models.identity import (
     UserCredential,
 )
 from app.models.organization import Department, LegalEntity, Organization, Property, PropertyLegalEntity
-from app.models.pms import AccommodationCategory, AccommodationUnit, Rate, RatePlan, RatePlanVersion
 from app.models.platform import Plan, UsageMetric
+from app.models.pms import AccommodationCategory, AccommodationUnit, Rate, RatePlan, RatePlanVersion
 from app.models.tenancy import Subscription, Tenant
 from app.services.auth import hash_password
 from app.tenant_context import tenant_session

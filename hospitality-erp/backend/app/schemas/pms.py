@@ -78,3 +78,21 @@ class AvailabilityBlockCreate(BaseModel):
     end_date: date
     reason: str = "maintenance"
     notes: str | None = None
+
+
+class AccommodationCategoryCreate(BaseModel):
+    property_id: uuid.UUID
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=120)
+    category_type: str = "room"
+    capacity_adults: int = Field(default=1, ge=1)
+    capacity_children: int = Field(default=0, ge=0)
+
+
+class AccommodationUnitCreate(BaseModel):
+    property_id: uuid.UUID
+    accommodation_category_id: uuid.UUID
+    code: str = Field(min_length=1, max_length=40)
+    name: str | None = None
+    floor: str | None = None
+    area_sqm: Decimal | None = Field(default=None, ge=0)

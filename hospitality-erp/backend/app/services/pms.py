@@ -8,10 +8,10 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.pms import AccommodationUnit, Rate, RatePlan, RatePlanVersion
+from app.models.pms import AccommodationCategory, AccommodationUnit, Rate, RatePlan, RatePlanVersion
 from app.models.pms_reservation import AvailabilityBlock, Reservation, ReservationChange, ReservationNightlyRate
 from app.services.outbox import emit_event
 
@@ -599,3 +599,75 @@ async def release_availability_block(session: AsyncSession, *, block_id: uuid.UU
     block.status = "released"
     await session.flush()
     return block
+
+
+async def create_accommodation_category(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    property_id: uuid.UUID,
+    code: str,
+    name: str,
+    category_type: str,
+    created_by: uuid.UUID,
+    capacity_adults: int = 1,
+    capacity_children: int = 0,
+) -> AccommodationCategory:
+    row = AccommodationCategory(
+        tenant_id=tenant_id,
+        property_id=property_id,
+        code=code,
+        name=name,
+        category_type=category_type,
+        capacity_adults=capacity_adults,
+        capacity_children=capacity_children,
+        created_by=created_by,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def list_accommodation_categories(
+    session: AsyncSession, *, property_id: uuid.UUID | None = None
+) -> list[AccommodationCategory]:
+    query = select(AccommodationCategory).order_by(AccommodationCategory.code)
+    if property_id is not None:
+        query = query.where(AccommodationCategory.property_id == property_id)
+    return list((await session.execute(query)).scalars().all())
+
+
+async def create_accommodation_unit(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    property_id: uuid.UUID,
+    accommodation_category_id: uuid.UUID,
+    code: str,
+    created_by: uuid.UUID,
+    name: str | None = None,
+    floor: str | None = None,
+    area_sqm: Decimal | None = None,
+) -> AccommodationUnit:
+    row = AccommodationUnit(
+        tenant_id=tenant_id,
+        property_id=property_id,
+        accommodation_category_id=accommodation_category_id,
+        code=code,
+        name=name,
+        floor=floor,
+        area_sqm=area_sqm,
+        created_by=created_by,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def list_accommodation_units(
+    session: AsyncSession, *, property_id: uuid.UUID | None = None
+) -> list[AccommodationUnit]:
+    query = select(AccommodationUnit).order_by(AccommodationUnit.code)
+    if property_id is not None:
+        query = query.where(AccommodationUnit.property_id == property_id)
+    return list((await session.execute(query)).scalars().all())
