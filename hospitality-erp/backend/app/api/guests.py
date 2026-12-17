@@ -181,3 +181,18 @@ async def process_refund(
     except service.FolioError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     return {"id": str(refund.id), "status": refund.status, "processed_at": refund.processed_at.isoformat() if refund.processed_at else None}
+
+
+@router.post("/deposits/{deposit_id}/apply")
+async def apply_deposit(
+    deposit_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("guests.deposit.apply"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        deposit = await service.apply_deposit(session, deposit_id=deposit_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deposit not found")
+    except service.FolioError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"id": str(deposit.id), "status": deposit.status, "applied_at": deposit.applied_at.isoformat() if deposit.applied_at else None}

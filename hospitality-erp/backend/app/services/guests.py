@@ -392,3 +392,17 @@ async def process_refund(
         deposit.refunded_at = now
     await session.flush()
     return refund
+
+
+async def apply_deposit(session: AsyncSession, *, deposit_id: uuid.UUID) -> Deposit:
+    deposit = await session.get(Deposit, deposit_id)
+    if deposit is None:
+        raise LookupError("Deposit not found")
+    if deposit.status != "held":
+        raise FolioError("Only a held deposit can be applied")
+    if deposit.folio_id is None:
+        raise FolioError("Deposit has no folio to apply to")
+    deposit.status = "applied"
+    deposit.applied_at = datetime.now(timezone.utc)
+    await session.flush()
+    return deposit

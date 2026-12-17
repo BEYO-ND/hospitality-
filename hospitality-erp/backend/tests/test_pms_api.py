@@ -14,7 +14,7 @@ from sqlalchemy import delete, text
 from app.db import get_engine, get_session_factory
 from app.main import app
 from app.models.finance import AccountingBook
-from app.models.guests import Folio, FolioLine, FolioPayment, GuestProfile, PaymentAllocation, Refund
+from app.models.guests import Deposit, Folio, FolioLine, FolioPayment, GuestProfile, PaymentAllocation, Refund
 from app.models.identity import (
     Permission,
     Role,
@@ -51,6 +51,7 @@ PERMISSION_CODES = [
     "guests.refund.request",
     "guests.refund.approve",
     "finance.refund.process",
+    "guests.deposit.apply",
 ]
 
 
@@ -397,6 +398,27 @@ async def _scenario() -> None:
 
             async with tenant_session(tenant_id) as session:
                 payment_id = (await session.execute(text("SELECT id FROM guests.folio_payment ORDER BY paid_at LIMIT 1"))).scalar_one()
+                deposit = Deposit(
+                    tenant_id=tenant_id,
+                    property_id=property_id,
+                    guest_profile_id=guest_id,
+                    folio_id=folio_id,
+                    amount=Decimal("50.0000"),
+                    deposit_policy_code="STD",
+                    received_at=datetime.now(timezone.utc),
+                    method="cash",
+                    status="held",
+                    created_by=user_id,
+                )
+                session.add(deposit)
+                await session.flush()
+                deposit_id = deposit.id
+
+            applied = await client.post(f"/api/v1/deposits/{deposit_id}/apply", headers=headers)
+            assert applied.status_code == 200
+            assert applied.json()["status"] == "applied"
+            applied_again = await client.post(f"/api/v1/deposits/{deposit_id}/apply", headers=headers)
+            assert applied_again.status_code == 409
 
             refund = await client.post(
                 f"/api/v1/folios/{folio_id}/refunds",
@@ -447,7 +469,7 @@ async def _scenario() -> None:
             assert nights == 7
     finally:
         async with tenant_session(tenant_id) as session:
-            for model in (Refund, SensitiveActionApproval, PaymentAllocation, FolioPayment, FolioLine, Folio):
+            for model in (Refund, SensitiveActionApproval, Deposit, PaymentAllocation, FolioPayment, FolioLine, Folio):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             for model in (ReservationChange, ReservationNightlyRate, Reservation, OutboxEvent, GuestProfile):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
