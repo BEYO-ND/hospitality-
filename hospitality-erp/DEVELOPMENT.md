@@ -49,7 +49,7 @@ Shortcuts (from `backend/`): `make install migrate test lint cov run worker`.
 ```bash
 cd hospitality-erp/backend
 .venv/bin/ruff check app tests migrations   # lint
-.venv/bin/pytest -q                          # 60 passed
+.venv/bin/pytest -q                          # 61 passed
 .venv/bin/pytest -q --cov=app --cov-report=term  # coverage (94%)
 ```
 
