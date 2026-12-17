@@ -1,0 +1,97 @@
+"""Laundry job endpoints."""
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
+from app.models.laundry import Job
+from app.schemas.laundry import LaundryJobCreate, LaundryLineCreate
+from app.services import laundry as service
+
+router = APIRouter(prefix="/api/v1", tags=["laundry"])
+
+
+def _error(exc: Exception) -> HTTPException:
+    if isinstance(exc, LookupError):
+        return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Record not found")
+    if isinstance(exc, IntegrityError):
+        return HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate or invalid reference")
+    return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc) or "Conflict")
+
+
+def _job(row: Job) -> dict:
+    return {"id": str(row.id), "job_number": row.job_number, "status": row.status, "total_cost": str(row.total_cost)}
+
+
+@router.post("/laundry-jobs", status_code=status.HTTP_201_CREATED)
+async def create_job(
+    payload: LaundryJobCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("laundry.job.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        job = await service.create_job(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except service.LaundryError as exc:
+        raise _error(exc)
+    return _job(job)
+
+
+@router.post("/laundry-jobs/{job_id}/lines", status_code=status.HTTP_201_CREATED)
+async def add_line(
+    job_id: uuid.UUID,
+    payload: LaundryLineCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("laundry.job.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    job = await session.get(Job, job_id)
+    if job is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found")
+    try:
+        line = await service.add_job_line(session, job=job, **payload.model_dump())
+    except service.LaundryError as exc:
+        raise _error(exc)
+    return {"id": str(line.id), "total_cost": str(line.total_cost)}
+
+
+@router.post("/laundry-jobs/{job_id}/dispatch")
+async def dispatch_job(
+    job_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("laundry.job.dispatch"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        job = await service.dispatch_job(session, job_id=job_id, changed_by=principal.user_id)
+    except (LookupError, service.LaundryError) as exc:
+        raise _error(exc)
+    return _job(job)
+
+
+@router.post("/laundry-jobs/{job_id}/receive")
+async def receive_job(
+    job_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("laundry.job.receive"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        job = await service.receive_job(session, job_id=job_id, changed_by=principal.user_id)
+    except (LookupError, service.LaundryError) as exc:
+        raise _error(exc)
+    return _job(job)
+
+
+@router.post("/laundry-jobs/{job_id}/complete")
+async def complete_job(
+    job_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("laundry.job.complete"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        job = await service.complete_job(session, job_id=job_id, changed_by=principal.user_id)
+    except (LookupError, service.LaundryError) as exc:
+        raise _error(exc)
+    return _job(job)
