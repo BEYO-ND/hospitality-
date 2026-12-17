@@ -37,6 +37,8 @@ PERMISSION_CODES = [
     "procurement.order.create",
     "procurement.order.issue",
     "procurement.receipt.create",
+    "procurement.request.read",
+    "procurement.order.read",
 ]
 
 
@@ -178,6 +180,13 @@ async def _scenario() -> None:
                 headers=headers,
             )
             assert over_receipt.status_code == 409
+
+            requests = await client.get("/api/v1/purchase-requests", headers=headers)
+            assert requests.status_code == 200
+            assert len(requests.json()) == 1
+            orders = await client.get("/api/v1/purchase-orders", headers=headers)
+            assert orders.status_code == 200
+            assert orders.json()[0]["status"] == "received"
 
         async with tenant_session(tenant_id) as session:
             balance = (await session.execute(text("SELECT quantity, average_cost FROM inventory.stock_balance"))).one()

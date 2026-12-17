@@ -206,3 +206,50 @@ export interface MovementCreate {
 export function postStockMovement(token: string, body: MovementCreate): Promise<{ id: string; quantity: string; unit_cost: string }> {
   return request("/stock-movements", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
+
+export interface PurchaseRequest {
+  id: string;
+  request_number: string;
+  status: string;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  order_number: string;
+  status: string;
+}
+
+export function listPurchaseRequests(token: string): Promise<PurchaseRequest[]> {
+  return request<PurchaseRequest[]>("/purchase-requests", { headers: auth(token) });
+}
+
+export function listPurchaseOrders(token: string): Promise<PurchaseOrder[]> {
+  return request<PurchaseOrder[]>("/purchase-orders", { headers: auth(token) });
+}
+
+export function createPurchaseRequest(
+  token: string,
+  body: { property_id: string; lines: { description: string; quantity: string; estimated_unit_cost: string; inventory_item_id?: string; uom_id?: string }[] },
+): Promise<PurchaseRequest> {
+  return request<PurchaseRequest>("/purchase-requests", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function submitPurchaseRequest(token: string, id: string): Promise<PurchaseRequest> {
+  return request<PurchaseRequest>(`/purchase-requests/${id}/submit`, { method: "POST", headers: auth(token) });
+}
+
+export function approvePurchaseRequest(token: string, id: string, decision: "approved" | "rejected"): Promise<PurchaseRequest> {
+  return request<PurchaseRequest>(`/purchase-requests/${id}/approve`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ decision }),
+  });
+}
+
+export function orderFromRequest(token: string, id: string, body: { supplier_id: string; legal_entity_id: string }): Promise<PurchaseOrder> {
+  return request<PurchaseOrder>(`/purchase-requests/${id}/orders`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function issuePurchaseOrder(token: string, id: string): Promise<PurchaseOrder> {
+  return request<PurchaseOrder>(`/purchase-orders/${id}/issue`, { method: "POST", headers: auth(token) });
+}

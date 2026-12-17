@@ -3,11 +3,13 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.schemas.procurement import ApprovalDecision, OrderFromRequest, ReceiptCreate, RequestCreate
+from app.models.procurement import PurchaseOrder, PurchaseRequest
 from app.services import procurement as service
 
 router = APIRouter(prefix="/api/v1", tags=["procurement"])
@@ -17,6 +19,28 @@ def _error(exc: Exception) -> HTTPException:
     if isinstance(exc, LookupError):
         return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Record not found")
     return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc) or "Conflict")
+
+
+@router.get("/purchase-requests")
+async def list_purchase_requests(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("procurement.request.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(select(PurchaseRequest).order_by(PurchaseRequest.request_number).limit(100))
+    ).scalars().all()
+    return [{"id": str(row.id), "request_number": row.request_number, "status": row.status} for row in rows]
+
+
+@router.get("/purchase-orders")
+async def list_purchase_orders(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("procurement.order.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(select(PurchaseOrder).order_by(PurchaseOrder.order_number).limit(100))
+    ).scalars().all()
+    return [{"id": str(row.id), "order_number": row.order_number, "status": row.status} for row in rows]
 
 
 @router.post("/purchase-requests", status_code=status.HTTP_201_CREATED)
