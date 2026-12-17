@@ -19,6 +19,7 @@ from app.api.inventory import router as inventory_router
 from app.api.procurement import router as procurement_router
 from app.api.operations import router as operations_router
 from app.api.payroll import router as payroll_router
+from app.api.finance import router as finance_router
 from app.models.identity import Role
 from app.models.tenancy import TenantSetting
 from app.schemas.access import (
@@ -67,6 +68,7 @@ def create_app() -> FastAPI:
     app.include_router(procurement_router)
     app.include_router(operations_router)
     app.include_router(payroll_router)
+    app.include_router(finance_router)
 
     @app.get("/health", tags=["system"])
     async def health() -> dict[str, str]:

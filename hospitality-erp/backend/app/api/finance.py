@@ -1,0 +1,104 @@
+"""Finance AP/AR and payment endpoints."""
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
+from app.schemas.finance import ApInvoiceCreate, ArInvoiceCreate, PaymentCreate
+from app.services import finance as service
+
+router = APIRouter(prefix="/api/v1", tags=["finance"])
+
+
+def _error(exc: Exception) -> HTTPException:
+    if isinstance(exc, IntegrityError):
+        return HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate number or invalid reference")
+    return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc) or "Conflict")
+
+
+@router.get("/ap-invoices")
+async def list_ap_invoices(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.ap_invoice.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = await service.list_ap_invoices(session)
+    return [
+        {"id": str(r.id), "invoice_number": r.invoice_number, "total": str(r.total_amount), "balance": str(r.balance_amount), "status": r.status}
+        for r in rows
+    ]
+
+
+@router.post("/ap-invoices", status_code=status.HTTP_201_CREATED)
+async def create_ap_invoice(
+    payload: ApInvoiceCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.ap_invoice.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_ap_invoice(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except (service.FinanceError, IntegrityError) as exc:
+        raise _error(exc)
+    return {"id": str(row.id), "balance": str(row.balance_amount), "status": row.status}
+
+
+@router.get("/ar-invoices")
+async def list_ar_invoices(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.ar_invoice.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = await service.list_ar_invoices(session)
+    return [
+        {"id": str(r.id), "invoice_number": r.invoice_number, "total": str(r.total_amount), "balance": str(r.balance_amount), "status": r.status}
+        for r in rows
+    ]
+
+
+@router.post("/ar-invoices", status_code=status.HTTP_201_CREATED)
+async def create_ar_invoice(
+    payload: ArInvoiceCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.ar_invoice.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_ar_invoice(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except (service.FinanceError, IntegrityError) as exc:
+        raise _error(exc)
+    return {"id": str(row.id), "balance": str(row.balance_amount), "status": row.status}
+
+
+@router.get("/payments")
+async def list_payments(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.payment.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = await service.list_payments(session)
+    return [
+        {"id": str(r.id), "payment_type": r.payment_type, "direction": r.direction, "amount": str(r.amount), "status": r.status}
+        for r in rows
+    ]
+
+
+@router.post("/payments", status_code=status.HTTP_201_CREATED)
+async def record_payment(
+    payload: PaymentCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.payment.record"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        payment = await service.record_payment(
+            session,
+            tenant_id=principal.tenant_id,
+            created_by=principal.user_id,
+            allocations=[(a.kind, a.invoice_id, a.amount) for a in payload.allocations],
+            **payload.model_dump(exclude={"allocations"}),
+        )
+    except (service.FinanceError, IntegrityError) as exc:
+        raise _error(exc)
+    return {"id": str(payment.id), "amount": str(payment.amount), "status": payment.status}

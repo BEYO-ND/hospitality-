@@ -1,0 +1,51 @@
+"""Finance AP/AR schemas."""
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+
+from pydantic import BaseModel, Field
+
+
+class ApInvoiceCreate(BaseModel):
+    property_id: uuid.UUID
+    legal_entity_id: uuid.UUID
+    accounting_book_id: uuid.UUID
+    supplier_id: uuid.UUID
+    invoice_number: str
+    invoice_date: date
+    due_date: date | None = None
+    total_amount: Decimal = Field(ge=0)
+    journal_entry_id: uuid.UUID | None = None
+
+
+class ArInvoiceCreate(BaseModel):
+    property_id: uuid.UUID
+    legal_entity_id: uuid.UUID
+    accounting_book_id: uuid.UUID
+    customer_type: str
+    invoice_number: str
+    invoice_date: date
+    due_date: date | None = None
+    total_amount: Decimal = Field(ge=0)
+    folio_id: uuid.UUID | None = None
+    journal_entry_id: uuid.UUID | None = None
+
+
+class AllocationCreate(BaseModel):
+    kind: str
+    invoice_id: uuid.UUID
+    amount: Decimal = Field(gt=0)
+
+
+class PaymentCreate(BaseModel):
+    legal_entity_id: uuid.UUID
+    payment_type: str
+    amount: Decimal = Field(gt=0)
+    paid_at: datetime
+    source_module: str
+    idempotency_key: str
+    bank_account_id: uuid.UUID | None = None
+    supplier_id: uuid.UUID | None = None
+    folio_payment_id: uuid.UUID | None = None
+    accounting_book_id: uuid.UUID | None = None
+    allocations: list[AllocationCreate] = []

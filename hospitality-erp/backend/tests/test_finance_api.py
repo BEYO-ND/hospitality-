@@ -1,0 +1,238 @@
+"""API tests for AP/AR invoices and payments.
+
+Needs the local PostgreSQL database with migrations applied.
+"""
+import asyncio
+import uuid
+from datetime import date, datetime, timezone
+from decimal import Decimal
+
+import httpx
+import pytest
+from sqlalchemy import delete, text
+
+from app.db import get_engine, get_session_factory
+from app.main import app
+from app.models.finance import AccountingBook, ApInvoice, ArInvoice, Payment, PaymentAllocation
+from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
+from app.models.organization import LegalEntity, Organization, Property
+from app.models.procurement import Supplier
+from app.models.tenancy import Tenant
+from app.tenant_context import tenant_session
+
+PERMISSION_CODES = [
+    "finance.ap_invoice.read",
+    "finance.ap_invoice.create",
+    "finance.ar_invoice.read",
+    "finance.ar_invoice.create",
+    "finance.payment.read",
+    "finance.payment.record",
+]
+
+
+async def _db_available() -> bool:
+    try:
+        async with get_session_factory()() as session:
+            await session.execute(text("SELECT 1"))
+        return True
+    except Exception:
+        return False
+
+
+async def _scenario() -> None:
+    suffix = uuid.uuid4().hex[:8]
+    tenant_id = uuid.uuid4()
+    user_id = uuid.uuid4()
+
+    async with get_session_factory()() as session:
+        session.add(Tenant(id=tenant_id, code=f"finapi-{suffix}", name="Finance API", region_code="eu-west", currency_code="EUR"))
+        session.add(User(id=user_id, email=f"finapi-{suffix}@example.com", display_name="Finance API User"))
+        permission_ids = []
+        for code in PERMISSION_CODES:
+            existing = (await session.execute(text("SELECT id FROM identity.permission WHERE code = :code"), {"code": code})).scalar_one_or_none()
+            if existing is None:
+                row = Permission(code=code, module_code="finance")
+                session.add(row)
+                await session.flush()
+                existing = row.id
+            permission_ids.append(existing)
+        await session.commit()
+
+    try:
+        async with tenant_session(tenant_id) as session:
+            org = Organization(tenant_id=tenant_id, code="org", name="Org", organization_type="operating", created_by=user_id)
+            session.add(org)
+            await session.flush()
+            prop = Property(tenant_id=tenant_id, organization_id=org.id, code="P1", name="P1", property_type="hotel", created_by=user_id)
+            entity = LegalEntity(tenant_id=tenant_id, organization_id=org.id, code="LE1", legal_name="Legal One", created_by=user_id)
+            supplier = Supplier(tenant_id=tenant_id, code="SUP", name="Supplier", supplier_type="goods", created_by=user_id)
+            session.add_all([prop, entity, supplier])
+            await session.flush()
+            book = AccountingBook(tenant_id=tenant_id, legal_entity_id=entity.id, code="MAIN", name="Main", book_type="operational", created_by=user_id)
+            session.add(book)
+            await session.flush()
+            role = Role(tenant_id=tenant_id, code="finance", name="Finance", created_by=user_id)
+            membership = TenantMembership(tenant_id=tenant_id, user_id=user_id, status="active", created_by=user_id)
+            session.add_all([role, membership])
+            await session.flush()
+            for permission_id in permission_ids:
+                session.add(RolePermission(tenant_id=tenant_id, role_id=role.id, permission_id=permission_id, created_by=user_id))
+            session.add(
+                TenantMembershipRole(
+                    tenant_id=tenant_id,
+                    membership_id=membership.id,
+                    role_id=role.id,
+                    assigned_by=user_id,
+                    assigned_at=datetime.now(timezone.utc),
+                )
+            )
+            property_id, entity_id, supplier_id, book_id = prop.id, entity.id, supplier.id, book.id
+            membership_id = membership.id
+
+        headers = {"X-Tenant-Id": str(tenant_id), "X-Membership-Id": str(membership_id)}
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            ap = await client.post(
+                "/api/v1/ap-invoices",
+                json={
+                    "property_id": str(property_id),
+                    "legal_entity_id": str(entity_id),
+                    "accounting_book_id": str(book_id),
+                    "supplier_id": str(supplier_id),
+                    "invoice_number": "AP-1",
+                    "invoice_date": "2026-12-17",
+                    "total_amount": "100.0000",
+                },
+                headers=headers,
+            )
+            assert ap.status_code == 201
+            ap_id = ap.json()["id"]
+
+            partial = await client.post(
+                "/api/v1/payments",
+                json={
+                    "legal_entity_id": str(entity_id),
+                    "payment_type": "ap",
+                    "amount": "60.0000",
+                    "paid_at": datetime.now(timezone.utc).isoformat(),
+                    "source_module": "test",
+                    "idempotency_key": "pay-1",
+                    "allocations": [{"kind": "ap", "invoice_id": ap_id, "amount": "60.0000"}],
+                },
+                headers=headers,
+            )
+            assert partial.status_code == 201
+            payment_id = partial.json()["id"]
+
+            replay = await client.post(
+                "/api/v1/payments",
+                json={
+                    "legal_entity_id": str(entity_id),
+                    "payment_type": "ap",
+                    "amount": "60.0000",
+                    "paid_at": datetime.now(timezone.utc).isoformat(),
+                    "source_module": "test",
+                    "idempotency_key": "pay-1",
+                    "allocations": [{"kind": "ap", "invoice_id": ap_id, "amount": "60.0000"}],
+                },
+                headers=headers,
+            )
+            assert replay.status_code == 201
+            assert replay.json()["id"] == payment_id
+
+            invoices = await client.get("/api/v1/ap-invoices", headers=headers)
+            assert invoices.json()[0]["balance"] == "40.0000"
+            assert invoices.json()[0]["status"] == "partially_paid"
+
+            settle = await client.post(
+                "/api/v1/payments",
+                json={
+                    "legal_entity_id": str(entity_id),
+                    "payment_type": "ap",
+                    "amount": "40.0000",
+                    "paid_at": datetime.now(timezone.utc).isoformat(),
+                    "source_module": "test",
+                    "idempotency_key": "pay-2",
+                    "allocations": [{"kind": "ap", "invoice_id": ap_id, "amount": "40.0000"}],
+                },
+                headers=headers,
+            )
+            assert settle.status_code == 201
+            invoices = await client.get("/api/v1/ap-invoices", headers=headers)
+            assert invoices.json()[0]["status"] == "paid"
+            assert invoices.json()[0]["balance"] == "0.0000"
+
+            over = await client.post(
+                "/api/v1/payments",
+                json={
+                    "legal_entity_id": str(entity_id),
+                    "payment_type": "ap",
+                    "amount": "999.0000",
+                    "paid_at": datetime.now(timezone.utc).isoformat(),
+                    "source_module": "test",
+                    "idempotency_key": "pay-3",
+                    "allocations": [{"kind": "ap", "invoice_id": ap_id, "amount": "999.0000"}],
+                },
+                headers=headers,
+            )
+            assert over.status_code == 409
+
+            ar = await client.post(
+                "/api/v1/ar-invoices",
+                json={
+                    "property_id": str(property_id),
+                    "legal_entity_id": str(entity_id),
+                    "accounting_book_id": str(book_id),
+                    "customer_type": "company",
+                    "invoice_number": "AR-1",
+                    "invoice_date": "2026-12-17",
+                    "total_amount": "50.0000",
+                },
+                headers=headers,
+            )
+            assert ar.status_code == 201
+            ar_id = ar.json()["id"]
+            ar_payment = await client.post(
+                "/api/v1/payments",
+                json={
+                    "legal_entity_id": str(entity_id),
+                    "payment_type": "ar",
+                    "amount": "50.0000",
+                    "paid_at": datetime.now(timezone.utc).isoformat(),
+                    "source_module": "test",
+                    "idempotency_key": "pay-ar-1",
+                    "allocations": [{"kind": "ar", "invoice_id": ar_id, "amount": "50.0000"}],
+                },
+                headers=headers,
+            )
+            assert ar_payment.status_code == 201
+            ar_list = await client.get("/api/v1/ar-invoices", headers=headers)
+            assert ar_list.json()[0]["status"] == "paid"
+
+            payments = await client.get("/api/v1/payments", headers=headers)
+            assert len(payments.json()) == 3
+    finally:
+        async with tenant_session(tenant_id) as session:
+            for model in (PaymentAllocation, Payment, ApInvoice, ArInvoice, AccountingBook):
+                await session.execute(delete(model).where(model.tenant_id == tenant_id))
+            await session.execute(delete(Supplier).where(Supplier.tenant_id == tenant_id))
+            for model in (Property, LegalEntity, TenantMembershipRole, RolePermission, TenantMembership, Role):
+                await session.execute(delete(model).where(model.tenant_id == tenant_id))
+            await session.execute(delete(Organization).where(Organization.tenant_id == tenant_id))
+        async with get_session_factory()() as session:
+            await session.execute(delete(User).where(User.id == user_id))
+            await session.execute(delete(Tenant).where(Tenant.id == tenant_id))
+            await session.commit()
+
+
+async def _run() -> None:
+    try:
+        if not await _db_available():
+            pytest.skip("PostgreSQL is not reachable")
+        await _scenario()
+    finally:
+        await get_engine().dispose()
+
+
+def test_finance_ap_ar_api() -> None:
+    asyncio.run(_run())
