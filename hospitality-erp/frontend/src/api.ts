@@ -386,3 +386,52 @@ export function recordRoomInspection(
 ): Promise<{ id: string; inspection_number: string; result: string }> {
   return request("/room-inspections", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
+
+export interface PlatformTenant {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+  region_code: string;
+}
+
+export interface PlatformAdminRow {
+  id: string;
+  user_id: string;
+  status: string;
+}
+
+export function listPlatformTenants(token: string): Promise<PlatformTenant[]> {
+  return request<PlatformTenant[]>("/platform/tenants", { headers: auth(token) });
+}
+
+export function createPlatformTenant(
+  token: string,
+  body: { code: string; name: string; region_code: string; currency_code: string; timezone: string },
+): Promise<PlatformTenant> {
+  return request<PlatformTenant>("/platform/tenants", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function updatePlatformTenant(token: string, id: string, body: { name?: string; status?: string }): Promise<PlatformTenant> {
+  return request<PlatformTenant>(`/platform/tenants/${id}`, { method: "PATCH", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function listPlatformAdmins(token: string): Promise<PlatformAdminRow[]> {
+  return request<PlatformAdminRow[]>("/platform/admins", { headers: auth(token) });
+}
+
+export function grantPlatformAdmin(token: string, userId: string): Promise<PlatformAdminRow> {
+  return request<PlatformAdminRow>("/platform/admins", {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ user_id: userId }),
+  });
+}
+
+export function setPlatformAdminStatus(token: string, userId: string, status: string): Promise<PlatformAdminRow> {
+  return request<PlatformAdminRow>(`/platform/admins/${userId}`, {
+    method: "PATCH",
+    headers: auth(token),
+    body: JSON.stringify({ status }),
+  });
+}
