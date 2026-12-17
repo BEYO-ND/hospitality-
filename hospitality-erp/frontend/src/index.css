@@ -3,7 +3,25 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    /* Design tokens - RGB triplets so Tailwind opacity modifiers keep working. */
+    --color-brand: 29 78 216;
+    --color-brand-strong: 30 64 175;
+    --color-brand-soft: 219 234 254;
+    --color-canvas: 243 244 246;
+    --color-surface: 255 255 255;
+    --color-ink: 31 41 55;
+    --color-muted: 107 114 128;
+    --color-line: 209 213 219;
+    --color-success: 22 101 52;
+    --color-warning: 146 64 14;
+    --color-danger: 185 28 28;
+    --color-info: 29 78 216;
+    --radius-control: 0.5rem;
+    --radius-card: 0.75rem;
+  }
+
   body {
-    @apply min-h-screen bg-gray-100 text-gray-800 antialiased;
+    @apply min-h-screen bg-canvas text-ink antialiased;
   }
 }

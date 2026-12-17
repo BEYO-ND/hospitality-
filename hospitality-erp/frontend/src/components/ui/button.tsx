@@ -7,16 +7,16 @@ interface Props extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variants: Record<Variant, string> = {
-  default: "bg-blue-700 text-white hover:bg-blue-800",
-  secondary: "bg-gray-200 text-gray-800 hover:bg-gray-300",
-  ghost: "bg-transparent text-blue-700 hover:bg-blue-50",
+  default: "bg-brand text-white hover:bg-brand-strong",
+  secondary: "border border-line bg-surface text-ink hover:bg-canvas",
+  ghost: "bg-transparent text-brand hover:bg-brand-soft",
 };
 
 export function Button({ className, variant = "default", ...props }: Props) {
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors disabled:cursor-default disabled:opacity-50",
+        "inline-flex items-center justify-center rounded-control px-4 py-2 text-sm font-medium transition-colors disabled:cursor-default disabled:opacity-50",
         variants[variant],
         className,
       )}
