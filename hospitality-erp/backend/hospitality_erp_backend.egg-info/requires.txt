@@ -6,6 +6,7 @@ alembic>=1.13
 pydantic-settings>=2.4
 pyjwt>=2.8
 email-validator>=2.0
+celery[redis]>=5.4
 
 [dev]
 pytest>=8.0

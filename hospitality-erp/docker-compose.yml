@@ -27,5 +27,34 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    build: ./backend
+    container_name: hospitality-api
+    environment:
+      HOSPITALITY_DATABASE_URL: postgresql+asyncpg://hospitality:hospitality@postgres:5432/hospitality
+      HOSPITALITY_REDIS_URL: redis://redis:6379/0
+      HOSPITALITY_SECRET_KEY: change-me-in-real-deployments
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: ./backend
+    container_name: hospitality-worker
+    command: celery -A app.worker.celery_app worker --loglevel=info
+    environment:
+      HOSPITALITY_DATABASE_URL: postgresql+asyncpg://hospitality:hospitality@postgres:5432/hospitality
+      HOSPITALITY_REDIS_URL: redis://redis:6379/0
+      HOSPITALITY_SECRET_KEY: change-me-in-real-deployments
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
 volumes:
   pgdata:
