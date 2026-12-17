@@ -606,3 +606,40 @@ export function quoteRate(
   const query = new URLSearchParams(params).toString();
   return request(`/rates/quote?${query}`, { headers: auth(token) });
 }
+
+export interface RoleRow {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+}
+
+export interface MembershipRow {
+  id: string;
+  user_id: string;
+  status: string;
+}
+
+export function listRoles(token: string): Promise<RoleRow[]> {
+  return request<RoleRow[]>("/roles", { headers: auth(token) });
+}
+
+export function createRole(token: string, body: { code: string; name: string; description?: string }): Promise<RoleRow> {
+  return request<RoleRow>("/roles", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function listMemberships(token: string): Promise<MembershipRow[]> {
+  return request<MembershipRow[]>("/memberships", { headers: auth(token) });
+}
+
+export function setMembershipRoles(token: string, membershipId: string, roleIds: string[]): Promise<{ role_id: string; status: string }[]> {
+  return request(`/memberships/${membershipId}/roles`, {
+    method: "PUT",
+    headers: auth(token),
+    body: JSON.stringify({ role_ids: roleIds }),
+  });
+}
+
+export function inviteMember(token: string, body: { email: string; initial_role_id?: string }): Promise<{ invitation_id: string; token: string; expires_at: string }> {
+  return request("/memberships/invitations", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
