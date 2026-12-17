@@ -163,6 +163,16 @@ async def check_out(
     return await _transition(session, reservation_id, "checked_out", principal, payload.reason)
 
 
+@router.post("/reservations/{reservation_id}/no-show", response_model=ReservationOut)
+async def mark_no_show(
+    reservation_id: uuid.UUID,
+    payload: ReservationAction,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.reservation.no_show"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> ReservationOut:
+    return await _transition(session, reservation_id, "no_show", principal, payload.reason)
+
+
 @router.post("/reservations/{reservation_id}/cancel", response_model=ReservationOut)
 async def cancel_reservation(
     reservation_id: uuid.UUID,

@@ -52,6 +52,7 @@ PERMISSION_CODES = [
     "guests.refund.approve",
     "finance.refund.process",
     "guests.deposit.apply",
+    "pms.reservation.no_show",
 ]
 
 
@@ -392,6 +393,12 @@ async def _scenario() -> None:
             late_cancel = await client.post(f"/api/v1/reservations/{confirmed_id}/cancel", json={}, headers=headers)
             assert late_cancel.status_code == 409
 
+            no_show = await client.post(f"/api/v1/reservations/{tentative_id}/no-show", json={"reason": "did not arrive"}, headers=headers)
+            assert no_show.status_code == 200
+            assert no_show.json()["status_code"] == "no_show"
+            no_show_twice = await client.post(f"/api/v1/reservations/{tentative_id}/no-show", json={}, headers=headers)
+            assert no_show_twice.status_code == 409
+
             listing = await client.get("/api/v1/reservations", headers=headers)
             assert listing.status_code == 200
             assert len(listing.json()) == 3
@@ -461,10 +468,11 @@ async def _scenario() -> None:
                 "reservation.checked_out",
                 "reservation.confirmed",
                 "reservation.confirmed",
+                "reservation.no_show",
                 "reservation.unit_changed",
             ]
             changes = (await session.execute(text("SELECT count(*) FROM pms.reservation_change"))).scalar_one()
-            assert changes == 7
+            assert changes == 8
             nights = (await session.execute(text("SELECT count(*) FROM pms.reservation_nightly_rate"))).scalar_one()
             assert nights == 7
     finally:
