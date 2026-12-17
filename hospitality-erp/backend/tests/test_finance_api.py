@@ -18,6 +18,7 @@ from app.models.finance import (
     ApInvoice,
     ArInvoice,
     BankAccount,
+    BankReconciliation,
     FinancialPeriod,
     JournalEntry,
     JournalLine,
@@ -42,6 +43,8 @@ PERMISSION_CODES = [
     "finance.journal.post",
     "finance.bank_account.read",
     "finance.bank_account.create",
+    "finance.reconciliation.read",
+    "finance.reconciliation.create",
 ]
 
 
@@ -247,6 +250,42 @@ async def _scenario() -> None:
             assert duplicate_bank.status_code == 409
             banks = await client.get("/api/v1/bank-accounts", headers=headers)
             assert len(banks.json()) == 1
+            bank_id = bank.json()["id"]
+
+            balanced = await client.post(
+                "/api/v1/bank-reconciliations",
+                json={
+                    "bank_account_id": bank_id,
+                    "financial_period_id": str(period_id),
+                    "statement_date": "2026-12-31",
+                    "statement_balance": "1000.0000",
+                    "book_balance": "1000.0000",
+                },
+                headers=headers,
+            )
+            assert balanced.status_code == 201
+            assert balanced.json()["difference"] == "0.0000"
+            assert balanced.json()["status"] == "reconciled"
+            already = await client.post(f"/api/v1/bank-reconciliations/{balanced.json()['id']}/reconcile", headers=headers)
+            assert already.status_code == 409
+
+            disputed = await client.post(
+                "/api/v1/bank-reconciliations",
+                json={
+                    "bank_account_id": bank_id,
+                    "financial_period_id": str(period_id),
+                    "statement_date": "2026-12-30",
+                    "statement_balance": "100.0000",
+                    "book_balance": "90.0000",
+                },
+                headers=headers,
+            )
+            assert disputed.status_code == 201
+            assert disputed.json()["difference"] == "10.0000"
+            cannot = await client.post(f"/api/v1/bank-reconciliations/{disputed.json()['id']}/reconcile", headers=headers)
+            assert cannot.status_code == 409
+            reconciliations = await client.get("/api/v1/bank-reconciliations", headers=headers)
+            assert len(reconciliations.json()) == 2
 
             entry = await client.post(
                 "/api/v1/journal-entries",
@@ -294,7 +333,7 @@ async def _scenario() -> None:
         async with tenant_session(tenant_id) as session:
             await session.execute(text("ALTER TABLE finance.journal_entry DISABLE TRIGGER trg_journal_entry_immutable"))
             await session.execute(text("ALTER TABLE finance.journal_line DISABLE TRIGGER trg_journal_line_immutable"))
-            for model in (JournalLine, JournalEntry, Account, FinancialPeriod):
+            for model in (BankReconciliation, JournalLine, JournalEntry, Account, FinancialPeriod):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(text("ALTER TABLE finance.journal_entry ENABLE TRIGGER trg_journal_entry_immutable"))
             await session.execute(text("ALTER TABLE finance.journal_line ENABLE TRIGGER trg_journal_line_immutable"))

@@ -8,11 +8,12 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.finance import BankAccount
+from app.models.finance import BankAccount, BankReconciliation
 from app.schemas.finance import (
     ApInvoiceCreate,
     ArInvoiceCreate,
     BankAccountCreate,
+    BankReconciliationCreate,
     JournalEntryCreate,
     PaymentCreate,
 )
@@ -189,3 +190,54 @@ async def create_bank_account(
     except IntegrityError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate bank account reference")
     return {"id": str(row.id), "bank_name": row.bank_name}
+
+
+@router.get("/bank-reconciliations")
+async def list_reconciliations(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.reconciliation.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(select(BankReconciliation).order_by(BankReconciliation.statement_date.desc()))
+    ).scalars().all()
+    return [
+        {
+            "id": str(row.id),
+            "statement_date": row.statement_date.isoformat(),
+            "statement_balance": str(row.statement_balance),
+            "book_balance": str(row.book_balance),
+            "difference": str(row.difference_amount),
+            "status": row.status,
+        }
+        for row in rows
+    ]
+
+
+@router.post("/bank-reconciliations", status_code=status.HTTP_201_CREATED)
+async def create_reconciliation(
+    payload: BankReconciliationCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.reconciliation.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_reconciliation(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate reconciliation or invalid reference")
+    return {"id": str(row.id), "difference": str(row.difference_amount), "status": row.status}
+
+
+@router.post("/bank-reconciliations/{reconciliation_id}/reconcile")
+async def reconcile_bank_account(
+    reconciliation_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.reconciliation.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.reconcile_bank_account(session, reconciliation_id=reconciliation_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reconciliation not found")
+    except service.FinanceError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"id": str(row.id), "status": row.status}

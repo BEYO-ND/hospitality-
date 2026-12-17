@@ -76,3 +76,12 @@ class BankAccountCreate(BaseModel):
     bank_name: str = Field(min_length=1, max_length=160)
     account_number_masked: str = Field(min_length=1, max_length=40)
     account_type: str = "checking"
+
+
+class BankReconciliationCreate(BaseModel):
+    bank_account_id: uuid.UUID
+    financial_period_id: uuid.UUID
+    statement_date: date
+    statement_balance: Decimal
+    book_balance: Decimal
+    notes: str | None = None

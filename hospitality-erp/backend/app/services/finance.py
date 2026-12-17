@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.finance import (
     ApInvoice,
     ArInvoice,
+    BankReconciliation,
     FinancialPeriod,
     JournalEntry,
     JournalLine,
@@ -276,3 +277,46 @@ async def post_journal_entry(session: AsyncSession, *, journal_entry_id: uuid.UU
     entry.posted_at = datetime.now(timezone.utc)
     await session.flush()
     return entry
+
+
+async def create_reconciliation(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    bank_account_id: uuid.UUID,
+    financial_period_id: uuid.UUID,
+    statement_date: date,
+    statement_balance: Decimal,
+    book_balance: Decimal,
+    created_by: uuid.UUID,
+    notes: str | None = None,
+) -> BankReconciliation:
+    difference = statement_balance - book_balance
+    row = BankReconciliation(
+        tenant_id=tenant_id,
+        bank_account_id=bank_account_id,
+        financial_period_id=financial_period_id,
+        statement_date=statement_date,
+        statement_balance=statement_balance,
+        book_balance=book_balance,
+        difference_amount=difference,
+        status="reconciled" if difference == 0 else "draft",
+        notes=notes,
+        created_by=created_by,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def reconcile_bank_account(session: AsyncSession, *, reconciliation_id: uuid.UUID) -> BankReconciliation:
+    row = await session.get(BankReconciliation, reconciliation_id)
+    if row is None:
+        raise LookupError("Reconciliation not found")
+    if row.difference_amount != 0:
+        raise FinanceError("Difference must be zero before reconciliation")
+    if row.status == "reconciled":
+        raise FinanceError("Already reconciled")
+    row.status = "reconciled"
+    await session.flush()
+    return row
