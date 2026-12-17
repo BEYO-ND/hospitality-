@@ -340,3 +340,49 @@ export function issueSaasInvoice(token: string, periodId: string, subscriptionId
     body: JSON.stringify({ subscription_id: subscriptionId, tax_rate: taxRate }),
   });
 }
+
+export interface HousekeepingTask {
+  id: string;
+  task_number: string;
+  status: string;
+  accommodation_unit_id: string;
+  assigned_to_employee_id: string | null;
+}
+
+export function listHousekeepingTasks(token: string): Promise<HousekeepingTask[]> {
+  return request<HousekeepingTask[]>("/housekeeping-tasks", { headers: auth(token) });
+}
+
+export function getRoomStatus(token: string, unitId: string): Promise<{ accommodation_unit_id: string; status_code: string }> {
+  return request(`/room-status/${unitId}`, { headers: auth(token) });
+}
+
+export function createHousekeepingTask(
+  token: string,
+  body: { property_id: string; accommodation_unit_id: string; task_type_id: string },
+): Promise<{ id: string; task_number: string; status: string }> {
+  return request("/housekeeping-tasks", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function assignHousekeepingTask(token: string, id: string, employeeId: string): Promise<{ id: string; status: string }> {
+  return request(`/housekeeping-tasks/${id}/assign`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ employee_id: employeeId }),
+  });
+}
+
+export function completeHousekeepingTask(token: string, id: string, inspectionRequired: boolean): Promise<{ id: string; status: string }> {
+  return request(`/housekeeping-tasks/${id}/complete`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ inspection_required: inspectionRequired }),
+  });
+}
+
+export function recordRoomInspection(
+  token: string,
+  body: { task_id: string; result: string; items: { item_name: string; result: string }[] },
+): Promise<{ id: string; inspection_number: string; result: string }> {
+  return request("/room-inspections", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}

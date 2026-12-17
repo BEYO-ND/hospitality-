@@ -26,6 +26,7 @@ PERMISSION_CODES = [
     "operations.housekeeping.assign",
     "operations.housekeeping.complete",
     "operations.inspection.create",
+    "operations.housekeeping.read",
 ]
 
 
@@ -116,6 +117,9 @@ async def _scenario() -> None:
             )
             assert task.status_code == 201
             task_id = task.json()["id"]
+            tasks = await client.get("/api/v1/housekeeping-tasks", headers=headers)
+            assert tasks.status_code == 200
+            assert len(tasks.json()) == 1
 
             completed = await client.post(
                 f"/api/v1/housekeeping-tasks/{task_id}/complete",

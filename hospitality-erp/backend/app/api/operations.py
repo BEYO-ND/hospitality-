@@ -37,6 +37,26 @@ async def get_room_status(
     return {"accommodation_unit_id": str(row.accommodation_unit_id), "status_code": row.status_code}
 
 
+@router.get("/housekeeping-tasks")
+async def list_tasks(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("operations.housekeeping.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(select(HousekeepingTask).order_by(HousekeepingTask.created_at.desc()).limit(100))
+    ).scalars().all()
+    return [
+        {
+            "id": str(row.id),
+            "task_number": row.task_number,
+            "status": row.status,
+            "accommodation_unit_id": str(row.accommodation_unit_id),
+            "assigned_to_employee_id": str(row.assigned_to_employee_id) if row.assigned_to_employee_id else None,
+        }
+        for row in rows
+    ]
+
+
 @router.post("/housekeeping-tasks", status_code=status.HTTP_201_CREATED)
 async def create_task(
     payload: TaskCreate,
