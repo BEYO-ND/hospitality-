@@ -67,6 +67,7 @@ tests/
   test_laundry_master.py   Provider price uniqueness, condition lookup and transitions, batch quantity, RLS
   test_worker_dispatch.py  End-to-end outbox dispatch through the worker consumers (usage + reporting)
   test_reservation_concurrency.py Concurrent overlapping reservations: exactly one commits (GiST exclusion)
+  test_outbox_concurrency.py Two dispatchers publish each event exactly once (SKIP LOCKED)
   test_tenant_isolation_audit.py Catalog audit: all 185 tenant-owned tables have forced RLS and a policy
   test_service_branches.py Restaurant and subscription service branch coverage (invalid states, toggles, guards)
   test_hr_service_branches.py Leave and expense workflow branches (balance guards, decisions, states)
