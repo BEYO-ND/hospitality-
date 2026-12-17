@@ -5,6 +5,8 @@
 
 All paths are relative to `/api/v1` (R-17 confirmed). `{id}` values are always resolved inside the caller's tenant.
 
+**Implementation status:** this catalog is the representative blueprint index. The routes actually implemented in the current build live in `hospitality-erp/backend/app/api/` and are authoritative for what exists; several blueprint endpoints are not implemented yet and some implemented helpers (for example stock counts, platform administration and reports) extend this index.
+
 ---
 
 ## 1. Platform and tenancy (A/B)
@@ -46,7 +48,7 @@ All paths are relative to `/api/v1` (R-17 confirmed). `{id}` values are always r
 | POST | `/reservations/{id}/check-in` | `pms.reservation.checkin` | Check in |
 | POST | `/reservations/{id}/check-out` | `pms.reservation.checkout` | Check out |
 | POST | `/reservations/{id}/cancel` | `pms.reservation.cancel` | Cancel |
-| PUT | `/reservations/{id}/unit` | `pms.reservation.assign_unit` | Assign or move unit |
+| PUT | `/reservations/{id}` | `pms.reservation.update` | Update dates, unit or occupancy |
 | GET/POST | `/guest-profiles` | `guests.profile.read` / `.create` | Guest profiles |
 | GET/POST | `/folios` | `guests.folio.read` / `.open` | Folios |
 | POST | `/folios/{id}/lines` | `guests.folio.post_line` | Post a line |
