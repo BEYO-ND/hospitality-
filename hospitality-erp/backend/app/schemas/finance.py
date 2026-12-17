@@ -85,3 +85,9 @@ class BankReconciliationCreate(BaseModel):
     statement_balance: Decimal
     book_balance: Decimal
     notes: str | None = None
+
+
+class FinancialPeriodCreate(BaseModel):
+    accounting_book_id: uuid.UUID
+    year: int
+    month: int

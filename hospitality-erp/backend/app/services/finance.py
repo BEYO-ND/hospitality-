@@ -320,3 +320,74 @@ async def reconcile_bank_account(session: AsyncSession, *, reconciliation_id: uu
     row.status = "reconciled"
     await session.flush()
     return row
+
+
+async def create_financial_period(
+    session: AsyncSession, *, tenant_id: uuid.UUID, accounting_book_id: uuid.UUID, year: int, month: int
+) -> FinancialPeriod:
+    import calendar
+    from datetime import date as date_type
+
+    if not 1 <= month <= 12:
+        raise FinanceError("Month must be between 1 and 12")
+    last_day = calendar.monthrange(year, month)[1]
+    row = FinancialPeriod(
+        tenant_id=tenant_id,
+        accounting_book_id=accounting_book_id,
+        year=year,
+        month=month,
+        start_date=date_type(year, month, 1),
+        end_date=date_type(year, month, last_day),
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def close_financial_period(session: AsyncSession, *, period_id: uuid.UUID, closed_by: uuid.UUID) -> FinancialPeriod:
+    row = await session.get(FinancialPeriod, period_id)
+    if row is None:
+        raise LookupError("Financial period not found")
+    if row.status != "open":
+        raise FinanceError("Only an open period can be closed")
+    row.status = "closed"
+    row.closed_at = datetime.now(timezone.utc)
+    row.closed_by = closed_by
+    await session.flush()
+    return row
+
+
+async def lock_financial_period(session: AsyncSession, *, period_id: uuid.UUID) -> FinancialPeriod:
+    row = await session.get(FinancialPeriod, period_id)
+    if row is None:
+        raise LookupError("Financial period not found")
+    if row.status != "closed":
+        raise FinanceError("Only a closed period can be locked")
+    row.status = "locked"
+    await session.flush()
+    return row
+
+
+async def reopen_financial_period(
+    session: AsyncSession, *, period_id: uuid.UUID, actor_id: uuid.UUID
+) -> FinancialPeriod:
+    from app.services.audit import record_audit
+
+    row = await session.get(FinancialPeriod, period_id)
+    if row is None:
+        raise LookupError("Financial period not found")
+    if row.status == "open":
+        raise FinanceError("Period is already open")
+    row.status = "open"
+    row.closed_at = None
+    row.closed_by = None
+    await session.flush()
+    await record_audit(
+        session,
+        tenant_id=row.tenant_id,
+        action_code="finance.period.reopened",
+        actor_id=actor_id,
+        resource_type="financial_period",
+        resource_id=row.id,
+    )
+    return row

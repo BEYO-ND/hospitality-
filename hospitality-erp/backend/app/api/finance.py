@@ -8,12 +8,13 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.finance import BankAccount, BankReconciliation
+from app.models.finance import BankAccount, BankReconciliation, FinancialPeriod
 from app.schemas.finance import (
     ApInvoiceCreate,
     ArInvoiceCreate,
     BankAccountCreate,
     BankReconciliationCreate,
+    FinancialPeriodCreate,
     JournalEntryCreate,
     PaymentCreate,
 )
@@ -240,4 +241,78 @@ async def reconcile_bank_account(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reconciliation not found")
     except service.FinanceError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"id": str(row.id), "status": row.status}
+
+
+@router.get("/financial-periods")
+async def list_financial_periods(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.period.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(select(FinancialPeriod).order_by(FinancialPeriod.year.desc(), FinancialPeriod.month.desc()))
+    ).scalars().all()
+    return [
+        {
+            "id": str(row.id),
+            "accounting_book_id": str(row.accounting_book_id),
+            "year": row.year,
+            "month": row.month,
+            "status": row.status,
+        }
+        for row in rows
+    ]
+
+
+@router.post("/financial-periods", status_code=status.HTTP_201_CREATED)
+async def create_financial_period(
+    payload: FinancialPeriodCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.period.manage"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_financial_period(
+            session, tenant_id=principal.tenant_id, accounting_book_id=payload.accounting_book_id, year=payload.year, month=payload.month
+        )
+    except (service.FinanceError, IntegrityError) as exc:
+        raise _error(exc)
+    return {"id": str(row.id), "year": row.year, "month": row.month, "status": row.status}
+
+
+@router.post("/financial-periods/{period_id}/close")
+async def close_financial_period(
+    period_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.period.close"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.close_financial_period(session, period_id=period_id, closed_by=principal.user_id)
+    except (LookupError, service.FinanceError) as exc:
+        raise _error(exc)
+    return {"id": str(row.id), "status": row.status}
+
+
+@router.post("/financial-periods/{period_id}/lock")
+async def lock_financial_period(
+    period_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.period.close"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.lock_financial_period(session, period_id=period_id)
+    except (LookupError, service.FinanceError) as exc:
+        raise _error(exc)
+    return {"id": str(row.id), "status": row.status}
+
+
+@router.post("/financial-periods/{period_id}/reopen")
+async def reopen_financial_period(
+    period_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.period.reopen"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.reopen_financial_period(session, period_id=period_id, actor_id=principal.user_id)
+    except (LookupError, service.FinanceError) as exc:
+        raise _error(exc)
     return {"id": str(row.id), "status": row.status}

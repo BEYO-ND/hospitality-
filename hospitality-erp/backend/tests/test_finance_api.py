@@ -45,6 +45,10 @@ PERMISSION_CODES = [
     "finance.bank_account.create",
     "finance.reconciliation.read",
     "finance.reconciliation.create",
+    "finance.period.read",
+    "finance.period.manage",
+    "finance.period.close",
+    "finance.period.reopen",
 ]
 
 
@@ -329,10 +333,58 @@ async def _scenario() -> None:
             assert repost.status_code == 409
             entries = await client.get("/api/v1/journal-entries", headers=headers)
             assert len(entries.json()) == 1
+
+            new_period = await client.post(
+                "/api/v1/financial-periods",
+                json={"accounting_book_id": str(book_id), "year": 2027, "month": 1},
+                headers=headers,
+            )
+            assert new_period.status_code == 201
+            new_period_id = new_period.json()["id"]
+            duplicate_period = await client.post(
+                "/api/v1/financial-periods",
+                json={"accounting_book_id": str(book_id), "year": 2027, "month": 1},
+                headers=headers,
+            )
+            assert duplicate_period.status_code == 409
+            lock_open = await client.post(f"/api/v1/financial-periods/{new_period_id}/lock", headers=headers)
+            assert lock_open.status_code == 409
+            closed = await client.post(f"/api/v1/financial-periods/{new_period_id}/close", headers=headers)
+            assert closed.status_code == 200
+            assert closed.json()["status"] == "closed"
+            journal_in_closed = await client.post(
+                "/api/v1/journal-entries",
+                json={
+                    "accounting_book_id": str(book_id),
+                    "financial_period_id": new_period_id,
+                    "posting_date": "2027-01-15",
+                    "source_module": "test",
+                    "idempotency_key": "je-closed",
+                    "lines": [
+                        {"account_id": str(cash_id), "debit_amount": "1.0000"},
+                        {"account_id": str(revenue_id), "credit_amount": "1.0000"},
+                    ],
+                },
+                headers=headers,
+            )
+            assert journal_in_closed.status_code == 409
+            locked = await client.post(f"/api/v1/financial-periods/{new_period_id}/lock", headers=headers)
+            assert locked.status_code == 200
+            assert locked.json()["status"] == "locked"
+            reopened = await client.post(f"/api/v1/financial-periods/{new_period_id}/reopen", headers=headers)
+            assert reopened.status_code == 200
+            assert reopened.json()["status"] == "open"
+            periods = await client.get("/api/v1/financial-periods", headers=headers)
+            assert len(periods.json()) == 2
     finally:
         async with tenant_session(tenant_id) as session:
             await session.execute(text("ALTER TABLE finance.journal_entry DISABLE TRIGGER trg_journal_entry_immutable"))
             await session.execute(text("ALTER TABLE finance.journal_line DISABLE TRIGGER trg_journal_line_immutable"))
+            await session.execute(text("ALTER TABLE audit.platform_audit_log NO FORCE ROW LEVEL SECURITY"))
+            await session.execute(text("ALTER TABLE audit.platform_audit_log DISABLE TRIGGER trg_platform_audit_log_immutable"))
+            await session.execute(text("DELETE FROM audit.platform_audit_log WHERE tenant_id = :t"), {"t": tenant_id})
+            await session.execute(text("ALTER TABLE audit.platform_audit_log ENABLE TRIGGER trg_platform_audit_log_immutable"))
+            await session.execute(text("ALTER TABLE audit.platform_audit_log FORCE ROW LEVEL SECURITY"))
             for model in (BankReconciliation, JournalLine, JournalEntry, Account, FinancialPeriod):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(text("ALTER TABLE finance.journal_entry ENABLE TRIGGER trg_journal_entry_immutable"))
