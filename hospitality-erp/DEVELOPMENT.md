@@ -42,6 +42,8 @@ cd hospitality-erp/backend
 
 Migrations `0001_tenancy` … `0037_audit_platform_scope` build all 18 logical schemas. Tenant-owned tables use forced RLS with the `tenant_isolation` policy; the backend sets the context with `set_config('app.tenant_id', ..., true)` in `app/tenant_context.py`.
 
+Shortcuts (from `backend/`): `make install migrate test lint cov run worker`.
+
 ## 4. Tests
 
 ```bash
