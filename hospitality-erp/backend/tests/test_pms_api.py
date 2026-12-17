@@ -14,7 +14,7 @@ from sqlalchemy import delete, text
 from app.db import get_engine, get_session_factory
 from app.main import app
 from app.models.finance import AccountingBook
-from app.models.guests import Folio, FolioLine, GuestProfile
+from app.models.guests import Folio, FolioLine, FolioPayment, GuestProfile, PaymentAllocation
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
 from app.models.integrations import OutboxEvent
 from app.models.organization import LegalEntity, Organization, Property, PropertyLegalEntity
@@ -30,6 +30,8 @@ PERMISSION_CODES = [
     "pms.reservation.checkin",
     "pms.reservation.checkout",
     "pms.reservation.cancel",
+    "guests.folio.read",
+    "guests.payment.record",
 ]
 
 
@@ -183,6 +185,54 @@ async def _scenario() -> None:
             assert listing.status_code == 200
             assert len(listing.json()) == 2
 
+            async with tenant_session(tenant_id) as session:
+                folio_id = (await session.execute(text("SELECT id FROM guests.folio"))).scalar_one()
+                line_id = (await session.execute(text("SELECT id FROM guests.folio_line"))).scalar_one()
+
+            folio_resp = await client.get(f"/api/v1/folios/{folio_id}", headers=headers)
+            assert folio_resp.status_code == 200
+            assert folio_resp.json()["balance"] == "300.0000"
+
+            payment = await client.post(
+                f"/api/v1/folios/{folio_id}/payments",
+                json={
+                    "method": "cash",
+                    "amount": "100.0000",
+                    "idempotency_key": "pay-1",
+                    "allocations": [{"folio_line_id": str(line_id), "amount": "100.0000"}],
+                },
+                headers=headers,
+            )
+            assert payment.status_code == 201
+            assert payment.json()["balance"] == "200.0000"
+            payment_id = payment.json()["payment_id"]
+
+            replay = await client.post(
+                f"/api/v1/folios/{folio_id}/payments",
+                json={
+                    "method": "cash",
+                    "amount": "100.0000",
+                    "idempotency_key": "pay-1",
+                    "allocations": [{"folio_line_id": str(line_id), "amount": "100.0000"}],
+                },
+                headers=headers,
+            )
+            assert replay.status_code == 201
+            assert replay.json()["payment_id"] == payment_id
+            assert replay.json()["balance"] == "200.0000"
+
+            over = await client.post(
+                f"/api/v1/folios/{folio_id}/payments",
+                json={
+                    "method": "cash",
+                    "amount": "500.0000",
+                    "idempotency_key": "pay-2",
+                    "allocations": [{"folio_line_id": str(line_id), "amount": "500.0000"}],
+                },
+                headers=headers,
+            )
+            assert over.status_code == 409
+
         async with tenant_session(tenant_id) as session:
             folio = (await session.execute(text("SELECT status, legal_entity_id, accounting_book_id FROM guests.folio"))).one()
             assert folio.status == "open"
@@ -198,7 +248,7 @@ async def _scenario() -> None:
             assert nights == 4
     finally:
         async with tenant_session(tenant_id) as session:
-            for model in (FolioLine, Folio):
+            for model in (PaymentAllocation, FolioPayment, FolioLine, Folio):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             for model in (ReservationChange, ReservationNightlyRate, Reservation, OutboxEvent, GuestProfile):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))

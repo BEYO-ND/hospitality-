@@ -10,7 +10,7 @@ from decimal import Decimal
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.guests import Folio, FolioLine
+from app.models.guests import Folio, FolioLine, FolioPayment, PaymentAllocation
 from app.models.pms_reservation import Reservation
 
 
@@ -101,3 +101,133 @@ async def post_room_charge(
     session.add(line)
     await session.flush()
     return line
+
+
+async def get_folio(session: AsyncSession, folio_id: uuid.UUID) -> Folio | None:
+    return await session.get(Folio, folio_id)
+
+
+async def folio_balance(session: AsyncSession, folio_id: uuid.UUID) -> Decimal:
+    """Active line total minus captured allocations plus processed refunds (DB-05)."""
+    row = (
+        await session.execute(
+            text(
+                """
+                SELECT
+                  COALESCE((SELECT SUM(l.amount) FROM guests.folio_line l
+                            WHERE l.folio_id = :folio_id AND l.status = 'active'), 0)
+                  - COALESCE((SELECT SUM(pa.amount) FROM guests.payment_allocation pa
+                              JOIN guests.folio_payment p ON p.id = pa.payment_id
+                              WHERE p.folio_id = :folio_id AND p.status = 'captured'), 0)
+                  + COALESCE((SELECT SUM(r.amount) FROM guests.refund r
+                              WHERE r.folio_id = :folio_id AND r.status = 'processed'), 0)
+                """
+            ),
+            {"folio_id": folio_id},
+        )
+    ).scalar_one()
+    return Decimal(row)
+
+
+async def _line_allocated(session: AsyncSession, folio_line_id: uuid.UUID) -> Decimal:
+    return Decimal(
+        (
+            await session.execute(
+                text(
+                    """
+                    SELECT COALESCE(SUM(pa.amount), 0)
+                    FROM guests.payment_allocation pa
+                    JOIN guests.folio_payment p ON p.id = pa.payment_id
+                    WHERE pa.folio_line_id = :line_id AND p.status = 'captured'
+                    """
+                ),
+                {"line_id": folio_line_id},
+            )
+        ).scalar_one()
+    )
+
+
+async def record_payment(
+    session: AsyncSession,
+    *,
+    folio: Folio,
+    method: str,
+    amount: Decimal,
+    idempotency_key: str,
+    created_by: uuid.UUID,
+    reference: str | None = None,
+    allocations: list[tuple[uuid.UUID, Decimal]] | None = None,
+) -> tuple[object, Decimal]:
+    """Record a captured payment and allocate it. Idempotent by folio key."""
+    existing = (
+        await session.execute(
+            select(FolioPayment).where(FolioPayment.folio_id == folio.id, FolioPayment.idempotency_key == idempotency_key)
+        )
+    ).scalars().first()
+    if existing is not None:
+        return existing, await folio_balance(session, folio.id)
+    if amount <= 0:
+        raise FolioError("Payment amount must be positive")
+
+    payment = FolioPayment(
+        tenant_id=folio.tenant_id,
+        property_id=folio.property_id,
+        folio_id=folio.id,
+        idempotency_key=idempotency_key,
+        method=method,
+        amount=amount,
+        paid_at=datetime.now(timezone.utc),
+        reference=reference,
+        created_by=created_by,
+    )
+    session.add(payment)
+    await session.flush()
+
+    lines = list(
+        (
+            await session.execute(
+                select(FolioLine)
+                .where(FolioLine.folio_id == folio.id, FolioLine.status == "active")
+                .order_by(FolioLine.created_at)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    by_id = {line.id: line for line in lines}
+    remaining = amount
+    planned = allocations if allocations is not None else None
+    if planned is None:
+        planned = []
+        for line in lines:
+            if remaining <= 0:
+                break
+            open_amount = line.amount - await _line_allocated(session, line.id)
+            if open_amount > 0:
+                take = min(open_amount, remaining)
+                planned.append((line.id, take))
+                remaining -= take
+
+    for line_id, allocated in planned:
+        if line_id not in by_id:
+            raise FolioError("Allocation line does not belong to this folio or is not active")
+        open_amount = by_id[line_id].amount - await _line_allocated(session, line_id)
+        if allocated <= 0:
+            raise FolioError("Allocation amount must be positive")
+        if allocated > open_amount:
+            raise FolioError("Allocation exceeds the line's open amount")
+        if allocated > remaining:
+            raise FolioError("Allocations exceed the payment amount")
+        session.add(
+            PaymentAllocation(
+                tenant_id=folio.tenant_id,
+                property_id=folio.property_id,
+                payment_id=payment.id,
+                folio_line_id=line_id,
+                amount=allocated,
+                allocated_at=datetime.now(timezone.utc),
+            )
+        )
+        remaining -= allocated
+    await session.flush()
+    return payment, await folio_balance(session, folio.id)
