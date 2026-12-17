@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.models.laundry import Job
-from app.schemas.laundry import LaundryJobCreate, LaundryLineCreate
+from app.schemas.laundry import LaundryJobCreate, LaundryLineCreate, LinenConditionChange
 from app.services import laundry as service
 
 router = APIRouter(prefix="/api/v1", tags=["laundry"])
@@ -116,3 +116,27 @@ async def complete_job(
     except (LookupError, service.LaundryError) as exc:
         raise _error(exc)
     return _job(job)
+
+
+@router.post("/linen-batches/{linen_batch_id}/condition")
+async def change_linen_condition(
+    linen_batch_id: uuid.UUID,
+    payload: LinenConditionChange,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("laundry.condition.change"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        log = await service.change_linen_condition(
+            session,
+            linen_batch_id=linen_batch_id,
+            to_code=payload.to_code,
+            changed_by=principal.user_id,
+            quantity=payload.quantity,
+            job_line_id=payload.job_line_id,
+            reason=payload.reason,
+        )
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Linen batch not found")
+    except service.LaundryError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"id": str(log.id), "from_code": log.from_code, "to_code": log.to_code}

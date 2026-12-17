@@ -18,3 +18,10 @@ class LaundryLineCreate(BaseModel):
     quantity: Decimal = Field(gt=0)
     linen_batch_id: uuid.UUID | None = None
     unit_cost: Decimal = Field(default=Decimal("0"), ge=0)
+
+
+class LinenConditionChange(BaseModel):
+    to_code: str
+    quantity: Decimal = Field(gt=0)
+    reason: str | None = None
+    job_line_id: uuid.UUID | None = None

@@ -5,6 +5,7 @@ Needs the local PostgreSQL database with migrations applied.
 import asyncio
 import uuid
 from datetime import datetime, timezone
+from decimal import Decimal
 
 import httpx
 import pytest
@@ -15,12 +16,28 @@ from app.main import app
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
 from app.models.integrations import OutboxEvent
 from app.models.inventory import Category, Item, Uom
-from app.models.laundry import Job, JobEvent, JobLine, LinenType, Provider
+from app.models.laundry import (
+    Job,
+    JobEvent,
+    JobLine,
+    LinenBatch,
+    LinenConditionLog,
+    LinenException,
+    LinenType,
+    Provider,
+)
 from app.models.organization import Organization, Property
 from app.models.tenancy import Tenant
 from app.tenant_context import tenant_session
 
-PERMISSION_CODES = ["laundry.job.read", "laundry.job.create", "laundry.job.dispatch", "laundry.job.receive", "laundry.job.complete"]
+PERMISSION_CODES = [
+    "laundry.job.read",
+    "laundry.job.create",
+    "laundry.job.dispatch",
+    "laundry.job.receive",
+    "laundry.job.complete",
+    "laundry.condition.change",
+]
 
 
 async def _db_available() -> bool:
@@ -70,6 +87,10 @@ async def _scenario() -> None:
             provider = Provider(tenant_id=tenant_id, code="PROV", name="Provider", created_by=user_id)
             session.add_all([linen_type, provider])
             await session.flush()
+            batch = LinenBatch(tenant_id=tenant_id, property_id=prop.id, linen_type_id=linen_type.id, batch_number="B1", condition_code="clean", quantity=Decimal("10.0000"))
+            session.add(batch)
+            await session.flush()
+            batch_id = batch.id
             role = Role(tenant_id=tenant_id, code="laundry", name="Laundry", created_by=user_id)
             membership = TenantMembership(tenant_id=tenant_id, user_id=user_id, status="active", created_by=user_id)
             session.add_all([role, membership])
@@ -138,14 +159,32 @@ async def _scenario() -> None:
             again = await client.post(f"/api/v1/laundry-jobs/{job_id}/complete", headers=headers)
             assert again.status_code == 409
 
+            allowed = await client.post(
+                f"/api/v1/linen-batches/{batch_id}/condition", json={"to_code": "used", "quantity": "2.0000"}, headers=headers
+            )
+            assert allowed.status_code == 200
+            assert allowed.json()["from_code"] == "clean"
+            not_allowed = await client.post(
+                f"/api/v1/linen-batches/{batch_id}/condition", json={"to_code": "clean", "quantity": "1.0000"}, headers=headers
+            )
+            assert not_allowed.status_code == 409
+            damaged = await client.post(
+                f"/api/v1/linen-batches/{batch_id}/condition", json={"to_code": "damaged", "quantity": "1.0000"}, headers=headers
+            )
+            assert damaged.status_code == 200
+
         async with tenant_session(tenant_id) as session:
+            exceptions = (await session.execute(text("SELECT count(*) FROM laundry.linen_exception"))).scalar_one()
+            assert exceptions == 1
+            logs = (await session.execute(text("SELECT count(*) FROM laundry.linen_condition_log"))).scalar_one()
+            assert logs == 2
             events = (await session.execute(text("SELECT event_type FROM integrations.outbox_event"))).scalars().all()
             assert events == ["laundry.job.completed"]
             job_events = (await session.execute(text("SELECT count(*) FROM laundry.job_event"))).scalar_one()
             assert job_events == 3
     finally:
         async with tenant_session(tenant_id) as session:
-            for model in (JobEvent, JobLine, Job, Provider, LinenType):
+            for model in (LinenConditionLog, LinenException, LinenBatch, JobEvent, JobLine, Job, Provider, LinenType):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(delete(OutboxEvent).where(OutboxEvent.tenant_id == tenant_id))
             for model in (Item, Uom, Category):

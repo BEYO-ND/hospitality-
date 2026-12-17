@@ -6,7 +6,7 @@ from decimal import Decimal
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.laundry import Job, JobEvent, JobLine
+from app.models.laundry import Job, JobEvent, JobLine, LinenBatch, LinenConditionLog, LinenException
 from app.services.outbox import emit_event
 
 
@@ -149,3 +149,67 @@ async def complete_job(session: AsyncSession, *, job_id: uuid.UUID, changed_by: 
         payload={"job_id": str(job.id), "total_cost": str(job.total_cost)},
     )
     return job
+
+
+async def change_linen_condition(
+    session: AsyncSession,
+    *,
+    linen_batch_id: uuid.UUID,
+    to_code: str,
+    changed_by: uuid.UUID,
+    quantity: Decimal,
+    job_line_id: uuid.UUID | None = None,
+    reason: str | None = None,
+) -> LinenConditionLog:
+    """Append a condition log and update the batch, validating the R-21 transition."""
+    batch = await session.get(LinenBatch, linen_batch_id)
+    if batch is None:
+        raise LookupError("Linen batch not found")
+    if quantity <= 0:
+        raise LaundryError("Quantity must be positive")
+    from_code = batch.condition_code
+    if from_code == to_code:
+        raise LaundryError("Batch is already in that condition")
+    allowed = (
+        await session.execute(
+            text(
+                "SELECT is_allowed FROM laundry.linen_condition_transition WHERE from_code = :f AND to_code = :t"
+            ),
+            {"f": from_code, "t": to_code},
+        )
+    ).scalar_one_or_none()
+    if not allowed:
+        raise LaundryError(f"{from_code} -> {to_code} is not an allowed condition transition")
+
+    now = datetime.now(timezone.utc)
+    log = LinenConditionLog(
+        tenant_id=batch.tenant_id,
+        property_id=batch.property_id,
+        linen_batch_id=batch.id,
+        job_line_id=job_line_id,
+        from_code=from_code,
+        to_code=to_code,
+        quantity=quantity,
+        reason=reason,
+        changed_by=changed_by,
+        changed_at=now,
+    )
+    session.add(log)
+    batch.condition_code = to_code
+    await session.flush()
+
+    if to_code in ("damaged", "missing", "discarded"):
+        session.add(
+            LinenException(
+                tenant_id=batch.tenant_id,
+                property_id=batch.property_id,
+                linen_batch_id=batch.id,
+                job_line_id=job_line_id,
+                exception_type=to_code,
+                quantity=quantity,
+                occurred_at=now,
+                created_by=changed_by,
+            )
+        )
+    await session.flush()
+    return log
