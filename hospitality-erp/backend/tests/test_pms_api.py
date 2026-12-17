@@ -189,6 +189,33 @@ async def _scenario() -> None:
             )
             assert no_rate.status_code == 404
 
+            next_version = await client.post(
+                f"/api/v1/rate-plans/{plan_id}/versions",
+                json={"effective_from": "2027-02-01"},
+                headers=headers,
+            )
+            assert next_version.status_code == 201
+            activated = await client.post(
+                f"/api/v1/rate-plan-versions/{next_version.json()['id']}/activate", headers=headers
+            )
+            assert activated.status_code == 200
+            assert activated.json()["status"] == "active"
+            expired = await client.get(f"/api/v1/rate-plan-versions/{version_id}/rates", headers=headers)
+            assert expired.status_code == 200
+            late_overlap = await client.post(
+                f"/api/v1/rate-plans/{plan_id}/versions",
+                json={"effective_from": "2027-01-15"},
+                headers=headers,
+            )
+            overlap_activation = await client.post(
+                f"/api/v1/rate-plan-versions/{late_overlap.json()['id']}/activate", headers=headers
+            )
+            assert overlap_activation.status_code == 409
+            reactivate = await client.post(
+                f"/api/v1/rate-plan-versions/{version_id}/activate", headers=headers
+            )
+            assert reactivate.status_code == 409
+
             tentative = await client.post(
                 "/api/v1/reservations",
                 json={

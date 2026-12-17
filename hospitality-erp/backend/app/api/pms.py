@@ -284,3 +284,18 @@ async def quote_rate(
     if amount is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No rate available for the stay")
     return {"nightly_amount": str(amount), "nights": (check_out - check_in).days, "total": str(amount * (check_out - check_in).days)}
+
+
+@router.post("/rate-plan-versions/{version_id}/activate")
+async def activate_rate_plan_version(
+    version_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.rate_plan.version"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.activate_rate_plan_version(session, version_id=version_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rate plan version not found")
+    except service.ReservationError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"id": str(row.id), "status": row.status, "effective_from": row.effective_from.isoformat(), "effective_to": row.effective_to.isoformat() if row.effective_to else None}

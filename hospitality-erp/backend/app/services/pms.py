@@ -472,3 +472,44 @@ async def quote_rate(
         )
     ).first()
     return Decimal(row[0]) if row is not None else None
+
+
+async def activate_rate_plan_version(
+    session: AsyncSession, *, version_id: uuid.UUID
+) -> RatePlanVersion:
+    """Activate a draft version, expiring the previous active version when possible."""
+    version = await session.get(RatePlanVersion, version_id)
+    if version is None:
+        raise LookupError("Rate plan version not found")
+    if version.status != "draft":
+        raise ReservationError("Only a draft version can be activated")
+
+    actives = list(
+        (
+            await session.execute(
+                text(
+                    "SELECT id, effective_from, effective_to FROM pms.rate_plan_version "
+                    "WHERE tenant_id = :tenant_id AND rate_plan_id = :plan_id AND status = 'active' AND id <> :id "
+                    "AND daterange(effective_from, COALESCE(effective_to, 'infinity'::date), '[]') "
+                    "&& daterange(:effective_from, COALESCE(:effective_to, 'infinity'::date), '[]')"
+                ),
+                {
+                    "tenant_id": version.tenant_id,
+                    "plan_id": version.rate_plan_id,
+                    "id": version.id,
+                    "effective_from": version.effective_from,
+                    "effective_to": version.effective_to,
+                },
+            )
+        ).all()
+    )
+    for active in actives:
+        if active.effective_to is None and active.effective_from < version.effective_from:
+            previous = await session.get(RatePlanVersion, active.id)
+            previous.effective_to = version.effective_from - timedelta(days=1)
+            previous.status = "expired"
+        else:
+            raise ReservationError("Another active version overlaps this effective range")
+    version.status = "active"
+    await session.flush()
+    return version
