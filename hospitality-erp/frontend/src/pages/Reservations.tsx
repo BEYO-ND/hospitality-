@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
-import { createReservation, listReservations, type Reservation } from "../api";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { createReservation, listReservations } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 
@@ -7,7 +10,20 @@ interface Props {
   token: string;
 }
 
-const emptyForm = {
+const schema = z.object({
+  property_id: z.string().uuid("Property ID must be a UUID"),
+  guest_profile_id: z.string().uuid("Guest profile ID must be a UUID"),
+  accommodation_category_id: z.string().uuid("Category ID must be a UUID"),
+  accommodation_unit_id: z.string().uuid("Unit ID must be a UUID").or(z.literal("")),
+  status_code: z.enum(["tentative", "confirmed"]),
+  check_in_date: z.string().min(1, "Required"),
+  check_out_date: z.string().min(1, "Required"),
+  base_amount: z.string().regex(/^\d+(\.\d+)?$/, "Use a non-negative number"),
+});
+
+type FormValues = z.infer<typeof schema>;
+
+const defaults: FormValues = {
   property_id: "",
   guest_profile_id: "",
   accommodation_category_id: "",
@@ -19,55 +35,27 @@ const emptyForm = {
 };
 
 export function Reservations({ token }: Props) {
-  const [rows, setRows] = useState<Reservation[]>([]);
-  const [form, setForm] = useState(emptyForm);
-  const [error, setError] = useState<string | null>(null);
-
-  async function refresh() {
-    try {
-      setRows(await listReservations(token));
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load reservations");
-    }
-  }
-
-  useEffect(() => {
-    void refresh();
-  }, [token]);
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    try {
-      await createReservation(token, {
-        ...form,
-        accommodation_unit_id: form.accommodation_unit_id || undefined,
-      });
-      setForm(emptyForm);
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create reservation");
-    }
-  }
-
-  function textField(name: keyof typeof emptyForm, label: string, type = "text") {
-    return (
-      <label className="grid gap-1 text-sm font-medium">
-        {label}
-        <Input
-          type={type}
-          value={form[name]}
-          onChange={(e) => setForm({ ...form, [name]: e.target.value })}
-          required={name !== "accommodation_unit_id"}
-        />
-      </label>
-    );
-  }
+  const queryClient = useQueryClient();
+  const reservations = useQuery({ queryKey: ["reservations"], queryFn: () => listReservations(token) });
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: defaults });
+  const create = useMutation({
+    mutationFn: (values: FormValues) =>
+      createReservation(token, { ...values, accommodation_unit_id: values.accommodation_unit_id || undefined }),
+    onSuccess: () => {
+      reset(defaults);
+      void queryClient.invalidateQueries({ queryKey: ["reservations"] });
+    },
+  });
 
   return (
     <section>
       <h2 className="mb-2 text-lg font-semibold">Reservations</h2>
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {reservations.error && <p className="text-sm text-red-700">{reservations.error.message}</p>}
       <div className="overflow-x-auto">
         <table className="mb-6 w-full border-collapse text-sm">
           <thead>
@@ -80,7 +68,7 @@ export function Reservations({ token }: Props) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {(reservations.data ?? []).map((row) => (
               <tr key={row.id} className="border-b border-gray-100">
                 <td className="py-2 pr-3 font-mono">{row.code}</td>
                 <td className="py-2 pr-3">{row.status_code}</td>
@@ -93,29 +81,52 @@ export function Reservations({ token }: Props) {
         </table>
       </div>
       <h3 className="mb-2 text-base font-semibold">New reservation</h3>
-      <form onSubmit={submit} className="grid max-w-xl gap-3">
-        {textField("property_id", "Property ID")}
-        {textField("guest_profile_id", "Guest profile ID")}
-        {textField("accommodation_category_id", "Category ID")}
-        {textField("accommodation_unit_id", "Unit ID (optional)")}
-        <label className="grid gap-1 text-sm font-medium">
-          Status
+      <form onSubmit={handleSubmit((values) => create.mutate(values))} className="grid max-w-xl gap-3">
+        <Field label="Property ID" error={errors.property_id?.message}>
+          <Input {...register("property_id")} />
+        </Field>
+        <Field label="Guest profile ID" error={errors.guest_profile_id?.message}>
+          <Input {...register("guest_profile_id")} />
+        </Field>
+        <Field label="Category ID" error={errors.accommodation_category_id?.message}>
+          <Input {...register("accommodation_category_id")} />
+        </Field>
+        <Field label="Unit ID (optional)" error={errors.accommodation_unit_id?.message}>
+          <Input {...register("accommodation_unit_id")} />
+        </Field>
+        <Field label="Status" error={errors.status_code?.message}>
           <select
+            {...register("status_code")}
             className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm"
-            value={form.status_code}
-            onChange={(e) => setForm({ ...form, status_code: e.target.value })}
           >
             <option value="tentative">tentative</option>
             <option value="confirmed">confirmed</option>
           </select>
-        </label>
-        {textField("check_in_date", "Check-in", "date")}
-        {textField("check_out_date", "Check-out", "date")}
-        {textField("base_amount", "Base amount")}
-        <Button type="submit" className="w-40">
-          Create
+        </Field>
+        <Field label="Check-in" error={errors.check_in_date?.message}>
+          <Input type="date" {...register("check_in_date")} />
+        </Field>
+        <Field label="Check-out" error={errors.check_out_date?.message}>
+          <Input type="date" {...register("check_out_date")} />
+        </Field>
+        <Field label="Base amount" error={errors.base_amount?.message}>
+          <Input {...register("base_amount")} />
+        </Field>
+        <Button type="submit" disabled={create.isPending} className="w-40">
+          {create.isPending ? "Creating..." : "Create"}
         </Button>
+        {create.error && <p className="text-sm text-red-700">{create.error.message}</p>}
       </form>
     </section>
+  );
+}
+
+function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
+  return (
+    <label className="grid gap-1 text-sm font-medium">
+      {label}
+      {children}
+      {error && <span className="text-xs font-normal text-red-700">{error}</span>}
+    </label>
   );
 }

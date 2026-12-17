@@ -1,13 +1,10 @@
-import { useState } from "react";
 import { Dashboard } from "./pages/Dashboard";
 import { Login } from "./pages/Login";
-import type { LoginResponse } from "./api";
+import { useSessionStore } from "./store/session";
 
 export default function App() {
-  const [session, setSession] = useState<LoginResponse | null>(null);
-  return session ? (
-    <Dashboard session={session} onLogout={() => setSession(null)} />
-  ) : (
-    <Login onLogin={setSession} />
-  );
+  const session = useSessionStore((state) => state.session);
+  const setSession = useSessionStore((state) => state.setSession);
+  const clear = useSessionStore((state) => state.clear);
+  return session ? <Dashboard session={session} onLogout={clear} /> : <Login onLogin={setSession} />;
 }

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { getPermissions, type LoginResponse } from "../api";
 import { Button } from "../components/ui/button";
 import { FolioDetailPage } from "./FolioDetail";
@@ -19,14 +20,10 @@ const views: { id: View; label: string }[] = [
 
 export function Dashboard({ session, onLogout }: Props) {
   const [view, setView] = useState<View>("reservations");
-  const [permissions, setPermissions] = useState<string[]>([]);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    getPermissions(session.access_token)
-      .then(setPermissions)
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Failed to load permissions"));
-  }, [session.access_token]);
+  const permissions = useQuery({
+    queryKey: ["permissions"],
+    queryFn: () => getPermissions(session.access_token),
+  });
 
   return (
     <main className="mx-auto mt-10 w-full max-w-5xl rounded-xl border border-gray-200 bg-white p-8 shadow-lg">
@@ -52,12 +49,12 @@ export function Dashboard({ session, onLogout }: Props) {
       {view === "permissions" && (
         <section>
           <h2 className="mb-2 text-lg font-semibold">Permissions</h2>
-          {error && <p className="text-sm text-red-700">{error}</p>}
-          {permissions.length === 0 ? (
+          {permissions.error && <p className="text-sm text-red-700">{permissions.error.message}</p>}
+          {(permissions.data ?? []).length === 0 ? (
             <p className="text-sm text-gray-600">No permissions granted.</p>
           ) : (
             <ul className="list-disc pl-5 text-sm">
-              {permissions.map((code) => (
+              {(permissions.data ?? []).map((code) => (
                 <li key={code}>{code}</li>
               ))}
             </ul>
