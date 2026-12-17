@@ -435,3 +435,87 @@ export function setPlatformAdminStatus(token: string, userId: string, status: st
     body: JSON.stringify({ status }),
   });
 }
+
+export interface JournalEntry {
+  id: string;
+  journal_number: string;
+  posting_date: string;
+  status: string;
+  source_module: string;
+}
+
+export interface ApInvoice {
+  id: string;
+  invoice_number: string;
+  total: string;
+  balance: string;
+  status: string;
+}
+
+export interface FinancePayment {
+  id: string;
+  payment_type: string;
+  direction: string;
+  amount: string;
+  status: string;
+}
+
+export function listJournalEntries(token: string): Promise<JournalEntry[]> {
+  return request<JournalEntry[]>("/journal-entries", { headers: auth(token) });
+}
+
+export function createJournalEntry(
+  token: string,
+  body: {
+    accounting_book_id: string;
+    financial_period_id: string;
+    posting_date: string;
+    source_module: string;
+    idempotency_key: string;
+    lines: { account_id: string; debit_amount?: string; credit_amount?: string }[];
+  },
+): Promise<JournalEntry> {
+  return request<JournalEntry>("/journal-entries", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function postJournalEntry(token: string, id: string): Promise<JournalEntry> {
+  return request<JournalEntry>(`/journal-entries/${id}/post`, { method: "POST", headers: auth(token) });
+}
+
+export function listApInvoices(token: string): Promise<ApInvoice[]> {
+  return request<ApInvoice[]>("/ap-invoices", { headers: auth(token) });
+}
+
+export function createApInvoice(
+  token: string,
+  body: {
+    property_id: string;
+    legal_entity_id: string;
+    accounting_book_id: string;
+    supplier_id: string;
+    invoice_number: string;
+    invoice_date: string;
+    total_amount: string;
+  },
+): Promise<{ id: string; balance: string; status: string }> {
+  return request("/ap-invoices", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function listFinancePayments(token: string): Promise<FinancePayment[]> {
+  return request<FinancePayment[]>("/payments", { headers: auth(token) });
+}
+
+export function recordFinancePayment(
+  token: string,
+  body: {
+    legal_entity_id: string;
+    payment_type: string;
+    amount: string;
+    paid_at: string;
+    source_module: string;
+    idempotency_key: string;
+    allocations: { kind: string; invoice_id: string; amount: string }[];
+  },
+): Promise<{ id: string; amount: string; status: string }> {
+  return request("/payments", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}

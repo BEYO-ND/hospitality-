@@ -4,6 +4,7 @@ import { getPermissions, type LoginResponse } from "../api";
 import { Button } from "../components/ui/button";
 import { FolioDetailPage } from "./FolioDetail";
 import { Billing } from "./Billing";
+import { Finance } from "./Finance";
 import { Housekeeping } from "./Housekeeping";
 import { PlatformAdmin } from "./PlatformAdmin";
 import { Hr } from "./Hr";
@@ -18,7 +19,7 @@ interface Props {
   onLogout: () => void;
 }
 
-type View = "reservations" | "folio" | "restaurant" | "inventory" | "procurement" | "hr" | "billing" | "housekeeping" | "platform" | "reports" | "permissions";
+type View = "reservations" | "folio" | "restaurant" | "inventory" | "procurement" | "hr" | "billing" | "housekeeping" | "finance" | "platform" | "reports" | "permissions";
 
 const views: { id: View; label: string }[] = [
   { id: "reservations", label: "Reservations" },
@@ -29,6 +30,7 @@ const views: { id: View; label: string }[] = [
   { id: "hr", label: "HR" },
   { id: "billing", label: "Billing" },
   { id: "housekeeping", label: "Housekeeping" },
+  { id: "finance", label: "Finance" },
   { id: "platform", label: "Platform Admin" },
   { id: "reports", label: "Reports" },
   { id: "permissions", label: "Permissions" },
@@ -68,6 +70,7 @@ export function Dashboard({ session, onLogout }: Props) {
       {view === "hr" && <Hr token={session.access_token} />}
       {view === "billing" && <Billing token={session.access_token} />}
       {view === "housekeeping" && <Housekeeping token={session.access_token} />}
+      {view === "finance" && <Finance token={session.access_token} />}
       {view === "platform" && <PlatformAdmin token={session.access_token} />}
       {view === "reports" && <Reports token={session.access_token} />}
       {view === "permissions" && (
