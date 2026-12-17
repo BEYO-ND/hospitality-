@@ -23,7 +23,7 @@ from app.models.reporting import OccupancyDaily, ProjectionCheckpoint
 from app.models.tenancy import Tenant
 from app.services.outbox import emit_event
 from app.tenant_context import tenant_session
-from app.worker import _dispatch
+from app.worker import _dispatch, _dispatch_all
 
 
 async def _db_available() -> bool:
@@ -85,6 +85,8 @@ async def _scenario() -> None:
             )
             session.add(reservation)
             await session.flush()
+            reservation_id, property_id = reservation.id, prop.id
+            await session.flush()
             period = BillingPeriod(tenant_id=tenant_id, year=2026, month=12, created_by=user_id)
             session.add(period)
             await session.flush()
@@ -120,6 +122,20 @@ async def _scenario() -> None:
             assert occupancy == [1, 1]
             checkpoint = (await session.execute(text("SELECT processed_count FROM reporting.projection_checkpoint"))).scalar_one()
             assert checkpoint == 1
+
+        async with tenant_session(tenant_id) as session:
+            await emit_event(
+                session,
+                tenant_id=tenant_id,
+                event_type="reservation.checked_in",
+                aggregate_type="reservation",
+                aggregate_id=reservation_id,
+                property_id=property_id,
+                payload={"reservation_id": str(reservation_id)},
+            )
+        all_counts = await _dispatch_all()
+        assert all_counts["tenants"] >= 1
+        assert all_counts["published"] >= 1
     finally:
         async with tenant_session(tenant_id) as session:
             for model in (UsageRecord, UsageRate, BillingPeriod, OutboxEvent, ProjectionCheckpoint, OccupancyDaily, Reservation, GuestProfile, AccommodationUnit, AccommodationCategory, Property):

@@ -8,6 +8,9 @@ import uuid
 
 from celery import Celery
 
+from sqlalchemy import text
+
+from app.db import get_session_factory
 from app.models.integrations import OutboxEvent
 from app.services.billing import capture_usage
 from app.services.reporting import project_event
@@ -33,3 +36,27 @@ async def _dispatch(tenant_id: uuid.UUID) -> dict:
 @celery_app.task(name="outbox.dispatch_tenant")
 def dispatch_outbox_for_tenant(tenant_id: str) -> dict:
     return asyncio.run(_dispatch(uuid.UUID(tenant_id)))
+
+
+async def _dispatch_all() -> dict:
+    async with get_session_factory()() as session:
+        tenants = (
+            await session.execute(text("SELECT id FROM tenancy.tenant WHERE status IN ('trial', 'active')"))
+        ).scalars().all()
+    results = {str(tenant_id): await _dispatch(tenant_id) for tenant_id in tenants}
+    return {
+        "tenants": len(results),
+        "published": sum(item["published"] for item in results.values()),
+        "failed": sum(item["failed"] for item in results.values()),
+        "dead_lettered": sum(item["dead_lettered"] for item in results.values()),
+    }
+
+
+@celery_app.task(name="outbox.dispatch_all")
+def dispatch_all_tenants() -> dict:
+    return asyncio.run(_dispatch_all())
+
+
+celery_app.conf.beat_schedule = {
+    "dispatch-outbox": {"task": "outbox.dispatch_all", "schedule": 60.0},
+}
