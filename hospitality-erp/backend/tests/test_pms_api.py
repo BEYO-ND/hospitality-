@@ -13,10 +13,11 @@ from sqlalchemy import delete, text
 
 from app.db import get_engine, get_session_factory
 from app.main import app
-from app.models.guests import GuestProfile
+from app.models.finance import AccountingBook
+from app.models.guests import Folio, FolioLine, GuestProfile
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
 from app.models.integrations import OutboxEvent
-from app.models.organization import Organization, Property
+from app.models.organization import LegalEntity, Organization, Property, PropertyLegalEntity
 from app.models.pms import AccommodationCategory, AccommodationUnit
 from app.models.pms_reservation import Reservation, ReservationChange, ReservationNightlyRate
 from app.models.tenancy import Tenant
@@ -68,6 +69,22 @@ async def _scenario() -> None:
             prop = Property(tenant_id=tenant_id, organization_id=org.id, code="P1", name="P1", property_type="hotel", created_by=user_id)
             session.add(prop)
             await session.flush()
+            entity = LegalEntity(tenant_id=tenant_id, organization_id=org.id, code="LE1", legal_name="Legal One", created_by=user_id)
+            session.add(entity)
+            await session.flush()
+            book = AccountingBook(tenant_id=tenant_id, legal_entity_id=entity.id, code="MAIN", name="Main", book_type="operational", created_by=user_id)
+            session.add(book)
+            await session.flush()
+            session.add(
+                PropertyLegalEntity(
+                    tenant_id=tenant_id,
+                    property_id=prop.id,
+                    legal_entity_id=entity.id,
+                    relationship_type="owned",
+                    is_primary=True,
+                    effective_from=date(2026, 1, 1),
+                )
+            )
             category = AccommodationCategory(tenant_id=tenant_id, property_id=prop.id, code="DLX", name="Deluxe", category_type="room", created_by=user_id)
             session.add(category)
             await session.flush()
@@ -167,6 +184,12 @@ async def _scenario() -> None:
             assert len(listing.json()) == 2
 
         async with tenant_session(tenant_id) as session:
+            folio = (await session.execute(text("SELECT status, legal_entity_id, accounting_book_id FROM guests.folio"))).one()
+            assert folio.status == "open"
+            line = (await session.execute(text("SELECT line_type, amount, idempotency_key FROM guests.folio_line"))).one()
+            assert line.line_type == "room_charge"
+            assert line.amount == Decimal("300.0000")
+            assert line.idempotency_key.startswith("reservation:")
             events = (await session.execute(text("SELECT event_type FROM integrations.outbox_event ORDER BY event_type"))).scalars().all()
             assert events == ["reservation.checked_in", "reservation.checked_out", "reservation.confirmed"]
             changes = (await session.execute(text("SELECT count(*) FROM pms.reservation_change"))).scalar_one()
@@ -175,8 +198,13 @@ async def _scenario() -> None:
             assert nights == 4
     finally:
         async with tenant_session(tenant_id) as session:
+            for model in (FolioLine, Folio):
+                await session.execute(delete(model).where(model.tenant_id == tenant_id))
             for model in (ReservationChange, ReservationNightlyRate, Reservation, OutboxEvent, GuestProfile):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
+            await session.execute(delete(PropertyLegalEntity).where(PropertyLegalEntity.tenant_id == tenant_id))
+            await session.execute(delete(AccountingBook).where(AccountingBook.tenant_id == tenant_id))
+            await session.execute(delete(LegalEntity).where(LegalEntity.tenant_id == tenant_id))
             for model in (AccommodationUnit, AccommodationCategory, Property, TenantMembershipRole, RolePermission, TenantMembership, Role):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(delete(Organization).where(Organization.tenant_id == tenant_id))

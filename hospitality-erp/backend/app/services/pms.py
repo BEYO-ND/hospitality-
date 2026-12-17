@@ -186,6 +186,13 @@ async def transition_reservation(
         )
     )
     await session.flush()
+
+    if to_code == "checked_in":
+        from app.services import guests as guests_service
+
+        folio = await guests_service.ensure_reservation_folio(session, reservation=reservation, created_by=changed_by)
+        await guests_service.post_room_charge(session, folio=folio, reservation=reservation, created_by=changed_by)
+
     await emit_event(
         session,
         tenant_id=reservation.tenant_id,

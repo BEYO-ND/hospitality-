@@ -11,6 +11,7 @@ from app.dependencies import TenantPrincipal, get_tenant_session, require_permis
 from app.models.pms_reservation import Reservation
 from app.schemas.pms import ReservationAction, ReservationCreate, ReservationOut
 from app.services import pms as service
+from app.services.guests import FolioError
 
 router = APIRouter(prefix="/api/v1", tags=["pms"])
 
@@ -77,6 +78,8 @@ async def _transition(
     except service.TransitionNotAllowed as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     except service.UnitRequired as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    except FolioError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
     except IntegrityError:
         raise _conflict(IntegrityError)
