@@ -41,3 +41,7 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I"]
 ignore = ["E501"]
+
+[tool.coverage.run]
+# SQLAlchemy async executes inside greenlets; without this coverage misses async code.
+concurrency = ["greenlet", "thread"]
