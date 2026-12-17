@@ -1,0 +1,139 @@
+"""Restaurant order and kitchen endpoints."""
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
+from app.models.restaurant import SalesOrder
+from app.schemas.restaurant import OrderCreate, OrderLineCreate, PreparedUpdate
+from app.services import restaurant as service
+
+router = APIRouter(prefix="/api/v1", tags=["restaurant"])
+
+
+def _order(row: SalesOrder) -> dict:
+    return {
+        "id": str(row.id),
+        "order_number": row.order_number,
+        "status_code": row.status_code,
+        "total_amount": str(row.total_amount),
+    }
+
+
+@router.get("/orders")
+async def list_orders(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("restaurant.order.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(select(SalesOrder).order_by(SalesOrder.ordered_at.desc()).limit(100))
+    ).scalars().all()
+    return [_order(row) for row in rows]
+
+
+@router.post("/orders", status_code=status.HTTP_201_CREATED)
+async def create_order(
+    payload: OrderCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("restaurant.order.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_order(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Invalid reference")
+    return _order(row)
+
+
+@router.post("/orders/{order_id}/lines", status_code=status.HTTP_201_CREATED)
+async def add_order_line(
+    order_id: uuid.UUID,
+    payload: OrderLineCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("restaurant.order.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    order = await session.get(SalesOrder, order_id)
+    if order is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    try:
+        line = await service.add_order_line(
+            session,
+            order=order,
+            menu_item_id=payload.menu_item_id,
+            quantity=payload.quantity,
+            idempotency_key=payload.idempotency_key,
+            description=payload.description,
+        )
+    except service.OrderError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate line idempotency key")
+    return {"id": str(line.id), "line_no": line.line_no, "unit_price": str(line.unit_price), "tax_amount": str(line.tax_amount)}
+
+
+@router.post("/orders/{order_id}/submit")
+async def submit_order(
+    order_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("restaurant.order.submit"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        ticket = await service.submit_order(session, order_id=order_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    except service.OrderError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"kitchen_ticket_id": str(ticket.id)}
+
+
+@router.post("/orders/{order_id}/complete")
+async def complete_order(
+    order_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("restaurant.order.complete"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        order = await service.complete_order(session, order_id=order_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    except service.OrderError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return _order(order)
+
+
+@router.post("/orders/{order_id}/cancel")
+async def cancel_order(
+    order_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("restaurant.order.cancel"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        order = await service.cancel_order(session, order_id=order_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    except service.OrderError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return _order(order)
+
+
+@router.post("/kitchen-ticket-lines/{ticket_line_id}/prepared")
+async def record_prepared(
+    ticket_line_id: uuid.UUID,
+    payload: PreparedUpdate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("restaurant.kitchen.update"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        line = await service.record_prepared(
+            session, ticket_line_id=ticket_line_id, prepared_quantity=payload.prepared_quantity
+        )
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket line not found")
+    except service.OrderError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"id": str(line.id), "prepared_quantity": str(line.prepared_quantity), "status": line.status}
