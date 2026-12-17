@@ -1,0 +1,16 @@
+# Locally installed rendering dependencies (not deliverables)
+scripts/render-diagrams/node_modules/
+
+# Python
+__pycache__/
+*.pyc
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Temporary render artifacts
+/tmp/

@@ -300,6 +300,6 @@
 - [x] Outsourced job costs link to the Procurement supplier invoice; Finance alone posts AP and journals (BR-INT-05).
 - [x] `laundry.job.completed` is mapped to the R-14 usage event.
 - [x] Single tenant currency; no FX tables, per-row currency or external price feed (R-07).
-- [x] Reports consume approved read models; no reporting tables are created here (BR-INT-06, R-18 proposed).
+- [x] Reports consume approved read models; no reporting tables are created here (BR-INT-06, R-18 confirmed).
 - [x] Tenant-aware FK to `finance.journal_line` confirmed by DB-11 (`03-database/schema-definitions/finance.md`).
 - [ ] Entity names approved before C10 ERD is drawn.

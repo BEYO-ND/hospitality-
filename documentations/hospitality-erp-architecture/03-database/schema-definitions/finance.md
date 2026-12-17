@@ -3,7 +3,7 @@
 **Document ID:** DB-11
 **Status:** Logical model for review. ERD C11 is not generated until the full logical model is reviewed.
 **Conventions:** See `00-database-conventions.md`.
-**Boundary:** This schema owns accounting books, calendar periods, chart of accounts, tax configuration, journals/ledger, AP/AR, cash/bank, reconciliation, cost centres, budgets, fixed assets, depreciation, intercompany transactions and consolidation eliminations. Other modules send approved interfaces/events; they never write finance tables directly. R-07 fixes one currency per tenant with no FX tables. R-08 fixes a 1 January–31 December year with 12 monthly periods. R-09 requires generic tenant-defined tax codes and compound rules with no seeded jurisdictions or hardcoded rates. P&L, balance sheet and cash flow are derived reporting read models; no operational report table is created here (R-18 remains proposed).
+**Boundary:** This schema owns accounting books, calendar periods, chart of accounts, tax configuration, journals/ledger, AP/AR, cash/bank, reconciliation, cost centres, budgets, fixed assets, depreciation, intercompany transactions and consolidation eliminations. Other modules send approved interfaces/events; they never write finance tables directly. R-07 fixes one currency per tenant with no FX tables. R-08 fixes a 1 January–31 December year with 12 monthly periods. R-09 requires generic tenant-defined tax codes and compound rules with no seeded jurisdictions or hardcoded rates. P&L, balance sheet and cash flow are derived reporting read models; no operational report table is created here (R-18 confirmed).
 
 ---
 
@@ -635,5 +635,5 @@
 - [x] Legal entity is the accounting boundary through books; property context is carried on journals and invoices (BR-ACC-06, DB-02).
 - [x] AP, AR, cash/bank, reconciliation, cost centres, budgets, assets, depreciation, intercompany and eliminations are covered.
 - [x] Finance alone posts journals and payments; no external payment gateway or bank integration is introduced (BR-INT-05).
-- [x] P&L, balance sheet and cash flow remain derived read models; no operational report table is created (R-18 proposed).
+- [x] P&L, balance sheet and cash flow remain derived read models; no operational report table is created (R-18 confirmed).
 - [ ] Entity names approved before C11 ERD is drawn.

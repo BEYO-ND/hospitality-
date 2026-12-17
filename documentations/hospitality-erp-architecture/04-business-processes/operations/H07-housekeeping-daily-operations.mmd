@@ -1,0 +1,21 @@
+%% H07 - Housekeeping daily operations business process (Mermaid)
+%% Sources: DB-13 (schedules, tasks, inspections, room status), DB-04 (PMS availability), DB-15 (outbox).
+flowchart TD
+    A["Start of day"] --> B["Generate tasks from schedules and checkouts"]
+    B --> C["Assign tasks to housekeepers"]
+    C --> D["Housekeeper cleans the room"]
+    D --> E["Set status in_progress then clean"]
+    E --> F{"Maintenance issue found?"}
+    F -->|"yes"| G["Create maintenance request"]
+    G --> H["Set out_of_order when needed"]
+    H --> I["PMS availability blocked through interface"]
+    F -->|"no"| J{"Inspection required?"}
+    I --> J
+    J -->|"yes"| K["Supervisor inspects"]
+    K --> L{"Pass?"}
+    L -->|"no"| M["Set dirty and create follow-up task"]
+    M --> C
+    L -->|"yes"| N["Set inspected"]
+    J -->|"no"| O["Room ready as clean"]
+    N --> P["Room available for sale"]
+    O --> P

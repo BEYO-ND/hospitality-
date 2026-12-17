@@ -23,7 +23,7 @@
 | Node.js | `node --version` | `v20.16.0` |
 | npm | `npm --version` | `9.2.0` |
 | Python | `python3 --version` | `3.12.7` |
-| Git | `git --version` | `2.45.2` (present; **not initialized** by decision R-19) |
+| Git | `git --version` | `2.45.2` (the workspace is a GitHub-backed repository; commits and pushes are required from 2026-12-17 by R-24) |
 | Java | `java -version` | OpenJDK `21.0.12.1` |
 | Graphviz | `dot -V` | `2.43.0` |
 | Pandoc | `pandoc --version` | `3.1.3` |
@@ -63,7 +63,7 @@ export PUPPETEER_EXECUTABLE_PATH=/usr/bin/google-chrome
 java -jar scripts/render-diagrams/plantuml.jar -tsvg <source.puml>
 ```
 
-The future `scripts/render-diagrams/render_all.py` will invoke these commands, move generated SVGs into `10-exports/svg/`, and produce PNG previews in `10-exports/png/`.
+`scripts/render-diagrams/render_all.py` invokes these commands, moves generated SVGs into `10-exports/svg/`, and produces PNG previews in `10-exports/png/`. `scripts/render-diagrams/export_pdfs.py` exports every SVG to `10-exports/pdf/`.
 
 ## 5. Smoke test (passed)
 
@@ -95,6 +95,6 @@ Generated smoke SVGs were removed after verification; only the sources remain as
 
 - Global npm packages
 - Additional OS packages via `apt`
-- Draw.io desktop app — the free web app at `https://app.diagrams.net` will be used for the five editable diagrams
-- Git repository (decision R-19)
+- Draw.io desktop app — the free web app at `https://app.diagrams.net` is used for the five editable diagrams
+- Nothing: Git commits and pushes are now required (R-24)
 - Any application runtime, database or cloud tooling

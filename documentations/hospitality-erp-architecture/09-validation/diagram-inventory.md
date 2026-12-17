@@ -41,9 +41,9 @@ Total: **126** diagram sources, plus 5 editable Draw.io files.
 | B02 | Organization and Legal Entity Class Diagram | `02-uml/class-diagrams/B02-organization-and-legal-entities.puml` | ✅ | ✅ | rendered 2026-12-16 |
 | B03 | Property and Department Class Diagram | `02-uml/class-diagrams/B03-property-and-department.puml` | ✅ | ✅ | rendered 2026-12-16 |
 | B04 | Property and Legal Entity Mapping Class Diagram | `02-uml/class-diagrams/B04-property-and-legal-entity-mapping.puml` | ✅ | ✅ | rendered 2026-12-16 |
-| B05 | Property Settings and Department Role Scopes Class Diagram | `02-uml/class-diagrams/B05-property-settings-and-department-role-scopes.puml` | ✅ | ✅ | rendered 2026-12-16; `ScopedRoleAssignment` is the gated R-12 reserve |
+| B05 | Property Settings and Department Role Scopes Class Diagram | `02-uml/class-diagrams/B05-property-settings-and-department-role-scopes.puml` | ✅ | ✅ | rendered 2026-12-16; `ScopedRoleAssignment` activated by R-12 (re-rendered 2026-12-17) |
 | B06 | User, Membership and Role Class Diagram | `02-uml/class-diagrams/B06-user-membership-and-role.puml` | ✅ | ✅ | rendered 2026-12-16 |
-| B07 | Invitation and Session Class Diagram | `02-uml/class-diagrams/B07-invitation-and-session.puml` | ✅ | ✅ | rendered 2026-12-16; `UserSession` is the gated R-11 reserve |
+| B07 | Invitation and Session Class Diagram | `02-uml/class-diagrams/B07-invitation-and-session.puml` | ✅ | ✅ | rendered 2026-12-16; `UserSession` is the R-11 session design |
 | B08 | Accommodation Unit and Room Type Class Diagram | `02-uml/class-diagrams/B08-accommodation-unit-and-room-type.puml` | ✅ | ✅ | rendered 2026-12-16 |
 | B09 | Rate Plan, Season and Rate Class Diagram | `02-uml/class-diagrams/B09-rate-plan-season-and-rate.puml` | ✅ | ✅ | rendered 2026-12-16 |
 | B10 | Reservation Lifecycle and Status Class Diagram | `02-uml/class-diagrams/B10-reservation-lifecycle-and-status.puml` | ✅ | ✅ | rendered 2026-12-16 |
@@ -56,7 +56,7 @@ Total: **126** diagram sources, plus 5 editable Draw.io files.
 | B17 | Finance Ledger and Accounting Book Class Diagram | `02-uml/class-diagrams/B17-finance-ledger-and-accounting-book.puml` | ✅ | ✅ | rendered 2026-12-16; final B-group diagram |
 | C01 | Platform and Tenancy ERD | `03-database/erd/C01-platform-and-tenancy.mmd` | ✅ | ✅ | rendered 2026-12-16; first C-group ERD |
 | C02 | Organization and Property ERD | `03-database/erd/C02-organization-and-property.mmd` | ✅ | ✅ | rendered 2026-12-16 |
-| C03 | Identity and Access ERD | `03-database/erd/C03-identity-and-access.mmd` | ✅ | ✅ | rendered 2026-12-16; R-11/R-12 gated reserves marked |
+| C03 | Identity and Access ERD | `03-database/erd/C03-identity-and-access.mmd` | ✅ | ✅ | rendered 2026-12-16; R-12 confirmed 2026-12-17 |
 | C04 | PMS Core ERD | `03-database/erd/C04-pms-core.mmd` | ✅ | ✅ | rendered 2026-12-16; R-13 lifecycle |
 | C05 | Guests and Folios ERD | `03-database/erd/C05-guests-and-folios.mmd` | ✅ | ✅ | rendered 2026-12-16; derived balances |
 | C06 | Restaurant and POS ERD | `03-database/erd/C06-restaurant-and-pos.mmd` | ✅ | ✅ | rendered 2026-12-16 |
@@ -134,8 +134,8 @@ Total: **126** diagram sources, plus 5 editable Draw.io files.
 | F14 | SaaS Payment State Machine Diagram | `02-uml/state-diagrams/F14-saas-payment-state-machine.puml` | ✅ | ✅ | rendered 2026-12-16 |
 | F15 | Outbox Event State Machine Diagram | `02-uml/state-diagrams/F15-outbox-event-state-machine.puml` | ✅ | ✅ | rendered 2026-12-16; final F-group diagram |
 | G01 | Tenant Isolation Data Flow Diagram | `05-security/tenant-isolation/G01-tenant-isolation.mmd` | ✅ | ✅ | rendered 2026-12-16; first G-group diagram |
-| G02 | Authentication and Session Data Flow Diagram | `05-security/authentication/G02-authentication-and-session.mmd` | ✅ | ✅ | rendered 2026-12-16; R-11 reserve marked |
-| G03 | Authorization Decision Data Flow Diagram | `05-security/authorization/G03-authorization-decision.mmd` | ✅ | ✅ | rendered 2026-12-16; R-12 reserve marked |
+| G02 | Authentication and Session Data Flow Diagram | `05-security/authentication/G02-authentication-and-session.mmd` | ✅ | ✅ | rendered 2026-12-16; R-11 confirmed, re-rendered 2026-12-17 |
+| G03 | Authorization Decision Data Flow Diagram | `05-security/authorization/G03-authorization-decision.mmd` | ✅ | ✅ | rendered 2026-12-16; R-12 confirmed, re-rendered 2026-12-17 |
 | G04 | Sensitive Action Approval Data Flow Diagram | `05-security/authorization/G04-sensitive-action-approval.mmd` | ✅ | ✅ | rendered 2026-12-16 |
 | G05 | Audit Trail Data Flow Diagram | `05-security/data-flow/G05-audit-trail.mmd` | ✅ | ✅ | rendered 2026-12-16 |
 | G06 | Backup and Recovery Data Flow Diagram | `05-security/backup-recovery/G06-backup-and-recovery.mmd` | ✅ | ✅ | rendered 2026-12-16 |
@@ -149,9 +149,19 @@ Total: **126** diagram sources, plus 5 editable Draw.io files.
 | H04 | Procure to Pay Business Process Diagram | `04-business-processes/procurement/H04-procure-to-pay.mmd` | ✅ | ✅ | rendered 2026-12-16 |
 | H05 | Monthly Financial Close Business Process Diagram | `04-business-processes/finance/H05-monthly-financial-close.mmd` | ✅ | ✅ | rendered 2026-12-16 |
 | H06 | Payroll to Payment Business Process Diagram | `04-business-processes/hr/H06-payroll-to-payment.mmd` | ✅ | ✅ | rendered 2026-12-16 |
+| H07 | Housekeeping Daily Operations Business Process Diagram | `04-business-processes/operations/H07-housekeeping-daily-operations.mmd` | ✅ | ✅ | rendered 2026-12-16 |
+| H08 | Laundry Operations Business Process Diagram | `04-business-processes/laundry/H08-laundry-operations.mmd` | ✅ | ✅ | rendered 2026-12-16 |
+| H09 | Group Consolidation Business Process Diagram | `04-business-processes/finance/H09-group-consolidation.mmd` | ✅ | ✅ | rendered 2026-12-16 |
+| H10 | SaaS Subscription Billing Business Process Diagram | `04-business-processes/finance/H10-saas-subscription-billing.mmd` | ✅ | ✅ | rendered 2026-12-16; final H-group diagram |
+
+PDF exports for all 126 diagrams are generated by `scripts/render-diagrams/export_pdfs.py` into `10-exports/pdf/` (one page per diagram, page size matched to the SVG viewBox).
+
+All five planned Draw.io editable companions are complete, matching the proposed R-16 set: A02, A10, G04, G10 and H09.
 
 ---
 
 ## 3. Remaining work
 
-H07–H10, plus five Draw.io edits.
+- Owner sign-off of the open decisions (see `architecture-review.md`).
+
+Everything else in the diagram, data dictionary, API and validation package is complete.

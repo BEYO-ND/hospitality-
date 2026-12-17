@@ -3,7 +3,7 @@
 **Document ID:** DB-13
 **Status:** Logical model for review. ERD C13 is not generated until the full logical model is reviewed.
 **Conventions:** See `00-database-conventions.md`.
-**Boundary:** This schema covers modules K and L: room/villa cleaning schedules and tasks, authoritative housekeeping room status, inspections, maintenance requests, work orders, preventive schedules, the operational asset register and condition/cost history. PMS owns the physical unit and reservation status; C13 owns the housekeeping state and publishes it to PMS through the approved interface. Finance owns fixed-asset cost and depreciation; the operational asset register links to `finance.asset` but never duplicates cost. Inventory owns stock movements; work orders store returned movement ids only. Procurement owns supplier invoices; Finance alone posts repair costs and returns journal references. No QR/RFID, external maintenance platform, payment gateway or third-party business integration is modelled. Amounts are always in the tenant currency (R-07). Reports are derived read models (R-18 remains proposed).
+**Boundary:** This schema covers modules K and L: room/villa cleaning schedules and tasks, authoritative housekeeping room status, inspections, maintenance requests, work orders, preventive schedules, the operational asset register and condition/cost history. PMS owns the physical unit and reservation status; C13 owns the housekeeping state and publishes it to PMS through the approved interface. Finance owns fixed-asset cost and depreciation; the operational asset register links to `finance.asset` but never duplicates cost. Inventory owns stock movements; work orders store returned movement ids only. Procurement owns supplier invoices; Finance alone posts repair costs and returns journal references. No QR/RFID, external maintenance platform, payment gateway or third-party business integration is modelled. Amounts are always in the tenant currency (R-07). Reports are derived read models (R-18 confirmed).
 
 ---
 
@@ -477,5 +477,5 @@
 - [x] No QR/RFID is used; `location_reference` and `receipt`/tag concepts are text only.
 - [x] Single tenant currency; no FX tables or external FX provider (R-07).
 - [x] Notifications are emitted as internal events for module N to deliver; this schema owns no email/SMS infrastructure.
-- [x] Reports remain derived read models; no operational report table is created (R-18 proposed).
+- [x] Reports remain derived read models; no operational report table is created (R-18 confirmed).
 - [ ] Entity names approved before C13 ERD is drawn.

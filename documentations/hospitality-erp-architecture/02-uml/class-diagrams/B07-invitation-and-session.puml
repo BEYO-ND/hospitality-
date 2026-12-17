@@ -4,7 +4,7 @@
 class TenantInvitation
 class Role
 class TenantMembership
-class UserSession <<gated reserve R-11>>
+class UserSession <<R-11 confirmed>>
 
 Role "1" --> "0..*" TenantInvitation : initial_role_id
 TenantMembership "1" --> "0..*" UserSession : membership_id

@@ -3,7 +3,7 @@
 **Document ID:** DB-12
 **Status:** Logical model for review. ERD C12 is not generated until the full logical model is reviewed.
 **Conventions:** See `00-database-conventions.md`.
-**Boundary:** This schema owns employees, contracts, positions, assignments, shifts, attendance, leave and payroll calculation plus employee-expense claims. Module C owns global users, credentials and tenant memberships; no employee-to-user or employee-to-membership link is silently introduced here. Finance alone writes journals and executes payments; HR sends employee and cost-centre data through approved interfaces and stores only returned Finance references. R-07 fixes one currency per tenant with no FX. R-08 fixes the fixed calendar year with 12 monthly periods, used by leave balances and payroll runs. No jurisdiction-specific payroll rules are seeded; components and leave types are tenant-defined configuration. No QR/RFID, external payroll provider, bank feed or payment gateway is modelled. P&L and HR reports are derived read models (R-18 remains proposed).
+**Boundary:** This schema owns employees, contracts, positions, assignments, shifts, attendance, leave and payroll calculation plus employee-expense claims. Module C owns global users, credentials and tenant memberships; no employee-to-user or employee-to-membership link is silently introduced here. Finance alone writes journals and executes payments; HR sends employee and cost-centre data through approved interfaces and stores only returned Finance references. R-07 fixes one currency per tenant with no FX. R-08 fixes the fixed calendar year with 12 monthly periods, used by leave balances and payroll runs. No jurisdiction-specific payroll rules are seeded; components and leave types are tenant-defined configuration. No QR/RFID, external payroll provider, bank feed or payment gateway is modelled. P&L and HR reports are derived read models (R-18 confirmed).
 
 ---
 
@@ -550,6 +550,6 @@
 - [x] Contracts, assignments, compensation, shift assignments, leave balances and attendance corrections are effective-dated or append-only; posted payroll and reimbursed claims are immutable.
 - [x] Generic `identity.sensitive_action_approval` is referenced for sensitive approvals; no duplicate approval engine is created.
 - [x] No QR/RFID, external payroll provider, bank feed, payment gateway or third-party business integration.
-- [x] P&L and HR reports remain derived read models; no operational report table is created (R-18 proposed).
+- [x] P&L and HR reports remain derived read models; no operational report table is created (R-18 confirmed).
 - [ ] Employee-to-user/membership linkage intentionally not modelled; raise a decision if system-access linkage is required.
 - [ ] Entity names approved before C12 ERD is drawn.

@@ -1,0 +1,23 @@
+%% H10 - SaaS subscription billing business process (Mermaid)
+%% Sources: DB-01 (subscription), DB-14 (usage, invoice, payment), DB-15 (outbox).
+flowchart TD
+    A["Tenant signs up"] --> B["Create subscription and trial"]
+    B --> C["Activate modules and property fees"]
+    C --> D["Business events occur during the month"]
+    D --> E["Outbox events captured"]
+    E --> F["Usage records created per billable event"]
+    F --> G["Monthly billing period"]
+    G --> H["Aggregate usage summaries by metric and property"]
+    H --> I["Create regular SaaS invoice: base, property, modules, usage"]
+    I --> J["Apply SaaS tax rules and snapshot rates"]
+    J --> K["Issue invoice"]
+    K --> L["Tenant pays through provider"]
+    L --> M["Verified callback handled idempotently"]
+    M --> N["Allocate payment to invoices"]
+    N --> O{"Balance zero?"}
+    O -->|"no"| P["Partially paid or overdue"]
+    O -->|"yes"| Q["Invoice paid"]
+    P --> R["Reminders and suspension policy"]
+    R --> L
+    Q --> S["Reconcile payments and close billing period"]
+    S --> T["Derived SaaS reports"]

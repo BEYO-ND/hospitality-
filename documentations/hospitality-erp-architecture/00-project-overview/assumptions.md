@@ -11,26 +11,26 @@ These are needed to keep drafting, but may be wrong. Each must be validated.
 
 | ID | Assumption | Status | Impact if wrong | How to resolve |
 |---|---|---|---|---|
-| A-01 | Documentation and diagram text are written in English. | Assumption | All files need rewriting | Confirm language |
-| A-02 | No existing data is being migrated; the blueprint is greenfield. | Assumption | Adds migration/legacy schemas | Confirm in Phase 2 |
+| A-01 | Documentation and diagram text are written in English. | **Confirmed** (2026-12-17) | — | — |
+| A-02 | No existing data is being migrated; the blueprint is greenfield. | **Confirmed** (2026-12-17) | — | — |
 | A-03 | `created_by` references an identity user in the `identity` schema. | **Confirmed by R-10** | — | Resolved 2026-12-15 |
-| A-04 | Property-to-legal-entity is a many-to-one relationship by default, with explicit mapping records. | Assumption | Changes accounting ownership | Confirm with R-08 |
+| A-04 | Property-to-legal-entity is a many-to-one relationship by default, with explicit mapping records. | **Confirmed** (2026-12-17) | — | — |
 | A-05 | Meal package versioning model. | **Confirmed by R-20** | — | Resolved 2026-12-15: version history is kept; current package remains editable in place; order snapshots preserve what was applied. |
 | A-06 | Linen condition tracking model. | **Confirmed by R-21** | — | Resolved 2026-12-15: explicit condition states on linen batches/job lines; no QR/RFID. |
 | A-07 | Outsourced laundry provider representation. | **Confirmed by R-22** | — | Resolved 2026-12-15: native provider record with optional Procurement supplier link for AP. |
 | A-08 | Reservation statuses are `tentative`, `confirmed`, `checked_in`, `checked_out`, `cancelled`, `no_show`. | **Confirmed by R-13** | — | Resolved 2026-12-15; overlap applies to `confirmed` and `checked_in` only |
-| A-09 | Organisation-level reports aggregate properties; group reports aggregate organizations. | Assumption | Changes reporting read models | Confirm in Phase 2 |
+| A-09 | Organisation-level reports aggregate properties; group reports aggregate organizations. | **Confirmed** (2026-12-17) | — | — |
 
 ## 2. Proposals already tabled in the pre-flight review
 
 | ID | Proposal | Status | Related decision |
 |---|---|---|---|
-| P-01 | Server-side sessions plus short-lived access tokens | Proposed | R-11 |
-| P-02 | A user may hold different roles per property and department | Proposed | R-12 |
-| P-03 | API versioning uses an `/api/v1` prefix | Proposed | R-17 |
-| P-04 | Reporting read models are projected asynchronously via outbox | Proposed | R-18 |
-| P-05 | Five diagrams get editable Draw.io versions: A02, A10, G04, G10, H09 | Proposed | R-16 |
-| P-06 | Git is not initialized for the documentation project | **Confirmed by owner** | R-19 |
+| P-01 | Server-side sessions plus short-lived access tokens | **Confirmed by R-11** | R-11 |
+| P-02 | A user may hold different roles per property and department | **Confirmed by R-12** | R-12 |
+| P-03 | API versioning uses an `/api/v1` prefix | **Confirmed by R-17** | R-17 |
+| P-04 | Reporting read models are projected asynchronously via outbox | **Confirmed by R-18** | R-18 |
+| P-05 | Five diagrams get editable Draw.io versions: A02, A10, G04, G10, H09 | **Confirmed by R-16** | R-16 |
+| P-06 | Git is not initialized for the documentation project | **Superseded by R-24** (2026-12-17) | R-19/R-24 |
 | P-07 | Weighted-average costing first, FIFO optional later | Confirmed baseline | BR-INV-05 |
 
 ## 3. Resolved decisions

@@ -1,0 +1,25 @@
+%% H08 - Laundry operations business process (Mermaid)
+%% Sources: DB-10 (jobs, lines, condition R-21, provider R-22), DB-08 (stock movements), DB-09 (supplier invoice), DB-14 (usage).
+flowchart TD
+    A["Linen collected from departments"] --> B["Create laundry job and lines"]
+    B --> C{"Service mode?"}
+    C -->|"internal"| D["Wash, dry and fold in house"]
+    C -->|"outsourced"| E["Dispatch to provider"]
+    E --> F["Provider returns linen"]
+    D --> F
+    F --> G["Receive and count quantities"]
+    G --> H["Update linen condition per batch"]
+    H --> I{"Condition transition allowed?"}
+    I -->|"no"| J["Reject transition and show valid targets"]
+    J --> G
+    I -->|"yes"| K["Append condition log and update batch"]
+    K --> L{"Stock-affecting state?"}
+    L -->|"yes"| M["Request inventory movement and record linen exception"]
+    L -->|"no"| N["Return to clean stock"]
+    M --> N
+    N --> O["Complete job"]
+    O --> P["Emit laundry.job.completed usage event"]
+    P --> Q{"Outsourced supplier invoice?"}
+    Q -->|"yes"| R["Link supplier invoice from Procurement"]
+    Q -->|"no"| S["Job closed"]
+    R --> S

@@ -6,7 +6,7 @@ class PropertySetting
 class Department
 class TenantMembership
 class Role
-class ScopedRoleAssignment <<gated reserve R-12>>
+class ScopedRoleAssignment <<R-12 confirmed>>
 
 Property "1" --> "0..*" PropertySetting : property_id
 Property "1" --> "0..*" Department : property_id

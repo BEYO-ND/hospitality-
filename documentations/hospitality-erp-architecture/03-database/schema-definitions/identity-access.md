@@ -3,7 +3,7 @@
 **Document ID:** DB-03
 **Status:** Logical model for review. ERD C03 is not generated until the full logical model is reviewed.
 **Conventions:** See `00-database-conventions.md`.
-**Decision status:** R-10 is Confirmed. R-11 (session strategy) and R-12 (per-property/department roles) remain **Proposed** and are modelled below as gated design reserves, not confirmed requirements.
+**Decision status:** R-10, R-11 and R-12 are Confirmed. R-11 (2026-12-17): server-side sessions with short-lived access tokens. R-12 (2026-12-17): per-property/per-department roles are supported through `identity.scoped_role_assignment`.
 
 ---
 
@@ -134,7 +134,7 @@
 | `description` | `text` | No | — |
 | `created_at` / `updated_at` | `timestamptz` | Yes | — |
 
-**FKs:** `module_code → platform.module(code)` (global-to-global; no tenant column).
+**FKs:** `module_code → platform.module(code)` (global-to-global; no tenant column). **Pending R-23:** the FK is not created until the module-code taxonomy is decided.
 **Constraints:** `uq_permission_code (code)`.
 **Indexes:** primary key; `ix_permission_module (module_code)`.
 **Relationships:** 1:N role permissions.
@@ -212,7 +212,7 @@
 
 ---
 
-## 10. `identity.scoped_role_assignment` — **PROPOSED R-12, not activated**
+## 10. `identity.scoped_role_assignment`
 
 **Owner:** C User Management and Security · **Tenant-owned:** Yes · **PK:** `id uuid`
 
@@ -234,11 +234,11 @@
 **Constraints:** `ck_scoped_role_target (property_id IS NOT NULL OR department_id IS NOT NULL)`; `ck_scoped_role_department (department_id IS NULL OR property_id IS NOT NULL)`; `ck_scoped_role_dates (effective_to IS NULL OR effective_to >= effective_from)`; `ck_scoped_role_status`; partial unique `uq_scoped_role_active (tenant_id, membership_id, role_id, property_id, department_id) WHERE status = 'active' AND effective_to IS NULL`.
 **Indexes:** primary key; `ix_scoped_role_membership (tenant_id, membership_id)`; `ix_scoped_role_property (tenant_id, property_id)`; `ix_scoped_role_department (tenant_id, property_id, department_id)`.
 **Relationships:** N:1 membership; N:1 role; N:1 optional property; N:1 optional department.
-**Business rules:** **Gated reserve only.** This table is not used for access decisions until R-12 is confirmed. If confirmed, a role assignment can be limited to one property or one department within that property; a department assignment always carries its property. A scoped grant is additive to tenant-wide grants from `tenant_membership_role`. A department in another property or tenant is rejected by the composite FK. Changes are effective-dated, never edited in place. If R-12 is rejected, this table is removed before C03 is finalized.
+**Business rules:** A role assignment can be limited to one property or one department within that property; a department assignment always carries its property. A scoped grant is additive to tenant-wide grants from `tenant_membership_role`. A department in another property or tenant is rejected by the composite FK. Changes are effective-dated, never edited in place. R-12 confirmed 2026-12-17.
 
 ---
 
-## 11. `identity.user_session` — **PROPOSED R-11, not activated**
+## 11. `identity.user_session`
 
 **Owner:** C User Management and Security · **Tenant-owned:** Yes · **PK:** `id uuid`
 
@@ -261,7 +261,7 @@
 **Constraints:** `uq_session_refresh_token (refresh_token_hash)`; `uq_session_jti (access_token_jti)`; `ck_session_expiry (expires_at > created_at)`.
 **Indexes:** primary key; `ix_session_membership (tenant_id, membership_id)`; `ix_session_user (tenant_id, user_id)`; `ix_session_expiry (expires_at)`.
 **Relationships:** N:1 tenant membership.
-**Business rules:** **Gated reserve only.** This table is not used until R-11 is confirmed. If confirmed, login creates one tenant-scoped server-side session after membership verification; the access token is short-lived and carries `tenant_id`, `membership_id` and `sid`. The refresh token and optional `jti` are hashed/stored here; plaintext tokens are never stored. Revoking the membership or password reset revokes the session. If R-11 is rejected, this table is replaced by the confirmed strategy before C03 is finalized.
+**Business rules:** Login creates one tenant-scoped server-side session after membership verification; the access token is short-lived and carries `tenant_id`, `membership_id` and `sid`. The refresh token and optional `jti` are hashed/stored here; plaintext tokens are never stored. Revoking the membership or a password reset revokes the session. R-11 confirmed 2026-12-17.
 
 ---
 
@@ -300,6 +300,6 @@
 - [x] Authorization is deny-by-default, additive, and separated from data scope.
 - [x] Cross-schema FKs to `property.property` and `property.department` resolve to DB-02.
 - [x] No platform-admin role duplicated here; no external identity provider introduced.
-- [ ] R-11 session strategy remains **Proposed**; `user_session` is a gated reserve, not active design.
-- [ ] R-12 scoped role assignment remains **Proposed**; `scoped_role_assignment` is a gated reserve, not active design.
+- [x] R-11 session strategy is **Confirmed**; `user_session` is the session design.
+- [x] R-12 scoped role assignment is **Confirmed**; `scoped_role_assignment` is active design.
 - [ ] Entity names approved before C03 ERD is drawn.

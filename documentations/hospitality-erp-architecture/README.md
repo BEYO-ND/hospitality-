@@ -1,6 +1,6 @@
 # Hospitality Management ERP — Architecture & Documentation
 
-**Status:** Phase 1 in progress — folder structure created. No architecture decisions, database model, diagrams or exports have been generated yet.
+**Status:** Diagram package complete and validated (126/126 rendered to SVG, PNG and PDF, plus 5 Draw.io companions). Database logical models DB-00–DB-15 complete, with a generated 200-entity data dictionary. API catalog and development roadmap written. See `09-validation/final-validation-report.md`.
 
 ---
 
@@ -89,50 +89,68 @@ Every diagram has a unique ID (`A01` … `H10`), a descriptive title, a short pu
 
 ## 6. Toolchain
 
-Locally installed and verified on this machine: Ubuntu 24.10 x86_64, Node 20.16.0, npm 9.2.0, Python 3.12.7, Git 2.45.2, OpenJDK 21.0.12.1, Graphviz 2.43.0, Pandoc 3.1.3.
+Locally installed and verified on this machine: Ubuntu 24.10 x86_64, Node 20.16.0, npm 9.2.0, Python 3.12.7, Git 2.45.2, OpenJDK 21.0.12.1, Graphviz 2.43.0, Pandoc 3.1.3, Google Chrome 154.0.8037.57.
 
 | Tool | Role |
 |---|---|
-| Mermaid CLI (`@mermaid-js/mermaid-cli`) | Renders A, C, D, G, H Mermaid sources to SVG/PNG |
+| Mermaid CLI (`@mermaid-js/mermaid-cli` 11.12.0) | Renders A, C, D, G, H Mermaid sources to SVG/PNG |
 | PlantUML (`plantuml.jar` via `java -jar`) | Renders B, E, F UML sources to SVG/PNG |
 | Graphviz (`dot`) | Supports PlantUML class diagram layout |
 | Draw.io / diagrams.net | Manually editable versions of five diagrams |
-| Python 3 | Validation, inventory and index generation scripts |
-| Pandoc | Final PDF assembly |
+| Python 3 | Rendering, PDF export and validation scripts |
+| Google Chrome (headless) | Mermaid rendering backend and SVG → PDF export |
+| Pandoc | Available for document assembly |
 
-**Not yet installed:** `@mermaid-js/mermaid-cli` and `plantuml.jar`. They will be installed in Phase 1, Step 9 — no OS packages are required.
-
-**Git:** intentionally not initialized (confirmed decision R-19 in Phase 2).
+**Git:** the workspace is a GitHub-backed repository. Commits and pushes are required for implementation work (R-24, 2026-12-17).
 
 ---
 
 ## 7. Regenerating the documentation
 
-> The scripts below are **planned**, not yet created. Exact commands will be written here when `scripts/` is implemented in Phase 1 Step 9 and Phase 8. Do not rely on them until the validation report shows a successful run.
+These commands are implemented and were run successfully; their real output is recorded in `09-validation/final-validation-report.md`.
 
 ```bash
-# Planned — all commands run from this README's directory
-python3 scripts/generate-documentation/generate_index.py     # rebuild diagram inventory
-python3 scripts/render-diagrams/render_all.py               # render all sources to 10-exports/
-python3 scripts/validate-diagrams/validate_all.py           # validate syntax, IDs, links, exports
-pandoc README.md -o 10-exports/pdf/hospitality-erp-architecture.pdf
+# All commands run from this README's directory
+python3 scripts/render-diagrams/render_all.py                         # render all sources to 10-exports/svg and png
+python3 scripts/render-diagrams/render_all.py --only A01 B02          # render selected diagrams
+python3 scripts/render-diagrams/export_pdfs.py                        # export every SVG to 10-exports/pdf
+python3 scripts/validate-documentation.py                             # validate sources, exports, IDs and inventory
 ```
 
-A successful validation must exit with code `0`. The real output is recorded in `09-validation/validation-report.md`; no result is claimed before the command actually succeeds.
+For Mermaid rendering, set `PUPPETEER_EXECUTABLE_PATH=/usr/bin/google-chrome` when the environment does not provide it.
+
+A successful validation exits with code `0`:
+
+```
+Sources: 126
+Groups:  A=10  B=17  C=15  D=34  E=15  F=15  G=10  H=10
+Exports: svg=126  png=126  pdf=126
+Draw.io companions: 5
+
+All documentation checks passed.
+```
 
 ---
 
 ## 8. Build order
 
-1. Phase 1 — Preparation (current)
-2. Phase 2 — Requirements finalization and decision register
-3. Phase 3 — System architecture (A01–A10)
-4. Phase 4 — Database design (logical model, then C01–C15)
-5. Phase 5 — UML diagrams (B, D, E, F)
-6. Phase 6 — Business process validation
-7. Phase 7 — Security review
-8. Phase 8 — Automated validation scripts and report
-9. Phase 9 — Final exports and master README update
-10. Development roadmap — only after the architecture is signed off
+1. Phase 1 — Preparation ✅
+2. Phase 2 — Requirements finalization and decision register ✅
+3. Phase 3 — System architecture (A01–A10) ✅
+4. Phase 4 — Database design (logical model DB-00–DB-15, then C01–C15) ✅
+5. Phase 5 — UML diagrams (B, D, E, F) ✅
+6. Phase 6 — Business process validation (H01–H10) ✅
+7. Phase 7 — Security review (G01–G10) ✅
+8. Phase 8 — Automated validation scripts and report ✅
+9. Phase 9 — Final exports and master README update ✅ (this document)
+10. Development roadmap — only after the architecture is signed off (pending)
 
-See `08-development/development-roadmap.md` (created later) for the 14 implementation phases.
+API catalog is written in `06-api/` and the development roadmap in `08-development/development-roadmap.md`. See `09-validation/final-validation-report.md` for what was validated and which decisions remain proposed.
+
+---
+
+## 9. Repository and license
+
+- The workspace is a GitHub-backed repository. The owner now requires every implementation step to be committed and pushed (**R-24**, 2026-12-17), superseding the earlier documentation-only R-19 rule.
+- **No license has been selected yet.** Until the owner decides, the material is all rights reserved by default. A `LICENSE` file is added only after that decision.
+- Local rendering tooling (`scripts/render-diagrams/node_modules/`, `plantuml.jar`) is not a deliverable. `.gitignore` excludes installed dependencies and temporary artifacts; the generated exports under `10-exports/` are deliverables and are kept.

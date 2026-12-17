@@ -1,0 +1,18 @@
+%% H09 - Group consolidation business process (Mermaid)
+%% Sources: DB-11 (consolidation group, intercompany transactions, elimination entries, consolidation book).
+flowchart TD
+    A["Group organization and legal entities"] --> B["Define consolidation group members (effective-dated)"]
+    B --> C["Each member entity closes its period"]
+    C --> D{"All member books closed?"}
+    D -->|"no"| E["Wait or request close"]
+    E --> D
+    D -->|"yes"| F["Record intercompany transactions"]
+    F --> G["Propose eliminations per group and period"]
+    G --> H["Post elimination entries to the consolidation book"]
+    H --> I["Aggregate member books"]
+    I --> J["Derive consolidated statements"]
+    J --> K["Review and approve"]
+    K --> L{"Adjustments needed?"}
+    L -->|"yes"| M["Post adjustment journals"]
+    M --> H
+    L -->|"no"| N["Archive consolidated reporting pack"]
