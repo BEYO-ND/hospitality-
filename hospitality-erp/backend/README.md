@@ -68,6 +68,7 @@ tests/
   test_worker_dispatch.py  End-to-end outbox dispatch through the worker consumers (usage + reporting)
   test_tenant_isolation_audit.py Catalog audit: all 185 tenant-owned tables have forced RLS and a policy
   test_service_branches.py Restaurant and subscription service branch coverage (invalid states, toggles, guards)
+  test_hr_service_branches.py Leave and expense workflow branches (balance guards, decisions, states)
   test_finance_foundation.py Book/period/account/tax constraints, resolved tax-code FKs, RLS
   test_finance_journals.py Balanced posting, unbalanced rejection, posted immutability, status marker
   test_finance_ap_ar.py     Allocation target check, reconciliation difference check, RLS
