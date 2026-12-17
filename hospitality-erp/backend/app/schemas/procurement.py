@@ -44,3 +44,21 @@ class ReceiptCreate(BaseModel):
     warehouse_id: uuid.UUID
     receipt_number: str
     lines: list[ReceiptLineCreate] = Field(min_length=1)
+
+
+class SupplierCreate(BaseModel):
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=200)
+    legal_name: str | None = None
+    supplier_type: str = "goods"
+    tax_id: str | None = None
+    payment_term_days: int = Field(default=0, ge=0)
+    address: dict | None = None
+
+
+class SupplierContactCreate(BaseModel):
+    contact_name: str = Field(min_length=1, max_length=160)
+    role: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    is_primary: bool = False

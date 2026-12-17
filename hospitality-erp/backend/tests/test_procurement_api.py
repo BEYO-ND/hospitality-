@@ -26,6 +26,7 @@ from app.models.procurement import (
     PurchaseRequest,
     PurchaseRequestLine,
     Supplier,
+    SupplierContact,
 )
 from app.models.tenancy import Tenant
 from app.tenant_context import tenant_session
@@ -39,6 +40,8 @@ PERMISSION_CODES = [
     "procurement.receipt.create",
     "procurement.request.read",
     "procurement.order.read",
+    "procurement.supplier.read",
+    "procurement.supplier.create",
 ]
 
 
@@ -111,6 +114,37 @@ async def _scenario() -> None:
         headers = {"X-Tenant-Id": str(tenant_id), "X-Membership-Id": str(membership_id)}
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            suppliers = await client.get("/api/v1/suppliers", headers=headers)
+            assert suppliers.status_code == 200
+            assert len(suppliers.json()) == 1
+            new_supplier = await client.post(
+                "/api/v1/suppliers",
+                json={"code": "SUP2", "name": "Supplier Two", "supplier_type": "services"},
+                headers=headers,
+            )
+            assert new_supplier.status_code == 201
+            duplicate_supplier = await client.post(
+                "/api/v1/suppliers",
+                json={"code": "SUP2", "name": "Supplier Two", "supplier_type": "services"},
+                headers=headers,
+            )
+            assert duplicate_supplier.status_code == 409
+            supplier_id = new_supplier.json()["id"]
+            contact = await client.post(
+                f"/api/v1/suppliers/{supplier_id}/contacts",
+                json={"contact_name": "Alice", "email": "alice@example.com", "is_primary": True},
+                headers=headers,
+            )
+            assert contact.status_code == 201
+            second_primary = await client.post(
+                f"/api/v1/suppliers/{supplier_id}/contacts",
+                json={"contact_name": "Bob", "phone": "123", "is_primary": True},
+                headers=headers,
+            )
+            assert second_primary.status_code == 409
+            contacts = await client.get(f"/api/v1/suppliers/{supplier_id}/contacts", headers=headers)
+            assert len(contacts.json()) == 1
+
             request = await client.post(
                 "/api/v1/purchase-requests",
                 json={
@@ -212,6 +246,7 @@ async def _scenario() -> None:
                 Item,
                 Uom,
                 Category,
+                SupplierContact,
                 Supplier,
                 OutboxEvent,
                 LegalEntity,

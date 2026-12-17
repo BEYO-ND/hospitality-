@@ -8,8 +8,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.procurement import PurchaseOrder, PurchaseRequest
-from app.schemas.procurement import ApprovalDecision, OrderFromRequest, ReceiptCreate, RequestCreate
+from app.models.procurement import PurchaseOrder, PurchaseRequest, Supplier, SupplierContact
+from app.schemas.procurement import (
+    ApprovalDecision,
+    OrderFromRequest,
+    ReceiptCreate,
+    RequestCreate,
+    SupplierContactCreate,
+    SupplierCreate,
+)
 from app.services import procurement as service
 
 router = APIRouter(prefix="/api/v1", tags=["procurement"])
@@ -145,3 +152,61 @@ async def create_receipt(
     except (LookupError, service.ProcurementError, IntegrityError) as exc:
         raise _error(exc)
     return {"id": str(receipt.id), "receipt_number": receipt.receipt_number, "status": receipt.status}
+
+
+@router.get("/suppliers")
+async def list_suppliers(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("procurement.supplier.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(Supplier).order_by(Supplier.code))).scalars().all()
+    return [{"id": str(row.id), "code": row.code, "name": row.name, "status": row.status} for row in rows]
+
+
+@router.post("/suppliers", status_code=status.HTTP_201_CREATED)
+async def create_supplier(
+    payload: SupplierCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("procurement.supplier.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = Supplier(tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump())
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate supplier code")
+    return {"id": str(row.id), "code": row.code, "status": row.status}
+
+
+@router.get("/suppliers/{supplier_id}/contacts")
+async def list_supplier_contacts(
+    supplier_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("procurement.supplier.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(select(SupplierContact).where(SupplierContact.supplier_id == supplier_id).order_by(SupplierContact.contact_name))
+    ).scalars().all()
+    return [
+        {"id": str(row.id), "contact_name": row.contact_name, "email": row.email, "phone": row.phone, "is_primary": row.is_primary}
+        for row in rows
+    ]
+
+
+@router.post("/suppliers/{supplier_id}/contacts", status_code=status.HTTP_201_CREATED)
+async def create_supplier_contact(
+    supplier_id: uuid.UUID,
+    payload: SupplierContactCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("procurement.supplier.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    supplier = await session.get(Supplier, supplier_id)
+    if supplier is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Supplier not found")
+    row = SupplierContact(tenant_id=principal.tenant_id, supplier_id=supplier.id, **payload.model_dump())
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A primary contact already exists or channel is missing")
+    return {"id": str(row.id), "contact_name": row.contact_name}
