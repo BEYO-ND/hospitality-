@@ -45,7 +45,8 @@ Migrations `0001_tenancy` … `0037_audit_platform_scope` build all 18 logical s
 ```bash
 cd hospitality-erp/backend
 .venv/bin/ruff check app tests migrations   # lint
-.venv/bin/pytest -q                          # 54 passed
+.venv/bin/pytest -q                          # 55 passed
+.venv/bin/pytest -q --cov=app --cov-report=term  # coverage (80%)
 ```
 
 Tests need the migrated database. They create and clean up their own tenants, so no fixture data is required.
