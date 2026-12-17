@@ -24,6 +24,8 @@ app/
     tokens.py        Short-lived access-token creation/verification (JWT HS256)
     invitations.py   Tenant invitation create/accept
     access_admin.py  Role creation, membership listing and role assignment
+    billing.py       Billable event capture and monthly usage aggregation
+    reporting.py     Idempotent read-model projections from outbox events
   schemas/
     auth.py          Login, refresh and invitation-acceptance models
     access.py        Settings, role, membership-role and invitation models
@@ -31,8 +33,9 @@ app/
     pms.py           Reservation create/action models
   api/
     organization.py  Organization/property/department/mapping endpoints
+    reporting.py     Read-only occupancy, revenue and stock report endpoints
     pms.py           Reservation list/create/confirm/check-in/check-out/cancel endpoints
-migrations/     Alembic environment and versions (0001_tenancy ... 0033_notifications_audit)
+migrations/     Alembic environment and versions (0001_tenancy ... 0034_reporting)
 tests/
   test_health.py
   test_tenant_isolation.py  Integration test: per-tenant visibility, blocked cross-tenant writes, fail-closed without context
@@ -70,6 +73,9 @@ tests/
   test_hr_leave_payroll.py Leave balance formula, payroll detail uniqueness, expense line uniqueness, RLS
   test_operations_foundation.py Room-status log change check, task dedupe, inspection item uniqueness, RLS
   test_pms_api.py           Reservation lifecycle API: tentative hold, confirm, overlap 409, check-in/out, outbox events
+  test_billing_consumer.py  Idempotent usage capture, rate resolution and monthly aggregation
+  test_outbox_dispatcher.py Success, retry backoff, not-due skip and dead-lettering
+  test_reporting.py         Idempotent occupancy, revenue and stock projections plus report API
   test_integrations.py     Outbox constraints, webhook delivery uniqueness, SaaS usage-to-outbox FK, RLS
 pyproject.toml
 alembic.ini

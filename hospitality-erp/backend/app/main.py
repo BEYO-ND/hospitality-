@@ -13,6 +13,7 @@ from app.dependencies import TenantPrincipal, get_principal, get_tenant_session,
 from app.api.organization import router as organization_router
 from app.api.pms import router as pms_router
 from app.api.guests import router as guests_router
+from app.api.reporting import router as reporting_router
 from app.models.identity import Role
 from app.models.tenancy import TenantSetting
 from app.schemas.access import (
@@ -55,6 +56,7 @@ def create_app() -> FastAPI:
     app.include_router(organization_router)
     app.include_router(pms_router)
     app.include_router(guests_router)
+    app.include_router(reporting_router)
 
     @app.get("/health", tags=["system"])
     async def health() -> dict[str, str]:
