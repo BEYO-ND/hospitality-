@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { createReservation, listAccommodationCategories, listAccommodationUnits, listGuestProfiles, listProperties, listReservations } from "../api";
+import { createReservation, listAccommodationCategories, listAccommodationUnits, listGuestProfiles, listProperties, listReservations, quoteRate } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 
@@ -45,9 +45,20 @@ export function Reservations({ token }: Props) {
     register,
     handleSubmit,
     reset,
+    setValue,
     watch,
     formState: { errors },
   } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: defaults });
+  const quote = useMutation({
+    mutationFn: () =>
+      quoteRate(token, {
+        property_id: watch("property_id"),
+        accommodation_category_id: watch("accommodation_category_id"),
+        check_in: watch("check_in_date"),
+        check_out: watch("check_out_date"),
+      }),
+    onSuccess: (data) => setValue("base_amount", data.total),
+  });
   const create = useMutation({
     mutationFn: (values: FormValues) =>
       createReservation(token, { ...values, accommodation_unit_id: values.accommodation_unit_id || undefined }),
@@ -160,6 +171,17 @@ export function Reservations({ token }: Props) {
         <Field label="Base amount" error={errors.base_amount?.message}>
           <Input {...register("base_amount")} />
         </Field>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="secondary" onClick={() => quote.mutate()} disabled={quote.isPending}>
+            {quote.isPending ? "Quoting..." : "Get quote"}
+          </Button>
+          {quote.data && (
+            <span className="text-sm text-gray-600">
+              {quote.data.nights} nights × {quote.data.nightly_amount} = {quote.data.total}
+            </span>
+          )}
+          {quote.error && <span className="text-sm text-red-700">{quote.error.message}</span>}
+        </div>
         <Button type="submit" disabled={create.isPending} className="w-40">
           {create.isPending ? "Creating..." : "Create"}
         </Button>

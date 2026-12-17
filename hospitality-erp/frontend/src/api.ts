@@ -598,3 +598,11 @@ export function listAccommodationCategories(token: string): Promise<Accommodatio
 export function listAccommodationUnits(token: string): Promise<AccommodationUnitRow[]> {
   return request<AccommodationUnitRow[]>("/accommodation-units", { headers: auth(token) });
 }
+
+export function quoteRate(
+  token: string,
+  params: { property_id: string; accommodation_category_id: string; check_in: string; check_out: string },
+): Promise<{ nightly_amount: string; nights: number; total: string }> {
+  const query = new URLSearchParams(params).toString();
+  return request(`/rates/quote?${query}`, { headers: auth(token) });
+}

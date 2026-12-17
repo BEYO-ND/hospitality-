@@ -20,6 +20,7 @@ vi.mock("../api", () => ({
   listProperties: vi.fn().mockResolvedValue([]),
   listAccommodationCategories: vi.fn().mockResolvedValue([]),
   listAccommodationUnits: vi.fn().mockResolvedValue([]),
+  quoteRate: vi.fn().mockResolvedValue({ nightly_amount: "150.0000", nights: 2, total: "300.0000" }),
 }));
 
 function renderWithQuery(ui: React.ReactElement) {
