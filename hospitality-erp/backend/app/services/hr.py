@@ -1,11 +1,12 @@
 """HR leave and expense services (DB-12)."""
 import uuid
 from datetime import datetime, timezone
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.hr import EmployeeExpense, LeaveBalance, LeaveRequest, LeaveTransaction
+from app.models.hr import AttendanceRecord, EmployeeExpense, LeaveBalance, LeaveRequest, LeaveTransaction
 
 
 class HrError(Exception):
@@ -132,3 +133,44 @@ async def reimburse_expense(
     expense.status = "reimbursed"
     await session.flush()
     return expense
+
+
+async def clock_in(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    property_id: uuid.UUID,
+    employee_id: uuid.UUID,
+    created_by: uuid.UUID,
+    shift_id: uuid.UUID | None = None,
+    work_date=None,
+) -> AttendanceRecord:
+    from datetime import date
+
+    row = AttendanceRecord(
+        tenant_id=tenant_id,
+        property_id=property_id,
+        employee_id=employee_id,
+        shift_id=shift_id,
+        work_date=work_date or date.today(),
+        clock_in_at=datetime.now(timezone.utc),
+        status="open",
+        created_by=created_by,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def clock_out(session: AsyncSession, *, record_id: uuid.UUID) -> AttendanceRecord:
+    row = await session.get(AttendanceRecord, record_id)
+    if row is None:
+        raise LookupError("Attendance record not found")
+    if row.status != "open" or row.clock_in_at is None:
+        raise HrError("Only an open attendance record can be completed")
+    row.clock_out_at = datetime.now(timezone.utc)
+    worked = (row.clock_out_at - row.clock_in_at).total_seconds() / 3600
+    row.hours_worked = max(Decimal("0"), Decimal(str(worked)) - (row.break_minutes / Decimal("60"))).quantize(Decimal("0.01"))
+    row.status = "completed"
+    await session.flush()
+    return row

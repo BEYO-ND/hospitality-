@@ -15,6 +15,7 @@ from app.db import get_engine, get_session_factory
 from app.main import app
 from app.models.finance import Account, AccountingBook, FinancialPeriod, JournalEntry, JournalLine, Payment
 from app.models.hr import (
+    AttendanceRecord,
     Employee,
     EmployeeCompensation,
     EmployeeExpense,
@@ -28,6 +29,7 @@ from app.models.hr import (
     PayrollLineDetail,
     PayrollRun,
     PayrollRunLine,
+    Shift,
 )
 from app.models.identity import (
     Permission,
@@ -55,6 +57,9 @@ PERMISSION_CODES = [
     "finance.expense.pay",
     "hr.leave_type.read",
     "hr.leave_type.create",
+    "hr.shift.read",
+    "hr.shift.create",
+    "hr.attendance.record",
 ]
 
 
@@ -206,6 +211,7 @@ async def _scenario() -> None:
                 )
             )
             entity_id, book_id, period_id, expense_id, payable_id = entity.id, book.id, period.id, expense.id, payable.id
+            employee_id = employee.id
             membership_id = membership.id
 
         headers = {"X-Tenant-Id": str(tenant_id), "X-Membership-Id": str(membership_id)}
@@ -275,6 +281,29 @@ async def _scenario() -> None:
             )
             assert posted.status_code == 200
             assert posted.json()["status"] == "posted"
+
+            shifts = await client.get("/api/v1/shifts", headers=headers)
+            assert shifts.status_code == 200
+            assert shifts.json() == []
+            new_shift = await client.post(
+                "/api/v1/shifts",
+                json={"property_id": str(hr_property.id), "code": "AM", "name": "Morning", "start_time": "07:00", "end_time": "15:00"},
+                headers=headers,
+            )
+            assert new_shift.status_code == 201
+            shift_id = new_shift.json()["id"]
+            clock_in = await client.post(
+                "/api/v1/attendance/clock-in",
+                json={"property_id": str(hr_property.id), "employee_id": str(employee_id), "shift_id": shift_id},
+                headers=headers,
+            )
+            assert clock_in.status_code == 201
+            attendance_id = clock_in.json()["id"]
+            clock_out = await client.post(f"/api/v1/attendance/{attendance_id}/clock-out", headers=headers)
+            assert clock_out.status_code == 200
+            assert clock_out.json()["status"] == "completed"
+            clock_out_again = await client.post(f"/api/v1/attendance/{attendance_id}/clock-out", headers=headers)
+            assert clock_out_again.status_code == 409
 
             leave_types = await client.get("/api/v1/leave-types", headers=headers)
             assert leave_types.status_code == 200
@@ -350,7 +379,7 @@ async def _scenario() -> None:
         async with tenant_session(tenant_id) as session:
             await session.execute(text("ALTER TABLE finance.journal_entry DISABLE TRIGGER trg_journal_entry_immutable"))
             await session.execute(text("ALTER TABLE finance.journal_line DISABLE TRIGGER trg_journal_line_immutable"))
-            for model in (LeaveTransaction, LeaveRequest, LeaveBalance, LeaveType, EmployeeExpense, ExpenseCategory, PayrollLineDetail, PayrollRunLine, PayrollRun, EmployeeCompensation, PayrollComponent, EmploymentContract, Employee):
+            for model in (AttendanceRecord, Shift, LeaveTransaction, LeaveRequest, LeaveBalance, LeaveType, EmployeeExpense, ExpenseCategory, PayrollLineDetail, PayrollRunLine, PayrollRun, EmployeeCompensation, PayrollComponent, EmploymentContract, Employee):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(delete(JournalLine).where(JournalLine.tenant_id == tenant_id))
             await session.execute(delete(JournalEntry).where(JournalEntry.tenant_id == tenant_id))

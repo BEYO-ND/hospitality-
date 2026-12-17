@@ -1,5 +1,6 @@
 """HR leave and expense endpoints."""
 import uuid
+from datetime import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -8,8 +9,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.hr import LeaveType
-from app.schemas.hr import ExpenseReimburse, LeaveDecision, LeaveTypeCreate
+from app.models.hr import LeaveType, Shift
+from app.schemas.hr import ClockIn, ExpenseReimburse, LeaveDecision, LeaveTypeCreate, ShiftCreate
 from app.services import hr as service
 
 router = APIRouter(prefix="/api/v1", tags=["hr"])
@@ -124,3 +125,91 @@ async def create_leave_type(
     except IntegrityError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate leave type code")
     return {"id": str(row.id), "code": row.code}
+
+
+@router.get("/shifts")
+async def list_shifts(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.shift.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(Shift).order_by(Shift.code))).scalars().all()
+    return [
+        {
+            "id": str(row.id),
+            "code": row.code,
+            "name": row.name,
+            "start_time": row.start_time.isoformat(),
+            "end_time": row.end_time.isoformat(),
+            "status": row.status,
+        }
+        for row in rows
+    ]
+
+
+@router.post("/shifts", status_code=status.HTTP_201_CREATED)
+async def create_shift(
+    payload: ShiftCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.shift.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        start_time = time.fromisoformat(payload.start_time)
+        end_time = time.fromisoformat(payload.end_time)
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Times must be HH:MM[:SS]")
+    row = Shift(
+        tenant_id=principal.tenant_id,
+        property_id=payload.property_id,
+        department_id=payload.department_id,
+        code=payload.code,
+        name=payload.name,
+        start_time=start_time,
+        end_time=end_time,
+        break_minutes=payload.break_minutes,
+        grace_minutes=payload.grace_minutes,
+        created_by=principal.user_id,
+    )
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate shift code or invalid reference")
+    return {"id": str(row.id), "code": row.code}
+
+
+@router.post("/attendance/clock-in", status_code=status.HTTP_201_CREATED)
+async def clock_in(
+    payload: ClockIn,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.attendance.record"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.clock_in(
+            session,
+            tenant_id=principal.tenant_id,
+            property_id=payload.property_id,
+            employee_id=payload.employee_id,
+            shift_id=payload.shift_id,
+            created_by=principal.user_id,
+        )
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Attendance already recorded for this day and shift")
+    return {"id": str(row.id), "status": row.status, "clock_in_at": row.clock_in_at.isoformat() if row.clock_in_at else None}
+
+
+@router.post("/attendance/{record_id}/clock-out")
+async def clock_out(
+    record_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.attendance.record"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.clock_out(session, record_id=record_id)
+    except (LookupError, service.HrError) as exc:
+        raise _error(exc)
+    return {
+        "id": str(row.id),
+        "status": row.status,
+        "hours_worked": str(row.hours_worked),
+        "clock_out_at": row.clock_out_at.isoformat() if row.clock_out_at else None,
+    }

@@ -24,3 +24,20 @@ class LeaveTypeCreate(BaseModel):
     accrual_rule: str = "none"
     default_entitlement_days: Decimal = Decimal("0")
     carry_over_allowed: bool = False
+
+
+class ShiftCreate(BaseModel):
+    property_id: uuid.UUID
+    code: str
+    name: str
+    start_time: str
+    end_time: str
+    department_id: uuid.UUID | None = None
+    break_minutes: int = 0
+    grace_minutes: int = 0
+
+
+class ClockIn(BaseModel):
+    property_id: uuid.UUID
+    employee_id: uuid.UUID
+    shift_id: uuid.UUID | None = None
