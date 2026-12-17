@@ -1,0 +1,170 @@
+"""Webhook and notification delivery services (DB-15).
+
+Secrets are never stored in the database: endpoints carry a `secret_ref` that is
+resolved at send time through an injected provider.
+"""
+import hashlib
+import hmac
+import json
+import uuid
+from collections import defaultdict
+from collections.abc import Awaitable, Callable
+from datetime import datetime, timezone
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.integrations import OutboxEvent, WebhookDelivery, WebhookEndpoint
+from app.models.notifications import Notification, NotificationDelivery, NotificationTemplate
+
+Sender = Callable[[str, bytes, str], Awaitable[None]]
+SecretProvider = Callable[[str], str]
+NotificationSender = Callable[[str, str, str, str], Awaitable[None]]
+
+
+def sign_payload(secret: str, body: bytes) -> str:
+    """HMAC-SHA256 hex signature for a webhook body."""
+    return hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+
+
+async def enqueue_webhook_deliveries(session: AsyncSession, *, event: OutboxEvent) -> list[WebhookDelivery]:
+    """Create one pending delivery per active endpoint, idempotently."""
+    endpoints = (
+        await session.execute(
+            select(WebhookEndpoint).where(
+                WebhookEndpoint.tenant_id == event.tenant_id, WebhookEndpoint.is_active.is_(True)
+            )
+        )
+    ).scalars().all()
+    created = []
+    for endpoint in endpoints:
+        existing = (
+            await session.execute(
+                select(WebhookDelivery.id).where(
+                    WebhookDelivery.tenant_id == event.tenant_id,
+                    WebhookDelivery.event_id == event.event_id,
+                    WebhookDelivery.endpoint_id == endpoint.id,
+                )
+            )
+        ).first()
+        if existing is None:
+            delivery = WebhookDelivery(tenant_id=event.tenant_id, event_id=event.event_id, endpoint_id=endpoint.id)
+            session.add(delivery)
+            created.append(delivery)
+    await session.flush()
+    return created
+
+
+async def deliver_webhook(
+    session: AsyncSession,
+    *,
+    delivery_id: uuid.UUID,
+    sender: Sender,
+    secret_provider: SecretProvider,
+) -> WebhookDelivery:
+    delivery = await session.get(WebhookDelivery, delivery_id)
+    if delivery is None:
+        raise LookupError("Webhook delivery not found")
+    endpoint = await session.get(WebhookEndpoint, delivery.endpoint_id)
+    event = await session.get(OutboxEvent, delivery.event_id)
+    if endpoint is None or event is None:
+        raise LookupError("Webhook delivery has no endpoint or event")
+
+    body = json.dumps(
+        {"event_id": str(event.event_id), "event_type": event.event_type, "payload": event.payload},
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode()
+    signature = sign_payload(secret_provider(endpoint.secret_ref), body)
+    delivery.attempts += 1
+    delivery.last_attempt_at = datetime.now(timezone.utc)
+    try:
+        await sender(endpoint.endpoint_url, body, signature)
+    except Exception:  # noqa: BLE001 - recorded as a failed attempt for retry
+        delivery.status = "failed"
+    else:
+        delivery.status = "succeeded"
+    await session.flush()
+    return delivery
+
+
+async def retry_failed_deliveries(
+    session: AsyncSession, *, sender: Sender, secret_provider: SecretProvider, max_attempts: int = 5
+) -> dict[str, int]:
+    pending = (
+        await session.execute(
+            select(WebhookDelivery.id).where(
+                WebhookDelivery.status == "failed", WebhookDelivery.attempts < max_attempts
+            )
+        )
+    ).scalars().all()
+    counts = {"retried": 0, "succeeded": 0, "failed": 0}
+    for delivery_id in pending:
+        delivery = await deliver_webhook(
+            session, delivery_id=delivery_id, sender=sender, secret_provider=secret_provider
+        )
+        counts["retried"] += 1
+        counts[delivery.status] += 1
+    return counts
+
+
+def render_notification(template: NotificationTemplate, payload: dict) -> tuple[str, str]:
+    """Render subject/body with a safe mapping (unknown keys become empty)."""
+    values = defaultdict(str, {key: str(value) for key, value in payload.items()})
+    return template.subject_template.format_map(values), template.body_template.format_map(values)
+
+
+async def create_notification(
+    session: AsyncSession,
+    *,
+    template: NotificationTemplate,
+    recipient_code: str,
+    payload: dict,
+    created_by: uuid.UUID,
+    event_id: uuid.UUID | None = None,
+) -> Notification:
+    notification = Notification(
+        tenant_id=template.tenant_id,
+        template_id=template.id,
+        event_id=event_id,
+        recipient_code=recipient_code,
+        payload=payload,
+        created_by=created_by,
+    )
+    session.add(notification)
+    await session.flush()
+    return notification
+
+
+async def queue_delivery(session: AsyncSession, *, notification: Notification) -> NotificationDelivery:
+    template = await session.get(NotificationTemplate, notification.template_id)
+    if template is None:
+        raise LookupError("Notification template not found")
+    delivery = NotificationDelivery(
+        tenant_id=notification.tenant_id, notification_id=notification.id, channel=template.channel
+    )
+    session.add(delivery)
+    await session.flush()
+    return delivery
+
+
+async def deliver_notification(
+    session: AsyncSession, *, delivery_id: uuid.UUID, sender: NotificationSender
+) -> NotificationDelivery:
+    delivery = await session.get(NotificationDelivery, delivery_id)
+    if delivery is None:
+        raise LookupError("Notification delivery not found")
+    notification = await session.get(Notification, delivery.notification_id)
+    template = await session.get(NotificationTemplate, notification.template_id)
+    subject, body = render_notification(template, notification.payload)
+    delivery.attempts += 1
+    try:
+        await sender(subject, body, delivery.channel, notification.recipient_code)
+    except Exception:  # noqa: BLE001 - recorded for retry
+        delivery.status = "failed"
+        delivery.error_reason = "sender failed"
+    else:
+        delivery.status = "sent"
+        delivery.delivered_at = datetime.now(timezone.utc)
+    await session.flush()
+    return delivery
