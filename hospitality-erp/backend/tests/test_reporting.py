@@ -23,6 +23,7 @@ from app.models.organization import LegalEntity, Organization, Property
 from app.models.pms import AccommodationCategory, AccommodationUnit
 from app.models.pms_reservation import Reservation
 from app.models.tenancy import Tenant
+from app.services.modules import module_code_for
 from app.services.reporting import project_event, project_revenue, project_stock
 from app.tenant_context import tenant_session
 
@@ -46,7 +47,7 @@ async def _scenario() -> None:
         session.add(User(id=user_id, email=f"rep-{suffix}@example.com", display_name="Reporting User"))
         permission = (await session.execute(text("SELECT id FROM identity.permission WHERE code = 'reporting.read'"))).scalar_one_or_none()
         if permission is None:
-            row = Permission(code="reporting.read", module_code="reporting")
+            row = Permission(code="reporting.read", module_code=module_code_for("reporting"))
             session.add(row)
             await session.flush()
             permission = row.id

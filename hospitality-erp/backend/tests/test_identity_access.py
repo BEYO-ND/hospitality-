@@ -20,6 +20,7 @@ from app.models.identity import (
     User,
 )
 from app.models.tenancy import Tenant
+from app.services.modules import module_code_for
 from app.tenant_context import tenant_session
 
 
@@ -42,7 +43,7 @@ async def _scenario() -> None:
             session.add(Tenant(id=tenant_id, code=f"acc-{label}-{suffix}", name=f"Access {label}", region_code="eu-west", currency_code="EUR"))
         for user_id, label in ((u1, "one"), (u2, "two")):
             session.add(User(id=user_id, email=f"access-{label}-{suffix}@example.com", display_name=f"Access {label}"))
-        permission = Permission(code=f"pms.reservation.read.{suffix}", module_code="pms")
+        permission = Permission(code=f"pms.reservation.read.{suffix}", module_code=module_code_for("pms"))
         session.add(permission)
         await session.commit()
         permission_id = permission.id

@@ -29,6 +29,7 @@ from app.models.identity import Permission, Role, RolePermission, TenantMembersh
 from app.models.organization import LegalEntity, Organization, Property
 from app.models.procurement import Supplier
 from app.models.tenancy import Tenant
+from app.services.modules import module_code_for
 from app.tenant_context import tenant_session
 
 PERMISSION_CODES = [
@@ -73,7 +74,7 @@ async def _scenario() -> None:
         for code in PERMISSION_CODES:
             existing = (await session.execute(text("SELECT id FROM identity.permission WHERE code = :code"), {"code": code})).scalar_one_or_none()
             if existing is None:
-                row = Permission(code=code, module_code="finance")
+                row = Permission(code=code, module_code=module_code_for("finance"))
                 session.add(row)
                 await session.flush()
                 existing = row.id

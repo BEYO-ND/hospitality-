@@ -2,7 +2,7 @@
 
 **Document ID:** VAL-05
 **Updated:** 2026-12-17
-**Status:** No open decisions. R-11, R-12, R-16, R-17, R-18 and assumptions A-01, A-02, A-04, A-09 were **confirmed by the owner on 2026-12-17**.
+**Status:** No open decisions. R-11, R-12, R-16, R-17 and R-18 and assumptions A-01, A-02, A-04, A-09 were confirmed on 2026-12-17; **R-23 was resolved on 2026-12-18 with the letter taxonomy**.
 
 ---
 
@@ -11,7 +11,8 @@
 | ID | Decision | Result | Applied to |
 |---|---|---|---|
 | R-11 | Session strategy | **Confirmed:** server-side sessions plus short-lived access tokens | `requirements-register.md`, `assumptions.md` (P-01), DB-03 `identity.user_session`, G02 re-rendered |
-| R-12 | Per-property/per-department roles | **Confirmed:** scoped role assignments | `requirements-register.md`, `assumptions.md` (P-02), DB-03 `identity.scoped_role_assignment`, G03 and B05 re-rendered |
+| R-12 | Per-property/per-department roles | **Confirmed:** scoped role assignments |
+| R-23 | Module-code taxonomy | **Confirmed:** letter taxonomy (A–N) | `requirements-register.md`, `assumptions.md` (P-02), DB-03 `identity.scoped_role_assignment`, G03 and B05 re-rendered |
 | R-16 | Draw.io companion set | **Confirmed:** A02, A10, G04, G10, H09 | `requirements-register.md`, `assumptions.md` (P-05) |
 | R-17 | API versioning prefix | **Confirmed:** `/api/v1` | `requirements-register.md`, `06-api/api-overview.md`, `06-api/endpoint-catalog.md` |
 | R-18 | Async reporting read models via outbox | **Confirmed** | `requirements-register.md`, logical models, `technology-stack.md`, `development-roadmap.md` |

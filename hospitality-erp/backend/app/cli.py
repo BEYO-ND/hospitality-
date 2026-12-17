@@ -30,6 +30,7 @@ from app.models.platform import Plan, UsageMetric
 from app.models.pms import AccommodationCategory, AccommodationUnit, Rate, RatePlan, RatePlanVersion
 from app.models.tenancy import Subscription, Tenant
 from app.services.auth import hash_password
+from app.services.modules import module_code_for
 from app.tenant_context import tenant_session
 
 # Regenerate with:
@@ -215,7 +216,7 @@ async def seed_demo(*, tenant_code: str, email: str, password: str) -> dict:
         for code in DEMO_PERMISSIONS:
             permission = (await session.execute(select(Permission).where(Permission.code == code))).scalars().first()
             if permission is None:
-                permission = Permission(code=code, module_code=code.split(".")[0])
+                permission = Permission(code=code, module_code=module_code_for(code))
                 session.add(permission)
                 await session.flush()
             session.add(

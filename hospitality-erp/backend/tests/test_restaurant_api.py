@@ -30,6 +30,7 @@ from app.models.restaurant import (
     SalesOrder,
 )
 from app.models.tenancy import Tenant
+from app.services.modules import module_code_for
 from app.tenant_context import tenant_session
 
 PERMISSION_CODES = [
@@ -64,7 +65,7 @@ async def _scenario() -> None:
         for code in PERMISSION_CODES:
             existing = (await session.execute(text("SELECT id FROM identity.permission WHERE code = :code"), {"code": code})).scalar_one_or_none()
             if existing is None:
-                row = Permission(code=code, module_code="restaurant")
+                row = Permission(code=code, module_code=module_code_for("restaurant"))
                 session.add(row)
                 await session.flush()
                 existing = row.id
@@ -145,7 +146,7 @@ async def _scenario() -> None:
                 property_id=prop.id,
                 folio_id=folio.id,
                 guest_profile_id=guest.id,
-                module_code="restaurant",
+                module_code=module_code_for("restaurant"),
                 max_amount=Decimal("10.0000"),
                 valid_from=datetime.now(timezone.utc),
                 granted_by=user_id,
@@ -233,7 +234,7 @@ async def _scenario() -> None:
             async with tenant_session(tenant_id) as session:
                 await session.execute(text("UPDATE guests.folio_authorization SET max_amount = 100.0000"))
             charged = await client.post(f"/api/v1/orders/{order_id}/folio-charge", headers=headers)
-            assert charged.status_code == 201
+            assert charged.status_code == 201, charged.text
             assert charged.json()["amount"] == "18.7000"
             charged_again = await client.post(f"/api/v1/orders/{order_id}/folio-charge", headers=headers)
             assert charged_again.status_code == 409

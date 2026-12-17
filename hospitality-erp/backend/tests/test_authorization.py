@@ -14,6 +14,7 @@ from app.db import get_engine, get_session_factory
 from app.main import app
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
 from app.models.tenancy import Tenant
+from app.services.modules import module_code_for
 from app.tenant_context import tenant_session
 
 
@@ -40,7 +41,7 @@ async def _scenario() -> None:
             await session.execute(text("SELECT id FROM identity.permission WHERE code = 'identity.role.read'"))
         ).scalar_one_or_none()
         if permission is None:
-            row = Permission(code="identity.role.read", module_code="identity")
+            row = Permission(code="identity.role.read", module_code=module_code_for("identity"))
             session.add(row)
             await session.flush()
             permission = row.id

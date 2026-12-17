@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.guests import Folio, FolioLine
 from app.models.restaurant import FolioChargeRequest, KitchenTicket, KitchenTicketLine, OrderLine, SalesOrder
+from app.services.modules import module_code_for
 from app.services.outbox import emit_event
 
 
@@ -266,12 +267,18 @@ async def charge_order_to_folio(
                 """
                 SELECT max_amount FROM guests.folio_authorization
                 WHERE tenant_id = :tenant_id AND folio_id = :folio_id
-                  AND guest_profile_id = :guest_id AND module_code = 'restaurant'
+                  AND guest_profile_id = :guest_id AND module_code = :module_code
                   AND status = 'active' AND valid_from <= :now
                   AND (valid_to IS NULL OR valid_to >= :now)
                 """
             ),
-            {"tenant_id": order.tenant_id, "folio_id": order.folio_id, "guest_id": order.guest_profile_id, "now": now},
+            {
+                "tenant_id": order.tenant_id,
+                "folio_id": order.folio_id,
+                "guest_id": order.guest_profile_id,
+                "now": now,
+                "module_code": module_code_for("restaurant"),
+            },
         )
     ).first()
     if authorization is None:

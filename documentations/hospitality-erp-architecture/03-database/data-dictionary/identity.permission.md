@@ -11,7 +11,7 @@
 | `description` | `text` | No | — |
 
 **Owner:** C User Management and Security · **Tenant-owned:** No — global catalog · **PK:** `id uuid`
-**FKs:** `module_code → platform.module(code)` (global-to-global; no tenant column). **Pending R-23:** the FK is not created until the module-code taxonomy is decided.
+**FKs:** `module_code → platform.module(code)` (global-to-global; no tenant column). R-23 resolved (2026-12-18): module codes are the business module letters A–N.
 **Constraints:** `uq_permission_code (code)`.
 **Indexes:** primary key; `ix_permission_module (module_code)`.
 **Relationships:** 1:N role permissions.
