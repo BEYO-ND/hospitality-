@@ -168,3 +168,41 @@ export function completeOrder(token: string, orderId: string): Promise<Order> {
 export function cancelOrder(token: string, orderId: string): Promise<Order> {
   return request<Order>(`/orders/${orderId}/cancel`, { method: "POST", headers: auth(token) });
 }
+
+export interface StockBalance {
+  item_id: string;
+  warehouse_id: string;
+  quantity: string;
+  average_cost: string;
+}
+
+export interface StockMovement {
+  id: string;
+  movement_type: string;
+  quantity: string;
+  unit_cost: string;
+}
+
+export function listStockBalances(token: string): Promise<StockBalance[]> {
+  return request<StockBalance[]>("/stock-balances", { headers: auth(token) });
+}
+
+export function listStockMovements(token: string): Promise<StockMovement[]> {
+  return request<StockMovement[]>("/stock-movements", { headers: auth(token) });
+}
+
+export interface MovementCreate {
+  property_id: string;
+  item_id: string;
+  warehouse_id: string;
+  uom_id: string;
+  movement_type: string;
+  quantity: string;
+  source_module: string;
+  idempotency_key: string;
+  unit_cost?: string;
+}
+
+export function postStockMovement(token: string, body: MovementCreate): Promise<{ id: string; quantity: string; unit_cost: string }> {
+  return request("/stock-movements", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
