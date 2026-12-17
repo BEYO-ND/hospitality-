@@ -3,10 +3,12 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.schemas.payroll import PayrollPost, PayrollRunCreate
+from app.models.hr import PayrollRun
 from app.services import payroll as service
 
 router = APIRouter(prefix="/api/v1", tags=["payroll"])
@@ -16,6 +18,25 @@ def _error(exc: Exception) -> HTTPException:
     if isinstance(exc, LookupError):
         return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Record not found")
     return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc) or "Conflict")
+
+
+@router.get("/payroll-runs")
+async def list_runs(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.payroll.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(select(PayrollRun).order_by(PayrollRun.period_start.desc()).limit(100))
+    ).scalars().all()
+    return [
+        {
+            "id": str(row.id),
+            "run_number": row.run_number,
+            "status": row.status,
+            "total_net": str(row.total_net),
+        }
+        for row in rows
+    ]
 
 
 @router.post("/payroll-runs", status_code=status.HTTP_201_CREATED)

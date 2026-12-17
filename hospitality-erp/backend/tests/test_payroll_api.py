@@ -35,6 +35,7 @@ from app.models.tenancy import Tenant
 from app.tenant_context import tenant_session
 
 PERMISSION_CODES = [
+    "hr.payroll.read",
     "hr.payroll.create",
     "hr.payroll.calculate",
     "hr.payroll.approve",
@@ -213,6 +214,10 @@ async def _scenario() -> None:
             )
             assert run.status_code == 201
             run_id = run.json()["id"]
+
+            runs = await client.get("/api/v1/payroll-runs", headers=headers)
+            assert runs.status_code == 200
+            assert len(runs.json()) == 1
 
             calculated = await client.post(f"/api/v1/payroll-runs/{run_id}/calculate", headers=headers)
             assert calculated.status_code == 200

@@ -253,3 +253,37 @@ export function orderFromRequest(token: string, id: string, body: { supplier_id:
 export function issuePurchaseOrder(token: string, id: string): Promise<PurchaseOrder> {
   return request<PurchaseOrder>(`/purchase-orders/${id}/issue`, { method: "POST", headers: auth(token) });
 }
+
+export interface PayrollRun {
+  id: string;
+  run_number: string;
+  status: string;
+  total_net: string;
+}
+
+export function listPayrollRuns(token: string): Promise<PayrollRun[]> {
+  return request<PayrollRun[]>("/payroll-runs", { headers: auth(token) });
+}
+
+export function createPayrollRun(
+  token: string,
+  body: { legal_entity_id: string; accounting_book_id: string; financial_period_id: string; period_start: string; period_end: string },
+): Promise<PayrollRun> {
+  return request<PayrollRun>("/payroll-runs", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function calculatePayrollRun(token: string, id: string): Promise<PayrollRun & { total_gross: string; total_deductions: string }> {
+  return request(`/payroll-runs/${id}/calculate`, { method: "POST", headers: auth(token) });
+}
+
+export function approvePayrollRun(token: string, id: string): Promise<PayrollRun> {
+  return request<PayrollRun>(`/payroll-runs/${id}/approve`, { method: "POST", headers: auth(token) });
+}
+
+export function postPayrollRun(token: string, id: string, journalEntryId: string): Promise<PayrollRun> {
+  return request<PayrollRun>(`/payroll-runs/${id}/post`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ journal_entry_id: journalEntryId }),
+  });
+}
