@@ -11,8 +11,8 @@ from decimal import Decimal
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.pms import Rate, RatePlan, RatePlanVersion
-from app.models.pms_reservation import Reservation, ReservationChange, ReservationNightlyRate
+from app.models.pms import AccommodationUnit, Rate, RatePlan, RatePlanVersion
+from app.models.pms_reservation import AvailabilityBlock, Reservation, ReservationChange, ReservationNightlyRate
 from app.services.outbox import emit_event
 
 EVENT_TYPES = {
@@ -94,6 +94,10 @@ async def create_reservation(
 ) -> Reservation:
     if status_code != "tentative" and accommodation_unit_id is None:
         raise UnitRequired("A confirmed or checked-in reservation requires a unit")
+    if status_code != "tentative" and accommodation_unit_id is not None:
+        await _assert_no_availability_block(
+            session, tenant_id=tenant_id, unit_id=accommodation_unit_id, check_in=check_in_date, check_out=check_out_date
+        )
     if status_code == "tentative" and tentative_expires_at is None:
         tentative_expires_at = datetime.now(timezone.utc) + timedelta(days=1)
     total = base_amount - discount_amount + tax_amount
@@ -163,6 +167,14 @@ async def transition_reservation(
     await _assert_transition(session, reservation.status_code, to_code)
     if to_code in ("confirmed", "checked_in", "checked_out") and reservation.accommodation_unit_id is None:
         raise UnitRequired("A confirmed or checked-in reservation requires a unit")
+    if to_code in ("confirmed", "checked_in") and reservation.accommodation_unit_id is not None:
+        await _assert_no_availability_block(
+            session,
+            tenant_id=reservation.tenant_id,
+            unit_id=reservation.accommodation_unit_id,
+            check_in=reservation.check_in_date,
+            check_out=reservation.check_out_date,
+        )
 
     from app.services import guests as guests_service
 
@@ -297,6 +309,15 @@ async def update_reservation(
             aggregate_id=reservation.id,
             property_id=reservation.property_id,
             payload={"reservation_id": str(reservation.id), "unit_id": str(accommodation_unit_id)},
+        )
+
+    if reservation.status_code in ("confirmed", "checked_in") and reservation.accommodation_unit_id is not None:
+        await _assert_no_availability_block(
+            session,
+            tenant_id=reservation.tenant_id,
+            unit_id=reservation.accommodation_unit_id,
+            check_in=reservation.check_in_date,
+            check_out=reservation.check_out_date,
         )
 
     if adults is not None or children is not None:
@@ -513,3 +534,68 @@ async def activate_rate_plan_version(
     version.status = "active"
     await session.flush()
     return version
+
+
+async def _assert_no_availability_block(
+    session: AsyncSession, *, tenant_id: uuid.UUID, unit_id: uuid.UUID, check_in: date, check_out: date
+) -> None:
+    blocked = (
+        await session.execute(
+            text(
+                """
+                SELECT 1 FROM pms.availability_block
+                WHERE tenant_id = :tenant_id AND accommodation_unit_id = :unit_id AND status = 'active'
+                  AND daterange(start_date, end_date, '[)') && daterange(:check_in, :check_out, '[)')
+                LIMIT 1
+                """
+            ),
+            {"tenant_id": tenant_id, "unit_id": unit_id, "check_in": check_in, "check_out": check_out},
+        )
+    ).first()
+    if blocked is not None:
+        raise ReservationError("Unit is blocked for these dates")
+
+
+async def create_availability_block(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    property_id: uuid.UUID,
+    accommodation_unit_id: uuid.UUID,
+    start_date: date,
+    end_date: date,
+    reason: str,
+    created_by: uuid.UUID,
+    notes: str | None = None,
+) -> AvailabilityBlock:
+    if end_date <= start_date:
+        raise ReservationError("end_date must be after start_date")
+    if reason not in ("maintenance", "housekeeping", "owner_use", "other"):
+        raise ReservationError("Invalid block reason")
+    unit = await session.get(AccommodationUnit, accommodation_unit_id)
+    if unit is None or unit.property_id != property_id:
+        raise LookupError("Accommodation unit not found in property")
+    block = AvailabilityBlock(
+        tenant_id=tenant_id,
+        property_id=property_id,
+        accommodation_unit_id=accommodation_unit_id,
+        start_date=start_date,
+        end_date=end_date,
+        reason=reason,
+        notes=notes,
+        created_by=created_by,
+    )
+    session.add(block)
+    await session.flush()
+    return block
+
+
+async def release_availability_block(session: AsyncSession, *, block_id: uuid.UUID) -> AvailabilityBlock:
+    block = await session.get(AvailabilityBlock, block_id)
+    if block is None:
+        raise LookupError("Availability block not found")
+    if block.status == "released":
+        raise ReservationError("Block is already released")
+    block.status = "released"
+    await session.flush()
+    return block

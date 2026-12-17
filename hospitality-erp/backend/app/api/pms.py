@@ -12,6 +12,7 @@ from app.dependencies import TenantPrincipal, get_tenant_session, require_permis
 from app.models.pms import Rate, RatePlan
 from app.models.pms_reservation import Reservation
 from app.schemas.pms import (
+    AvailabilityBlockCreate,
     RateCreate,
     RatePlanCreate,
     RatePlanVersionCreate,
@@ -83,6 +84,8 @@ async def create_reservation(
         )
     except service.UnitRequired as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    except service.ReservationError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     except IntegrityError:
         raise _conflict(IntegrityError)
     return _out(row)
@@ -101,6 +104,8 @@ async def _transition(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     except service.UnitRequired as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    except service.ReservationError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     except OutstandingBalance as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     except FolioError as exc:
@@ -321,3 +326,56 @@ async def activate_rate_plan_version(
     except service.ReservationError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     return {"id": str(row.id), "status": row.status, "effective_from": row.effective_from.isoformat(), "effective_to": row.effective_to.isoformat() if row.effective_to else None}
+
+
+@router.get("/availability-blocks")
+async def list_availability_blocks(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.availability_block.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    from app.models.pms_reservation import AvailabilityBlock
+
+    rows = (await session.execute(select(AvailabilityBlock).order_by(AvailabilityBlock.start_date.desc()).limit(100))).scalars().all()
+    return [
+        {
+            "id": str(row.id),
+            "accommodation_unit_id": str(row.accommodation_unit_id),
+            "start_date": row.start_date.isoformat(),
+            "end_date": row.end_date.isoformat(),
+            "reason": row.reason,
+            "status": row.status,
+        }
+        for row in rows
+    ]
+
+
+@router.post("/availability-blocks", status_code=status.HTTP_201_CREATED)
+async def create_availability_block(
+    payload: AvailabilityBlockCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.availability_block.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_availability_block(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Accommodation unit not found")
+    except service.ReservationError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"id": str(row.id), "status": row.status}
+
+
+@router.post("/availability-blocks/{block_id}/release")
+async def release_availability_block(
+    block_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.availability_block.release"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.release_availability_block(session, block_id=block_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Availability block not found")
+    except service.ReservationError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"id": str(row.id), "status": row.status}

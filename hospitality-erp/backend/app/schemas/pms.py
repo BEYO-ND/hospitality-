@@ -69,3 +69,12 @@ class RateCreate(BaseModel):
     max_stay_nights: int | None = Field(default=None, ge=1)
     season_id: uuid.UUID | None = None
     status: str = "active"
+
+
+class AvailabilityBlockCreate(BaseModel):
+    property_id: uuid.UUID
+    accommodation_unit_id: uuid.UUID
+    start_date: date
+    end_date: date
+    reason: str = "maintenance"
+    notes: str | None = None

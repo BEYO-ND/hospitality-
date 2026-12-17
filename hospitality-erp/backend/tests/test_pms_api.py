@@ -54,6 +54,9 @@ PERMISSION_CODES = [
     "guests.deposit.apply",
     "pms.reservation.no_show",
     "guests.folio.void_line",
+    "pms.availability_block.read",
+    "pms.availability_block.create",
+    "pms.availability_block.release",
 ]
 
 
@@ -420,6 +423,41 @@ async def _scenario() -> None:
             late_cancel = await client.post(f"/api/v1/reservations/{confirmed_id}/cancel", json={}, headers=headers)
             assert late_cancel.status_code == 409
 
+            block = await client.post(
+                "/api/v1/availability-blocks",
+                json={
+                    "property_id": str(property_id),
+                    "accommodation_unit_id": str(unit2_id),
+                    "start_date": "2027-03-10",
+                    "end_date": "2027-03-12",
+                    "reason": "maintenance",
+                },
+                headers=headers,
+            )
+            assert block.status_code == 201
+            block_id = block.json()["id"]
+            blocked_booking = await client.post(
+                "/api/v1/reservations",
+                json={
+                    "property_id": str(property_id),
+                    "guest_profile_id": str(guest_id),
+                    "accommodation_category_id": str(category_id),
+                    "accommodation_unit_id": str(unit2_id),
+                    "status_code": "confirmed",
+                    "check_in_date": "2027-03-11",
+                    "check_out_date": "2027-03-13",
+                    "base_amount": "100.0000",
+                },
+                headers=headers,
+            )
+            assert blocked_booking.status_code == 409
+            released = await client.post(f"/api/v1/availability-blocks/{block_id}/release", headers=headers)
+            assert released.status_code == 200
+            assert released.json()["status"] == "released"
+            blocks = await client.get("/api/v1/availability-blocks", headers=headers)
+            assert blocks.status_code == 200
+            assert blocks.json()[0]["status"] == "released"
+
             no_show = await client.post(f"/api/v1/reservations/{tentative_id}/no-show", json={"reason": "did not arrive"}, headers=headers)
             assert no_show.status_code == 200
             assert no_show.json()["status_code"] == "no_show"
@@ -508,6 +546,9 @@ async def _scenario() -> None:
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             for model in (ReservationChange, ReservationNightlyRate, Reservation, OutboxEvent, GuestProfile):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
+            from app.models.pms_reservation import AvailabilityBlock
+
+            await session.execute(delete(AvailabilityBlock).where(AvailabilityBlock.tenant_id == tenant_id))
             for model in (Rate, RatePlanVersion, RatePlan):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(delete(PropertyLegalEntity).where(PropertyLegalEntity.tenant_id == tenant_id))
