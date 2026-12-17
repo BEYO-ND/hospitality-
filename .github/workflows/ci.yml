@@ -34,6 +34,8 @@ jobs:
       - run: ruff check app tests migrations
       - run: alembic upgrade head
       - run: pytest -q --cov=app --cov-report=term
+      - run: python -m app.cli export-openapi
+      - run: git diff --exit-code -- hospitality-erp/docs/openapi.json
 
   frontend:
     runs-on: ubuntu-latest

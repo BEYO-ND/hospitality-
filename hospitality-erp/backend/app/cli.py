@@ -342,9 +342,20 @@ async def seed_demo(*, tenant_code: str, email: str, password: str) -> dict:
     return result
 
 
+def export_openapi(output: str) -> None:
+    from pathlib import Path as _Path
+
+    from app.main import app
+
+    spec = app.openapi()
+    _Path(output).write_text(json.dumps(spec, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="app.cli")
     subparsers = parser.add_subparsers(dest="command", required=True)
+    openapi = subparsers.add_parser("export-openapi", help="write the OpenAPI schema to a file")
+    openapi.add_argument("--output", default="../docs/openapi.json")
     seed = subparsers.add_parser("seed-demo", help="bootstrap a usable demo tenant")
     seed.add_argument("--tenant-code", default="demo")
     seed.add_argument("--email", default="demo@example.com")
@@ -354,6 +365,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "seed-demo":
         result = asyncio.run(seed_demo(tenant_code=args.tenant_code, email=args.email, password=args.password))
         print(json.dumps(result, indent=2))
+    elif args.command == "export-openapi":
+        export_openapi(args.output)
+        print(f"wrote {args.output}")
     return 0
 
 
