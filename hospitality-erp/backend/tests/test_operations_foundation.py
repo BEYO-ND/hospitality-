@@ -5,6 +5,7 @@ Needs the local PostgreSQL database with migrations applied.
 import asyncio
 import uuid
 from datetime import datetime, timezone
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import delete, text
@@ -12,7 +13,23 @@ from sqlalchemy.exc import IntegrityError
 
 from app.db import get_engine, get_session_factory
 from app.models.identity import User
-from app.models.operations import HousekeepingSchedule, HousekeepingTask, HousekeepingTaskType, RoomInspection, RoomInspectionItem, RoomStatus, RoomStatusLog
+from app.models.operations import (
+    AssetConditionLog,
+    HousekeepingSchedule,
+    HousekeepingTask,
+    HousekeepingTaskType,
+    MaintenanceAsset,
+    MaintenanceAssetCategory,
+    MaintenanceRequest,
+    MaintenanceSchedule,
+    MaintenanceScheduleRun,
+    RoomInspection,
+    RoomInspectionItem,
+    RoomStatus,
+    RoomStatusLog,
+    WorkOrder,
+    WorkOrderLine,
+)
 from app.models.organization import Organization, Property
 from app.models.pms import AccommodationCategory, AccommodationUnit
 from app.models.tenancy import Tenant
@@ -117,7 +134,93 @@ async def _scenario() -> None:
             session.add(inspection)
             await session.flush()
             session.add(RoomInspectionItem(tenant_id=t1, room_inspection_id=inspection.id, line_no=1, item_name="Bathroom", result="pass"))
+            asset_category = MaintenanceAssetCategory(tenant_id=t1, code="HVAC", name="HVAC", created_by=u1)
+            session.add(asset_category)
+            await session.flush()
+            asset = MaintenanceAsset(
+                tenant_id=t1,
+                property_id=prop.id,
+                asset_number="AST-1",
+                category_id=asset_category.id,
+                name="Air conditioner",
+                condition_code="good",
+                created_by=u1,
+            )
+            session.add(asset)
+            await session.flush()
+            session.add(
+                AssetConditionLog(
+                    tenant_id=t1,
+                    property_id=prop.id,
+                    asset_id=asset.id,
+                    from_code="good",
+                    to_code="fair",
+                    occurred_at=datetime.now(timezone.utc),
+                    changed_by=u1,
+                )
+            )
+            request = MaintenanceRequest(
+                tenant_id=t1,
+                property_id=prop.id,
+                asset_id=asset.id,
+                request_number="MR-1",
+                source_module="housekeeping",
+                source_id=uuid.uuid4(),
+                title="AC noise",
+                requested_at=datetime.now(timezone.utc),
+                created_by=u1,
+            )
+            session.add(request)
+            await session.flush()
+            order = WorkOrder(
+                tenant_id=t1,
+                property_id=prop.id,
+                work_order_number="WO-1",
+                maintenance_request_id=request.id,
+                asset_id=asset.id,
+                work_order_type="corrective",
+                status="scheduled",
+                created_by=u1,
+            )
+            session.add(order)
+            await session.flush()
+            session.add(
+                WorkOrderLine(
+                    tenant_id=t1,
+                    property_id=prop.id,
+                    work_order_id=order.id,
+                    line_no=1,
+                    description="Replace filter",
+                    line_cost=Decimal("25.0000"),
+                )
+            )
+            schedule = MaintenanceSchedule(
+                tenant_id=t1,
+                property_id=prop.id,
+                asset_id=asset.id,
+                schedule_number="MS-1",
+                schedule_type="preventive",
+                recurrence_rule="monthly",
+                next_due_date=datetime.now(timezone.utc).date(),
+                effective_from=datetime.now(timezone.utc).date(),
+                created_by=u1,
+            )
+            session.add(schedule)
+            await session.flush()
+            session.add(
+                MaintenanceScheduleRun(
+                    tenant_id=t1,
+                    property_id=prop.id,
+                    maintenance_schedule_id=schedule.id,
+                    due_date=datetime.now(timezone.utc).date(),
+                    work_order_id=order.id,
+                    status="generated",
+                    generated_at=datetime.now(timezone.utc),
+                    created_by=u1,
+                )
+            )
             unit_id, status_id, task_type_id, source_id, inspection_id = unit.id, status_row.id, task_type.id, task.source_id, inspection.id
+            asset_id, request_source, schedule_id, order_id, run_due = asset.id, request.source_id, schedule.id, order.id, datetime.now(timezone.utc).date()
 
         with pytest.raises(IntegrityError):
             async with tenant_session(t1) as session:
@@ -156,6 +259,36 @@ async def _scenario() -> None:
                 session.add(RoomInspectionItem(tenant_id=t1, room_inspection_id=inspection_id, line_no=1, item_name="Duplicate", result="pass"))
                 await session.flush()
 
+        with pytest.raises(IntegrityError):
+            async with tenant_session(t1) as session:
+                session.add(
+                    MaintenanceRequest(
+                        tenant_id=t1,
+                        property_id=prop.id,
+                        request_number="MR-2",
+                        source_module="housekeeping",
+                        source_id=request_source,
+                        title="Duplicate source",
+                        requested_at=datetime.now(timezone.utc),
+                        created_by=u1,
+                    )
+                )
+                await session.flush()
+
+        with pytest.raises(IntegrityError):
+            async with tenant_session(t1) as session:
+                session.add(
+                    MaintenanceScheduleRun(
+                        tenant_id=t1,
+                        property_id=prop.id,
+                        maintenance_schedule_id=schedule_id,
+                        due_date=run_due,
+                        status="skipped",
+                        created_by=u1,
+                    )
+                )
+                await session.flush()
+
         async with tenant_session(t1) as session:
             tasks = (await session.execute(text("SELECT count(*) FROM operations.housekeeping_task"))).scalar_one()
             assert tasks == 1
@@ -168,6 +301,8 @@ async def _scenario() -> None:
     finally:
         for tenant_id in (t1, t2):
             async with tenant_session(tenant_id) as session:
+                for model in (MaintenanceScheduleRun, MaintenanceSchedule, WorkOrderLine, WorkOrder, MaintenanceRequest, AssetConditionLog, MaintenanceAsset, MaintenanceAssetCategory):
+                    await session.execute(delete(model).where(model.tenant_id == tenant_id))
                 for model in (RoomInspectionItem, RoomInspection, HousekeepingTask, HousekeepingSchedule, HousekeepingTaskType, RoomStatusLog, RoomStatus):
                     await session.execute(delete(model).where(model.tenant_id == tenant_id))
                 await session.execute(delete(AccommodationUnit).where(AccommodationUnit.tenant_id == tenant_id))
