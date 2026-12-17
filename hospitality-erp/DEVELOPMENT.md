@@ -55,6 +55,15 @@ cd hospitality-erp/backend
 
 Tests need the migrated database. They create and clean up their own tenants, so no fixture data is required.
 
+## 4b. Bootstrap a usable tenant
+
+```bash
+cd hospitality-erp/backend
+.venv/bin/python -m app.cli seed-demo --tenant-code demo --email demo@example.com --password demo-password
+```
+
+Creates an admin user, an owner role with every API permission, a property with one unit, a rate plan, an accounting book/period and a trial subscription. Login then uses tenant code `demo`.
+
 ## 5. Run the API
 
 ```bash
