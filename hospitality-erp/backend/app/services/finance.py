@@ -6,7 +6,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.finance import ApInvoice, ArInvoice, Payment, PaymentAllocation
+from app.models.finance import ApInvoice, ArInvoice, FinancialPeriod, JournalEntry, JournalLine, Payment, PaymentAllocation
 
 
 class FinanceError(Exception):
@@ -184,3 +184,87 @@ async def list_ar_invoices(session: AsyncSession) -> list[ArInvoice]:
 
 async def list_payments(session: AsyncSession) -> list[Payment]:
     return list((await session.execute(select(Payment).order_by(Payment.paid_at.desc()))).scalars().all())
+
+
+async def create_journal_entry(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    accounting_book_id: uuid.UUID,
+    financial_period_id: uuid.UUID,
+    posting_date: date,
+    source_module: str,
+    idempotency_key: str,
+    created_by: uuid.UUID,
+    lines: list[dict],
+    description: str | None = None,
+) -> JournalEntry:
+    if len(lines) < 2:
+        raise FinanceError("A journal entry needs at least two lines")
+    total_debit = Decimal("0")
+    total_credit = Decimal("0")
+    for index, line in enumerate(lines, start=1):
+        debit = Decimal(line.get("debit_amount") or 0)
+        credit = Decimal(line.get("credit_amount") or 0)
+        if debit < 0 or credit < 0 or (debit > 0) == (credit > 0):
+            raise FinanceError(f"Line {index} must have exactly one positive side")
+        total_debit += debit
+        total_credit += credit
+    if total_debit != total_credit:
+        raise FinanceError("Journal entry is not balanced")
+
+    period = await session.get(FinancialPeriod, financial_period_id)
+    if period is None or period.accounting_book_id != accounting_book_id:
+        raise FinanceError("Financial period does not belong to the accounting book")
+    if period.status != "open":
+        raise FinanceError("Financial period is not open")
+    if not (period.start_date <= posting_date <= period.end_date):
+        raise FinanceError("Posting date is outside the financial period")
+
+    entry = JournalEntry(
+        tenant_id=tenant_id,
+        accounting_book_id=accounting_book_id,
+        financial_period_id=financial_period_id,
+        journal_number=f"JE-{uuid.uuid4().hex[:10].upper()}",
+        posting_date=posting_date,
+        description=description,
+        source_module=source_module,
+        idempotency_key=idempotency_key,
+        created_by=created_by,
+    )
+    session.add(entry)
+    await session.flush()
+    for index, line in enumerate(lines, start=1):
+        session.add(
+            JournalLine(
+                tenant_id=tenant_id,
+                accounting_book_id=accounting_book_id,
+                journal_entry_id=entry.id,
+                line_no=index,
+                account_id=line["account_id"],
+                cost_center_id=line.get("cost_center_id"),
+                debit_amount=Decimal(line.get("debit_amount") or 0),
+                credit_amount=Decimal(line.get("credit_amount") or 0),
+                tax_code_id=line.get("tax_code_id"),
+                tax_rate=Decimal(line["tax_rate"]) if line.get("tax_rate") is not None else None,
+                description=line.get("description"),
+            )
+        )
+    await session.flush()
+    return entry
+
+
+async def post_journal_entry(session: AsyncSession, *, journal_entry_id: uuid.UUID, posted_by: uuid.UUID) -> JournalEntry:
+    entry = await session.get(JournalEntry, journal_entry_id)
+    if entry is None:
+        raise LookupError("Journal entry not found")
+    if entry.status != "draft":
+        raise FinanceError("Only a draft entry can be posted")
+    period_status = await session.get(FinancialPeriod, entry.financial_period_id)
+    if period_status is None or period_status.status != "open":
+        raise FinanceError("Financial period is not open")
+    entry.status = "posted"
+    entry.posted_by = posted_by
+    entry.posted_at = datetime.now(timezone.utc)
+    await session.flush()
+    return entry

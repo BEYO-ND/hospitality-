@@ -3,11 +3,12 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.schemas.finance import ApInvoiceCreate, ArInvoiceCreate, PaymentCreate
+from app.schemas.finance import ApInvoiceCreate, ArInvoiceCreate, JournalEntryCreate, PaymentCreate
 from app.services import finance as service
 
 router = APIRouter(prefix="/api/v1", tags=["finance"])
@@ -102,3 +103,55 @@ async def record_payment(
     except (service.FinanceError, IntegrityError) as exc:
         raise _error(exc)
     return {"id": str(payment.id), "amount": str(payment.amount), "status": payment.status}
+
+
+@router.get("/journal-entries")
+async def list_journal_entries(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.journal.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(text("SELECT id, journal_number, posting_date, status, source_module FROM finance.journal_entry ORDER BY posting_date DESC, journal_number LIMIT 100"))
+    ).all()
+    return [
+        {"id": str(r.id), "journal_number": r.journal_number, "posting_date": r.posting_date.isoformat(), "status": r.status, "source_module": r.source_module}
+        for r in rows
+    ]
+
+
+@router.post("/journal-entries", status_code=status.HTTP_201_CREATED)
+async def create_journal_entry(
+    payload: JournalEntryCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.journal.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        entry = await service.create_journal_entry(
+            session,
+            tenant_id=principal.tenant_id,
+            created_by=principal.user_id,
+            lines=[line.model_dump() for line in payload.lines],
+            **payload.model_dump(exclude={"lines"}),
+        )
+    except service.FinanceError as exc:
+        raise _error(exc)
+    except IntegrityError as exc:
+        raise _error(exc)
+    return {"id": str(entry.id), "journal_number": entry.journal_number, "status": entry.status}
+
+
+@router.post("/journal-entries/{journal_entry_id}/post")
+async def post_journal_entry(
+    journal_entry_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.journal.post"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        entry = await service.post_journal_entry(session, journal_entry_id=journal_entry_id, posted_by=principal.user_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Journal entry not found")
+    except service.FinanceError as exc:
+        raise _error(exc)
+    except DBAPIError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc.orig))
+    return {"id": str(entry.id), "status": entry.status, "posted_at": entry.posted_at.isoformat() if entry.posted_at else None}

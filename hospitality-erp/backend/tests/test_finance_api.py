@@ -13,7 +13,17 @@ from sqlalchemy import delete, text
 
 from app.db import get_engine, get_session_factory
 from app.main import app
-from app.models.finance import AccountingBook, ApInvoice, ArInvoice, Payment, PaymentAllocation
+from app.models.finance import (
+    Account,
+    AccountingBook,
+    ApInvoice,
+    ArInvoice,
+    FinancialPeriod,
+    JournalEntry,
+    JournalLine,
+    Payment,
+    PaymentAllocation,
+)
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
 from app.models.organization import LegalEntity, Organization, Property
 from app.models.procurement import Supplier
@@ -27,6 +37,9 @@ PERMISSION_CODES = [
     "finance.ar_invoice.create",
     "finance.payment.read",
     "finance.payment.record",
+    "finance.journal.read",
+    "finance.journal.create",
+    "finance.journal.post",
 ]
 
 
@@ -71,6 +84,12 @@ async def _scenario() -> None:
             book = AccountingBook(tenant_id=tenant_id, legal_entity_id=entity.id, code="MAIN", name="Main", book_type="operational", created_by=user_id)
             session.add(book)
             await session.flush()
+            period = FinancialPeriod(tenant_id=tenant_id, accounting_book_id=book.id, year=2026, month=12, start_date=date(2026, 12, 1), end_date=date(2026, 12, 31))
+            cash = Account(tenant_id=tenant_id, code="1100", name="Cash", account_type="asset", created_by=user_id)
+            revenue = Account(tenant_id=tenant_id, code="4000", name="Revenue", account_type="revenue", created_by=user_id)
+            session.add_all([period, cash, revenue])
+            await session.flush()
+            period_id, cash_id, revenue_id = period.id, cash.id, revenue.id
             role = Role(tenant_id=tenant_id, code="finance", name="Finance", created_by=user_id)
             membership = TenantMembership(tenant_id=tenant_id, user_id=user_id, status="active", created_by=user_id)
             session.add_all([role, membership])
@@ -211,8 +230,57 @@ async def _scenario() -> None:
 
             payments = await client.get("/api/v1/payments", headers=headers)
             assert len(payments.json()) == 3
+
+            entry = await client.post(
+                "/api/v1/journal-entries",
+                json={
+                    "accounting_book_id": str(book_id),
+                    "financial_period_id": str(period_id),
+                    "posting_date": "2026-12-17",
+                    "source_module": "test",
+                    "idempotency_key": "je-1",
+                    "lines": [
+                        {"account_id": str(cash_id), "debit_amount": "100.0000"},
+                        {"account_id": str(revenue_id), "credit_amount": "100.0000"},
+                    ],
+                },
+                headers=headers,
+            )
+            assert entry.status_code == 201
+            journal_id = entry.json()["id"]
+
+            unbalanced = await client.post(
+                "/api/v1/journal-entries",
+                json={
+                    "accounting_book_id": str(book_id),
+                    "financial_period_id": str(period_id),
+                    "posting_date": "2026-12-17",
+                    "source_module": "test",
+                    "idempotency_key": "je-2",
+                    "lines": [
+                        {"account_id": str(cash_id), "debit_amount": "100.0000"},
+                        {"account_id": str(revenue_id), "credit_amount": "90.0000"},
+                    ],
+                },
+                headers=headers,
+            )
+            assert unbalanced.status_code == 409
+
+            posted = await client.post(f"/api/v1/journal-entries/{journal_id}/post", headers=headers)
+            assert posted.status_code == 200
+            assert posted.json()["status"] == "posted"
+            repost = await client.post(f"/api/v1/journal-entries/{journal_id}/post", headers=headers)
+            assert repost.status_code == 409
+            entries = await client.get("/api/v1/journal-entries", headers=headers)
+            assert len(entries.json()) == 1
     finally:
         async with tenant_session(tenant_id) as session:
+            await session.execute(text("ALTER TABLE finance.journal_entry DISABLE TRIGGER trg_journal_entry_immutable"))
+            await session.execute(text("ALTER TABLE finance.journal_line DISABLE TRIGGER trg_journal_line_immutable"))
+            for model in (JournalLine, JournalEntry, Account, FinancialPeriod):
+                await session.execute(delete(model).where(model.tenant_id == tenant_id))
+            await session.execute(text("ALTER TABLE finance.journal_entry ENABLE TRIGGER trg_journal_entry_immutable"))
+            await session.execute(text("ALTER TABLE finance.journal_line ENABLE TRIGGER trg_journal_line_immutable"))
             for model in (PaymentAllocation, Payment, ApInvoice, ArInvoice, AccountingBook):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(delete(Supplier).where(Supplier.tenant_id == tenant_id))

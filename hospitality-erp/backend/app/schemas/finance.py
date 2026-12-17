@@ -49,3 +49,23 @@ class PaymentCreate(BaseModel):
     folio_payment_id: uuid.UUID | None = None
     accounting_book_id: uuid.UUID | None = None
     allocations: list[AllocationCreate] = []
+
+
+class JournalLineCreate(BaseModel):
+    account_id: uuid.UUID
+    debit_amount: Decimal = Field(default=Decimal("0"), ge=0)
+    credit_amount: Decimal = Field(default=Decimal("0"), ge=0)
+    cost_center_id: uuid.UUID | None = None
+    tax_code_id: uuid.UUID | None = None
+    tax_rate: Decimal | None = Field(default=None, ge=0)
+    description: str | None = None
+
+
+class JournalEntryCreate(BaseModel):
+    accounting_book_id: uuid.UUID
+    financial_period_id: uuid.UUID
+    posting_date: date
+    source_module: str
+    idempotency_key: str
+    description: str | None = None
+    lines: list[JournalLineCreate] = Field(min_length=2)
