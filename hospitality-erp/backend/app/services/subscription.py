@@ -284,3 +284,49 @@ async def issue_invoice(
     invoice.issued_at = datetime.now(timezone.utc)
     await session.flush()
     return invoice
+
+
+async def create_billing_period(
+    session: AsyncSession, *, tenant_id: uuid.UUID, year: int, month: int, created_by: uuid.UUID
+) -> BillingPeriod:
+    if not 1 <= month <= 12:
+        raise SubscriptionError("Month must be between 1 and 12")
+    row = BillingPeriod(tenant_id=tenant_id, year=year, month=month, created_by=created_by)
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def list_billing_periods(session: AsyncSession) -> list[BillingPeriod]:
+    return list(
+        (await session.execute(select(BillingPeriod).order_by(BillingPeriod.year.desc(), BillingPeriod.month.desc())))
+        .scalars()
+        .all()
+    )
+
+
+async def lock_billing_period(session: AsyncSession, *, period_id: uuid.UUID) -> BillingPeriod:
+    period = await session.get(BillingPeriod, period_id)
+    if period is None:
+        raise LookupError("Billing period not found")
+    if period.status != "open":
+        raise SubscriptionError("Only an open billing period can be locked")
+    period.status = "locked"
+    period.locked_at = datetime.now(timezone.utc)
+    await session.flush()
+    return period
+
+
+async def close_billing_period(
+    session: AsyncSession, *, period_id: uuid.UUID, closed_by: uuid.UUID
+) -> BillingPeriod:
+    period = await session.get(BillingPeriod, period_id)
+    if period is None:
+        raise LookupError("Billing period not found")
+    if period.status != "locked":
+        raise SubscriptionError("Only a locked billing period can be closed")
+    period.status = "closed"
+    period.closed_at = datetime.now(timezone.utc)
+    period.closed_by = closed_by
+    await session.flush()
+    return period

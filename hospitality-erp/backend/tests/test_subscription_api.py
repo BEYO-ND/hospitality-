@@ -25,6 +25,8 @@ PERMISSION_CODES = [
     "platform.subscription.manage",
     "platform.subscription.change",
     "platform.billing.issue",
+    "platform.billing.read",
+    "platform.billing.manage",
 ]
 
 
@@ -179,6 +181,30 @@ async def _scenario() -> None:
             listing = await client.get("/api/v1/subscriptions", headers=headers)
             assert listing.status_code == 200
             assert len(listing.json()) == 1
+
+            new_period = await client.post("/api/v1/billing-periods", json={"year": 2027, "month": 1}, headers=headers)
+            assert new_period.status_code == 201
+            new_period_id = new_period.json()["id"]
+            duplicate_period = await client.post("/api/v1/billing-periods", json={"year": 2027, "month": 1}, headers=headers)
+            assert duplicate_period.status_code == 409
+            close_open = await client.post(f"/api/v1/billing-periods/{new_period_id}/close", headers=headers)
+            assert close_open.status_code == 409
+            locked = await client.post(f"/api/v1/billing-periods/{new_period_id}/lock", headers=headers)
+            assert locked.status_code == 200
+            assert locked.json()["status"] == "locked"
+            lock_again = await client.post(f"/api/v1/billing-periods/{new_period_id}/lock", headers=headers)
+            assert lock_again.status_code == 409
+            closed = await client.post(f"/api/v1/billing-periods/{new_period_id}/close", headers=headers)
+            assert closed.status_code == 200
+            assert closed.json()["status"] == "closed"
+            invoice_closed = await client.post(
+                f"/api/v1/billing-periods/{new_period_id}/invoice",
+                json={"subscription_id": subscription_id},
+                headers=headers,
+            )
+            assert invoice_closed.status_code == 409
+            periods = await client.get("/api/v1/billing-periods", headers=headers)
+            assert len(periods.json()) == 2
 
         async with tenant_session(tenant_id) as session:
             changes = (await session.execute(text("SELECT count(*) FROM tenancy.subscription_change"))).scalar_one()

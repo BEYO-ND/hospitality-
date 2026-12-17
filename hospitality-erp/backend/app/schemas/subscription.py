@@ -24,3 +24,8 @@ class InvoiceIssue(BaseModel):
     subscription_id: uuid.UUID
     tax_rate: Decimal = Field(default=Decimal("0"), ge=0)
     tax_rule_id: uuid.UUID | None = None
+
+
+class BillingPeriodCreate(BaseModel):
+    year: int
+    month: int
