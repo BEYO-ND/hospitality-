@@ -13,7 +13,9 @@ from sqlalchemy.exc import IntegrityError
 from app.db import get_engine, get_session_factory
 from app.models.billing import BillingPeriod, UsageRecord
 from app.models.identity import User
+from app.models.audit import PlatformAuditLog
 from app.models.integrations import IntegrationConnection, OutboxDeadLetter, OutboxEvent, WebhookDelivery, WebhookEndpoint
+from app.models.notifications import Notification, NotificationDelivery, NotificationTemplate
 from app.models.platform import UsageMetric
 from app.models.tenancy import Tenant
 from app.tenant_context import tenant_session
@@ -82,7 +84,38 @@ async def _scenario() -> None:
             session.add(endpoint)
             await session.flush()
             session.add(WebhookDelivery(tenant_id=t1, event_id=event.event_id, endpoint_id=endpoint.id))
+            template = NotificationTemplate(
+                tenant_id=t1,
+                code="WELCOME",
+                name="Welcome",
+                channel="email",
+                subject_template="Hi",
+                body_template="Hello",
+                created_by=u1,
+            )
+            session.add(template)
+            await session.flush()
+            notification = Notification(
+                tenant_id=t1,
+                template_id=template.id,
+                event_id=event.event_id,
+                recipient_code="guest@example.com",
+                created_by=u1,
+            )
+            session.add(notification)
+            await session.flush()
+            session.add(NotificationDelivery(tenant_id=t1, notification_id=notification.id, channel="email"))
+            session.add(
+                PlatformAuditLog(
+                    tenant_id=t1,
+                    action_code="test.action",
+                    performed_at=datetime.now(timezone.utc),
+                    result="success",
+                    actor_id=u1,
+                )
+            )
             event_id, endpoint_id = event.event_id, endpoint.id
+            notification_id = notification.id
 
         with pytest.raises(IntegrityError):
             async with tenant_session(t1) as session:
@@ -120,6 +153,28 @@ async def _scenario() -> None:
             async with tenant_session(t1) as session:
                 await session.execute(text("UPDATE integrations.outbox_event SET status = 'published'"))
 
+        with pytest.raises(IntegrityError):
+            async with tenant_session(t1) as session:
+                session.add(NotificationDelivery(tenant_id=t1, notification_id=notification_id, channel="email"))
+                await session.flush()
+
+        with pytest.raises(IntegrityError):
+            async with tenant_session(t1) as session:
+                session.add(NotificationDelivery(tenant_id=t1, notification_id=notification_id, channel="sms", status="dead_letter"))
+                await session.flush()
+
+        with pytest.raises(IntegrityError):
+            async with tenant_session(t1) as session:
+                session.add(
+                    PlatformAuditLog(
+                        tenant_id=t1,
+                        action_code="test.action",
+                        performed_at=datetime.now(timezone.utc),
+                        result="maybe",
+                    )
+                )
+                await session.flush()
+
         async with tenant_session(t1) as session:
             events = (await session.execute(text("SELECT count(*) FROM integrations.outbox_event"))).scalar_one()
             assert events == 1
@@ -127,14 +182,20 @@ async def _scenario() -> None:
             assert usage == 1
             deliveries = (await session.execute(text("SELECT count(*) FROM integrations.webhook_delivery"))).scalar_one()
             assert deliveries == 1
+            notification_deliveries = (await session.execute(text("SELECT count(*) FROM notifications.notification_delivery"))).scalar_one()
+            assert notification_deliveries == 1
+            audit_rows = (await session.execute(text("SELECT count(*) FROM audit.platform_audit_log"))).scalar_one()
+            assert audit_rows == 1
 
         async with tenant_session(t2) as session:
             events = (await session.execute(text("SELECT count(*) FROM integrations.outbox_event"))).scalar_one()
             assert events == 0
+            audit_rows = (await session.execute(text("SELECT count(*) FROM audit.platform_audit_log"))).scalar_one()
+            assert audit_rows == 0
     finally:
         for tenant_id in (t1, t2):
             async with tenant_session(tenant_id) as session:
-                for model in (WebhookDelivery, WebhookEndpoint, IntegrationConnection, OutboxDeadLetter, UsageRecord, OutboxEvent):
+                for model in (NotificationDelivery, Notification, NotificationTemplate, PlatformAuditLog, WebhookDelivery, WebhookEndpoint, IntegrationConnection, OutboxDeadLetter, UsageRecord, OutboxEvent):
                     await session.execute(delete(model).where(model.tenant_id == tenant_id))
                 await session.execute(delete(BillingPeriod).where(BillingPeriod.tenant_id == tenant_id))
         async with get_session_factory()() as session:
