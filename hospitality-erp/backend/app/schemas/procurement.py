@@ -1,0 +1,46 @@
+"""Procurement schemas."""
+import uuid
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class RequestLineCreate(BaseModel):
+    description: str
+    quantity: Decimal = Field(gt=0)
+    estimated_unit_cost: Decimal = Field(ge=0)
+    inventory_item_id: uuid.UUID | None = None
+    uom_id: uuid.UUID | None = None
+    tax_code_id: uuid.UUID | None = None
+
+
+class RequestCreate(BaseModel):
+    property_id: uuid.UUID
+    department_id: uuid.UUID | None = None
+    needed_by: date | None = None
+    lines: list[RequestLineCreate] = Field(min_length=1)
+
+
+class ApprovalDecision(BaseModel):
+    decision: Literal["approved", "rejected"]
+
+
+class OrderFromRequest(BaseModel):
+    supplier_id: uuid.UUID
+    legal_entity_id: uuid.UUID
+
+
+class ReceiptLineCreate(BaseModel):
+    purchase_order_line_id: uuid.UUID
+    quantity: Decimal = Field(gt=0)
+    unit_cost: Decimal | None = Field(default=None, ge=0)
+    location_id: uuid.UUID | None = None
+    batch_id: uuid.UUID | None = None
+
+
+class ReceiptCreate(BaseModel):
+    warehouse_id: uuid.UUID
+    receipt_number: str
+    lines: list[ReceiptLineCreate] = Field(min_length=1)
