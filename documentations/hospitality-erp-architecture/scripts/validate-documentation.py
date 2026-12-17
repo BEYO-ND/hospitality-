@@ -39,6 +39,7 @@ SCHEMA_DIR = ROOT / "03-database/schema-definitions"
 DATA_DICTIONARY = ROOT / "03-database/data-dictionary"
 SECTION_RE = re.compile(r"^## \d+\. `([a-z_]+\.[a-z_]+)`")
 PLANNED_COUNTS = {"A": 10, "B": 17, "C": 15, "D": 34, "E": 15, "F": 15, "G": 10, "H": 10}
+LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 MERMAID_DIRECTIVES = (
     "flowchart",
     "graph",
@@ -133,6 +134,26 @@ def main():
             continue
         if root.tag != "mxfile":
             errors.append(f"{path.name}: root element is {root.tag!r}, expected 'mxfile'")
+
+    for path in sorted(ROOT.rglob("*.md")):
+        if "node_modules" in path.parts or "10-exports" in path.parts:
+            continue
+        in_fence = False
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip().startswith("```"):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            for target in LINK_RE.findall(line):
+                if target.startswith(("http://", "https://", "mailto:", "#")):
+                    continue
+                clean = target.split("#", 1)[0]
+                if not clean:
+                    continue
+                resolved = (path.parent / clean).resolve()
+                if not resolved.exists():
+                    errors.append(f"{path.relative_to(ROOT)}: broken link {target}")
 
     expected_entities = set()
     for path in sorted(SCHEMA_DIR.glob("*.md")):
