@@ -10,7 +10,7 @@ from decimal import Decimal
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.guests import Folio, FolioLine, FolioPayment, PaymentAllocation
+from app.models.guests import Folio, FolioLine, FolioPayment, GuestProfile, PaymentAllocation
 from app.models.pms_reservation import Reservation
 
 
@@ -239,3 +239,44 @@ async def record_payment(
         remaining -= allocated
     await session.flush()
     return payment, await folio_balance(session, folio.id)
+
+
+async def create_guest_profile(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    guest_type: str,
+    created_by: uuid.UUID,
+    first_name: str | None = None,
+    last_name: str | None = None,
+    company_name: str | None = None,
+    email: str | None = None,
+    phone: str | None = None,
+    id_type: str | None = None,
+    id_number: str | None = None,
+    user_id: uuid.UUID | None = None,
+) -> GuestProfile:
+    if guest_type == "individual" and not (first_name and last_name):
+        raise FolioError("Individual guest requires first and last name")
+    if guest_type == "company" and not company_name:
+        raise FolioError("Company guest requires a company name")
+    profile = GuestProfile(
+        tenant_id=tenant_id,
+        user_id=user_id,
+        guest_type=guest_type,
+        first_name=first_name,
+        last_name=last_name,
+        company_name=company_name,
+        email=email.strip().lower() if email else None,
+        phone=phone,
+        id_type=id_type,
+        id_number=id_number,
+        created_by=created_by,
+    )
+    session.add(profile)
+    await session.flush()
+    return profile
+
+
+async def list_guest_profiles(session: AsyncSession) -> list[GuestProfile]:
+    return list((await session.execute(select(GuestProfile).order_by(GuestProfile.last_name, GuestProfile.first_name))).scalars().all())

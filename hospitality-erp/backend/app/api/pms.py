@@ -8,8 +8,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
+from app.models.pms import RatePlan, RatePlanVersion
 from app.models.pms_reservation import Reservation
-from app.schemas.pms import ReservationAction, ReservationCreate, ReservationOut, ReservationUpdate
+from app.schemas.pms import (
+    RatePlanCreate,
+    RatePlanVersionCreate,
+    ReservationAction,
+    ReservationCreate,
+    ReservationOut,
+    ReservationUpdate,
+)
 from app.services import pms as service
 from app.services.guests import FolioError, OutstandingBalance
 
@@ -149,3 +157,51 @@ async def cancel_reservation(
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
 ) -> ReservationOut:
     return await _transition(session, reservation_id, "cancelled", principal, payload.reason)
+
+
+@router.get("/rate-plans")
+async def list_rate_plans(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.rate_plan.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(RatePlan).order_by(RatePlan.code))).scalars().all()
+    return [{"id": str(row.id), "code": row.code, "name": row.name, "status": row.status} for row in rows]
+
+
+@router.post("/rate-plans", status_code=status.HTTP_201_CREATED)
+async def create_rate_plan(
+    payload: RatePlanCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.rate_plan.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_rate_plan(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except IntegrityError:
+        raise _conflict(IntegrityError)
+    return {"id": str(row.id), "code": row.code, "status": row.status}
+
+
+@router.post("/rate-plans/{rate_plan_id}/versions", status_code=status.HTTP_201_CREATED)
+async def create_rate_plan_version(
+    rate_plan_id: uuid.UUID,
+    payload: RatePlanVersionCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.rate_plan.version"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_rate_plan_version(
+            session,
+            rate_plan_id=rate_plan_id,
+            effective_from=payload.effective_from,
+            effective_to=payload.effective_to,
+            status_value=payload.status,
+            cancellation_policy=payload.cancellation_policy,
+            created_by=principal.user_id,
+        )
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rate plan not found")
+    except service.ReservationError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"id": str(row.id), "version_no": row.version_no, "status": row.status}

@@ -4,15 +4,45 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.guests import FolioLine, FolioPayment
-from app.schemas.guests import FolioPaymentCreate
+from app.models.guests import FolioLine, FolioPayment, GuestProfile
+from app.schemas.guests import FolioPaymentCreate, GuestProfileCreate
 from app.services import guests as service
 from app.services.guests import FolioError
 
 router = APIRouter(prefix="/api/v1", tags=["guests"])
+
+
+@router.get("/guest-profiles")
+async def list_guest_profiles(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("guests.profile.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = await service.list_guest_profiles(session)
+    return [
+        {"id": str(row.id), "guest_type": row.guest_type, "name": row.company_name or f"{row.first_name or ''} {row.last_name or ''}".strip(), "status": row.status}
+        for row in rows
+    ]
+
+
+@router.post("/guest-profiles", status_code=status.HTTP_201_CREATED)
+async def create_guest_profile(
+    payload: GuestProfileCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("guests.profile.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_guest_profile(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except FolioError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate guest identity document")
+    return {"id": str(row.id), "guest_type": row.guest_type, "status": row.status}
 
 
 @router.get("/folios/{folio_id}")

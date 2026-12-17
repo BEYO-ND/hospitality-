@@ -16,3 +16,15 @@ class FolioPaymentCreate(BaseModel):
     idempotency_key: str
     reference: str | None = None
     allocations: list[AllocationCreate] | None = None
+
+
+class GuestProfileCreate(BaseModel):
+    guest_type: str = "individual"
+    first_name: str | None = None
+    last_name: str | None = None
+    company_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    id_type: str | None = None
+    id_number: str | None = None
+    user_id: uuid.UUID | None = None

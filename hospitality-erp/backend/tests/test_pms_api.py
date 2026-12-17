@@ -18,7 +18,7 @@ from app.models.guests import Folio, FolioLine, FolioPayment, GuestProfile, Paym
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
 from app.models.integrations import OutboxEvent
 from app.models.organization import LegalEntity, Organization, Property, PropertyLegalEntity
-from app.models.pms import AccommodationCategory, AccommodationUnit
+from app.models.pms import AccommodationCategory, AccommodationUnit, RatePlan, RatePlanVersion
 from app.models.pms_reservation import Reservation, ReservationChange, ReservationNightlyRate
 from app.models.tenancy import Tenant
 from app.tenant_context import tenant_session
@@ -33,6 +33,11 @@ PERMISSION_CODES = [
     "guests.folio.read",
     "guests.payment.record",
     "pms.reservation.update",
+    "guests.profile.read",
+    "guests.profile.create",
+    "pms.rate_plan.read",
+    "pms.rate_plan.create",
+    "pms.rate_plan.version",
 ]
 
 
@@ -119,6 +124,42 @@ async def _scenario() -> None:
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             no_context = await client.get("/api/v1/reservations")
             assert no_context.status_code == 401
+
+            guest_api = await client.post(
+                "/api/v1/guest-profiles",
+                json={"guest_type": "individual", "first_name": "Bob", "last_name": "Guest", "id_type": "passport", "id_number": "Y999"},
+                headers=headers,
+            )
+            assert guest_api.status_code == 201
+            duplicate_guest = await client.post(
+                "/api/v1/guest-profiles",
+                json={"guest_type": "individual", "first_name": "Bob", "last_name": "Guest", "id_type": "passport", "id_number": "Y999"},
+                headers=headers,
+            )
+            assert duplicate_guest.status_code == 409
+            guest_list = await client.get("/api/v1/guest-profiles", headers=headers)
+            assert guest_list.status_code == 200
+            assert len(guest_list.json()) == 2
+
+            plan = await client.post(
+                "/api/v1/rate-plans",
+                json={"property_id": str(property_id), "code": "FLEX", "name": "Flexible"},
+                headers=headers,
+            )
+            assert plan.status_code == 201
+            plan_id = plan.json()["id"]
+            version1 = await client.post(
+                f"/api/v1/rate-plans/{plan_id}/versions",
+                json={"effective_from": "2027-01-01", "status": "active"},
+                headers=headers,
+            )
+            assert version1.status_code == 201
+            version2 = await client.post(
+                f"/api/v1/rate-plans/{plan_id}/versions",
+                json={"effective_from": "2027-02-01", "status": "active"},
+                headers=headers,
+            )
+            assert version2.status_code == 409
 
             tentative = await client.post(
                 "/api/v1/reservations",
@@ -304,6 +345,8 @@ async def _scenario() -> None:
             for model in (PaymentAllocation, FolioPayment, FolioLine, Folio):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             for model in (ReservationChange, ReservationNightlyRate, Reservation, OutboxEvent, GuestProfile):
+                await session.execute(delete(model).where(model.tenant_id == tenant_id))
+            for model in (RatePlanVersion, RatePlan):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(delete(PropertyLegalEntity).where(PropertyLegalEntity.tenant_id == tenant_id))
             await session.execute(delete(AccountingBook).where(AccountingBook.tenant_id == tenant_id))

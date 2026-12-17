@@ -11,6 +11,7 @@ from decimal import Decimal
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.pms import RatePlan, RatePlanVersion
 from app.models.pms_reservation import Reservation, ReservationChange, ReservationNightlyRate
 from app.services.outbox import emit_event
 
@@ -308,3 +309,82 @@ async def update_reservation(
 
     await session.flush()
     return reservation
+
+
+async def create_rate_plan(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    property_id: uuid.UUID,
+    code: str,
+    name: str,
+    created_by: uuid.UUID,
+    description: str | None = None,
+) -> RatePlan:
+    plan = RatePlan(
+        tenant_id=tenant_id,
+        property_id=property_id,
+        code=code,
+        name=name,
+        description=description,
+        created_by=created_by,
+    )
+    session.add(plan)
+    await session.flush()
+    return plan
+
+
+async def create_rate_plan_version(
+    session: AsyncSession,
+    *,
+    rate_plan_id: uuid.UUID,
+    effective_from: date,
+    created_by: uuid.UUID,
+    effective_to: date | None = None,
+    status_value: str = "draft",
+    cancellation_policy: dict | None = None,
+) -> RatePlanVersion:
+    plan = await session.get(RatePlan, rate_plan_id)
+    if plan is None:
+        raise LookupError("Rate plan not found")
+    if effective_to is not None and effective_to < effective_from:
+        raise ReservationError("effective_to must not be before effective_from")
+    if status_value == "active":
+        overlap = (
+            await session.execute(
+                text(
+                    "SELECT 1 FROM pms.rate_plan_version "
+                    "WHERE tenant_id = :tenant_id AND rate_plan_id = :plan_id AND status = 'active' "
+                    "AND daterange(effective_from, COALESCE(effective_to, 'infinity'::date), '[]') "
+                    "&& daterange(:effective_from, COALESCE(:effective_to, 'infinity'::date), '[]')"
+                ),
+                {
+                    "tenant_id": plan.tenant_id,
+                    "plan_id": plan.id,
+                    "effective_from": effective_from,
+                    "effective_to": effective_to,
+                },
+            )
+        ).first()
+        if overlap is not None:
+            raise ReservationError("An active version overlaps this effective range")
+    next_no = (
+        await session.execute(
+            text("SELECT COALESCE(MAX(version_no), 0) + 1 FROM pms.rate_plan_version WHERE rate_plan_id = :id"),
+            {"id": plan.id},
+        )
+    ).scalar_one()
+    version = RatePlanVersion(
+        tenant_id=plan.tenant_id,
+        property_id=plan.property_id,
+        rate_plan_id=plan.id,
+        version_no=next_no,
+        effective_from=effective_from,
+        effective_to=effective_to,
+        status=status_value,
+        cancellation_policy=cancellation_policy,
+        created_by=created_by,
+    )
+    session.add(version)
+    await session.flush()
+    return version

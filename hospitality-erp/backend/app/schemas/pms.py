@@ -46,3 +46,17 @@ class ReservationUpdate(BaseModel):
     accommodation_unit_id: uuid.UUID | None = None
     adults: int | None = Field(default=None, ge=1)
     children: int | None = Field(default=None, ge=0)
+
+
+class RatePlanCreate(BaseModel):
+    property_id: uuid.UUID
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=120)
+    description: str | None = None
+
+
+class RatePlanVersionCreate(BaseModel):
+    effective_from: date
+    effective_to: date | None = None
+    status: str = "draft"
+    cancellation_policy: dict | None = None
