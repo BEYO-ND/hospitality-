@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from app.db import get_engine, get_session_factory
 from app.models.billing import BillingPeriod, UsageRate, UsageRecord, UsageSummary
 from app.models.identity import User
+from app.models.integrations import OutboxEvent
 from app.models.organization import Organization, Property
 from app.models.platform import UsageMetric
 from app.models.tenancy import Tenant
@@ -64,7 +65,16 @@ async def _scenario() -> None:
             )
             session.add(rate)
             await session.flush()
-            event_id = uuid.uuid4()
+            event = OutboxEvent(
+                tenant_id=t1,
+                event_type="reservation.confirmed",
+                occurred_at=datetime.now(timezone.utc),
+                aggregate_type="reservation",
+                aggregate_id=uuid.uuid4(),
+            )
+            session.add(event)
+            await session.flush()
+            event_id = event.event_id
             session.add(
                 UsageRecord(
                     tenant_id=t1,
@@ -138,7 +148,7 @@ async def _scenario() -> None:
     finally:
         for tenant_id in (t1, t2):
             async with tenant_session(tenant_id) as session:
-                for model in (UsageSummary, UsageRecord, UsageRate, BillingPeriod):
+                for model in (UsageSummary, UsageRecord, OutboxEvent, UsageRate, BillingPeriod):
                     await session.execute(delete(model).where(model.tenant_id == tenant_id))
                 await session.execute(delete(Property).where(Property.tenant_id == tenant_id))
                 await session.execute(delete(Organization).where(Organization.tenant_id == tenant_id))

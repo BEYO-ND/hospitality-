@@ -30,7 +30,7 @@ app/
     organization.py  Organization, legal entity, property, department, mapping models
   api/
     organization.py  Organization/property/department/mapping endpoints
-migrations/     Alembic environment and versions (0001_tenancy ... 0031_maintenance_assets)
+migrations/     Alembic environment and versions (0001_tenancy ... 0032_integrations)
 tests/
   test_health.py
   test_tenant_isolation.py  Integration test: per-tenant visibility, blocked cross-tenant writes, fail-closed without context
@@ -67,6 +67,7 @@ tests/
   test_hr_foundation.py    One active contract and primary assignment, attendance uniqueness, RLS
   test_hr_leave_payroll.py Leave balance formula, payroll detail uniqueness, expense line uniqueness, RLS
   test_operations_foundation.py Room-status log change check, task dedupe, inspection item uniqueness, RLS
+  test_integrations.py     Outbox constraints, webhook delivery uniqueness, SaaS usage-to-outbox FK, RLS
 pyproject.toml
 alembic.ini
 ```
