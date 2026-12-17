@@ -65,6 +65,7 @@ tests/
   test_procurement_foundation.py Primary contact uniqueness, approval target check, batch supplier FK, RLS
   test_procurement_orders.py PO number uniqueness, approval step uniqueness, received-quantity cap, RLS
   test_laundry_master.py   Provider price uniqueness, condition lookup and transitions, batch quantity, RLS
+  test_worker_dispatch.py  End-to-end outbox dispatch through the worker consumers (usage + reporting)
   test_finance_foundation.py Book/period/account/tax constraints, resolved tax-code FKs, RLS
   test_finance_journals.py Balanced posting, unbalanced rejection, posted immutability, status marker
   test_finance_ap_ar.py     Allocation target check, reconciliation difference check, RLS
