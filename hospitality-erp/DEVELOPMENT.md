@@ -1,0 +1,98 @@
+# Development Guide
+
+How to run, test and extend the Hospitality ERP implementation. All commands below were executed successfully in this workspace unless marked otherwise.
+
+## 1. Layout
+
+```
+hospitality-erp/
+  backend/          FastAPI + SQLAlchemy 2 + Alembic (Python 3.12)
+  frontend/         React + TypeScript + Vite
+  docker-compose.yml
+documentations/hospitality-erp-architecture/   Architecture blueprint (source of truth)
+```
+
+## 2. Backend setup
+
+```bash
+cd hospitality-erp/backend
+python3 -m venv .venv
+.venv/bin/pip install -e '.[dev]'
+```
+
+The default settings expect PostgreSQL at `localhost:5432` with role/database `hospitality` / `hospitality`. On this machine a local PostgreSQL 16 server is used; the Compose `postgres` service would conflict on port 5432. Redis runs from Compose:
+
+```bash
+cd hospitality-erp
+DOCKER_HOST=unix:///var/run/docker.sock docker compose up -d redis
+```
+
+(Docker is reachable only through that socket path in this environment.)
+
+## 3. Database migrations
+
+```bash
+cd hospitality-erp/backend
+.venv/bin/alembic upgrade head
+.venv/bin/alembic current        # 0037_audit_platform_scope (head)
+.venv/bin/alembic downgrade base # drops every schema - destructive
+```
+
+Migrations `0001_tenancy` … `0037_audit_platform_scope` build all 18 logical schemas. Tenant-owned tables use forced RLS with the `tenant_isolation` policy; the backend sets the context with `set_config('app.tenant_id', ..., true)` in `app/tenant_context.py`.
+
+## 4. Tests
+
+```bash
+cd hospitality-erp/backend
+.venv/bin/pytest -q     # 53 passed
+```
+
+Tests need the migrated database. They create and clean up their own tenants, so no fixture data is required.
+
+## 5. Run the API
+
+```bash
+cd hospitality-erp/backend
+.venv/bin/uvicorn app.main:app --reload
+# OpenAPI UI at http://localhost:8000/api/v1/docs
+```
+
+Login requires an existing tenant, membership, role and user credential (`POST /api/v1/auth/login` with email, password and tenant code).
+
+## 6. Worker
+
+```bash
+cd hospitality-erp/backend
+.venv/bin/celery -A app.worker.celery_app worker --loglevel=info
+```
+
+The worker dispatches a tenant's outbox and routes events to the billing and reporting consumers.
+
+## 7. Frontend
+
+```bash
+cd hospitality-erp/frontend
+npm install
+npm run dev     # http://localhost:5173, proxies /api to :8000
+npm run build   # tsc -b && vite build
+```
+
+## 8. Documentation package
+
+```bash
+cd documentations/hospitality-erp-architecture
+export PUPPETEER_EXECUTABLE_PATH=/usr/bin/google-chrome
+python3 scripts/render-diagrams/render_all.py            # optional full re-render (~20 min)
+python3 scripts/render-diagrams/export_pdfs.py            # optional
+python3 scripts/validate-documentation.py                 # required check
+```
+
+## 9. Conventions
+
+- Tenant context is always server-derived; never take `tenant_id` from the request body.
+- Tenant-owned tables carry `tenant_id`, forced RLS and composite tenant-aware FKs.
+- Cross-module effects go through approved interfaces and the transactional outbox, never by writing another module's tables.
+- Finance alone posts journals and executes payments.
+- Posted journals, stock movements and the audit log are immutable by database trigger.
+- Every change is committed and pushed (decision R-24): `git add -A && git commit -m "..." && git push origin main`.
+- Before pushing: backend suite green, frontend build green, documentation validator green.

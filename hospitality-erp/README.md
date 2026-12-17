@@ -5,6 +5,8 @@ Implementation workspace for the independent Hospitality Management ERP.
 The architecture blueprint lives in `../documentations/hospitality-erp-architecture/` and is the source of truth for:
 requirements and decisions, logical database models, API conventions, security rules and the 14-phase development roadmap.
 
+Setup, migrations, tests and conventions: see `DEVELOPMENT.md`.
+
 ## Layout
 
 ```
