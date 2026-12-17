@@ -550,3 +550,26 @@ export function addLaundryLine(
 export function laundryAction(token: string, jobId: string, action: "dispatch" | "receive" | "complete"): Promise<LaundryJob> {
   return request<LaundryJob>(`/laundry-jobs/${jobId}/${action}`, { method: "POST", headers: auth(token) });
 }
+
+export interface GuestProfileRow {
+  id: string;
+  guest_type: string;
+  name: string;
+  status: string;
+}
+
+export interface PropertyRow {
+  id: string;
+  code: string;
+  name: string;
+  property_type: string;
+  status: string;
+}
+
+export function listGuestProfiles(token: string): Promise<GuestProfileRow[]> {
+  return request<GuestProfileRow[]>("/guest-profiles", { headers: auth(token) });
+}
+
+export function listProperties(token: string): Promise<PropertyRow[]> {
+  return request<PropertyRow[]>("/properties", { headers: auth(token) });
+}

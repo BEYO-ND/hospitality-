@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { createReservation, listReservations } from "../api";
+import { createReservation, listGuestProfiles, listProperties, listReservations } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 
@@ -37,6 +37,8 @@ const defaults: FormValues = {
 export function Reservations({ token }: Props) {
   const queryClient = useQueryClient();
   const reservations = useQuery({ queryKey: ["reservations"], queryFn: () => listReservations(token) });
+  const guests = useQuery({ queryKey: ["guest-profiles"], queryFn: () => listGuestProfiles(token) });
+  const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
   const {
     register,
     handleSubmit,
@@ -82,11 +84,31 @@ export function Reservations({ token }: Props) {
       </div>
       <h3 className="mb-2 text-base font-semibold">New reservation</h3>
       <form onSubmit={handleSubmit((values) => create.mutate(values))} className="grid max-w-xl gap-3">
-        <Field label="Property ID" error={errors.property_id?.message}>
-          <Input {...register("property_id")} />
+        <Field label="Property" error={errors.property_id?.message}>
+          <select
+            {...register("property_id")}
+            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm"
+          >
+            <option value="">Select a property</option>
+            {(properties.data ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.code} - {row.name}
+              </option>
+            ))}
+          </select>
         </Field>
-        <Field label="Guest profile ID" error={errors.guest_profile_id?.message}>
-          <Input {...register("guest_profile_id")} />
+        <Field label="Guest profile" error={errors.guest_profile_id?.message}>
+          <select
+            {...register("guest_profile_id")}
+            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm"
+          >
+            <option value="">Select a guest</option>
+            {(guests.data ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name}
+              </option>
+            ))}
+          </select>
         </Field>
         <Field label="Category ID" error={errors.accommodation_category_id?.message}>
           <Input {...register("accommodation_category_id")} />

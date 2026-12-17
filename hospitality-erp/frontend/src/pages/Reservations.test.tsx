@@ -16,6 +16,8 @@ vi.mock("../api", () => ({
     },
   ]),
   createReservation: vi.fn(),
+  listGuestProfiles: vi.fn().mockResolvedValue([]),
+  listProperties: vi.fn().mockResolvedValue([]),
 }));
 
 function renderWithQuery(ui: React.ReactElement) {
