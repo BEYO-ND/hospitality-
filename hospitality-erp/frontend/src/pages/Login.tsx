@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
 import { login, type LoginResponse } from "../api";
 
 interface Props {
@@ -26,26 +28,26 @@ export function Login({ onLogin }: Props) {
   }
 
   return (
-    <main className="card">
-      <h1>Hospitality ERP</h1>
-      <form onSubmit={submit}>
-        <label>
+    <main className="mx-auto mt-24 w-full max-w-md rounded-xl border border-gray-200 bg-white p-8 shadow-lg">
+      <h1 className="mb-6 text-2xl font-semibold text-gray-900">Hospitality ERP</h1>
+      <form onSubmit={submit} className="grid gap-4">
+        <label className="grid gap-1 text-sm font-medium">
           Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </label>
-        <label>
+        <label className="grid gap-1 text-sm font-medium">
           Password
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </label>
-        <label>
+        <label className="grid gap-1 text-sm font-medium">
           Tenant code
-          <input value={tenantCode} onChange={(e) => setTenantCode(e.target.value)} required />
+          <Input value={tenantCode} onChange={(e) => setTenantCode(e.target.value)} required />
         </label>
-        <button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy}>
           {busy ? "Signing in..." : "Sign in"}
-        </button>
+        </Button>
       </form>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="mt-4 text-sm text-red-700">{error}</p>}
     </main>
   );
 }

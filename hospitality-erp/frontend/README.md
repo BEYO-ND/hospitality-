@@ -4,7 +4,7 @@ React + TypeScript + Vite client for the Hospitality Management ERP.
 
 ## Status
 
-Phase 1 scaffold plus first module pages: login (email, password, tenant code), bearer session in memory, a dashboard with Reservations (list + create), Folio (load, lines, payments, record payment) and Permissions views. The UI stack from the blueprint (Tailwind, shadcn/ui, TanStack Query, Zustand, React Hook Form, Zod) is added in the UI phase.
+Phase 1 scaffold plus first module pages: login (email, password, tenant code), bearer session in memory, a dashboard with Reservations (list + create), Folio (load, lines, payments, record payment) and Permissions views. Tailwind CSS and shadcn-style `Button`/`Input` primitives are in place; TanStack Query, Zustand, React Hook Form and Zod are added in the UI phase.
 
 ## Layout
 
