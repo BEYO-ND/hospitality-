@@ -103,6 +103,10 @@ python3 scripts/render-diagrams/export_pdfs.py            # optional
 python3 scripts/validate-documentation.py                 # required check
 ```
 
+## 8b. Encryption and hashing
+
+Methods are pluggable and self-describing (`app/security/`): stored ciphertext and password hashes name the method that produced them, so a new method never breaks old data. Register the owner's method at startup and select it with `HOSPITALITY_ENCRYPTION_METHOD` / `HOSPITALITY_PASSWORD_HASH_METHOD`. An optional decrypt observer can feed a method-usage model. See ADR 0007.
+
 ## 9. Conventions
 
 - Tenant context is always server-derived; never take `tenant_id` from the request body.

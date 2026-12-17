@@ -1,11 +1,10 @@
 """Authentication and session services (R-11).
 
-Password hashing uses stdlib scrypt with a per-password salt. The stored format
-is self-describing, so a future Argon2/bcrypt migration can rehash on login.
-Refresh tokens are random and stored only as SHA-256 hashes.
+Password hashing is pluggable (`app.security.passwords`): the stored value names
+its scheme, so a new hasher never breaks old hashes. Refresh tokens are random
+and stored only as SHA-256 hashes.
 """
 import hashlib
-import hmac
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -14,36 +13,10 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.identity import User, UserCredential, UserSession
+from app.security.passwords import hash_password, verify_password
+
+__all__ = ["hash_password", "verify_password", "authenticate", "create_session", "revoke_session", "find_session_by_refresh_token", "rotate_refresh_token", "revoke_all_for_membership", "hash_token"]
 from app.settings import get_settings
-
-_SCRYPT_N = 2**14
-_SCRYPT_R = 8
-_SCRYPT_P = 1
-
-
-def hash_password(password: str) -> str:
-    salt = secrets.token_bytes(16)
-    digest = hashlib.scrypt(password.encode(), salt=salt, n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P, dklen=32)
-    return f"scrypt${_SCRYPT_N}${_SCRYPT_R}${_SCRYPT_P}${salt.hex()}${digest.hex()}"
-
-
-def verify_password(password: str, stored: str) -> bool:
-    try:
-        scheme, n, r, p, salt_hex, digest_hex = stored.split("$")
-        if scheme != "scrypt":
-            return False
-        expected = bytes.fromhex(digest_hex)
-        actual = hashlib.scrypt(
-            password.encode(),
-            salt=bytes.fromhex(salt_hex),
-            n=int(n),
-            r=int(r),
-            p=int(p),
-            dklen=len(expected),
-        )
-        return hmac.compare_digest(actual, expected)
-    except (ValueError, TypeError):
-        return False
 
 
 async def authenticate(session: AsyncSession, *, email: str, password: str) -> User | None:

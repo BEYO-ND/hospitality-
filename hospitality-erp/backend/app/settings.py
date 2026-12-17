@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     session_ttl_hours: int = 720
     secret_key: str = "dev-only-change-me-0123456789abcdef"
     access_token_minutes: int = 15
+    # Encryption is pluggable: the owner registers new methods and selects them here.
+    encryption_method: str = "none"
+    password_hash_method: str = "scrypt"
 
 
 @lru_cache

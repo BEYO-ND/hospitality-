@@ -26,6 +26,9 @@ app/
     access_admin.py  Role creation, membership listing and role assignment
     billing.py       Billable event capture and monthly usage aggregation
     reporting.py     Idempotent read-model projections from outbox events
+  security/
+    encryption.py    Pluggable encryption registry with versioned envelopes
+    passwords.py     Pluggable password-hashing registry (scrypt default)
   schemas/
     auth.py          Login, refresh and invitation-acceptance models
     access.py        Settings, role, membership-role and invitation models

@@ -9,4 +9,5 @@ Short records of decisions made while implementing the Hospitality ERP. The arch
 | [0003](0003-composite-tenant-aware-foreign-keys.md) | Composite tenant-aware foreign keys | Accepted |
 | [0004](0004-immutability-by-trigger.md) | Immutability by trigger | Accepted |
 | [0005](0005-platform-scope-audit-policies.md) | Platform-scope audit policies | Accepted |
-| [0006](0006-module-code-taxonomy.md) | Module-code taxonomy | Proposed (R-23) |
+| [0006](0006-module-code-taxonomy.md) | Module-code taxonomy | Accepted (letter taxonomy) |
+| [0007](0007-encryption-method-registry.md) | Pluggable encryption and hashing methods | Accepted |
