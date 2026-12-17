@@ -59,4 +59,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: python3 scripts/generate-documentation/generate_data_dictionary.py
+      - run: python3 scripts/generate-documentation/generate_constraint_index_catalogs.py
+      - run: git diff --exit-code -- 03-database/data-dictionary 03-database/constraints 03-database/indexes
       - run: python3 scripts/validate-documentation.py
