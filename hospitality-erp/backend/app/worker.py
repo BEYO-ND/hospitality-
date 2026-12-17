@@ -7,7 +7,6 @@ import asyncio
 import uuid
 
 from celery import Celery
-
 from sqlalchemy import text
 
 from app.db import get_session_factory
