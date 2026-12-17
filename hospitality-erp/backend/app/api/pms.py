@@ -56,6 +56,18 @@ async def list_reservations(
     return [_out(row) for row in rows]
 
 
+@router.get("/reservations/{reservation_id}", response_model=ReservationOut)
+async def get_reservation(
+    reservation_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.reservation.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> ReservationOut:
+    row = await session.get(Reservation, reservation_id)
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reservation not found")
+    return _out(row)
+
+
 @router.post("/reservations", response_model=ReservationOut, status_code=status.HTTP_201_CREATED)
 async def create_reservation(
     payload: ReservationCreate,

@@ -252,6 +252,12 @@ async def _scenario() -> None:
             assert confirmed.status_code == 201
             confirmed_id = confirmed.json()["id"]
 
+            detail = await client.get(f"/api/v1/reservations/{confirmed_id}", headers=headers)
+            assert detail.status_code == 200
+            assert detail.json()["status_code"] == "confirmed"
+            missing = await client.get(f"/api/v1/reservations/{uuid.uuid4()}", headers=headers)
+            assert missing.status_code == 404
+
             overlap = await client.post(
                 "/api/v1/reservations",
                 json={
@@ -307,6 +313,9 @@ async def _scenario() -> None:
                 folio_id = (await session.execute(text("SELECT id FROM guests.folio"))).scalar_one()
                 line_id = (await session.execute(text("SELECT id FROM guests.folio_line"))).scalar_one()
 
+            folio_list = await client.get("/api/v1/folios", headers=headers)
+            assert folio_list.status_code == 200
+            assert len(folio_list.json()) == 1
             folio_resp = await client.get(f"/api/v1/folios/{folio_id}", headers=headers)
             assert folio_resp.status_code == 200
             assert folio_resp.json()["balance"] == "300.0000"

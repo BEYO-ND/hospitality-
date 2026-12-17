@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.guests import FolioLine, FolioPayment
+from app.models.guests import Folio, FolioLine, FolioPayment
 from app.schemas.guests import FolioPaymentCreate, GuestProfileCreate
 from app.services import guests as service
 from app.services.guests import FolioError
@@ -43,6 +43,26 @@ async def create_guest_profile(
     except IntegrityError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate guest identity document")
     return {"id": str(row.id), "guest_type": row.guest_type, "status": row.status}
+
+
+@router.get("/folios")
+async def list_folios(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("guests.folio.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(select(Folio).order_by(Folio.opened_at.desc()).limit(100))
+    ).scalars().all()
+    return [
+        {
+            "id": str(row.id),
+            "code": row.code,
+            "status": row.status,
+            "guest_profile_id": str(row.guest_profile_id),
+            "reservation_id": str(row.reservation_id) if row.reservation_id else None,
+        }
+        for row in rows
+    ]
 
 
 @router.get("/folios/{folio_id}")
