@@ -35,7 +35,7 @@ app/
     organization.py  Organization/property/department/mapping endpoints
     reporting.py     Read-only occupancy, revenue and stock report endpoints
     pms.py           Reservation list/create/confirm/check-in/check-out/cancel endpoints
-migrations/     Alembic environment and versions (0001_tenancy ... 0034_reporting)
+migrations/     Alembic environment and versions (0001_tenancy ... 0036_usage_metric_unique)
 tests/
   test_health.py
   test_tenant_isolation.py  Integration test: per-tenant visibility, blocked cross-tenant writes, fail-closed without context

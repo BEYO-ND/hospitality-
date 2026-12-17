@@ -85,10 +85,19 @@ async def _scenario() -> None:
         async with get_session_factory()() as session:
             plan = Plan(code=f"plan-{suffix}", name="Plan", billing_interval="monthly")
             module = Module(code=f"mod-{suffix}", name="Module")
-            metric = UsageMetric(code=f"metric-{suffix}", name="Metric", event_type="reservation.confirmed", unit="event")
-            session.add_all([plan, module, metric])
+            session.add_all([plan, module])
+            await session.flush()
+            metric_id = (
+                await session.execute(text("SELECT id FROM platform.usage_metric WHERE event_type = 'reservation.confirmed'"))
+            ).scalar_one_or_none()
+            created_metric = metric_id is None
+            if created_metric:
+                metric = UsageMetric(code=f"metric-{suffix}", name="Metric", event_type="reservation.confirmed", unit="event")
+                session.add(metric)
+                await session.flush()
+                metric_id = metric.id
             await session.commit()
-            plan_id, module_id, metric_id = plan.id, module.id, metric.id
+            plan_id, module_id = plan.id, module.id
 
         headers = {"X-Tenant-Id": str(tenant_id), "X-Membership-Id": str(membership_id)}
         transport = httpx.ASGITransport(app=app)
@@ -199,7 +208,8 @@ async def _scenario() -> None:
         async with get_session_factory()() as session:
             await session.execute(delete(Plan).where(Plan.id == plan_id))
             await session.execute(delete(Module).where(Module.id == module_id))
-            await session.execute(delete(UsageMetric).where(UsageMetric.id == metric_id))
+            if created_metric:
+                await session.execute(delete(UsageMetric).where(UsageMetric.id == metric_id))
             await session.execute(delete(User).where(User.id == user_id))
             await session.execute(delete(Tenant).where(Tenant.id == tenant_id))
             await session.commit()

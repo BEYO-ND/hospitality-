@@ -26,6 +26,7 @@ async def _db_available() -> bool:
 async def _scenario() -> None:
     suffix = uuid.uuid4().hex[:8]
     user_id = uuid.uuid4()
+    plan_id = module_id = None
     async with get_session_factory()() as session:
         session.add(User(id=user_id, email=f"platform-{suffix}@example.com", display_name="Platform User"))
         await session.commit()
@@ -37,7 +38,7 @@ async def _scenario() -> None:
             session.add_all([plan, module])
             await session.flush()
             session.add(PlanModule(plan_id=plan.id, module_id=module.id))
-            session.add(UsageMetric(code=f"reservation-{suffix}", name="Reservation", event_type="reservation.confirmed", unit="event"))
+            session.add(UsageMetric(code=f"reservation-{suffix}", name="Reservation", event_type=f"test.event.{suffix}", unit="event"))
             session.add(PlatformSetting(key=f"support_email-{suffix}", value={"value": "support@example.com"}))
             session.add(PlatformAdmin(user_id=user_id, created_by=user_id))
             await session.commit()
@@ -63,9 +64,11 @@ async def _scenario() -> None:
     finally:
         async with get_session_factory()() as session:
             await session.execute(delete(PlatformAdmin).where(PlatformAdmin.user_id == user_id))
-            await session.execute(delete(PlanModule).where(PlanModule.plan_id == plan_id))
-            await session.execute(delete(Plan).where(Plan.id == plan_id))
-            await session.execute(delete(Module).where(Module.id == module_id))
+            if plan_id is not None:
+                await session.execute(delete(PlanModule).where(PlanModule.plan_id == plan_id))
+                await session.execute(delete(Plan).where(Plan.id == plan_id))
+            if module_id is not None:
+                await session.execute(delete(Module).where(Module.id == module_id))
             await session.execute(delete(UsageMetric).where(UsageMetric.code == f"reservation-{suffix}"))
             await session.execute(delete(PlatformSetting).where(PlatformSetting.key == f"support_email-{suffix}"))
             await session.execute(delete(User).where(User.id == user_id))

@@ -39,10 +39,16 @@ async def _scenario() -> None:
         session.add(Tenant(id=t1, code=f"int-one-{suffix}", name="Int One", region_code="eu-west", currency_code="EUR"))
         session.add(Tenant(id=t2, code=f"int-two-{suffix}", name="Int Two", region_code="us-east", currency_code="USD"))
         session.add(User(id=u1, email=f"int-{suffix}@example.com", display_name="Int User"))
-        metric = UsageMetric(code=f"metric-{suffix}", name="Metric", event_type="reservation.confirmed", unit="event")
-        session.add(metric)
+        metric_id = (
+            await session.execute(text("SELECT id FROM platform.usage_metric WHERE event_type = 'reservation.confirmed'"))
+        ).scalar_one_or_none()
+        created_metric = metric_id is None
+        if created_metric:
+            metric = UsageMetric(code=f"metric-{suffix}", name="Metric", event_type="reservation.confirmed", unit="event")
+            session.add(metric)
+            await session.flush()
+            metric_id = metric.id
         await session.commit()
-        metric_id = metric.id
 
     try:
         async with tenant_session(t1) as session:
@@ -195,11 +201,15 @@ async def _scenario() -> None:
     finally:
         for tenant_id in (t1, t2):
             async with tenant_session(tenant_id) as session:
-                for model in (NotificationDelivery, Notification, NotificationTemplate, PlatformAuditLog, WebhookDelivery, WebhookEndpoint, IntegrationConnection, OutboxDeadLetter, UsageRecord, OutboxEvent):
+                await session.execute(text("ALTER TABLE audit.platform_audit_log DISABLE TRIGGER trg_platform_audit_log_immutable"))
+                await session.execute(delete(PlatformAuditLog).where(PlatformAuditLog.tenant_id == tenant_id))
+                await session.execute(text("ALTER TABLE audit.platform_audit_log ENABLE TRIGGER trg_platform_audit_log_immutable"))
+                for model in (NotificationDelivery, Notification, NotificationTemplate, WebhookDelivery, WebhookEndpoint, IntegrationConnection, OutboxDeadLetter, UsageRecord, OutboxEvent):
                     await session.execute(delete(model).where(model.tenant_id == tenant_id))
                 await session.execute(delete(BillingPeriod).where(BillingPeriod.tenant_id == tenant_id))
         async with get_session_factory()() as session:
-            await session.execute(delete(UsageMetric).where(UsageMetric.id == metric_id))
+            if created_metric:
+                await session.execute(delete(UsageMetric).where(UsageMetric.id == metric_id))
             await session.execute(delete(User).where(User.id == u1))
             await session.execute(delete(Tenant).where(Tenant.id.in_([t1, t2])))
             await session.commit()

@@ -39,10 +39,16 @@ async def _scenario() -> None:
         session.add(Tenant(id=t1, code=f"bill-one-{suffix}", name="Bill One", region_code="eu-west", currency_code="EUR"))
         session.add(Tenant(id=t2, code=f"bill-two-{suffix}", name="Bill Two", region_code="us-east", currency_code="USD"))
         session.add(User(id=u1, email=f"bill-{suffix}@example.com", display_name="Bill User"))
-        metric = UsageMetric(code=f"metric-{suffix}", name="Metric", event_type="reservation.confirmed", unit="event")
-        session.add(metric)
+        metric_id = (
+            await session.execute(text("SELECT id FROM platform.usage_metric WHERE event_type = 'reservation.confirmed'"))
+        ).scalar_one_or_none()
+        created_metric = metric_id is None
+        if created_metric:
+            metric = UsageMetric(code=f"metric-{suffix}", name="Metric", event_type="reservation.confirmed", unit="event")
+            session.add(metric)
+            await session.flush()
+            metric_id = metric.id
         await session.commit()
-        metric_id = metric.id
 
     try:
         async with tenant_session(t1) as session:
@@ -153,7 +159,8 @@ async def _scenario() -> None:
                 await session.execute(delete(Property).where(Property.tenant_id == tenant_id))
                 await session.execute(delete(Organization).where(Organization.tenant_id == tenant_id))
         async with get_session_factory()() as session:
-            await session.execute(delete(UsageMetric).where(UsageMetric.id == metric_id))
+            if created_metric:
+                await session.execute(delete(UsageMetric).where(UsageMetric.id == metric_id))
             await session.execute(delete(User).where(User.id == u1))
             await session.execute(delete(Tenant).where(Tenant.id.in_([t1, t2])))
             await session.commit()
