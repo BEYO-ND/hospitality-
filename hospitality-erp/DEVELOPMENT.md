@@ -4,6 +4,8 @@ How to run, test and extend the Hospitality ERP implementation. All commands bel
 
 ## 1. Layout
 
+Architecture Decision Records live in `docs/adr/` (see its README for the index).
+
 ```
 hospitality-erp/
   backend/          FastAPI + SQLAlchemy 2 + Alembic (Python 3.12)
