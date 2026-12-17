@@ -28,8 +28,10 @@ app/
     auth.py          Login, refresh and invitation-acceptance models
     access.py        Settings, role, membership-role and invitation models
     organization.py  Organization, legal entity, property, department, mapping models
+    pms.py           Reservation create/action models
   api/
     organization.py  Organization/property/department/mapping endpoints
+    pms.py           Reservation list/create/confirm/check-in/check-out/cancel endpoints
 migrations/     Alembic environment and versions (0001_tenancy ... 0033_notifications_audit)
 tests/
   test_health.py
@@ -67,6 +69,7 @@ tests/
   test_hr_foundation.py    One active contract and primary assignment, attendance uniqueness, RLS
   test_hr_leave_payroll.py Leave balance formula, payroll detail uniqueness, expense line uniqueness, RLS
   test_operations_foundation.py Room-status log change check, task dedupe, inspection item uniqueness, RLS
+  test_pms_api.py           Reservation lifecycle API: tentative hold, confirm, overlap 409, check-in/out, outbox events
   test_integrations.py     Outbox constraints, webhook delivery uniqueness, SaaS usage-to-outbox FK, RLS
 pyproject.toml
 alembic.ini
