@@ -3,6 +3,7 @@ import { useState } from "react";
 import { getPermissions, type LoginResponse } from "../api";
 import { Button } from "../components/ui/button";
 import { FolioDetailPage } from "./FolioDetail";
+import { Billing } from "./Billing";
 import { Hr } from "./Hr";
 import { Inventory } from "./Inventory";
 import { Procurement } from "./Procurement";
@@ -15,7 +16,7 @@ interface Props {
   onLogout: () => void;
 }
 
-type View = "reservations" | "folio" | "restaurant" | "inventory" | "procurement" | "hr" | "reports" | "permissions";
+type View = "reservations" | "folio" | "restaurant" | "inventory" | "procurement" | "hr" | "billing" | "reports" | "permissions";
 
 const views: { id: View; label: string }[] = [
   { id: "reservations", label: "Reservations" },
@@ -24,6 +25,7 @@ const views: { id: View; label: string }[] = [
   { id: "inventory", label: "Inventory" },
   { id: "procurement", label: "Procurement" },
   { id: "hr", label: "HR" },
+  { id: "billing", label: "Billing" },
   { id: "reports", label: "Reports" },
   { id: "permissions", label: "Permissions" },
 ];
@@ -60,6 +62,7 @@ export function Dashboard({ session, onLogout }: Props) {
       {view === "inventory" && <Inventory token={session.access_token} />}
       {view === "procurement" && <Procurement token={session.access_token} />}
       {view === "hr" && <Hr token={session.access_token} />}
+      {view === "billing" && <Billing token={session.access_token} />}
       {view === "reports" && <Reports token={session.access_token} />}
       {view === "permissions" && (
         <section>

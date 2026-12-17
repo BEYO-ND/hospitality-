@@ -287,3 +287,56 @@ export function postPayrollRun(token: string, id: string, journalEntryId: string
     body: JSON.stringify({ journal_entry_id: journalEntryId }),
   });
 }
+
+export interface Subscription {
+  id: string;
+  status: string;
+  base_amount: string;
+  billing_interval: string;
+}
+
+export interface BillingPeriod {
+  id: string;
+  year: number;
+  month: number;
+  status: string;
+}
+
+export function listSubscriptions(token: string): Promise<Subscription[]> {
+  return request<Subscription[]>("/subscriptions", { headers: auth(token) });
+}
+
+export function createSubscription(
+  token: string,
+  body: { plan_id: string; billing_interval: string; base_amount: string; currency_code: string; start_date: string },
+): Promise<Subscription> {
+  return request<Subscription>("/subscriptions", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function applySubscriptionChange(token: string, id: string, body: { change_type: string; to_value: Record<string, unknown> }): Promise<{ id: string; change_type: string }> {
+  return request(`/subscriptions/${id}/changes`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function listBillingPeriods(token: string): Promise<BillingPeriod[]> {
+  return request<BillingPeriod[]>("/billing-periods", { headers: auth(token) });
+}
+
+export function createBillingPeriod(token: string, year: number, month: number): Promise<BillingPeriod> {
+  return request<BillingPeriod>("/billing-periods", { method: "POST", headers: auth(token), body: JSON.stringify({ year, month }) });
+}
+
+export function lockBillingPeriod(token: string, id: string): Promise<BillingPeriod> {
+  return request<BillingPeriod>(`/billing-periods/${id}/lock`, { method: "POST", headers: auth(token) });
+}
+
+export function closeBillingPeriod(token: string, id: string): Promise<BillingPeriod> {
+  return request<BillingPeriod>(`/billing-periods/${id}/close`, { method: "POST", headers: auth(token) });
+}
+
+export function issueSaasInvoice(token: string, periodId: string, subscriptionId: string, taxRate: string): Promise<{ id: string; invoice_number: string; total: string; status: string }> {
+  return request(`/billing-periods/${periodId}/invoice`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ subscription_id: subscriptionId, tax_rate: taxRate }),
+  });
+}
