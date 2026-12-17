@@ -74,6 +74,7 @@ The worker dispatches a tenant's outbox and routes events to the billing and rep
 cd hospitality-erp/frontend
 npm install
 npm run dev     # http://localhost:5173, proxies /api to :8000
+npm test        # vitest (jsdom)
 npm run build   # tsc -b && vite build
 ```
 
