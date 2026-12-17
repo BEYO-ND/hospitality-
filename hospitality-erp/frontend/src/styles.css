@@ -70,3 +70,36 @@ code {
   padding: 0.1rem 0.3rem;
   border-radius: 4px;
 }
+
+.card.wide {
+  width: min(980px, 94vw);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.5rem 0 1.5rem;
+  font-size: 0.9rem;
+}
+
+th,
+td {
+  text-align: left;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 0.4rem 0.5rem;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.tabs button {
+  background: #e5e7eb;
+  color: #1f2937;
+}
+
+section form {
+  margin-bottom: 1rem;
+}

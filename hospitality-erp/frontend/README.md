@@ -4,7 +4,7 @@ React + TypeScript + Vite client for the Hospitality Management ERP.
 
 ## Status
 
-Phase 1 scaffold: login (email, password, tenant code), bearer session in memory and a dashboard that lists the membership's permission codes. The UI stack from the blueprint (Tailwind, shadcn/ui, TanStack Query, Zustand, React Hook Form, Zod) is added in the UI phase.
+Phase 1 scaffold plus first module pages: login (email, password, tenant code), bearer session in memory, a dashboard with Reservations (list + create), Folio (load, lines, payments, record payment) and Permissions views. The UI stack from the blueprint (Tailwind, shadcn/ui, TanStack Query, Zustand, React Hook Form, Zod) is added in the UI phase.
 
 ## Layout
 
@@ -16,7 +16,9 @@ src/
   App.tsx             Login/dashboard switch
   api.ts              Typed fetch client for /api/v1
   pages/Login.tsx
-  pages/Dashboard.tsx
+  pages/Dashboard.tsx Tabs for reservations, folio and permissions
+  pages/Reservations.tsx
+  pages/FolioDetail.tsx
   styles.css
 ```
 
