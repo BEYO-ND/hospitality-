@@ -196,3 +196,19 @@ async def apply_deposit(
     except service.FolioError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     return {"id": str(deposit.id), "status": deposit.status, "applied_at": deposit.applied_at.isoformat() if deposit.applied_at else None}
+
+
+@router.post("/folios/{folio_id}/lines/{line_id}/void", status_code=status.HTTP_201_CREATED)
+async def void_folio_line(
+    folio_id: uuid.UUID,
+    line_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("guests.folio.void_line"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        reversal = await service.void_folio_line(session, line_id=line_id, created_by=principal.user_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folio line not found")
+    except service.FolioError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"id": str(reversal.id), "line_type": reversal.line_type, "amount": str(reversal.amount)}

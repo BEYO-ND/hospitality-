@@ -53,6 +53,7 @@ PERMISSION_CODES = [
     "finance.refund.process",
     "guests.deposit.apply",
     "pms.reservation.no_show",
+    "guests.folio.void_line",
 ]
 
 
@@ -333,6 +334,32 @@ async def _scenario() -> None:
             assert folio_resp.status_code == 200
             assert folio_resp.json()["balance"] == "300.0000"
 
+            async with tenant_session(tenant_id) as session:
+                extra = FolioLine(
+                    tenant_id=tenant_id,
+                    property_id=property_id,
+                    folio_id=folio_id,
+                    idempotency_key="extra-1",
+                    line_type="extra_charge",
+                    source_module="manual",
+                    description="Minibar",
+                    quantity=Decimal("1.0000"),
+                    unit_amount=Decimal("10.0000"),
+                    amount=Decimal("10.0000"),
+                    created_by=user_id,
+                )
+                session.add(extra)
+                await session.flush()
+                extra_id = extra.id
+
+            voided = await client.post(f"/api/v1/folios/{folio_id}/lines/{extra_id}/void", headers=headers)
+            assert voided.status_code == 201
+            assert voided.json()["amount"] == "-10.0000"
+            void_again = await client.post(f"/api/v1/folios/{folio_id}/lines/{extra_id}/void", headers=headers)
+            assert void_again.status_code == 409
+            after_void = await client.get(f"/api/v1/folios/{folio_id}", headers=headers)
+            assert after_void.json()["balance"] == "300.0000"
+
             payment = await client.post(
                 f"/api/v1/folios/{folio_id}/payments",
                 json={
@@ -458,7 +485,7 @@ async def _scenario() -> None:
             folio = (await session.execute(text("SELECT status, closed_at, legal_entity_id, accounting_book_id FROM guests.folio"))).one()
             assert folio.status == "closed"
             assert folio.closed_at is not None
-            line = (await session.execute(text("SELECT line_type, amount, idempotency_key FROM guests.folio_line"))).one()
+            line = (await session.execute(text("SELECT line_type, amount, idempotency_key FROM guests.folio_line WHERE line_type = 'room_charge'"))).one()
             assert line.line_type == "room_charge"
             assert line.amount == Decimal("300.0000")
             assert line.idempotency_key.startswith("reservation:")

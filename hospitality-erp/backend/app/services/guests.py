@@ -406,3 +406,41 @@ async def apply_deposit(session: AsyncSession, *, deposit_id: uuid.UUID) -> Depo
     deposit.applied_at = datetime.now(timezone.utc)
     await session.flush()
     return deposit
+
+
+async def void_folio_line(session: AsyncSession, *, line_id: uuid.UUID, created_by: uuid.UUID) -> FolioLine:
+    """Void a folio line by posting an immutable reversal line."""
+    line = await session.get(FolioLine, line_id)
+    if line is None:
+        raise LookupError("Folio line not found")
+    if line.status != "active":
+        raise FolioError("Only an active line can be voided")
+    existing = (
+        await session.execute(select(FolioLine.id).where(FolioLine.reversal_of_line_id == line.id))
+    ).first()
+    if existing is not None:
+        raise FolioError("Line is already reversed")
+    folio = await session.get(Folio, line.folio_id)
+    if folio is None or folio.status != "open":
+        raise FolioError("Folio is not open")
+    reversal = FolioLine(
+        tenant_id=line.tenant_id,
+        property_id=line.property_id,
+        folio_id=line.folio_id,
+        idempotency_key=f"reversal:{line.id}",
+        line_type="reversal",
+        source_module="manual",
+        source_id=line.id,
+        description=f"Reversal of line {line.id}",
+        quantity=Decimal("1.0000"),
+        unit_amount=line.amount,
+        discount_amount=Decimal("0"),
+        tax_rate=Decimal("0"),
+        tax_amount=Decimal("0"),
+        amount=-line.amount,
+        reversal_of_line_id=line.id,
+        created_by=created_by,
+    )
+    session.add(reversal)
+    await session.flush()
+    return reversal
