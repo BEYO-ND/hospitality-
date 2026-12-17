@@ -130,3 +130,41 @@ export function getRevenueReport(token: string, startDate: string, endDate: stri
 export function getStockReport(token: string): Promise<StockRow[]> {
   return reports<StockRow[]>(token, "stock");
 }
+
+export interface Order {
+  id: string;
+  order_number: string;
+  status_code: string;
+  total_amount: string;
+}
+
+export function listOrders(token: string): Promise<Order[]> {
+  return request<Order[]>("/orders", { headers: auth(token) });
+}
+
+export function createOrder(
+  token: string,
+  body: { property_id: string; outlet_id: string; order_type: string; customer_type: string },
+): Promise<Order> {
+  return request<Order>("/orders", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function addOrderLine(
+  token: string,
+  orderId: string,
+  body: { menu_item_id: string; quantity: string; idempotency_key: string },
+): Promise<{ id: string; line_no: number; unit_price: string; tax_amount: string }> {
+  return request(`/orders/${orderId}/lines`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function submitOrder(token: string, orderId: string): Promise<{ kitchen_ticket_id: string }> {
+  return request(`/orders/${orderId}/submit`, { method: "POST", headers: auth(token) });
+}
+
+export function completeOrder(token: string, orderId: string): Promise<Order> {
+  return request<Order>(`/orders/${orderId}/complete`, { method: "POST", headers: auth(token) });
+}
+
+export function cancelOrder(token: string, orderId: string): Promise<Order> {
+  return request<Order>(`/orders/${orderId}/cancel`, { method: "POST", headers: auth(token) });
+}
