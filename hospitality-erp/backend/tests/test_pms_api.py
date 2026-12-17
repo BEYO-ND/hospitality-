@@ -14,8 +14,16 @@ from sqlalchemy import delete, text
 from app.db import get_engine, get_session_factory
 from app.main import app
 from app.models.finance import AccountingBook
-from app.models.guests import Folio, FolioLine, FolioPayment, GuestProfile, PaymentAllocation
-from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
+from app.models.guests import Folio, FolioLine, FolioPayment, GuestProfile, PaymentAllocation, Refund
+from app.models.identity import (
+    Permission,
+    Role,
+    RolePermission,
+    SensitiveActionApproval,
+    TenantMembership,
+    TenantMembershipRole,
+    User,
+)
 from app.models.integrations import OutboxEvent
 from app.models.organization import LegalEntity, Organization, Property, PropertyLegalEntity
 from app.models.pms import AccommodationCategory, AccommodationUnit, Rate, RatePlan, RatePlanVersion
@@ -40,6 +48,9 @@ PERMISSION_CODES = [
     "pms.rate_plan.version",
     "pms.rate.read",
     "pms.rate.create",
+    "guests.refund.request",
+    "guests.refund.approve",
+    "finance.refund.process",
 ]
 
 
@@ -384,6 +395,36 @@ async def _scenario() -> None:
             assert listing.status_code == 200
             assert len(listing.json()) == 3
 
+            async with tenant_session(tenant_id) as session:
+                payment_id = (await session.execute(text("SELECT id FROM guests.folio_payment ORDER BY paid_at LIMIT 1"))).scalar_one()
+
+            refund = await client.post(
+                f"/api/v1/folios/{folio_id}/refunds",
+                json={"payment_id": str(payment_id), "amount": "50.0000", "reason": "Service recovery"},
+                headers=headers,
+            )
+            assert refund.status_code == 201
+            refund_id = refund.json()["id"]
+            assert refund.json()["status"] == "pending"
+            too_much = await client.post(
+                f"/api/v1/folios/{folio_id}/refunds",
+                json={"payment_id": str(payment_id), "amount": "9999.0000", "reason": "Too much"},
+                headers=headers,
+            )
+            assert too_much.status_code == 409
+            approved = await client.post(f"/api/v1/refunds/{refund_id}/approve", json={"approve": True}, headers=headers)
+            assert approved.status_code == 200
+            assert approved.json()["status"] == "approved"
+            processed = await client.post(
+                f"/api/v1/refunds/{refund_id}/process", json={"finance_reference": "FIN-REF-1"}, headers=headers
+            )
+            assert processed.status_code == 200
+            assert processed.json()["status"] == "processed"
+            again = await client.post(
+                f"/api/v1/refunds/{refund_id}/process", json={"finance_reference": "FIN-REF-1"}, headers=headers
+            )
+            assert again.status_code == 409
+
         async with tenant_session(tenant_id) as session:
             folio = (await session.execute(text("SELECT status, closed_at, legal_entity_id, accounting_book_id FROM guests.folio"))).one()
             assert folio.status == "closed"
@@ -406,7 +447,7 @@ async def _scenario() -> None:
             assert nights == 7
     finally:
         async with tenant_session(tenant_id) as session:
-            for model in (PaymentAllocation, FolioPayment, FolioLine, Folio):
+            for model in (Refund, SensitiveActionApproval, PaymentAllocation, FolioPayment, FolioLine, Folio):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             for model in (ReservationChange, ReservationNightlyRate, Reservation, OutboxEvent, GuestProfile):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))

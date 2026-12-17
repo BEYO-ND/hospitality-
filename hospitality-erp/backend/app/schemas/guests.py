@@ -28,3 +28,18 @@ class GuestProfileCreate(BaseModel):
     id_type: str | None = None
     id_number: str | None = None
     user_id: uuid.UUID | None = None
+
+
+class RefundCreate(BaseModel):
+    payment_id: uuid.UUID | None = None
+    deposit_id: uuid.UUID | None = None
+    amount: Decimal = Field(gt=0)
+    reason: str = Field(min_length=1, max_length=160)
+
+
+class RefundDecision(BaseModel):
+    approve: bool
+
+
+class RefundProcess(BaseModel):
+    finance_reference: str

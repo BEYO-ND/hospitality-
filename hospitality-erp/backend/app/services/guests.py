@@ -10,7 +10,8 @@ from decimal import Decimal
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.guests import Folio, FolioLine, FolioPayment, GuestProfile, PaymentAllocation
+from app.models.guests import Deposit, Folio, FolioLine, FolioPayment, GuestProfile, PaymentAllocation, Refund
+from app.models.identity import SensitiveActionApproval
 from app.models.pms_reservation import Reservation
 
 
@@ -280,3 +281,114 @@ async def create_guest_profile(
 
 async def list_guest_profiles(session: AsyncSession) -> list[GuestProfile]:
     return list((await session.execute(select(GuestProfile).order_by(GuestProfile.last_name, GuestProfile.first_name))).scalars().all())
+
+
+async def request_refund(
+    session: AsyncSession,
+    *,
+    folio_id: uuid.UUID,
+    amount: Decimal,
+    reason: str,
+    requested_by: uuid.UUID,
+    payment_id: uuid.UUID | None = None,
+    deposit_id: uuid.UUID | None = None,
+) -> Refund:
+    folio = await session.get(Folio, folio_id)
+    if folio is None:
+        raise FolioError("Folio not found")
+    if (payment_id is None) == (deposit_id is None):
+        raise FolioError("Exactly one of payment_id or deposit_id is required")
+    if amount <= 0:
+        raise FolioError("Refund amount must be positive")
+
+    if payment_id is not None:
+        payment = await session.get(FolioPayment, payment_id)
+        if payment is None or payment.folio_id != folio.id:
+            raise FolioError("Payment does not belong to this folio")
+        refundable = payment.amount
+    else:
+        deposit = await session.get(Deposit, deposit_id)
+        if deposit is None or deposit.folio_id != folio.id:
+            raise FolioError("Deposit does not belong to this folio")
+        refundable = deposit.amount
+    already = Decimal(
+        (
+            await session.execute(
+                text(
+                    "SELECT COALESCE(SUM(amount), 0) FROM guests.refund "
+                    "WHERE (payment_id = :payment_id OR deposit_id = :deposit_id) "
+                    "AND status IN ('approved', 'processed')"
+                ),
+                {"payment_id": payment_id, "deposit_id": deposit_id},
+            )
+        ).scalar_one()
+    )
+    if amount > refundable - already:
+        raise FolioError("Amount exceeds the refundable amount")
+
+    now = datetime.now(timezone.utc)
+    approval = SensitiveActionApproval(
+        tenant_id=folio.tenant_id,
+        action_code="guests.refund",
+        resource_type="refund",
+        requested_by=requested_by,
+        status="pending",
+        requested_at=now,
+    )
+    session.add(approval)
+    await session.flush()
+    refund = Refund(
+        tenant_id=folio.tenant_id,
+        property_id=folio.property_id,
+        folio_id=folio.id,
+        payment_id=payment_id,
+        deposit_id=deposit_id,
+        approval_id=approval.id,
+        amount=amount,
+        reason=reason,
+        status="pending",
+        requested_by=requested_by,
+    )
+    session.add(refund)
+    await session.flush()
+    return refund
+
+
+async def approve_refund(session: AsyncSession, *, refund_id: uuid.UUID, approver_id: uuid.UUID, approve: bool) -> Refund:
+    refund = await session.get(Refund, refund_id)
+    if refund is None:
+        raise LookupError("Refund not found")
+    if refund.status != "pending":
+        raise FolioError("Only a pending refund can be decided")
+    approval = await session.get(SensitiveActionApproval, refund.approval_id)
+    now = datetime.now(timezone.utc)
+    approval.status = "approved" if approve else "rejected"
+    approval.approved_by = approver_id
+    approval.decided_at = now
+    refund.status = "approved" if approve else "rejected"
+    refund.approved_by = approver_id
+    await session.flush()
+    return refund
+
+
+async def process_refund(
+    session: AsyncSession, *, refund_id: uuid.UUID, finance_reference: str
+) -> Refund:
+    refund = await session.get(Refund, refund_id)
+    if refund is None:
+        raise LookupError("Refund not found")
+    if refund.status != "approved":
+        raise FolioError("Only an approved refund can be processed")
+    now = datetime.now(timezone.utc)
+    refund.status = "processed"
+    refund.processed_at = now
+    refund.finance_reference = finance_reference
+    if refund.payment_id is not None:
+        payment = await session.get(FolioPayment, refund.payment_id)
+        payment.status = "refunded"
+    else:
+        deposit = await session.get(Deposit, refund.deposit_id)
+        deposit.status = "refunded"
+        deposit.refunded_at = now
+    await session.flush()
+    return refund

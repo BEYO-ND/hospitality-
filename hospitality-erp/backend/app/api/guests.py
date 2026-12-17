@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.models.guests import Folio, FolioLine, FolioPayment
-from app.schemas.guests import FolioPaymentCreate, GuestProfileCreate
+from app.schemas.guests import FolioPaymentCreate, GuestProfileCreate, RefundCreate, RefundDecision, RefundProcess
 from app.services import guests as service
 from app.services.guests import FolioError
 
@@ -123,3 +123,61 @@ async def post_folio_payment(
     except FolioError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     return {"payment_id": str(payment.id), "balance": str(balance)}
+
+
+@router.post("/folios/{folio_id}/refunds", status_code=status.HTTP_201_CREATED)
+async def request_refund(
+    folio_id: uuid.UUID,
+    payload: RefundCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("guests.refund.request"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        refund = await service.request_refund(
+            session,
+            folio_id=folio_id,
+            amount=payload.amount,
+            reason=payload.reason,
+            payment_id=payload.payment_id,
+            deposit_id=payload.deposit_id,
+            requested_by=principal.user_id,
+        )
+    except service.FolioError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"id": str(refund.id), "status": refund.status, "amount": str(refund.amount), "approval_id": str(refund.approval_id)}
+
+
+@router.post("/refunds/{refund_id}/approve")
+async def approve_refund(
+    refund_id: uuid.UUID,
+    payload: RefundDecision,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("guests.refund.approve"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        refund = await service.approve_refund(
+            session, refund_id=refund_id, approver_id=principal.user_id, approve=payload.approve
+        )
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Refund not found")
+    except service.FolioError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"id": str(refund.id), "status": refund.status}
+
+
+@router.post("/refunds/{refund_id}/process")
+async def process_refund(
+    refund_id: uuid.UUID,
+    payload: RefundProcess,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.refund.process"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        refund = await service.process_refund(
+            session, refund_id=refund_id, finance_reference=payload.finance_reference
+        )
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Refund not found")
+    except service.FolioError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"id": str(refund.id), "status": refund.status, "processed_at": refund.processed_at.isoformat() if refund.processed_at else None}
