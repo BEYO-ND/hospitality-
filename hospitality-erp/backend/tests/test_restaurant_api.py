@@ -13,11 +13,13 @@ from sqlalchemy import delete, text
 
 from app.db import get_engine, get_session_factory
 from app.main import app
-from app.models.finance import TaxCode, TaxRule
+from app.models.finance import AccountingBook, TaxCode, TaxRule
+from app.models.guests import Folio, FolioAuthorization, FolioLine, GuestProfile
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
 from app.models.integrations import OutboxEvent
-from app.models.organization import Organization, Property
+from app.models.organization import LegalEntity, Organization, Property
 from app.models.restaurant import (
+    FolioChargeRequest,
     KitchenTicket,
     KitchenTicketLine,
     Menu,
@@ -37,6 +39,7 @@ PERMISSION_CODES = [
     "restaurant.order.complete",
     "restaurant.order.cancel",
     "restaurant.kitchen.update",
+    "restaurant.order.charge_folio",
 ]
 
 
@@ -115,6 +118,42 @@ async def _scenario() -> None:
                     effective_from=date(2026, 1, 1),
                 )
             )
+            entity = LegalEntity(tenant_id=tenant_id, organization_id=org.id, code="LE1", legal_name="Legal One", created_by=user_id)
+            session.add(entity)
+            await session.flush()
+            book = AccountingBook(tenant_id=tenant_id, legal_entity_id=entity.id, code="MAIN", name="Main", book_type="operational", created_by=user_id)
+            session.add(book)
+            await session.flush()
+            guest = GuestProfile(tenant_id=tenant_id, guest_type="individual", first_name="Ada", last_name="Guest", created_by=user_id)
+            session.add(guest)
+            await session.flush()
+            folio = Folio(
+                tenant_id=tenant_id,
+                property_id=prop.id,
+                code="F1",
+                guest_profile_id=guest.id,
+                legal_entity_id=entity.id,
+                accounting_book_id=book.id,
+                source_type="walk_in",
+                opened_at=datetime.now(timezone.utc),
+                created_by=user_id,
+            )
+            session.add(folio)
+            await session.flush()
+            authorization = FolioAuthorization(
+                tenant_id=tenant_id,
+                property_id=prop.id,
+                folio_id=folio.id,
+                guest_profile_id=guest.id,
+                module_code="restaurant",
+                max_amount=Decimal("10.0000"),
+                valid_from=datetime.now(timezone.utc),
+                granted_by=user_id,
+            )
+            session.add(authorization)
+            await session.flush()
+            folio_id, guest_id = folio.id, guest.id
+
             role = Role(tenant_id=tenant_id, code="pos", name="POS", created_by=user_id)
             membership = TenantMembership(tenant_id=tenant_id, user_id=user_id, status="active", created_by=user_id)
             session.add_all([role, membership])
@@ -138,7 +177,7 @@ async def _scenario() -> None:
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             order = await client.post(
                 "/api/v1/orders",
-                json={"property_id": str(property_id), "outlet_id": str(outlet_id)},
+                json={"property_id": str(property_id), "outlet_id": str(outlet_id), "guest_profile_id": str(guest_id), "folio_id": str(folio_id)},
                 headers=headers,
             )
             assert order.status_code == 201
@@ -189,6 +228,16 @@ async def _scenario() -> None:
             late_cancel = await client.post(f"/api/v1/orders/{order_id}/cancel", headers=headers)
             assert late_cancel.status_code == 409
 
+            capped = await client.post(f"/api/v1/orders/{order_id}/folio-charge", headers=headers)
+            assert capped.status_code == 409
+            async with tenant_session(tenant_id) as session:
+                await session.execute(text("UPDATE guests.folio_authorization SET max_amount = 100.0000"))
+            charged = await client.post(f"/api/v1/orders/{order_id}/folio-charge", headers=headers)
+            assert charged.status_code == 201
+            assert charged.json()["amount"] == "18.7000"
+            charged_again = await client.post(f"/api/v1/orders/{order_id}/folio-charge", headers=headers)
+            assert charged_again.status_code == 409
+
             listing = await client.get("/api/v1/orders", headers=headers)
             assert listing.status_code == 200
             assert len(listing.json()) == 1
@@ -198,7 +247,7 @@ async def _scenario() -> None:
             assert events == ["restaurant.order.completed"]
     finally:
         async with tenant_session(tenant_id) as session:
-            for model in (KitchenTicketLine, KitchenTicket, OrderLine, SalesOrder, MenuItemPrice, MenuItem, Menu, Outlet, TaxRule, TaxCode, TenantMembershipRole, RolePermission, TenantMembership, Role):
+            for model in (KitchenTicketLine, KitchenTicket, OrderLine, FolioChargeRequest, SalesOrder, FolioLine, FolioAuthorization, Folio, GuestProfile, MenuItemPrice, MenuItem, Menu, Outlet, TaxRule, TaxCode, AccountingBook, LegalEntity, TenantMembershipRole, RolePermission, TenantMembership, Role):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(delete(OutboxEvent).where(OutboxEvent.tenant_id == tenant_id))
             await session.execute(delete(Property).where(Property.tenant_id == tenant_id))

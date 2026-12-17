@@ -10,7 +10,8 @@ from decimal import Decimal
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.restaurant import KitchenTicket, KitchenTicketLine, OrderLine, SalesOrder
+from app.models.guests import Folio, FolioLine
+from app.models.restaurant import FolioChargeRequest, KitchenTicket, KitchenTicketLine, OrderLine, SalesOrder
 from app.services.outbox import emit_event
 
 
@@ -245,3 +246,80 @@ async def cancel_order(session: AsyncSession, *, order_id: uuid.UUID) -> SalesOr
     order.cancelled_at = datetime.now(timezone.utc)
     await session.flush()
     return order
+
+
+async def charge_order_to_folio(
+    session: AsyncSession, *, order_id: uuid.UUID, created_by: uuid.UUID
+) -> FolioChargeRequest:
+    """Post a completed/ready order to its authorized folio (BR-RES-04)."""
+    order = await session.get(SalesOrder, order_id)
+    if order is None:
+        raise LookupError("Order not found")
+    if order.folio_id is None or order.guest_profile_id is None:
+        raise OrderError("Order has no folio or guest")
+    if order.status_code not in ("ready", "completed"):
+        raise OrderError("Only a ready or completed order can be charged")
+    now = datetime.now(timezone.utc)
+    authorization = (
+        await session.execute(
+            text(
+                """
+                SELECT max_amount FROM guests.folio_authorization
+                WHERE tenant_id = :tenant_id AND folio_id = :folio_id
+                  AND guest_profile_id = :guest_id AND module_code = 'restaurant'
+                  AND status = 'active' AND valid_from <= :now
+                  AND (valid_to IS NULL OR valid_to >= :now)
+                """
+            ),
+            {"tenant_id": order.tenant_id, "folio_id": order.folio_id, "guest_id": order.guest_profile_id, "now": now},
+        )
+    ).first()
+    if authorization is None:
+        raise OrderError("No active folio authorization for this guest and module")
+    if authorization.max_amount is not None:
+        charged = (
+            await session.execute(
+                text(
+                    "SELECT COALESCE(SUM(amount), 0) FROM guests.folio_line "
+                    "WHERE folio_id = :folio_id AND source_module = 'restaurant' AND status = 'active'"
+                ),
+                {"folio_id": order.folio_id},
+            )
+        ).scalar_one()
+        if Decimal(charged) + order.total_amount > authorization.max_amount:
+            raise OrderError("Authorized folio cap would be exceeded")
+
+    folio = await session.get(Folio, order.folio_id)
+    if folio is None or folio.status != "open":
+        raise OrderError("Folio is not open")
+    line = FolioLine(
+        tenant_id=order.tenant_id,
+        property_id=order.property_id,
+        folio_id=folio.id,
+        idempotency_key=f"restaurant:{order.id}",
+        line_type="restaurant_charge",
+        source_module="restaurant",
+        source_id=order.id,
+        description=f"Restaurant order {order.order_number}",
+        quantity=Decimal("1.0000"),
+        unit_amount=order.subtotal_amount - order.discount_amount,
+        tax_rate=Decimal("0"),
+        tax_amount=order.tax_amount,
+        amount=order.total_amount,
+        created_by=created_by,
+    )
+    session.add(line)
+    await session.flush()
+    request = FolioChargeRequest(
+        tenant_id=order.tenant_id,
+        property_id=order.property_id,
+        sales_order_id=order.id,
+        folio_id=folio.id,
+        guest_profile_id=order.guest_profile_id,
+        idempotency_key=f"restaurant:{order.id}",
+        amount=order.total_amount,
+        status="posted",
+    )
+    session.add(request)
+    await session.flush()
+    return request

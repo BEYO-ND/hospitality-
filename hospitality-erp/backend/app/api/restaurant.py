@@ -137,3 +137,20 @@ async def record_prepared(
     except service.OrderError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     return {"id": str(line.id), "prepared_quantity": str(line.prepared_quantity), "status": line.status}
+
+
+@router.post("/orders/{order_id}/folio-charge", status_code=status.HTTP_201_CREATED)
+async def charge_order_to_folio(
+    order_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("restaurant.order.charge_folio"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        request = await service.charge_order_to_folio(session, order_id=order_id, created_by=principal.user_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    except service.OrderError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Order already charged to the folio")
+    return {"id": str(request.id), "status": request.status, "amount": str(request.amount)}
