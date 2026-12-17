@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     max_failed_attempts: int = 5
     lockout_minutes: int = 15
     session_ttl_hours: int = 720
-    secret_key: str = "dev-only-change-me"
+    secret_key: str = "dev-only-change-me-0123456789abcdef"
     access_token_minutes: int = 15
 
 
