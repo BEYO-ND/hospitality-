@@ -2,10 +2,29 @@ import { useState } from "react";
 import { Button } from "../components/ui/button";
 import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
-import { login, type LoginResponse } from "../api";
+import { ApiError, login, type LoginResponse } from "../api";
 
 interface Props {
   onLogin: (session: LoginResponse) => void;
+}
+
+function friendlyError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) {
+      return "Email, password or tenant code is incorrect.";
+    }
+    if (error.status === 403) {
+      return "This account has no active membership in that tenant.";
+    }
+    if (error.status >= 500) {
+      return "The server is unavailable. Try again later.";
+    }
+    return error.detail || error.message;
+  }
+  if (error instanceof TypeError) {
+    return "Cannot reach the server.";
+  }
+  return error instanceof Error ? error.message : "Login failed";
 }
 
 export function Login({ onLogin }: Props) {
@@ -22,7 +41,7 @@ export function Login({ onLogin }: Props) {
     try {
       onLogin(await login(email, password, tenantCode));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed");
+      setError(friendlyError(err));
     } finally {
       setBusy(false);
     }

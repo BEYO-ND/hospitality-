@@ -26,6 +26,16 @@ export interface FolioDetail {
   payments: { id: string; method: string; amount: string; status: string }[];
 }
 
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly detail: string,
+  ) {
+    super(`${status}: ${detail}`);
+    this.name = "ApiError";
+  }
+}
+
 let unauthorizedHandler: (() => void) | null = null;
 
 export function setUnauthorizedHandler(handler: (() => void) | null) {
@@ -42,7 +52,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       unauthorizedHandler?.();
     }
     const detail = await response.text();
-    throw new Error(`${response.status}: ${detail}`);
+    throw new ApiError(response.status, detail);
   }
   if (response.status === 204) {
     return undefined as T;

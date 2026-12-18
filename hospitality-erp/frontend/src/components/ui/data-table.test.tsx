@@ -96,3 +96,13 @@ test("renders cards instead of a table on small screens", () => {
     window.matchMedia = original;
   }
 });
+
+test("restores a saved search filter", () => {
+  localStorage.clear();
+  const { unmount } = renderTable({ searchable: true, storageKey: "test-table" });
+  fireEvent.change(screen.getByLabelText("Search"), { target: { value: "RSV-A" } });
+  unmount();
+  renderTable({ searchable: true, storageKey: "test-table" });
+  expect(screen.getByLabelText("Search")).toHaveValue("RSV-A");
+  localStorage.clear();
+});

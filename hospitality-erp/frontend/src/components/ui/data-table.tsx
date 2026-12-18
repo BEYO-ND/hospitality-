@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Download } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { cn } from "../../lib/utils";
 import { useIsMobile } from "../../lib/use-media-query";
 import { Button } from "./button";
@@ -26,6 +26,7 @@ interface Props<T> {
   emptyTitle?: string;
   emptyDescription?: string;
   onRowClick?: (row: T) => void;
+  storageKey?: string;
   selectable?: boolean;
   bulkActions?: (selectedRows: T[], clear: () => void) => React.ReactNode;
 }
@@ -59,10 +60,18 @@ export function DataTable<T>({
   emptyTitle = "Nothing here yet",
   emptyDescription,
   onRowClick,
+  storageKey,
   selectable = false,
   bulkActions,
 }: Props<T>) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() =>
+    storageKey ? (localStorage.getItem(`${storageKey}:query`) ?? "") : "",
+  );
+  useEffect(() => {
+    if (storageKey) {
+      localStorage.setItem(`${storageKey}:query`, query);
+    }
+  }, [query, storageKey]);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const isMobile = useIsMobile();
