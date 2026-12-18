@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Download } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { cn } from "../../lib/utils";
 import { useIsMobile } from "../../lib/use-media-query";
 import { Button } from "./button";
@@ -35,6 +35,7 @@ interface Props<T> {
   storageKey?: string;
   filters?: FilterDef[];
   selectable?: boolean;
+  rowError?: (row: T) => string | null;
   bulkActions?: (selectedRows: T[], clear: () => void) => React.ReactNode;
 }
 
@@ -68,6 +69,7 @@ export function DataTable<T>({
   storageKey,
   filters,
   selectable = false,
+  rowError,
   bulkActions,
 }: Props<T>) {
   const [query, setQuery] = useState(() => (storageKey ? (localStorage.getItem(`${storageKey}:query`) ?? "") : ""));
@@ -294,6 +296,11 @@ export function DataTable<T>({
                         </div>
                       ))}
                     </dl>
+                    {rowError?.(row) && (
+                      <p role="alert" className="mt-2 text-xs text-danger">
+                        {rowError(row)}
+                      </p>
+                    )}
                     {selectable && (
                       <label className="mt-2 flex items-center gap-2 text-xs text-muted">
                         <input
@@ -359,28 +366,39 @@ export function DataTable<T>({
                 <tbody>
                   {visible.map((row) => {
                     const key = rowKey(row);
+                    const rowErrorText = rowError?.(row);
                     return (
-                      <tr
-                        key={key}
-                        onClick={onRowClick ? () => onRowClick(row) : undefined}
-                        className={cn("border-b border-line/60", onRowClick && "cursor-pointer hover:bg-canvas")}
-                      >
-                        {selectable && (
-                          <td className="w-8 px-2 py-2" onClick={(event) => event.stopPropagation()}>
-                            <input
-                              type="checkbox"
-                              aria-label={`Select row ${key}`}
-                              checked={selected.has(key)}
-                              onChange={() => toggleRow(key)}
-                            />
-                          </td>
+                      <Fragment key={key}>
+                        <tr
+                          onClick={onRowClick ? () => onRowClick(row) : undefined}
+                          className={cn("border-b border-line/60", onRowClick && "cursor-pointer hover:bg-canvas")}
+                        >
+                          {selectable && (
+                            <td className="w-8 px-2 py-2" onClick={(event) => event.stopPropagation()}>
+                              <input
+                                type="checkbox"
+                                aria-label={`Select row ${key}`}
+                                checked={selected.has(key)}
+                                onChange={() => toggleRow(key)}
+                              />
+                            </td>
+                          )}
+                          {visibleColumns.map((column) => (
+                            <td key={column.key} className="px-2 py-2">
+                              {column.render ? column.render(row) : String(rawValue(row, column) ?? "—")}
+                            </td>
+                          ))}
+                        </tr>
+                        {rowErrorText && (
+                          <tr className="bg-danger/5">
+                            <td colSpan={visibleColumns.length + (selectable ? 1 : 0)} className="px-2 py-1 text-xs">
+                              <span role="alert" className="text-danger">
+                                {rowErrorText}
+                              </span>
+                            </td>
+                          </tr>
                         )}
-                        {visibleColumns.map((column) => (
-                          <td key={column.key} className="px-2 py-2">
-                            {column.render ? column.render(row) : String(rawValue(row, column) ?? "—")}
-                          </td>
-                        ))}
-                      </tr>
+                      </Fragment>
                     );
                   })}
                 </tbody>

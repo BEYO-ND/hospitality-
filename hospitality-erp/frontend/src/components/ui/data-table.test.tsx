@@ -132,3 +132,8 @@ test("filters rows with chips", () => {
   fireEvent.click(screen.getByRole("button", { name: /clear filters/i }));
   expect(screen.getAllByRole("row").slice(1)).toHaveLength(2);
 });
+
+test("shows a row-level error", () => {
+  renderTable({ rowError: (row) => (row.code === "RSV-A" ? "Unit is blocked" : null) });
+  expect(screen.getByRole("alert")).toHaveTextContent("Unit is blocked");
+});

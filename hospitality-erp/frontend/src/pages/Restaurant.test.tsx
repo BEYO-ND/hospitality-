@@ -22,7 +22,7 @@ function renderWithQuery(ui: React.ReactElement) {
 
 test("collects several lines before posting them", async () => {
   renderWithQuery(<Restaurant token="t" />);
-  fireEvent.click(await screen.findByRole("button", { name: /select/i }, { timeout: 5000 }));
+  fireEvent.click(await screen.findByRole("row", { name: /ORD-1/ }, { timeout: 5000 }));
 
   fireEvent.change(screen.getByPlaceholderText("Menu item ID"), { target: { value: "item-1" } });
   fireEvent.click(screen.getByRole("button", { name: /add to draft/i }));

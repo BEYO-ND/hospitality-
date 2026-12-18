@@ -1,4 +1,4 @@
-type Rgb = [number, number, number];
+type Rgb = readonly [number, number, number];
 
 /** WCAG 2.x relative luminance for an sRGB color. */
 export function relativeLuminance([r, g, b]: Rgb): number {

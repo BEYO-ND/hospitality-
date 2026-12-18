@@ -3,9 +3,10 @@ import { useState } from "react";
 import { addOrderLine, cancelOrder, completeOrder, createOrder, listOrders, submitOrder } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { ConfirmDialog } from "../components/ui/confirm-dialog";
+import { DataTable } from "../components/ui/data-table";
 import { StatusBadge } from "../components/ui/badge";
 import { formatMoney } from "../lib/format";
+import { ConfirmDialog } from "../components/ui/confirm-dialog";
 
 interface Props {
   token: string;
@@ -23,6 +24,7 @@ export function Restaurant({ token }: Props) {
   const [line, setLine] = useState({ menu_item_id: "", quantity: "1" });
   const [draftLines, setDraftLines] = useState<{ menu_item_id: string; quantity: string }[]>([]);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [failedOrder, setFailedOrder] = useState<string | null>(null);
 
   const orders = useQuery({ queryKey: ["orders"], queryFn: () => listOrders(token) });
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["orders"] });
@@ -39,9 +41,22 @@ export function Restaurant({ token }: Props) {
       invalidate();
     },
   });
-  const submit = useMutation({ mutationFn: () => submitOrder(token, selected!), onSuccess: invalidate });
-  const complete = useMutation({ mutationFn: () => completeOrder(token, selected!), onSuccess: invalidate });
-  const cancel = useMutation({ mutationFn: () => cancelOrder(token, selected!), onSuccess: invalidate });
+  const onActionError = () => setFailedOrder(selected);
+  const submit = useMutation({
+    mutationFn: () => submitOrder(token, selected!),
+    onSuccess: invalidate,
+    onError: onActionError,
+  });
+  const complete = useMutation({
+    mutationFn: () => completeOrder(token, selected!),
+    onSuccess: invalidate,
+    onError: onActionError,
+  });
+  const cancel = useMutation({
+    mutationFn: () => cancelOrder(token, selected!),
+    onSuccess: invalidate,
+    onError: onActionError,
+  });
 
   const selectedOrder = (orders.data ?? []).find((row) => row.id === selected);
   const mutationError = create.error ?? addLine.error ?? submit.error ?? complete.error ?? cancel.error;
@@ -51,34 +66,33 @@ export function Restaurant({ token }: Props) {
       <h2 className="text-lg font-semibold">Restaurant</h2>
       {mutationError && <p className="text-sm text-red-700">{mutationError.message}</p>}
 
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-600">
-              <th className="py-2 pr-3">Number</th>
-              <th className="py-2 pr-3">Status</th>
-              <th className="py-2 pr-3">Total</th>
-              <th className="py-2">Select</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(orders.data ?? []).map((row) => (
-              <tr key={row.id} className={`border-b border-gray-100 ${selected === row.id ? "bg-blue-50" : ""}`}>
-                <td className="py-2 pr-3 font-mono">{row.order_number}</td>
-                <td className="py-2 pr-3">
-                  <StatusBadge status={row.status_code} />
-                </td>
-                <td className="py-2 pr-3">{formatMoney(row.total_amount)}</td>
-                <td className="py-2">
-                  <Button variant="ghost" onClick={() => setSelected(row.id)}>
-                    {selected === row.id ? "Selected" : "Select"}
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        columns={[
+          {
+            key: "order_number",
+            header: "Number",
+            sortable: true,
+            render: (row) => <span className="font-mono">{row.order_number}</span>,
+          },
+          {
+            key: "status_code",
+            header: "Status",
+            sortable: true,
+            render: (row) => <StatusBadge status={row.status_code} />,
+          },
+          { key: "total_amount", header: "Total", sortable: true, render: (row) => formatMoney(row.total_amount) },
+        ]}
+        rows={orders.data ?? []}
+        rowKey={(row) => row.id}
+        loading={orders.isLoading}
+        searchable
+        onRowClick={(row) => setSelected(row.id)}
+        rowError={(row) =>
+          failedOrder === row.id ? ((complete.error ?? cancel.error ?? submit.error)?.message ?? null) : null
+        }
+        emptyTitle="No orders yet"
+        emptyDescription="Create the first order below."
+      />
 
       <div className="grid max-w-xl gap-3">
         <h3 className="text-base font-semibold">New order</h3>

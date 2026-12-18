@@ -97,7 +97,7 @@ Last updated: 2026-12-18.
 | 67 | Per-page error boundary | Done |
 | 68 | Human-readable API errors | Done |
 | 69 | Success summaries after actions | Done (toast with the API message, e.g. 'Payment posted - balance 200.00') |
-| 70 | Row-level errors | Partial (reservation drawer) |
+| 70 | Row-level errors | Done (DataTable rowError + reservation drawer) |
 | 71 | Double-submit protection | Done (every mutation button is disabled while pending) |
 | 72 | Disable actions that cannot apply | Done (status actions) |
 | 73 | State-machine-driven status buttons | Done |
@@ -148,9 +148,9 @@ Last updated: 2026-12-18.
 
 | Status | Count |
 |---|---:|
-| Done | 96 |
-| Partial | 1 |
+| Done | 97 |
+| Partial | 0 |
 | N/A | 3 |
 | Open | 0 |
 
-The last partial (#70 row-level errors) is cosmetic polish: action errors appear in the reservation drawer and above the form, not inside individual table rows.
+All applicable items are delivered; the three N/A items were superseded by the sidebar redesign or are handled natively.
