@@ -27,6 +27,6 @@ and build, and the documentation package validator.
   reporting, integrations and audit; transactional outbox, dispatcher and consumers.
 - Frontend: login plus pages for reservations, folios, restaurant, inventory, procurement, HR payroll, billing,
   housekeeping, laundry, Finance, platform administration, reports and permissions.
-- Tests: 59 backend tests (94% coverage, Ruff clean) and 4 frontend tests; production builds verified.
+- Tests: 66 backend tests (93% coverage, Ruff clean) and 98 frontend tests; production builds verified.
 
 Open blueprint decision: R-23 (module-code taxonomy), recorded in ADR 0006.
