@@ -27,6 +27,7 @@ import { NotFound } from "../components/feedback/not-found";
 import { PermissionDenied } from "../components/feedback/permission-denied";
 import { AccountMenu } from "../components/layout/account-menu";
 import { Breadcrumbs } from "../components/layout/breadcrumbs";
+import { ErrorBoundary } from "../components/feedback/error-boundary";
 import { ShortcutsHelp } from "../components/layout/shortcuts-help";
 import { filterNavGroups, SidebarNav, type NavGroup } from "../components/layout/sidebar";
 import { Badge } from "../components/ui/badge";
@@ -334,6 +335,7 @@ export function Dashboard({ session, onLogout }: Props) {
         <Breadcrumbs group={activeGroup?.label} label={activeLabel} onHome={() => select("reservations")} />
         <div className="mt-6">
           <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+          <ErrorBoundary key={view}>
             {!isKnown && <NotFound onHome={() => select("reservations")} />}
             {isKnown && !isAllowed && <PermissionDenied onHome={() => select("reservations")} />}
             {isKnown && isAllowed && (
@@ -370,6 +372,7 @@ export function Dashboard({ session, onLogout }: Props) {
                 )}
               </>
             )}
+          </ErrorBoundary>
           </Suspense>
         </div>
       </main>

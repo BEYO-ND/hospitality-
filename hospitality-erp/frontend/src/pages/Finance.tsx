@@ -11,6 +11,7 @@ import {
 } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { UuidInput } from "../components/ui/uuid-input";
 import { StatusBadge } from "../components/ui/badge";
 import { formatMoney } from "../lib/format";
 
@@ -139,12 +140,12 @@ export function Finance({ token }: Props) {
 
       <div className="grid max-w-xl gap-3">
         <h3 className="text-base font-semibold">New balanced journal</h3>
-        <Input
+        <UuidInput
           placeholder="Accounting book ID"
           value={journalForm.accounting_book_id}
           onChange={(e) => setJournalForm({ ...journalForm, accounting_book_id: e.target.value })}
         />
-        <Input
+        <UuidInput
           placeholder="Financial period ID"
           value={journalForm.financial_period_id}
           onChange={(e) => setJournalForm({ ...journalForm, financial_period_id: e.target.value })}
@@ -155,7 +156,7 @@ export function Finance({ token }: Props) {
           onChange={(e) => setJournalForm({ ...journalForm, posting_date: e.target.value })}
         />
         <div className="flex flex-wrap items-end gap-2">
-          <Input
+          <UuidInput
             placeholder="Debit account ID"
             value={journalForm.debit_account_id}
             onChange={(e) => setJournalForm({ ...journalForm, debit_account_id: e.target.value })}
@@ -167,7 +168,7 @@ export function Finance({ token }: Props) {
           />
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          <Input
+          <UuidInput
             placeholder="Credit account ID"
             value={journalForm.credit_account_id}
             onChange={(e) => setJournalForm({ ...journalForm, credit_account_id: e.target.value })}
@@ -211,22 +212,22 @@ export function Finance({ token }: Props) {
 
       <div className="grid max-w-xl gap-3">
         <h3 className="text-base font-semibold">New AP invoice</h3>
-        <Input
+        <UuidInput
           placeholder="Property ID"
           value={apForm.property_id}
           onChange={(e) => setApForm({ ...apForm, property_id: e.target.value })}
         />
-        <Input
+        <UuidInput
           placeholder="Legal entity ID"
           value={apForm.legal_entity_id}
           onChange={(e) => setApForm({ ...apForm, legal_entity_id: e.target.value })}
         />
-        <Input
+        <UuidInput
           placeholder="Accounting book ID"
           value={apForm.accounting_book_id}
           onChange={(e) => setApForm({ ...apForm, accounting_book_id: e.target.value })}
         />
-        <Input
+        <UuidInput
           placeholder="Supplier ID"
           value={apForm.supplier_id}
           onChange={(e) => setApForm({ ...apForm, supplier_id: e.target.value })}
@@ -279,12 +280,12 @@ export function Finance({ token }: Props) {
 
       <div className="grid max-w-xl gap-3">
         <h3 className="text-base font-semibold">New AP payment allocated to an invoice</h3>
-        <Input
+        <UuidInput
           placeholder="Legal entity ID"
           value={paymentForm.legal_entity_id}
           onChange={(e) => setPaymentForm({ ...paymentForm, legal_entity_id: e.target.value })}
         />
-        <Input
+        <UuidInput
           placeholder="AP invoice ID"
           value={paymentForm.invoice_id}
           onChange={(e) => setPaymentForm({ ...paymentForm, invoice_id: e.target.value })}

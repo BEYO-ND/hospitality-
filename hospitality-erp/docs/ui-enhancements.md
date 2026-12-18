@@ -56,7 +56,7 @@ Last updated: 2026-12-18.
 | 36 | Autosave drafts | Done (reservation form) |
 | 37 | Searchable combobox | Done |
 | 38 | Copy-to-clipboard for ids | Done |
-| 39 | Paste-friendly UUID inputs with feedback | Open |
+| 39 | Paste-friendly UUID inputs with feedback | Done (`UuidInput`, adopted in Finance) |
 | 40 | Date-range presets | Done (reports) |
 | 41 | Numeric input hints/formatting | Partial (`inputMode`, no masks) |
 | 42 | Password visibility toggle | Done |
@@ -94,7 +94,7 @@ Last updated: 2026-12-18.
 | 64 | Clear message when the session is rejected | Done |
 | 65 | Offline banner | Done |
 | 66 | Global error boundary | Done |
-| 67 | Per-page error boundary | Open |
+| 67 | Per-page error boundary | Done |
 | 68 | Human-readable API errors | Done |
 | 69 | Success summaries after actions | Partial (toasts) |
 | 70 | Row-level errors | Partial (reservation drawer) |
@@ -148,9 +148,9 @@ Last updated: 2026-12-18.
 
 | Status | Count |
 |---|---:|
-| Done | 88 |
+| Done | 90 |
 | Partial | 7 |
 | N/A | 3 |
-| Open | 2 |
+| Open | 0 |
 
-Open items: #39 (UUID paste feedback) and #67 (per-page error boundaries). The partials (#33, #41, #69, #70, #71, #81, #94) are incremental polish on working features.
+The partials (#33, #41, #69, #70, #71, #81, #94) are incremental polish on working features.
