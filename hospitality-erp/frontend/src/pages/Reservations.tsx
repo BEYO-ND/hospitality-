@@ -7,10 +7,9 @@ import { Button } from "../components/ui/button";
 import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { Combobox } from "../components/ui/combobox";
+import { DataTable } from "../components/ui/data-table";
 import { Select } from "../components/ui/select";
 import { StatusBadge } from "../components/ui/badge";
-import { TableSkeleton } from "../components/ui/skeleton";
-import { EmptyState } from "../components/feedback/empty-state";
 import { ErrorState } from "../components/feedback/error-state";
 import { toast } from "../components/ui/toast";
 import { formatMoney } from "../lib/format";
@@ -86,37 +85,31 @@ export function Reservations({ token, defaultPropertyId }: Props) {
   return (
     <section>
       <h2 className="mb-2 text-lg font-semibold">Reservations</h2>
-      {reservations.isLoading ? (
-        <TableSkeleton rows={4} columns={5} />
-      ) : reservations.error ? (
+      {reservations.error ? (
         <ErrorState message={reservations.error.message} onRetry={() => void reservations.refetch()} />
-      ) : (reservations.data ?? []).length === 0 ? (
-        <EmptyState title="No reservations yet" description="Create the first reservation with the form below." />
       ) : (
-      <div className="overflow-x-auto">
-        <table className="mb-6 w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-600">
-              <th className="py-2 pr-3">Code</th>
-              <th className="py-2 pr-3">Status</th>
-              <th className="py-2 pr-3">Check-in</th>
-              <th className="py-2 pr-3">Check-out</th>
-              <th className="py-2">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(reservations.data ?? []).map((row) => (
-              <tr key={row.id} className="border-b border-gray-100">
-                <td className="py-2 pr-3 font-mono">{row.code}</td>
-                <td className="py-2 pr-3"><StatusBadge status={row.status_code} /></td>
-                <td className="py-2 pr-3">{row.check_in_date}</td>
-                <td className="py-2 pr-3">{row.check_out_date}</td>
-                <td className="py-2">{formatMoney(row.total_amount)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+        <DataTable
+          columns={[
+            { key: "code", header: "Code", sortable: true, render: (row) => <span className="font-mono">{row.code}</span> },
+            { key: "status_code", header: "Status", sortable: true, render: (row) => <StatusBadge status={row.status_code} /> },
+            { key: "check_in_date", header: "Check-in", sortable: true },
+            { key: "check_out_date", header: "Check-out", sortable: true },
+            {
+              key: "total_amount",
+              header: "Total",
+              sortable: true,
+              render: (row) => formatMoney(row.total_amount),
+              csv: (row) => row.total_amount,
+            },
+          ]}
+          rows={reservations.data ?? []}
+          rowKey={(row) => row.id}
+          loading={reservations.isLoading}
+          searchable
+          searchText={(row) => `${row.code} ${row.status_code}`}
+          emptyTitle="No reservations yet"
+          emptyDescription="Create the first reservation with the form below."
+        />
       )}
       <h3 className="mb-2 text-base font-semibold">New reservation</h3>
       <form onSubmit={handleSubmit((values) => create.mutate(values))} className="grid max-w-xl gap-3">
