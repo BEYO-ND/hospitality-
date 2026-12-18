@@ -29,6 +29,9 @@ cd hospitality-erp/frontend
 npm install
 npm run dev        # http://localhost:5173, API proxied to :8000
 npm run build      # tsc -b && vite build
+npm test           # vitest (jsdom)
+npm run storybook  # component catalog on :6006
+npm run generate:api  # regenerate the typed client from ../docs/openapi.json
 ```
 
 The backend must be running for login to succeed.
