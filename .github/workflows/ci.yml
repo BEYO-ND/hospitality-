@@ -54,6 +54,7 @@ jobs:
       - run: npm run generate:api
       - run: git diff --exit-code -- .
       - run: npm run build
+      - run: npm run check:bundle
 
   documentation:
     runs-on: ubuntu-latest
