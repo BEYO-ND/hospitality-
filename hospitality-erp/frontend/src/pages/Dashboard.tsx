@@ -33,6 +33,7 @@ import { Button } from "../components/ui/button";
 import { Tooltip } from "../components/ui/tooltip";
 import { useThemeStore } from "../store/theme";
 import { usePropertyStore } from "../store/property";
+import { useNavigationStore } from "../store/navigation";
 import { useHashRoute } from "../lib/use-hash-route";
 import { Select } from "../components/ui/select";
 import { Access } from "./Access";
@@ -104,6 +105,10 @@ export function Dashboard({ session, onLogout }: Props) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const theme = useThemeStore((state) => state.theme);
   const toggleTheme = useThemeStore((state) => state.toggle);
+  const recent = useNavigationStore((state) => state.recent);
+  const pinned = useNavigationStore((state) => state.pinned);
+  const visit = useNavigationStore((state) => state.visit);
+  const togglePin = useNavigationStore((state) => state.togglePin);
   const propertyId = usePropertyStore((state) => state.propertyId);
   const setPropertyId = usePropertyStore((state) => state.setPropertyId);
   const properties = useQuery({
@@ -132,10 +137,23 @@ export function Dashboard({ session, onLogout }: Props) {
   }, [permissions.data, view, navigate, visibleIds]);
 
   function select(id: string) {
+    visit(id);
     navigate(id);
     setDrawerOpen(false);
   }
 
+  const itemsById = new Map(groups.flatMap((group) => group.items).map((item) => [item.id, item]));
+  const shortcutGroups: NavGroup[] = [
+    { label: "Pinned", items: pinned.map((id) => itemsById.get(id)).filter((item): item is NonNullable<typeof item> => !!item && visibleIds.has(item.id)) },
+    {
+      label: "Recent",
+      items: recent
+        .filter((id) => !pinned.includes(id))
+        .map((id) => itemsById.get(id))
+        .filter((item): item is NonNullable<typeof item> => !!item && visibleIds.has(item.id)),
+    },
+  ].filter((group) => group.items.length > 0);
+  const displayGroups = [...shortcutGroups, ...visibleGroups];
   const activeGroup = groups.find((group) => group.items.some((item) => item.id === view));
   const activeLabel = activeGroup?.items.find((item) => item.id === view)?.label ?? "Page";
 
@@ -152,7 +170,7 @@ export function Dashboard({ session, onLogout }: Props) {
       />
       <aside className="hidden w-60 shrink-0 self-start rounded-card border border-line bg-surface p-4 shadow-card lg:block">
         <p className="mb-4 px-2 text-lg font-semibold text-ink">Hospitality ERP</p>
-        <SidebarNav groups={visibleGroups} active={view} onSelect={select} />
+        <SidebarNav groups={displayGroups} active={view} onSelect={select} pinnedIds={pinned} onTogglePin={togglePin} />
       </aside>
 
       {drawerOpen && (
@@ -165,7 +183,7 @@ export function Dashboard({ session, onLogout }: Props) {
                 <X size={16} />
               </Button>
             </div>
-            <SidebarNav groups={visibleGroups} active={view} onSelect={select} />
+            <SidebarNav groups={displayGroups} active={view} onSelect={select} pinnedIds={pinned} onTogglePin={togglePin} />
           </aside>
         </div>
       )}
