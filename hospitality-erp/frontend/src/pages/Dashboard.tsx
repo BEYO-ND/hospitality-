@@ -22,7 +22,9 @@ import { useEffect, useState } from "react";
 import { getPermissions, listProperties, type LoginResponse } from "../api";
 import { PageHeader } from "../components/layout/page";
 import { CommandPalette } from "../components/layout/command-palette";
+import { AccountMenu } from "../components/layout/account-menu";
 import { filterNavGroups, SidebarNav, type NavGroup } from "../components/layout/sidebar";
+import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Tooltip } from "../components/ui/tooltip";
 import { useThemeStore } from "../store/theme";
@@ -166,8 +168,8 @@ export function Dashboard({ session, onLogout }: Props) {
           }
           subtitle={
             <>
-              Tenant <code className="rounded bg-canvas px-1">{session.tenant_id}</code> · membership{" "}
-              <code className="rounded bg-canvas px-1">{session.membership_id}</code>
+              <Badge variant="muted">tenant {session.tenant_id.slice(0, 8)}</Badge>{" "}
+              <Badge variant="muted">membership {session.membership_id.slice(0, 8)}</Badge>
             </>
           }
           actions={
@@ -190,9 +192,11 @@ export function Dashboard({ session, onLogout }: Props) {
                   {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
                 </Button>
               </Tooltip>
-              <Button variant="secondary" onClick={onLogout}>
-                Sign out
-              </Button>
+              <AccountMenu
+                tenantId={session.tenant_id}
+                membershipId={session.membership_id}
+                onLogout={onLogout}
+              />
             </>
           }
         />
