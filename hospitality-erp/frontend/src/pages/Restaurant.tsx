@@ -16,6 +16,7 @@ export function Restaurant({ token }: Props) {
   const [order, setOrder] = useState({ property_id: "", outlet_id: "", order_type: "dine_in", customer_type: "external_customer" });
   const [selected, setSelected] = useState<string | null>(null);
   const [line, setLine] = useState({ menu_item_id: "", quantity: "1" });
+  const [draftLines, setDraftLines] = useState<{ menu_item_id: string; quantity: string }[]>([]);
   const [confirmCancel, setConfirmCancel] = useState(false);
 
   const orders = useQuery({ queryKey: ["orders"], queryFn: () => listOrders(token) });
@@ -23,9 +24,15 @@ export function Restaurant({ token }: Props) {
 
   const create = useMutation({ mutationFn: () => createOrder(token, order), onSuccess: invalidate });
   const addLine = useMutation({
-    mutationFn: () =>
-      addOrderLine(token, selected!, { ...line, idempotency_key: `ui-${Date.now()}` }),
-    onSuccess: invalidate,
+    mutationFn: async () => {
+      for (const [index, item] of draftLines.entries()) {
+        await addOrderLine(token, selected!, { ...item, idempotency_key: `ui-${Date.now()}-${index}` });
+      }
+    },
+    onSuccess: () => {
+      setDraftLines([]);
+      invalidate();
+    },
   });
   const submit = useMutation({ mutationFn: () => submitOrder(token, selected!), onSuccess: invalidate });
   const complete = useMutation({ mutationFn: () => completeOrder(token, selected!), onSuccess: invalidate });
@@ -80,11 +87,41 @@ export function Restaurant({ token }: Props) {
           <h3 className="text-base font-semibold">
             Selected <code className="rounded bg-gray-100 px-1">{selectedOrder.order_number}</code> · {selectedOrder.status_code}
           </h3>
-          <Input placeholder="Menu item ID" value={line.menu_item_id} onChange={(e) => setLine({ ...line, menu_item_id: e.target.value })} />
-          <Input placeholder="Quantity" value={line.quantity} onChange={(e) => setLine({ ...line, quantity: e.target.value })} />
+          <div className="flex flex-wrap items-end gap-2">
+            <Input placeholder="Menu item ID" value={line.menu_item_id} onChange={(e) => setLine({ ...line, menu_item_id: e.target.value })} />
+            <Input placeholder="Quantity" className="w-28" value={line.quantity} onChange={(e) => setLine({ ...line, quantity: e.target.value })} />
+            <Button
+              variant="secondary"
+              disabled={!line.menu_item_id}
+              onClick={() => {
+                setDraftLines([...draftLines, line]);
+                setLine({ menu_item_id: "", quantity: "1" });
+              }}
+            >
+              Add to draft
+            </Button>
+          </div>
+          {draftLines.length > 0 && (
+            <ul className="grid gap-1 rounded-control border border-line p-2 text-sm">
+              {draftLines.map((item, index) => (
+                <li key={`${item.menu_item_id}-${index}`} className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs">
+                    {item.menu_item_id} × {item.quantity}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    aria-label={`Remove draft line ${index + 1}`}
+                    onClick={() => setDraftLines(draftLines.filter((_, position) => position !== index))}
+                  >
+                    ✕
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" disabled={addLine.isPending} onClick={() => addLine.mutate()}>
-              Add line
+            <Button variant="secondary" disabled={addLine.isPending || draftLines.length === 0} onClick={() => addLine.mutate()}>
+              {addLine.isPending ? "Posting..." : `Submit ${draftLines.length || ""} line(s)`}
             </Button>
             <Button variant="secondary" disabled={submit.isPending} onClick={() => submit.mutate()}>
               Submit to kitchen
