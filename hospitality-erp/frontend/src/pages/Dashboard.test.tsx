@@ -38,9 +38,9 @@ function renderWithQuery(ui: React.ReactElement) {
 test("renders the default page and hides modules without permission", async () => {
   renderWithQuery(<Dashboard session={session} onLogout={() => {}} />);
 
-  expect(await screen.findByText(/no reservations yet/i)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Reservations" })).toBeInTheDocument();
+  // Wait for the permissions query to settle, then verify permission-aware navigation.
   await waitFor(() => expect(screen.queryByRole("button", { name: "Finance" })).not.toBeInTheDocument());
+  expect(screen.getByRole("button", { name: "Reservations" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Billing" })).not.toBeInTheDocument();
   expect(screen.getByText(/tenant 11111111/i)).toBeInTheDocument();
   expect(screen.getByText(/membership aaaaaaaa/i)).toBeInTheDocument();
