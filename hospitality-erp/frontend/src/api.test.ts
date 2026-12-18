@@ -22,3 +22,14 @@ test("does not call the handler on success", async () => {
   setUnauthorizedHandler(null);
   vi.unstubAllGlobals();
 });
+
+test("exposes the API detail message", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ detail: "Unit is blocked for these dates" }), { status: 409 })),
+  );
+  await expect(getPermissions("token")).rejects.toThrow(/409: Unit is blocked for these dates/);
+  vi.unstubAllGlobals();
+});

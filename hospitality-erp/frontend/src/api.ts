@@ -51,7 +51,16 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (response.status === 401) {
       unauthorizedHandler?.();
     }
-    const detail = await response.text();
+    const raw = await response.text();
+    let detail = raw;
+    try {
+      const parsed = JSON.parse(raw) as { detail?: unknown };
+      if (parsed && typeof parsed.detail === "string") {
+        detail = parsed.detail;
+      }
+    } catch {
+      // Body is not JSON: keep the raw text.
+    }
     throw new ApiError(response.status, detail);
   }
   if (response.status === 204) {
