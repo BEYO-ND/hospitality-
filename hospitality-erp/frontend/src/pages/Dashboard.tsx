@@ -27,6 +27,7 @@ import { Button } from "../components/ui/button";
 import { Tooltip } from "../components/ui/tooltip";
 import { useThemeStore } from "../store/theme";
 import { usePropertyStore } from "../store/property";
+import { useHashRoute } from "../lib/use-hash-route";
 import { Select } from "../components/ui/select";
 import { Access } from "./Access";
 import { Billing } from "./Billing";
@@ -47,21 +48,7 @@ interface Props {
   onLogout: () => void;
 }
 
-type View =
-  | "reservations"
-  | "folio"
-  | "restaurant"
-  | "inventory"
-  | "procurement"
-  | "hr"
-  | "billing"
-  | "housekeeping"
-  | "laundry"
-  | "finance"
-  | "platform"
-  | "access"
-  | "reports"
-  | "permissions";
+
 
 const groups: NavGroup[] = [
   {
@@ -107,7 +94,7 @@ const groups: NavGroup[] = [
 ];
 
 export function Dashboard({ session, onLogout }: Props) {
-  const [view, setView] = useState<View>("reservations");
+  const [view, navigate] = useHashRoute("reservations");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const theme = useThemeStore((state) => state.theme);
   const toggleTheme = useThemeStore((state) => state.toggle);
@@ -130,14 +117,20 @@ export function Dashboard({ session, onLogout }: Props) {
     }
     const visibleIds = new Set(filterNavGroups(groups, new Set(permissions.data)).flatMap((group) => group.items.map((item) => item.id)));
     if (!visibleIds.has(view)) {
-      setView((visibleIds.values().next().value as View | undefined) ?? "permissions");
+      navigate((visibleIds.values().next().value as string | undefined) ?? "permissions");
     }
-  }, [permissions.data, view]);
+  }, [permissions.data, view, navigate]);
 
   function select(id: string) {
-    setView(id as View);
+    navigate(id);
     setDrawerOpen(false);
   }
+
+  const activeLabel = groups.flatMap((group) => group.items).find((item) => item.id === view)?.label ?? "Page";
+
+  useEffect(() => {
+    document.title = `${activeLabel} · Hospitality ERP`;
+  }, [activeLabel]);
 
   return (
     <div className="mx-auto mt-10 flex w-full max-w-6xl gap-6 px-4 pb-10">
