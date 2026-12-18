@@ -4,6 +4,7 @@ import { Button } from "../components/ui/button";
 import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { ApiError, login, type LoginResponse } from "../api";
+import { t } from "../i18n/messages";
 
 interface Props {
   onLogin: (session: LoginResponse) => void;
@@ -12,20 +13,20 @@ interface Props {
 function friendlyError(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 401) {
-      return "Email, password or tenant code is incorrect.";
+      return t("login.error.credentials");
     }
     if (error.status === 403) {
-      return "This account has no active membership in that tenant.";
+      return t("login.error.membership");
     }
     if (error.status >= 500) {
-      return "The server is unavailable. Try again later.";
+      return t("login.error.server");
     }
     return error.detail || error.message;
   }
   if (error instanceof TypeError) {
-    return "Cannot reach the server.";
+    return t("login.error.network");
   }
-  return error instanceof Error ? error.message : "Login failed";
+  return error instanceof Error ? error.message : t("login.error.generic");
 }
 
 export function Login({ onLogin }: Props) {
@@ -55,12 +56,12 @@ export function Login({ onLogin }: Props) {
       id="main-content"
       className="mx-auto mt-24 w-full max-w-md rounded-xl border border-gray-200 bg-white p-8 shadow-lg"
     >
-      <h1 className="mb-6 text-2xl font-semibold text-gray-900">Hospitality ERP</h1>
+      <h1 className="mb-6 text-2xl font-semibold text-gray-900">{t("app.name")}</h1>
       <form onSubmit={submit} className="grid gap-4">
-        <Field label="Email">
+        <Field label={t("login.email")}>
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </Field>
-        <Field label="Password">
+        <Field label={t("login.password")}>
           <div className="flex gap-2">
             <Input
               type={showPassword ? "text" : "password"}
@@ -78,11 +79,11 @@ export function Login({ onLogin }: Props) {
             </Button>
           </div>
         </Field>
-        <Field label="Tenant code" hint="Shown in your invitation or by your administrator">
+        <Field label={t("login.tenantCode")} hint={t("login.tenantHint")}>
           <Input value={tenantCode} onChange={(e) => setTenantCode(e.target.value)} required />
         </Field>
         <Button type="submit" disabled={busy}>
-          {busy ? "Signing in..." : "Sign in"}
+          {busy ? t("login.busy") : t("login.submit")}
         </Button>
       </form>
       {error && <p className="mt-4 text-sm text-red-700">{error}</p>}
