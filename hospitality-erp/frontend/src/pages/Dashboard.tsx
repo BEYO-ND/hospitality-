@@ -21,6 +21,7 @@ import {
 import { useEffect, useState } from "react";
 import { getPermissions, type LoginResponse } from "../api";
 import { PageHeader } from "../components/layout/page";
+import { CommandPalette } from "../components/layout/command-palette";
 import { filterNavGroups, SidebarNav, type NavGroup } from "../components/layout/sidebar";
 import { Button } from "../components/ui/button";
 import { Tooltip } from "../components/ui/tooltip";
@@ -213,6 +214,8 @@ export function Dashboard({ session, onLogout }: Props) {
           )}
         </div>
       </main>
+
+      <CommandPalette groups={visibleGroups} onSelect={select} />
     </div>
   );
 }
