@@ -5,5 +5,6 @@ test("keeps only the last conflicting utility", () => {
 });
 
 test("drops falsy values", () => {
-  expect(cn("text-sm", false && "hidden", undefined, "font-bold")).toBe("text-sm font-bold");
+  const hidden = false;
+  expect(cn("text-sm", hidden && "hidden", undefined, "font-bold")).toBe("text-sm font-bold");
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Input } from "../ui/input";
 import { Modal } from "../ui/modal";
 import type { NavGroup } from "./sidebar";
@@ -11,6 +11,13 @@ interface Props {
 export function CommandPalette({ groups, onSelect }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) {
+      inputRef.current?.focus();
+    }
+  }, [open]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -37,7 +44,7 @@ export function CommandPalette({ groups, onSelect }: Props) {
   return (
     <Modal open={open} onClose={() => setOpen(false)} title="Command palette">
       <Input
-        autoFocus
+        ref={inputRef}
         placeholder="Jump to a page..."
         value={query}
         onChange={(event) => setQuery(event.target.value)}

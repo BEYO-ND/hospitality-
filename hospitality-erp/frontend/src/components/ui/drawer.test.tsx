@@ -27,8 +27,10 @@ test("closes from the backdrop and the close button", () => {
       body
     </Drawer>,
   );
-  fireEvent.click(screen.getByRole("button", { name: /close panel/i }));
+  fireEvent.click(screen.getByRole("button", { name: /dismiss panel/i }));
   expect(onClose).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: /close panel/i }));
+  expect(onClose).toHaveBeenCalledTimes(2);
   rerender(
     <Drawer open onClose={onClose} title="Panel">
       body

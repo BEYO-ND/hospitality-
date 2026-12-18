@@ -39,7 +39,7 @@ export function Drawer({ open, onClose, title, children, footer }: Props) {
 
   return createPortal(
     <div className="fixed inset-0 z-40 flex justify-end">
-      <div className="absolute inset-0 bg-ink/40" onClick={onClose} aria-hidden="true" />
+      <button type="button" aria-label="Dismiss panel" className="absolute inset-0 bg-ink/40" onClick={onClose} />
       <div
         ref={panelRef}
         role="dialog"

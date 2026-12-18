@@ -275,15 +275,25 @@ export function DataTable<T>({
                     </th>
                   )}
                   {visibleColumns.map((column) => (
-                    <th key={column.key} scope="col" className="px-2 py-2">
+                    <th
+                      key={column.key}
+                      scope="col"
+                      className="px-2 py-2"
+                      aria-sort={
+                        column.sortable
+                          ? sort?.key === column.key
+                            ? sort.direction === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                          : undefined
+                      }
+                    >
                       {column.sortable ? (
                         <button
                           type="button"
                           onClick={() => toggleSort(column.key)}
                           className="inline-flex items-center gap-1 hover:text-ink"
-                          aria-sort={
-                            sort?.key === column.key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"
-                          }
                         >
                           {column.header}
                           {sort?.key === column.key &&

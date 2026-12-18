@@ -57,21 +57,21 @@ export function Modal({ open, onClose, title, children, footer }: ModalProps) {
   }
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-40 grid place-items-center bg-ink/40 p-4"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
-    >
+    <div className="fixed inset-0 z-40 grid place-items-center bg-ink/40 p-4">
+      <button
+        type="button"
+        aria-label="Close dialog"
+        tabIndex={-1}
+        className="absolute inset-0 h-full w-full cursor-default"
+        onClick={onClose}
+      />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
         tabIndex={-1}
-        className="w-full max-w-lg rounded-card border border-line bg-surface p-6 shadow-card outline-none"
+        className="relative z-10 w-full max-w-lg rounded-card border border-line bg-surface p-6 shadow-card outline-none"
       >
         <h2 id="modal-title" className="text-lg font-semibold text-ink">
           {title}

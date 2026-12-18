@@ -18,7 +18,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { listProperties, type LoginResponse } from "../api";
 import { api } from "../api/client";
 import { PageHeader } from "../components/layout/page";
@@ -153,8 +153,11 @@ export function Dashboard({ session, onLogout }: Props) {
   const granted = new Set(permissions.data ?? []);
   const visibleGroups = permissions.data ? filterNavGroups(groups, granted) : groups;
 
-  const knownIds = new Set(groups.flatMap((group) => group.items.map((item) => item.id)));
-  const visibleIds = new Set(visibleGroups.flatMap((group) => group.items.map((item) => item.id)));
+  const knownIds = useMemo(() => new Set(groups.flatMap((group) => group.items.map((item) => item.id))), []);
+  const visibleIds = useMemo(
+    () => new Set(visibleGroups.flatMap((group) => group.items.map((item) => item.id))),
+    [visibleGroups],
+  );
   const isKnown = knownIds.has(view);
   const isAllowed = !permissions.data || visibleIds.has(view);
 
@@ -226,7 +229,7 @@ export function Dashboard({ session, onLogout }: Props) {
 
       {drawerOpen && (
         <div className="fixed inset-0 z-30 flex lg:hidden">
-          <div className="absolute inset-0 bg-ink/40" onClick={() => setDrawerOpen(false)} />
+          <button type="button" aria-label="Close menu" className="absolute inset-0 bg-ink/40" onClick={() => setDrawerOpen(false)} />
           <aside className="relative z-10 h-full w-72 overflow-y-auto bg-surface p-4">
             <div className="mb-4 flex items-center justify-between">
               <p className="text-lg font-semibold text-ink">Hospitality ERP</p>
