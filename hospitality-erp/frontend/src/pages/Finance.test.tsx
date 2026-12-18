@@ -16,24 +16,20 @@ vi.mock("../api", () => ({
       { id: "ap1", invoice_number: "AP-1", total: "100.0000", balance: "40.0000", status: "partially_paid" },
     ]),
   listFinancePayments: vi.fn().mockResolvedValue([]),
-  createJournalEntry: vi
-    .fn()
-    .mockResolvedValue({
-      id: "j2",
-      journal_number: "JE-2",
-      posting_date: "2026-12-18",
-      status: "draft",
-      source_module: "ui",
-    }),
-  postJournalEntry: vi
-    .fn()
-    .mockResolvedValue({
-      id: "j1",
-      journal_number: "JE-1",
-      posting_date: "2026-12-18",
-      status: "posted",
-      source_module: "ui",
-    }),
+  createJournalEntry: vi.fn().mockResolvedValue({
+    id: "j2",
+    journal_number: "JE-2",
+    posting_date: "2026-12-18",
+    status: "draft",
+    source_module: "ui",
+  }),
+  postJournalEntry: vi.fn().mockResolvedValue({
+    id: "j1",
+    journal_number: "JE-1",
+    posting_date: "2026-12-18",
+    status: "posted",
+    source_module: "ui",
+  }),
   createApInvoice: vi.fn().mockResolvedValue({ id: "ap2", balance: "10.0000", status: "open" }),
   recordFinancePayment: vi.fn().mockResolvedValue({ id: "p1", amount: "10.0000", status: "approved" }),
 }));
