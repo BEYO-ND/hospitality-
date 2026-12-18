@@ -19,7 +19,8 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getPermissions, listProperties, type LoginResponse } from "../api";
+import { listProperties, type LoginResponse } from "../api";
+import { api } from "../api/client";
 import { PageHeader } from "../components/layout/page";
 import { CommandPalette } from "../components/layout/command-palette";
 import { NotFound } from "../components/feedback/not-found";
@@ -117,7 +118,15 @@ export function Dashboard({ session, onLogout }: Props) {
   });
   const permissions = useQuery({
     queryKey: ["permissions"],
-    queryFn: () => getPermissions(session.access_token),
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/v1/me/permissions", {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (error) {
+        throw new Error(JSON.stringify(error));
+      }
+      return data ?? [];
+    },
   });
   const granted = new Set(permissions.data ?? []);
   const visibleGroups = permissions.data ? filterNavGroups(groups, granted) : groups;
