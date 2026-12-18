@@ -1,0 +1,43 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { vi } from "vitest";
+import { getOccupancyReport } from "../api";
+import { Reports } from "./Reports";
+
+vi.mock("../api", () => ({
+  getOccupancyReport: vi
+    .fn()
+    .mockResolvedValue([{ property_id: "prop-1", stay_date: "2026-12-01", rooms_occupied: 2 }]),
+  getRevenueReport: vi
+    .fn()
+    .mockResolvedValue([
+      { property_id: "prop-1", business_date: "2026-12-01", line_type: "room_charge", amount: "100.0000" },
+    ]),
+  getStockReport: vi
+    .fn()
+    .mockResolvedValue([{ item_id: "item-1", warehouse_id: "wh-1", quantity: "5.0000", value_amount: "10.0000" }]),
+}));
+
+function renderWithQuery(ui: React.ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+
+test("renders the three reports", async () => {
+  renderWithQuery(<Reports token="t" />);
+  expect((await screen.findAllByText("2026-12-01")).length).toBeGreaterThan(0);
+  expect(screen.getByText("room_charge")).toBeInTheDocument();
+  expect(screen.getByText("item-1")).toBeInTheDocument();
+  expect(screen.getByText("10.0000")).toBeInTheDocument();
+});
+
+test("a preset re-queries with the new range", async () => {
+  renderWithQuery(<Reports token="t" />);
+  await screen.findAllByText("2026-12-01");
+  vi.mocked(getOccupancyReport).mockClear();
+  fireEvent.click(screen.getByRole("button", { name: /last 7 days/i }));
+  await waitFor(() => expect(vi.mocked(getOccupancyReport)).toHaveBeenCalled());
+  const [token, start, end] = vi.mocked(getOccupancyReport).mock.calls[0];
+  expect(token).toBe("t");
+  expect(new Date(start) <= new Date(end)).toBe(true);
+});
