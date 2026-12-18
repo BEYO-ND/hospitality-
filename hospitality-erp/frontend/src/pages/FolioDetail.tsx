@@ -26,10 +26,28 @@ export function FolioDetailPage({ token }: Props) {
   });
   const pay = useMutation({
     mutationFn: () => postFolioPayment(token, folioId, { method, amount, idempotency_key: `ui-${Date.now()}` }),
-    onSuccess: () => {
-      setAmount("");
-      void queryClient.invalidateQueries({ queryKey: ["folio", folioId] });
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ["folio", folioId] });
+      const previous = queryClient.getQueryData<Awaited<ReturnType<typeof getFolio>>>(["folio", folioId]);
+      if (previous) {
+        queryClient.setQueryData(["folio", folioId], {
+          ...previous,
+          balance: (Number(previous.balance) - Number(amount || 0)).toFixed(4),
+          payments: [
+            ...previous.payments,
+            { id: `pending-${Date.now()}`, method, amount, status: "pending" },
+          ],
+        });
+      }
+      return { previous };
     },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["folio", folioId], context.previous);
+      }
+    },
+    onSuccess: () => setAmount(""),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["folio", folioId] }),
   });
 
   return (

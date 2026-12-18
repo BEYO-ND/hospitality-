@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
+import { postFolioPayment } from "../api";
 import { FolioDetailPage } from "./FolioDetail";
 
 vi.mock("../api", () => ({
@@ -33,4 +34,16 @@ test("loads a folio and prints it", async () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test("optimistically updates the balance while a payment is pending", async () => {
+  vi.mocked(postFolioPayment).mockReturnValue(new Promise(() => {}));
+  renderWithQuery(<FolioDetailPage token="t" />);
+  fireEvent.change(screen.getByLabelText(/folio id/i), { target: { value: "f1" } });
+  fireEvent.click(screen.getByRole("button", { name: /load/i }));
+  await screen.findAllByText(/FOL-1/);
+  fireEvent.change(screen.getByLabelText(/amount/i), { target: { value: "40" } });
+  fireEvent.click(screen.getByRole("button", { name: /^pay$/i }));
+  expect(await screen.findByText(/pending/)).toBeInTheDocument();
+  expect(screen.getAllByText(/60\.00/).length).toBeGreaterThan(0);
 });
