@@ -1,3 +1,4 @@
+import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../components/ui/button";
 import { Field } from "../components/ui/field";
@@ -30,7 +31,8 @@ function friendlyError(error: unknown): string {
 export function Login({ onLogin }: Props) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [tenantCode, setTenantCode] = useState("");
+  const [tenantCode, setTenantCode] = useState(() => localStorage.getItem("hospitality-last-tenant") ?? "");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -39,6 +41,7 @@ export function Login({ onLogin }: Props) {
     setBusy(true);
     setError(null);
     try {
+      localStorage.setItem("hospitality-last-tenant", tenantCode);
       onLogin(await login(email, password, tenantCode));
     } catch (err) {
       setError(friendlyError(err));
@@ -55,7 +58,22 @@ export function Login({ onLogin }: Props) {
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </Field>
         <Field label="Password">
-          <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <div className="flex gap-2">
+            <Input
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              onClick={() => setShowPassword((value) => !value)}
+            >
+              {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+            </Button>
+          </div>
         </Field>
         <Field label="Tenant code" hint="Shown in your invitation or by your administrator">
           <Input value={tenantCode} onChange={(e) => setTenantCode(e.target.value)} required />
