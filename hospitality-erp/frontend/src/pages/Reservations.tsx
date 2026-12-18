@@ -205,6 +205,20 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           loading={reservations.isLoading}
           searchable
           searchText={(row) => `${row.code} ${row.status_code}`}
+          filters={[
+            {
+              key: "status_code",
+              label: "Status",
+              options: [
+                { value: "tentative", label: "Tentative" },
+                { value: "confirmed", label: "Confirmed" },
+                { value: "checked_in", label: "Checked in" },
+                { value: "checked_out", label: "Checked out" },
+                { value: "cancelled", label: "Cancelled" },
+                { value: "no_show", label: "No show" },
+              ],
+            },
+          ]}
           emptyTitle="No reservations yet"
           emptyDescription="Create the first reservation with the form below."
           onRowClick={(row) => setSelectedId(row.id)}

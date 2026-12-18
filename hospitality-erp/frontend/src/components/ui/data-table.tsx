@@ -7,6 +7,12 @@ import { EmptyState } from "../feedback/empty-state";
 import { Input } from "./input";
 import { TableSkeleton } from "./skeleton";
 
+export interface FilterDef {
+  key: string;
+  label: string;
+  options: { value: string; label: string }[];
+}
+
 export interface Column<T> {
   key: string;
   header: string;
@@ -27,6 +33,7 @@ interface Props<T> {
   emptyDescription?: string;
   onRowClick?: (row: T) => void;
   storageKey?: string;
+  filters?: FilterDef[];
   selectable?: boolean;
   bulkActions?: (selectedRows: T[], clear: () => void) => React.ReactNode;
 }
@@ -59,6 +66,7 @@ export function DataTable<T>({
   emptyDescription,
   onRowClick,
   storageKey,
+  filters,
   selectable = false,
   bulkActions,
 }: Props<T>) {
@@ -69,6 +77,7 @@ export function DataTable<T>({
     }
   }, [query, storageKey]);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({});
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const isMobile = useIsMobile();
   const [sort, setSort] = useState<{ key: string; direction: "asc" | "desc" } | null>(null);
@@ -87,21 +96,32 @@ export function DataTable<T>({
     });
   }, [rows, query, searchText, columns]);
 
+  const chipFiltered = useMemo(
+    () =>
+      filtered.filter((row) =>
+        Object.entries(activeFilters).every(
+          ([key, values]) =>
+            values.length === 0 || values.includes(String((row as Record<string, unknown>)[key] ?? "")),
+        ),
+      ),
+    [filtered, activeFilters],
+  );
+
   const sorted = useMemo(() => {
     if (!sort) {
-      return filtered;
+      return chipFiltered;
     }
     const column = columns.find((item) => item.key === sort.key);
     if (!column) {
       return filtered;
     }
-    return [...filtered].sort((a, b) => {
+    return [...chipFiltered].sort((a, b) => {
       const left = String(rawValue(a, column) ?? "");
       const right = String(rawValue(b, column) ?? "");
       const result = left.localeCompare(right, undefined, { numeric: true });
       return sort.direction === "asc" ? result : -result;
     });
-  }, [filtered, sort, columns]);
+  }, [chipFiltered, sort, columns]);
 
   const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
@@ -201,6 +221,44 @@ export function DataTable<T>({
             </div>
           </details>
           <span className="text-xs text-muted">{sorted.length} row(s)</span>
+        </div>
+      )}
+      {filters && filters.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {filters.flatMap((filter) =>
+            filter.options.map((option) => {
+              const active = (activeFilters[filter.key] ?? []).includes(option.value);
+              return (
+                <button
+                  key={`${filter.key}:${option.value}`}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() =>
+                    setActiveFilters((current) => {
+                      const selected = current[filter.key] ?? [];
+                      const next = active
+                        ? selected.filter((value) => value !== option.value)
+                        : [...selected, option.value];
+                      return { ...current, [filter.key]: next };
+                    })
+                  }
+                  className={cn(
+                    "rounded-full border px-3 py-1 text-xs",
+                    active
+                      ? "border-brand bg-brand-soft text-brand-strong"
+                      : "border-line bg-surface text-muted hover:text-ink",
+                  )}
+                >
+                  {filter.label}: {option.label}
+                </button>
+              );
+            }),
+          )}
+          {Object.values(activeFilters).some((values) => values.length > 0) && (
+            <button type="button" className="text-xs text-brand hover:underline" onClick={() => setActiveFilters({})}>
+              Clear filters
+            </button>
+          )}
         </div>
       )}
 

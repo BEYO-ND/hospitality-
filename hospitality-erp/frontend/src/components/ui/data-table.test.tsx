@@ -108,3 +108,27 @@ test("restores a saved search filter", () => {
   expect(screen.getByLabelText("Search")).toHaveValue("RSV-A");
   localStorage.clear();
 });
+
+test("filters rows with chips", () => {
+  renderTable({
+    filters: [
+      {
+        key: "code",
+        label: "Code",
+        options: [
+          { value: "RSV-A", label: "A" },
+          { value: "RSV-B", label: "B" },
+        ],
+      },
+    ],
+  });
+  fireEvent.click(screen.getByRole("button", { name: /code: a/i }));
+  expect(
+    screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => row.textContent),
+  ).toEqual([expect.stringContaining("RSV-A")]);
+  fireEvent.click(screen.getByRole("button", { name: /clear filters/i }));
+  expect(screen.getAllByRole("row").slice(1)).toHaveLength(2);
+});
