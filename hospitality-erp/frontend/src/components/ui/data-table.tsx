@@ -113,7 +113,7 @@ export function DataTable<T>({
     }
     const column = columns.find((item) => item.key === sort.key);
     if (!column) {
-      return filtered;
+      return chipFiltered;
     }
     return [...chipFiltered].sort((a, b) => {
       const left = String(rawValue(a, column) ?? "");
