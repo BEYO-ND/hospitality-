@@ -5,6 +5,8 @@ import { z } from "zod";
 import { createReservation, listAccommodationCategories, listAccommodationUnits, listGuestProfiles, listProperties, listReservations, quoteRate } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { Select } from "../components/ui/select";
+import { StatusBadge } from "../components/ui/badge";
 
 interface Props {
   token: string;
@@ -87,7 +89,7 @@ export function Reservations({ token }: Props) {
             {(reservations.data ?? []).map((row) => (
               <tr key={row.id} className="border-b border-gray-100">
                 <td className="py-2 pr-3 font-mono">{row.code}</td>
-                <td className="py-2 pr-3">{row.status_code}</td>
+                <td className="py-2 pr-3"><StatusBadge status={row.status_code} /></td>
                 <td className="py-2 pr-3">{row.check_in_date}</td>
                 <td className="py-2 pr-3">{row.check_out_date}</td>
                 <td className="py-2">{row.total_amount}</td>
@@ -99,49 +101,37 @@ export function Reservations({ token }: Props) {
       <h3 className="mb-2 text-base font-semibold">New reservation</h3>
       <form onSubmit={handleSubmit((values) => create.mutate(values))} className="grid max-w-xl gap-3">
         <Field label="Property" error={errors.property_id?.message}>
-          <select
-            {...register("property_id")}
-            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm"
-          >
+          <Select {...register("property_id")}>
             <option value="">Select a property</option>
             {(properties.data ?? []).map((row) => (
               <option key={row.id} value={row.id}>
                 {row.code} - {row.name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="Guest profile" error={errors.guest_profile_id?.message}>
-          <select
-            {...register("guest_profile_id")}
-            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm"
-          >
+          <Select {...register("guest_profile_id")}>
             <option value="">Select a guest</option>
             {(guests.data ?? []).map((row) => (
               <option key={row.id} value={row.id}>
                 {row.name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="Category" error={errors.accommodation_category_id?.message}>
-          <select
-            {...register("accommodation_category_id")}
-            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm"
-          >
+          <Select {...register("accommodation_category_id")}>
             <option value="">Select a category</option>
             {(categories.data ?? []).map((row) => (
               <option key={row.id} value={row.id}>
                 {row.code} - {row.name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="Unit (optional)" error={errors.accommodation_unit_id?.message}>
-          <select
-            {...register("accommodation_unit_id")}
-            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm"
-          >
+          <Select {...register("accommodation_unit_id")}>
             <option value="">No unit assigned</option>
             {(units.data ?? [])
               .filter((row) => !watch("accommodation_category_id") || row.accommodation_category_id === watch("accommodation_category_id"))
@@ -151,16 +141,13 @@ export function Reservations({ token }: Props) {
                   {row.name ? ` - ${row.name}` : ""}
                 </option>
               ))}
-          </select>
+          </Select>
         </Field>
         <Field label="Status" error={errors.status_code?.message}>
-          <select
-            {...register("status_code")}
-            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm"
-          >
+          <Select {...register("status_code")}>
             <option value="tentative">tentative</option>
             <option value="confirmed">confirmed</option>
-          </select>
+          </Select>
         </Field>
         <Field label="Check-in" error={errors.check_in_date?.message}>
           <Input type="date" {...register("check_in_date")} />
