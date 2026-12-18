@@ -132,7 +132,7 @@ export function FolioDetailPage({ token }: Props) {
               </label>
               <label className="grid gap-1 text-sm font-medium">
                 Amount
-                <Input value={amount} onChange={(e) => setAmount(e.target.value)} required />
+                <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
               </label>
               <Button type="submit" disabled={pay.isPending} className="w-32">
                 {pay.isPending ? "Paying..." : "Pay"}

@@ -52,3 +52,8 @@ test("restores an autosaved draft", async () => {
   renderWithQuery(<Reservations token="test-token" />);
   await waitFor(() => expect(screen.getByLabelText(/base amount/i)).toHaveValue("55"));
 });
+
+test("disables creating until the form is valid", () => {
+  renderWithQuery(<Reservations token="test-token" />);
+  expect(screen.getByRole("button", { name: /^create$/i })).toBeDisabled();
+});

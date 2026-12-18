@@ -77,8 +77,9 @@ export function Reservations({ token, defaultPropertyId }: Props) {
     reset,
     setValue,
     watch,
-    formState: { errors, isDirty },
+    formState: { errors, isDirty, isValid },
   } = useForm<FormValues>({
+    mode: "onChange",
     resolver: zodResolver(schema),
     defaultValues: {
       ...defaults,
@@ -228,7 +229,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           <Input type="date" {...register("check_out_date")} />
         </Field>
         <Field label="Base amount" error={errors.base_amount?.message}>
-          <Input {...register("base_amount")} />
+          <Input inputMode="decimal" {...register("base_amount")} />
         </Field>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="secondary" onClick={() => quote.mutate()} disabled={quote.isPending}>
@@ -241,7 +242,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           )}
           {quote.error && <span className="text-sm text-red-700">{quote.error.message}</span>}
         </div>
-        <Button type="submit" disabled={create.isPending} className="w-40">
+        <Button type="submit" disabled={create.isPending || !isValid} className="w-40">
           {create.isPending ? "Creating..." : "Create"}
         </Button>
         {create.error && <p className="text-sm text-red-700">{create.error.message}</p>}
