@@ -10,6 +10,7 @@ import { StatusBadge } from "../components/ui/badge";
 import { TableSkeleton } from "../components/ui/skeleton";
 import { EmptyState } from "../components/feedback/empty-state";
 import { ErrorState } from "../components/feedback/error-state";
+import { toast } from "../components/ui/toast";
 import { formatMoney } from "../lib/format";
 
 interface Props {
@@ -70,8 +71,10 @@ export function Reservations({ token }: Props) {
       createReservation(token, { ...values, accommodation_unit_id: values.accommodation_unit_id || undefined }),
     onSuccess: () => {
       reset(defaults);
+      toast("Reservation created", "success");
       void queryClient.invalidateQueries({ queryKey: ["reservations"] });
     },
+    onError: (error: Error) => toast(error.message, "error"),
   });
 
   return (

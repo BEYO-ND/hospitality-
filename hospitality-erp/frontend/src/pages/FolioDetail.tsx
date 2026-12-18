@@ -5,6 +5,7 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Skeleton } from "../components/ui/skeleton";
 import { ErrorState } from "../components/feedback/error-state";
+import { toast } from "../components/ui/toast";
 import { formatMoney } from "../lib/format";
 
 interface Props {
@@ -25,10 +26,12 @@ export function FolioDetailPage({ token }: Props) {
   });
   const pay = useMutation({
     mutationFn: () => postFolioPayment(token, folioId, { method, amount, idempotency_key: `ui-${Date.now()}` }),
-    onSuccess: () => {
+    onSuccess: (data) => {
       setAmount("");
+      toast(`Payment posted - balance ${data.balance}`, "success");
       void queryClient.invalidateQueries({ queryKey: ["folio", folioId] });
     },
+    onError: (error: Error) => toast(error.message, "error"),
   });
 
   return (

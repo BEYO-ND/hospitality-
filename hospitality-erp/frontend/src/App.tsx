@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { setUnauthorizedHandler } from "./api";
+import { Toaster } from "./components/ui/toast";
 import { Dashboard } from "./pages/Dashboard";
 import { Login } from "./pages/Login";
 import { useSessionStore } from "./store/session";
@@ -14,5 +15,10 @@ export default function App() {
     return () => setUnauthorizedHandler(null);
   }, [clear]);
 
-  return session ? <Dashboard session={session} onLogout={clear} /> : <Login onLogin={setSession} />;
+  return (
+    <>
+      {session ? <Dashboard session={session} onLogout={clear} /> : <Login onLogin={setSession} />}
+      <Toaster />
+    </>
+  );
 }
