@@ -15,6 +15,7 @@ import { formatMoney } from "../lib/format";
 
 interface Props {
   token: string;
+  defaultPropertyId?: string;
 }
 
 const schema = z.object({
@@ -41,7 +42,7 @@ const defaults: FormValues = {
   base_amount: "0",
 };
 
-export function Reservations({ token }: Props) {
+export function Reservations({ token, defaultPropertyId }: Props) {
   const queryClient = useQueryClient();
   const reservations = useQuery({ queryKey: ["reservations"], queryFn: () => listReservations(token) });
   const guests = useQuery({ queryKey: ["guest-profiles"], queryFn: () => listGuestProfiles(token) });
@@ -55,7 +56,10 @@ export function Reservations({ token }: Props) {
     setValue,
     watch,
     formState: { errors },
-  } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: defaults });
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { ...defaults, property_id: defaultPropertyId ?? "" },
+  });
   const quote = useMutation({
     mutationFn: () =>
       quoteRate(token, {
@@ -70,7 +74,7 @@ export function Reservations({ token }: Props) {
     mutationFn: (values: FormValues) =>
       createReservation(token, { ...values, accommodation_unit_id: values.accommodation_unit_id || undefined }),
     onSuccess: () => {
-      reset(defaults);
+      reset({ ...defaults, property_id: defaultPropertyId ?? "" });
       toast("Reservation created", "success");
       void queryClient.invalidateQueries({ queryKey: ["reservations"] });
     },

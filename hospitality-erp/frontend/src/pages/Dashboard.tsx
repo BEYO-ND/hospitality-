@@ -19,13 +19,15 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getPermissions, type LoginResponse } from "../api";
+import { getPermissions, listProperties, type LoginResponse } from "../api";
 import { PageHeader } from "../components/layout/page";
 import { CommandPalette } from "../components/layout/command-palette";
 import { filterNavGroups, SidebarNav, type NavGroup } from "../components/layout/sidebar";
 import { Button } from "../components/ui/button";
 import { Tooltip } from "../components/ui/tooltip";
 import { useThemeStore } from "../store/theme";
+import { usePropertyStore } from "../store/property";
+import { Select } from "../components/ui/select";
 import { Access } from "./Access";
 import { Billing } from "./Billing";
 import { Finance } from "./Finance";
@@ -109,6 +111,12 @@ export function Dashboard({ session, onLogout }: Props) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const theme = useThemeStore((state) => state.theme);
   const toggleTheme = useThemeStore((state) => state.toggle);
+  const propertyId = usePropertyStore((state) => state.propertyId);
+  const setPropertyId = usePropertyStore((state) => state.setPropertyId);
+  const properties = useQuery({
+    queryKey: ["properties"],
+    queryFn: () => listProperties(session.access_token),
+  });
   const permissions = useQuery({
     queryKey: ["permissions"],
     queryFn: () => getPermissions(session.access_token),
@@ -171,6 +179,19 @@ export function Dashboard({ session, onLogout }: Props) {
           }
           actions={
             <>
+              <Select
+                aria-label="Active property"
+                className="w-52"
+                value={propertyId ?? ""}
+                onChange={(event) => setPropertyId(event.target.value || null)}
+              >
+                <option value="">All properties</option>
+                {(properties.data ?? []).map((property) => (
+                  <option key={property.id} value={property.id}>
+                    {property.code} - {property.name}
+                  </option>
+                ))}
+              </Select>
               <Tooltip label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
                 <Button variant="secondary" aria-label="Toggle theme" onClick={toggleTheme}>
                   {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
@@ -184,7 +205,7 @@ export function Dashboard({ session, onLogout }: Props) {
         />
 
         <div className="mt-6">
-          {view === "reservations" && <Reservations token={session.access_token} />}
+          {view === "reservations" && <Reservations token={session.access_token} defaultPropertyId={propertyId ?? undefined} />}
           {view === "folio" && <FolioDetailPage token={session.access_token} />}
           {view === "restaurant" && <Restaurant token={session.access_token} />}
           {view === "inventory" && <Inventory token={session.access_token} />}
