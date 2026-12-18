@@ -113,7 +113,7 @@ Last updated: 2026-12-18.
 | 78 | Skip-to-content link | Done |
 | 79 | ARIA roles for tables/dialogs/status | Done |
 | 80 | Live-region announcements | Done (toasts) |
-| 81 | AA contrast pass | Partial (reviewed, not fully tool-verified) |
+| 81 | AA contrast pass | Done (WCAG ratios asserted in tests) |
 | 82 | Status by icon + text | Done |
 | 83 | Keyboard-navigable menus and dialogs | Done |
 | 84 | Respect reduced motion | Done |
@@ -148,9 +148,9 @@ Last updated: 2026-12-18.
 
 | Status | Count |
 |---|---:|
-| Done | 92 |
-| Partial | 5 |
+| Done | 93 |
+| Partial | 4 |
 | N/A | 3 |
 | Open | 0 |
 
-The partials (#41, #69, #70, #81, #94) are incremental polish on working features.
+The partials (#41, #69, #70, #94) are incremental polish on working features.
