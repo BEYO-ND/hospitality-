@@ -58,7 +58,7 @@ Last updated: 2026-12-18.
 | 38 | Copy-to-clipboard for ids | Done |
 | 39 | Paste-friendly UUID inputs with feedback | Done (`UuidInput`, adopted in Finance) |
 | 40 | Date-range presets | Done (reports) |
-| 41 | Numeric input hints/formatting | Partial (`inputMode`, no masks) |
+| 41 | Numeric input hints/formatting | Done (`inputMode` + amount normalization on submit) |
 | 42 | Password visibility toggle | Done |
 | 43 | Remember tenant code | Done |
 | 44 | Clearer login errors | Done |
@@ -96,7 +96,7 @@ Last updated: 2026-12-18.
 | 66 | Global error boundary | Done |
 | 67 | Per-page error boundary | Done |
 | 68 | Human-readable API errors | Done |
-| 69 | Success summaries after actions | Partial (toasts) |
+| 69 | Success summaries after actions | Done (toast with the API message, e.g. 'Payment posted - balance 200.00') |
 | 70 | Row-level errors | Partial (reservation drawer) |
 | 71 | Double-submit protection | Done (every mutation button is disabled while pending) |
 | 72 | Disable actions that cannot apply | Done (status actions) |
@@ -148,9 +148,9 @@ Last updated: 2026-12-18.
 
 | Status | Count |
 |---|---:|
-| Done | 94 |
-| Partial | 3 |
+| Done | 96 |
+| Partial | 1 |
 | N/A | 3 |
 | Open | 0 |
 
-The partials (#41, #69, #70) are incremental polish on working features.
+The last partial (#70 row-level errors) is cosmetic polish: action errors appear in the reservation drawer and above the form, not inside individual table rows.

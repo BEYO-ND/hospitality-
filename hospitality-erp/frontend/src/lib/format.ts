@@ -41,3 +41,13 @@ export function formatDateTime(value: string | Date | null | undefined, timeZone
   }
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone }).format(date);
 }
+
+/** Normalizes a user-entered amount to a plain decimal string ("1,200.5" -> "1200.50"). */
+export function normalizeAmount(value: string): string {
+  const cleaned = value.replace(/[^0-9.-]/g, "");
+  const amount = Number(cleaned);
+  if (cleaned === "" || Number.isNaN(amount)) {
+    return value.trim();
+  }
+  return amount.toFixed(2);
+}

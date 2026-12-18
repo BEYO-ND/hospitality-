@@ -28,7 +28,7 @@ import { Skeleton } from "../components/ui/skeleton";
 import { Select } from "../components/ui/select";
 import { StatusBadge } from "../components/ui/badge";
 import { ErrorState } from "../components/feedback/error-state";
-import { formatDateTime, formatMoney } from "../lib/format";
+import { formatDateTime, formatMoney, normalizeAmount } from "../lib/format";
 
 interface Props {
   token: string;
@@ -160,7 +160,11 @@ export function Reservations({ token, defaultPropertyId }: Props) {
   });
   const create = useMutation({
     mutationFn: (values: FormValues) =>
-      createReservation(token, { ...values, accommodation_unit_id: values.accommodation_unit_id || undefined }),
+      createReservation(token, {
+        ...values,
+        base_amount: normalizeAmount(values.base_amount),
+        accommodation_unit_id: values.accommodation_unit_id || undefined,
+      }),
     onSuccess: () => {
       localStorage.removeItem(DRAFT_KEY);
       reset({ ...defaults, property_id: defaultPropertyId ?? "" });
