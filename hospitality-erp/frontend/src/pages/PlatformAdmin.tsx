@@ -10,6 +10,7 @@ import {
 } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { StatusBadge } from "../components/ui/badge";
 
 interface Props {
   token: string;
@@ -84,7 +85,7 @@ export function PlatformAdmin({ token }: Props) {
               <tr key={row.id} className={`border-b border-gray-100 ${selectedTenant === row.id ? "bg-blue-50" : ""}`}>
                 <td className="py-2 pr-3 font-mono">{row.code}</td>
                 <td className="py-2 pr-3">{row.name}</td>
-                <td className="py-2 pr-3">{row.status}</td>
+                <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
                 <td className="py-2 pr-3">{row.region_code}</td>
                 <td className="py-2">
                   <Button
@@ -150,7 +151,7 @@ export function PlatformAdmin({ token }: Props) {
             {(admins.data ?? []).map((row) => (
               <tr key={row.id} className="border-b border-gray-100">
                 <td className="py-2 pr-3 font-mono text-xs">{row.user_id}</td>
-                <td className="py-2 pr-3">{row.status}</td>
+                <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
                 <td className="py-2">
                   <Button
                     variant="ghost"

@@ -11,6 +11,7 @@ import {
 } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { StatusBadge } from "../components/ui/badge";
 
 interface Props {
   token: string;
@@ -96,7 +97,7 @@ export function Procurement({ token }: Props) {
             {(requests.data ?? []).map((row) => (
               <tr key={row.id} className={`border-b border-gray-100 ${selectedRequest === row.id ? "bg-blue-50" : ""}`}>
                 <td className="py-2 pr-3 font-mono">{row.request_number}</td>
-                <td className="py-2 pr-3">{row.status}</td>
+                <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
                 <td className="py-2">
                   <Button variant="ghost" onClick={() => setSelectedRequest(row.id)}>
                     {selectedRequest === row.id ? "Selected" : "Select"}
@@ -122,7 +123,7 @@ export function Procurement({ token }: Props) {
             {(orders.data ?? []).map((row) => (
               <tr key={row.id} className="border-b border-gray-100">
                 <td className="py-2 pr-3 font-mono">{row.order_number}</td>
-                <td className="py-2 pr-3">{row.status}</td>
+                <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
                 <td className="py-2">
                   <Button variant="ghost" onClick={() => issue.mutate(row.id)} disabled={row.status === "issued"}>
                     Issue

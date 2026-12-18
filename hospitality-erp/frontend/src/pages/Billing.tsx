@@ -12,6 +12,7 @@ import {
 } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { StatusBadge } from "../components/ui/badge";
 
 interface Props {
   token: string;
@@ -82,7 +83,7 @@ export function Billing({ token }: Props) {
             {(subscriptions.data ?? []).map((row) => (
               <tr key={row.id} className={`border-b border-gray-100 ${selectedSubscription === row.id ? "bg-blue-50" : ""}`}>
                 <td className="py-2 pr-3 font-mono text-xs">{row.id}</td>
-                <td className="py-2 pr-3">{row.status}</td>
+                <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
                 <td className="py-2 pr-3">{row.base_amount}</td>
                 <td className="py-2">
                   <Button variant="ghost" onClick={() => setSelectedSubscription(row.id)}>
@@ -142,7 +143,7 @@ export function Billing({ token }: Props) {
                 <td className="py-2 pr-3">
                   {row.year}-{String(row.month).padStart(2, "0")}
                 </td>
-                <td className="py-2 pr-3">{row.status}</td>
+                <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
                 <td className="py-2">
                   <Button variant="ghost" onClick={() => setSelectedPeriod(row.id)}>
                     {selectedPeriod === row.id ? "Selected" : "Select"}

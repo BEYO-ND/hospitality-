@@ -10,6 +10,7 @@ import {
 } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { StatusBadge } from "../components/ui/badge";
 
 interface Props {
   token: string;
@@ -81,7 +82,7 @@ export function Housekeeping({ token }: Props) {
           {(tasks.data ?? []).map((row) => (
             <tr key={row.id} className={`border-b border-gray-100 ${selected === row.id ? "bg-blue-50" : ""}`}>
               <td className="py-2 pr-3 font-mono">{row.task_number}</td>
-              <td className="py-2 pr-3">{row.status}</td>
+              <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
               <td className="py-2 pr-3 font-mono text-xs">{row.accommodation_unit_id}</td>
               <td className="py-2 pr-3 font-mono text-xs">{row.assigned_to_employee_id ?? "—"}</td>
               <td className="py-2">

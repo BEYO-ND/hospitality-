@@ -3,6 +3,7 @@ import { useState } from "react";
 import { createRole, inviteMember, listMemberships, listRoles, setMembershipRoles } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { StatusBadge } from "../components/ui/badge";
 
 interface Props {
   token: string;
@@ -75,7 +76,7 @@ export function Access({ token }: Props) {
               <tr key={row.id} className="border-b border-gray-100">
                 <td className="py-2 pr-3 font-mono">{row.code}</td>
                 <td className="py-2 pr-3">{row.name}</td>
-                <td className="py-2">{row.status}</td>
+                <td className="py-2"><StatusBadge status={row.status} /></td>
               </tr>
             ))}
           </tbody>
@@ -105,7 +106,7 @@ export function Access({ token }: Props) {
             {(memberships.data ?? []).map((row) => (
               <tr key={row.id} className={`border-b border-gray-100 ${selectedMembership === row.id ? "bg-blue-50" : ""}`}>
                 <td className="py-2 pr-3 font-mono text-xs">{row.user_id}</td>
-                <td className="py-2 pr-3">{row.status}</td>
+                <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
                 <td className="py-2">
                   <Button
                     variant="ghost"

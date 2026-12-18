@@ -11,6 +11,7 @@ import {
 } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { StatusBadge } from "../components/ui/badge";
 
 interface Props {
   token: string;
@@ -119,7 +120,7 @@ export function Finance({ token }: Props) {
               <tr key={row.id} className="border-b border-gray-100">
                 <td className="py-2 pr-3 font-mono">{row.journal_number}</td>
                 <td className="py-2 pr-3">{row.posting_date}</td>
-                <td className="py-2 pr-3">{row.status}</td>
+                <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
                 <td className="py-2">
                   {row.status === "draft" && (
                     <Button variant="ghost" onClick={() => postJournal.mutate(row.id)}>
@@ -168,7 +169,7 @@ export function Finance({ token }: Props) {
                 <td className="py-2 pr-3 font-mono">{row.invoice_number}</td>
                 <td className="py-2 pr-3">{row.total}</td>
                 <td className="py-2 pr-3">{row.balance}</td>
-                <td className="py-2">{row.status}</td>
+                <td className="py-2"><StatusBadge status={row.status} /></td>
               </tr>
             ))}
           </tbody>
@@ -206,7 +207,7 @@ export function Finance({ token }: Props) {
                 <td className="py-2 pr-3">{row.payment_type}</td>
                 <td className="py-2 pr-3">{row.direction}</td>
                 <td className="py-2 pr-3">{row.amount}</td>
-                <td className="py-2">{row.status}</td>
+                <td className="py-2"><StatusBadge status={row.status} /></td>
               </tr>
             ))}
           </tbody>
