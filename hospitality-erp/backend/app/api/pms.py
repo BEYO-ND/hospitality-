@@ -71,6 +71,39 @@ async def get_reservation(
     return _out(row)
 
 
+@router.get("/reservations/{reservation_id}/history")
+async def get_reservation_history(
+    reservation_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.reservation.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    from app.models.pms_reservation import ReservationChange
+
+    if await session.get(Reservation, reservation_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reservation not found")
+    rows = (
+        await session.execute(
+            select(ReservationChange)
+            .where(ReservationChange.reservation_id == reservation_id)
+            .order_by(ReservationChange.changed_at.desc())
+        )
+    ).scalars().all()
+    return [
+        {
+            "id": str(row.id),
+            "change_type": row.change_type,
+            "from_values": row.from_values,
+            "to_values": row.to_values,
+            "old_status_code": row.old_status_code,
+            "new_status_code": row.new_status_code,
+            "reason": row.reason,
+            "changed_at": row.changed_at.isoformat(),
+            "changed_by": str(row.changed_by),
+        }
+        for row in rows
+    ]
+
+
 @router.post("/reservations", response_model=ReservationOut, status_code=status.HTTP_201_CREATED)
 async def create_reservation(
     payload: ReservationCreate,

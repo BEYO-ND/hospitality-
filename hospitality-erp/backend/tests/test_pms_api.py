@@ -362,6 +362,13 @@ async def _scenario() -> None:
             early_checkout = await client.post(f"/api/v1/reservations/{confirmed_id}/check-out", json={}, headers=headers)
             assert early_checkout.status_code == 409
 
+            history = await client.get(f"/api/v1/reservations/{confirmed_id}/history", headers=headers)
+            assert history.status_code == 200
+            change_types = {row["change_type"] for row in history.json()}
+            assert {"created", "dates_changed", "unit_changed", "status_changed"} <= change_types
+            missing_history = await client.get(f"/api/v1/reservations/{uuid.uuid4()}/history", headers=headers)
+            assert missing_history.status_code == 404
+
             async with tenant_session(tenant_id) as session:
                 folio_id = (await session.execute(text("SELECT id FROM guests.folio"))).scalar_one()
                 line_id = (await session.execute(text("SELECT id FROM guests.folio_line"))).scalar_one()

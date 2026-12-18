@@ -27,6 +27,19 @@ vi.mock("../api", () => ({
     total_amount: "100.0000",
   }),
   reservationAction: vi.fn().mockResolvedValue({}),
+  getReservationHistory: vi.fn().mockResolvedValue([
+    {
+      id: "h1",
+      change_type: "status_changed",
+      from_values: { status: "confirmed" },
+      to_values: { status: "checked_in" },
+      old_status_code: "confirmed",
+      new_status_code: "checked_in",
+      reason: null,
+      changed_at: "2026-12-18T10:00:00Z",
+      changed_by: "user-1",
+    },
+  ]),
   listGuestProfiles: vi.fn().mockResolvedValue([]),
   listProperties: vi.fn().mockResolvedValue([]),
   listAccommodationCategories: vi.fn().mockResolvedValue([]),
@@ -75,4 +88,11 @@ test("runs a status action from the detail drawer", async () => {
   await waitFor(() =>
     expect(vi.mocked(reservationAction)).toHaveBeenCalledWith("test-token", "1", "check-in"),
   );
+});
+
+test("shows the reservation history timeline in the drawer", async () => {
+  renderWithQuery(<Reservations token="test-token" />);
+  fireEvent.click(await screen.findByRole("row", { name: /RSV-1/ }));
+  expect(await screen.findByText(/status changed/i)).toBeInTheDocument();
+  expect(screen.getByText(/confirmed → checked_in/)).toBeInTheDocument();
 });

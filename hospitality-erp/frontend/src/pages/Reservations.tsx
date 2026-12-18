@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   createReservation,
   getReservation,
+  getReservationHistory,
   listAccommodationCategories,
   listAccommodationUnits,
   listGuestProfiles,
@@ -27,7 +28,7 @@ import { Skeleton } from "../components/ui/skeleton";
 import { Select } from "../components/ui/select";
 import { StatusBadge } from "../components/ui/badge";
 import { ErrorState } from "../components/feedback/error-state";
-import { formatMoney } from "../lib/format";
+import { formatDateTime, formatMoney } from "../lib/format";
 
 interface Props {
   token: string;
@@ -97,6 +98,11 @@ export function Reservations({ token, defaultPropertyId }: Props) {
       void queryClient.invalidateQueries({ queryKey: ["reservations"] });
     },
     onError: (error: Error) => toast(error.message, "error"),
+  });
+  const history = useQuery({
+    queryKey: ["reservation-history", selectedId],
+    queryFn: () => getReservationHistory(token, selectedId!),
+    enabled: selectedId !== null,
   });
   const detail = useQuery({
     queryKey: ["reservation", selectedId],
@@ -259,6 +265,22 @@ export function Reservations({ token, defaultPropertyId }: Props) {
             {action.error && <p className="text-sm text-danger">{action.error.message}</p>}
           </div>
         )}
+        <div className="mt-6">
+          <h3 className="mb-2 text-base font-semibold">History</h3>
+          {history.error && <p className="text-sm text-danger">{history.error.message}</p>}
+          <ol className="relative grid gap-3 border-l border-line pl-4">
+            {(history.data ?? []).map((row) => (
+              <li key={row.id} className="relative">
+                <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-brand" aria-hidden="true" />
+                <p className="text-sm font-medium capitalize">{row.change_type.replaceAll("_", " ")}</p>
+                <p className="text-xs text-muted">
+                  {formatDateTime(row.changed_at)} · {row.old_status_code ?? "—"} → {row.new_status_code ?? "—"}
+                </p>
+                {row.reason && <p className="text-xs text-muted">{row.reason}</p>}
+              </li>
+            ))}
+          </ol>
+        </div>
       </Drawer>
 
       <h3 className="mb-2 text-base font-semibold">New reservation</h3>

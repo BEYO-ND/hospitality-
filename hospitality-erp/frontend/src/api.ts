@@ -772,3 +772,19 @@ export function reservationAction(
     body: JSON.stringify({ reason }),
   });
 }
+
+export interface ReservationHistoryRow {
+  id: string;
+  change_type: string;
+  from_values: Record<string, unknown> | null;
+  to_values: Record<string, unknown>;
+  old_status_code: string | null;
+  new_status_code: string | null;
+  reason: string | null;
+  changed_at: string;
+  changed_by: string;
+}
+
+export function getReservationHistory(token: string, id: string): Promise<ReservationHistoryRow[]> {
+  return request<ReservationHistoryRow[]>(`/reservations/${id}/history`, { headers: auth(token) });
+}
