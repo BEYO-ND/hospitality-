@@ -12,15 +12,13 @@ vi.mock("../api", () => ({
     ]),
   createLaundryJob: vi.fn().mockResolvedValue({ id: "job-2", job_number: "LJ-2", status: "draft" }),
   addLaundryLine: vi.fn().mockResolvedValue({ id: "line-1", total_cost: "10.0000" }),
-  laundryAction: vi
-    .fn()
-    .mockResolvedValue({
-      id: "job-1",
-      job_number: "LJ-1",
-      status: "dispatched",
-      service_mode: "internal",
-      total_cost: "10.0000",
-    }),
+  laundryAction: vi.fn().mockResolvedValue({
+    id: "job-1",
+    job_number: "LJ-1",
+    status: "dispatched",
+    service_mode: "internal",
+    total_cost: "10.0000",
+  }),
 }));
 
 function renderWithQuery(ui: React.ReactElement) {
