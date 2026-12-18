@@ -18,7 +18,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { listProperties, type LoginResponse } from "../api";
 import { api } from "../api/client";
 import { PageHeader } from "../components/layout/page";
@@ -30,6 +30,7 @@ import { Breadcrumbs } from "../components/layout/breadcrumbs";
 import { ShortcutsHelp } from "../components/layout/shortcuts-help";
 import { filterNavGroups, SidebarNav, type NavGroup } from "../components/layout/sidebar";
 import { Badge } from "../components/ui/badge";
+import { Skeleton } from "../components/ui/skeleton";
 import { Button } from "../components/ui/button";
 import { Tooltip } from "../components/ui/tooltip";
 import { useThemeStore } from "../store/theme";
@@ -39,19 +40,6 @@ import { decodeExp } from "../lib/jwt";
 import { toast } from "../components/ui/toast";
 import { useHashRoute } from "../lib/use-hash-route";
 import { Select } from "../components/ui/select";
-import { Access } from "./Access";
-import { Billing } from "./Billing";
-import { Finance } from "./Finance";
-import { FolioDetailPage } from "./FolioDetail";
-import { Housekeeping } from "./Housekeeping";
-import { Hr } from "./Hr";
-import { Inventory } from "./Inventory";
-import { Laundry } from "./Laundry";
-import { PlatformAdmin } from "./PlatformAdmin";
-import { Procurement } from "./Procurement";
-import { Reports } from "./Reports";
-import { Reservations } from "./Reservations";
-import { Restaurant } from "./Restaurant";
 
 interface Props {
   session: LoginResponse;
@@ -59,6 +47,20 @@ interface Props {
 }
 
 
+
+const Access = lazy(() => import("./Access").then((module) => ({ default: module.Access })));
+const Billing = lazy(() => import("./Billing").then((module) => ({ default: module.Billing })));
+const Finance = lazy(() => import("./Finance").then((module) => ({ default: module.Finance })));
+const FolioDetailPage = lazy(() => import("./FolioDetail").then((module) => ({ default: module.FolioDetailPage })));
+const Housekeeping = lazy(() => import("./Housekeeping").then((module) => ({ default: module.Housekeeping })));
+const Hr = lazy(() => import("./Hr").then((module) => ({ default: module.Hr })));
+const Inventory = lazy(() => import("./Inventory").then((module) => ({ default: module.Inventory })));
+const Laundry = lazy(() => import("./Laundry").then((module) => ({ default: module.Laundry })));
+const PlatformAdmin = lazy(() => import("./PlatformAdmin").then((module) => ({ default: module.PlatformAdmin })));
+const Procurement = lazy(() => import("./Procurement").then((module) => ({ default: module.Procurement })));
+const Reports = lazy(() => import("./Reports").then((module) => ({ default: module.Reports })));
+const Reservations = lazy(() => import("./Reservations").then((module) => ({ default: module.Reservations })));
+const Restaurant = lazy(() => import("./Restaurant").then((module) => ({ default: module.Restaurant })));
 
 const groups: NavGroup[] = [
   {
@@ -259,6 +261,7 @@ export function Dashboard({ session, onLogout }: Props) {
 
         <Breadcrumbs group={activeGroup?.label} label={activeLabel} onHome={() => select("reservations")} />
         <div className="mt-6">
+          <Suspense fallback={<Skeleton className="h-64 w-full" />}>
           {!isKnown && <NotFound onHome={() => select("reservations")} />}
           {isKnown && !isAllowed && <PermissionDenied onHome={() => select("reservations")} />}
           {isKnown && isAllowed && (
@@ -293,6 +296,7 @@ export function Dashboard({ session, onLogout }: Props) {
           )}
             </>
           )}
+          </Suspense>
         </div>
       </main>
 
