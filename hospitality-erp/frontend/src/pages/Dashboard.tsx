@@ -335,44 +335,44 @@ export function Dashboard({ session, onLogout }: Props) {
         <Breadcrumbs group={activeGroup?.label} label={activeLabel} onHome={() => select("reservations")} />
         <div className="mt-6">
           <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-          <ErrorBoundary key={view}>
-            {!isKnown && <NotFound onHome={() => select("reservations")} />}
-            {isKnown && !isAllowed && <PermissionDenied onHome={() => select("reservations")} />}
-            {isKnown && isAllowed && (
-              <>
-                {view === "reservations" && (
-                  <Reservations token={session.access_token} defaultPropertyId={propertyId ?? undefined} />
-                )}
-                {view === "folio" && <FolioDetailPage token={session.access_token} />}
-                {view === "restaurant" && <Restaurant token={session.access_token} />}
-                {view === "inventory" && <Inventory token={session.access_token} />}
-                {view === "procurement" && <Procurement token={session.access_token} />}
-                {view === "hr" && <Hr token={session.access_token} />}
-                {view === "billing" && <Billing token={session.access_token} />}
-                {view === "housekeeping" && <Housekeeping token={session.access_token} />}
-                {view === "laundry" && <Laundry token={session.access_token} />}
-                {view === "finance" && <Finance token={session.access_token} />}
-                {view === "platform" && <PlatformAdmin token={session.access_token} />}
-                {view === "access" && <Access token={session.access_token} />}
-                {view === "reports" && <Reports token={session.access_token} />}
-                {view === "permissions" && (
-                  <section>
-                    <h2 className="mb-2 text-lg font-semibold">Permissions</h2>
-                    {permissions.error && <p className="text-sm text-danger">{permissions.error.message}</p>}
-                    {(permissions.data ?? []).length === 0 ? (
-                      <p className="text-sm text-muted">No permissions granted.</p>
-                    ) : (
-                      <ul className="list-disc pl-5 text-sm">
-                        {(permissions.data ?? []).map((code) => (
-                          <li key={code}>{code}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </section>
-                )}
-              </>
-            )}
-          </ErrorBoundary>
+            <ErrorBoundary key={view}>
+              {!isKnown && <NotFound onHome={() => select("reservations")} />}
+              {isKnown && !isAllowed && <PermissionDenied onHome={() => select("reservations")} />}
+              {isKnown && isAllowed && (
+                <>
+                  {view === "reservations" && (
+                    <Reservations token={session.access_token} defaultPropertyId={propertyId ?? undefined} />
+                  )}
+                  {view === "folio" && <FolioDetailPage token={session.access_token} />}
+                  {view === "restaurant" && <Restaurant token={session.access_token} />}
+                  {view === "inventory" && <Inventory token={session.access_token} />}
+                  {view === "procurement" && <Procurement token={session.access_token} />}
+                  {view === "hr" && <Hr token={session.access_token} />}
+                  {view === "billing" && <Billing token={session.access_token} />}
+                  {view === "housekeeping" && <Housekeeping token={session.access_token} />}
+                  {view === "laundry" && <Laundry token={session.access_token} />}
+                  {view === "finance" && <Finance token={session.access_token} />}
+                  {view === "platform" && <PlatformAdmin token={session.access_token} />}
+                  {view === "access" && <Access token={session.access_token} />}
+                  {view === "reports" && <Reports token={session.access_token} />}
+                  {view === "permissions" && (
+                    <section>
+                      <h2 className="mb-2 text-lg font-semibold">Permissions</h2>
+                      {permissions.error && <p className="text-sm text-danger">{permissions.error.message}</p>}
+                      {(permissions.data ?? []).length === 0 ? (
+                        <p className="text-sm text-muted">No permissions granted.</p>
+                      ) : (
+                        <ul className="list-disc pl-5 text-sm">
+                          {(permissions.data ?? []).map((code) => (
+                            <li key={code}>{code}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </section>
+                  )}
+                </>
+              )}
+            </ErrorBoundary>
           </Suspense>
         </div>
       </main>
