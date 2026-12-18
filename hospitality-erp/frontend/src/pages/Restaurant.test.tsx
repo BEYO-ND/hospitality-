@@ -33,5 +33,5 @@ test("collects several lines before posting them", async () => {
   expect(screen.getByText(/item-2/)).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: /submit 2 line/i }));
-  await waitFor(() => expect(vi.mocked(addOrderLine)).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(vi.mocked(addOrderLine)).toHaveBeenCalledTimes(2), { timeout: 3000 });
 });

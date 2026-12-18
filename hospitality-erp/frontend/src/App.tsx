@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import { OfflineBanner } from "./components/feedback/offline-banner";
+import { toast } from "./components/ui/toast";
 import { setUnauthorizedHandler } from "./api";
 import { Toaster } from "./components/ui/toast";
 import { applyTheme, useThemeStore } from "./store/theme";
@@ -17,7 +19,10 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
-    setUnauthorizedHandler(clear);
+    setUnauthorizedHandler(() => {
+      clear();
+      toast("Your session expired. Please sign in again.", "error");
+    });
     return () => setUnauthorizedHandler(null);
   }, [clear]);
 
@@ -30,6 +35,7 @@ export default function App() {
         Skip to content
       </a>
       {session ? <Dashboard session={session} onLogout={clear} /> : <Login onLogin={setSession} />}
+      <OfflineBanner />
       <Toaster />
     </>
   );

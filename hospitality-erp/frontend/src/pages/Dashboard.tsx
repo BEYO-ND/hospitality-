@@ -35,6 +35,8 @@ import { Tooltip } from "../components/ui/tooltip";
 import { useThemeStore } from "../store/theme";
 import { usePropertyStore } from "../store/property";
 import { useNavigationStore } from "../store/navigation";
+import { decodeExp } from "../lib/jwt";
+import { toast } from "../components/ui/toast";
 import { useHashRoute } from "../lib/use-hash-route";
 import { Select } from "../components/ui/select";
 import { Access } from "./Access";
@@ -169,6 +171,19 @@ export function Dashboard({ session, onLogout }: Props) {
   useEffect(() => {
     document.title = `${activeLabel} · Hospitality ERP`;
   }, [activeLabel]);
+
+  useEffect(() => {
+    const expiresAt = decodeExp(session.access_token);
+    if (!expiresAt) {
+      return;
+    }
+    const delay = expiresAt * 1000 - Date.now() - 60_000;
+    if (delay <= 0) {
+      return;
+    }
+    const timeout = setTimeout(() => toast("Your session expires in a minute.", "info"), delay);
+    return () => clearTimeout(timeout);
+  }, [session.access_token]);
 
   return (
     <div className="mx-auto mt-10 flex w-full max-w-6xl gap-6 px-4 pb-10">
