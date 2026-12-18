@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { getPermissions, type LoginResponse } from "../api";
+import { Moon, Sun } from "lucide-react";
 import { Button } from "../components/ui/button";
+import { Tooltip } from "../components/ui/tooltip";
+import { useThemeStore } from "../store/theme";
 import { Page, PageHeader } from "../components/layout/page";
 import { Access } from "./Access";
 import { Billing } from "./Billing";
@@ -57,6 +60,8 @@ const views: { id: View; label: string }[] = [
 
 export function Dashboard({ session, onLogout }: Props) {
   const [view, setView] = useState<View>("reservations");
+  const theme = useThemeStore((state) => state.theme);
+  const toggleTheme = useThemeStore((state) => state.toggle);
   const permissions = useQuery({
     queryKey: ["permissions"],
     queryFn: () => getPermissions(session.access_token),
@@ -73,9 +78,16 @@ export function Dashboard({ session, onLogout }: Props) {
           </>
         }
         actions={
-          <Button variant="secondary" onClick={onLogout}>
-            Sign out
-          </Button>
+          <>
+            <Tooltip label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
+              <Button variant="secondary" aria-label="Toggle theme" onClick={toggleTheme}>
+                {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+              </Button>
+            </Tooltip>
+            <Button variant="secondary" onClick={onLogout}>
+              Sign out
+            </Button>
+          </>
         }
       />
       <nav className="my-6 flex flex-wrap gap-2">

@@ -25,3 +25,20 @@
     @apply min-h-screen bg-canvas text-ink antialiased;
   }
 }
+
+@layer base {
+  .dark {
+    --color-brand: 96 165 250;
+    --color-brand-strong: 59 130 246;
+    --color-brand-soft: 30 58 138;
+    --color-canvas: 17 24 39;
+    --color-surface: 31 41 55;
+    --color-ink: 243 244 246;
+    --color-muted: 156 163 175;
+    --color-line: 75 85 99;
+    --color-success: 74 222 128;
+    --color-warning: 251 191 36;
+    --color-danger: 248 113 113;
+    --color-info: 96 165 250;
+  }
+}
