@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Download } from "lucide-react";
 import { useMemo, useState } from "react";
 import { cn } from "../../lib/utils";
+import { useIsMobile } from "../../lib/use-media-query";
 import { Button } from "./button";
 import { EmptyState } from "../feedback/empty-state";
 import { Input } from "./input";
@@ -64,6 +65,7 @@ export function DataTable<T>({
   const [query, setQuery] = useState("");
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const isMobile = useIsMobile();
   const [sort, setSort] = useState<{ key: string; direction: "asc" | "desc" } | null>(null);
   const [page, setPage] = useState(0);
 
@@ -217,6 +219,38 @@ export function DataTable<T>({
         <EmptyState title={emptyTitle} description={emptyDescription} />
       ) : (
         <>
+          {isMobile ? (
+            <ul className="grid gap-2">
+              {visible.map((row) => {
+                const key = rowKey(row);
+                return (
+                  <li key={key} className="rounded-control border border-line p-3">
+                    <dl className="grid gap-1 text-sm">
+                      {visibleColumns.map((column) => (
+                        <div key={column.key} className="flex justify-between gap-3">
+                          <dt className="text-muted">{column.header}</dt>
+                          <dd className="text-right">
+                            {column.render ? column.render(row) : String(rawValue(row, column) ?? "—")}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                    {selectable && (
+                      <label className="mt-2 flex items-center gap-2 text-xs text-muted">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select row ${key}`}
+                          checked={selected.has(key)}
+                          onChange={() => toggleRow(key)}
+                        />
+                        Select
+                      </label>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead className="sticky top-0 bg-surface">
@@ -283,6 +317,7 @@ export function DataTable<T>({
               </tbody>
             </table>
           </div>
+          )}
           {pageCount > 1 && (
             <div className="flex items-center justify-end gap-2 text-sm">
               <Button variant="secondary" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>

@@ -79,3 +79,20 @@ test("selects rows and exposes bulk actions", () => {
   fireEvent.click(screen.getByRole("button", { name: "Clear" }));
   expect(screen.queryByText(/selected$/)).not.toBeInTheDocument();
 });
+
+test("renders cards instead of a table on small screens", () => {
+  const original = window.matchMedia;
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: true,
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+  try {
+    renderTable();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getByText("RSV-B")).toBeInTheDocument();
+  } finally {
+    window.matchMedia = original;
+  }
+});
