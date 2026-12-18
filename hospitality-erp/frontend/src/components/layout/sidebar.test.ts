@@ -1,0 +1,35 @@
+import { filterNavGroups, type NavGroup } from "./sidebar";
+
+const groups: NavGroup[] = [
+  {
+    label: "Front office",
+    items: [
+      { id: "reservations", label: "Reservations", permissions: ["pms.reservation.read"] },
+      { id: "folio", label: "Folio", permissions: ["guests.folio.read"] },
+    ],
+  },
+  {
+    label: "Administration",
+    items: [{ id: "permissions", label: "Permissions" }],
+  },
+];
+
+test("keeps every item when the user has the permissions", () => {
+  const visible = filterNavGroups(groups, new Set(["pms.reservation.read", "guests.folio.read"]));
+  expect(visible.flatMap((group) => group.items).map((item) => item.id)).toEqual([
+    "reservations",
+    "folio",
+    "permissions",
+  ]);
+});
+
+test("hides unauthorized items and empty groups", () => {
+  const visible = filterNavGroups(groups, new Set(["pms.reservation.read"]));
+  expect(visible.map((group) => group.label)).toEqual(["Front office", "Administration"]);
+  expect(visible[0].items.map((item) => item.id)).toEqual(["reservations"]);
+});
+
+test("drops groups with no visible items", () => {
+  const visible = filterNavGroups(groups, new Set());
+  expect(visible.map((group) => group.label)).toEqual(["Administration"]);
+});

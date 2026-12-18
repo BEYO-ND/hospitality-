@@ -18,10 +18,10 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getPermissions, type LoginResponse } from "../api";
 import { PageHeader } from "../components/layout/page";
-import { SidebarNav, type NavGroup } from "../components/layout/sidebar";
+import { filterNavGroups, SidebarNav, type NavGroup } from "../components/layout/sidebar";
 import { Button } from "../components/ui/button";
 import { Tooltip } from "../components/ui/tooltip";
 import { useThemeStore } from "../store/theme";
@@ -64,9 +64,9 @@ const groups: NavGroup[] = [
   {
     label: "Front office",
     items: [
-      { id: "reservations", label: "Reservations", icon: CalendarDays },
-      { id: "folio", label: "Folio", icon: Wallet },
-      { id: "housekeeping", label: "Housekeeping", icon: Building2 },
+      { id: "reservations", label: "Reservations", icon: CalendarDays, permissions: ["pms.reservation.read"] },
+      { id: "folio", label: "Folio", icon: Wallet, permissions: ["guests.folio.read"] },
+      { id: "housekeeping", label: "Housekeeping", icon: Building2, permissions: ["operations.housekeeping.read", "operations.room_status.read"] },
     ],
   },
   {
@@ -76,16 +76,16 @@ const groups: NavGroup[] = [
   {
     label: "Stock",
     items: [
-      { id: "inventory", label: "Inventory", icon: Package },
-      { id: "procurement", label: "Procurement", icon: ShoppingCart },
-      { id: "laundry", label: "Laundry", icon: Shirt },
+      { id: "inventory", label: "Inventory", icon: Package, permissions: ["inventory.balance.read", "inventory.movement.read"] },
+      { id: "procurement", label: "Procurement", icon: ShoppingCart, permissions: ["procurement.request.read", "procurement.order.read"] },
+      { id: "laundry", label: "Laundry", icon: Shirt, permissions: ["laundry.job.read"] },
     ],
   },
   {
     label: "Finance",
     items: [
-      { id: "finance", label: "Finance", icon: Landmark },
-      { id: "billing", label: "Billing", icon: CreditCard },
+      { id: "finance", label: "Finance", icon: Landmark, permissions: ["finance.journal.read", "finance.ap_invoice.read"] },
+      { id: "billing", label: "Billing", icon: CreditCard, permissions: ["platform.subscription.read", "platform.billing.read"] },
     ],
   },
   {
@@ -95,9 +95,9 @@ const groups: NavGroup[] = [
   {
     label: "Administration",
     items: [
-      { id: "access", label: "Access", icon: ShieldCheck },
+      { id: "access", label: "Access", icon: ShieldCheck, permissions: ["identity.role.read", "identity.membership.read"] },
       { id: "platform", label: "Platform Admin", icon: Building2 },
-      { id: "reports", label: "Reports", icon: BarChart3 },
+      { id: "reports", label: "Reports", icon: BarChart3, permissions: ["reporting.read"] },
       { id: "permissions", label: "Permissions", icon: KeyRound },
     ],
   },
@@ -112,6 +112,18 @@ export function Dashboard({ session, onLogout }: Props) {
     queryKey: ["permissions"],
     queryFn: () => getPermissions(session.access_token),
   });
+  const granted = new Set(permissions.data ?? []);
+  const visibleGroups = permissions.data ? filterNavGroups(groups, granted) : groups;
+
+  useEffect(() => {
+    if (!permissions.data) {
+      return;
+    }
+    const visibleIds = new Set(filterNavGroups(groups, new Set(permissions.data)).flatMap((group) => group.items.map((item) => item.id)));
+    if (!visibleIds.has(view)) {
+      setView((visibleIds.values().next().value as View | undefined) ?? "permissions");
+    }
+  }, [permissions.data, view]);
 
   function select(id: string) {
     setView(id as View);
@@ -122,7 +134,7 @@ export function Dashboard({ session, onLogout }: Props) {
     <div className="mx-auto mt-10 flex w-full max-w-6xl gap-6 px-4 pb-10">
       <aside className="hidden w-60 shrink-0 self-start rounded-card border border-line bg-surface p-4 shadow-card lg:block">
         <p className="mb-4 px-2 text-lg font-semibold text-ink">Hospitality ERP</p>
-        <SidebarNav groups={groups} active={view} onSelect={select} />
+        <SidebarNav groups={visibleGroups} active={view} onSelect={select} />
       </aside>
 
       {drawerOpen && (
@@ -135,7 +147,7 @@ export function Dashboard({ session, onLogout }: Props) {
                 <X size={16} />
               </Button>
             </div>
-            <SidebarNav groups={groups} active={view} onSelect={select} />
+            <SidebarNav groups={visibleGroups} active={view} onSelect={select} />
           </aside>
         </div>
       )}

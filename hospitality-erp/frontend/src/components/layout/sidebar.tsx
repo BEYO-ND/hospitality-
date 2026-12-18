@@ -5,6 +5,8 @@ export interface NavItem {
   id: string;
   label: string;
   icon?: LucideIcon;
+  /** Any one of these permission codes makes the item visible. Empty = always visible. */
+  permissions?: string[];
 }
 
 export interface NavGroup {
@@ -16,6 +18,17 @@ interface Props {
   groups: NavGroup[];
   active: string;
   onSelect: (id: string) => void;
+}
+
+export function filterNavGroups(groups: NavGroup[], granted: Set<string>): NavGroup[] {
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) => !item.permissions || item.permissions.some((code) => granted.has(code)),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
 }
 
 export function SidebarNav({ groups, active, onSelect }: Props) {
