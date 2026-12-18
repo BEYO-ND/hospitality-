@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
-import { listReservations } from "../api";
+import { listReservations, reservationAction } from "../api";
 import { Reservations } from "./Reservations";
 
 vi.mock("../api", () => ({
@@ -17,6 +17,16 @@ vi.mock("../api", () => ({
     },
   ]),
   createReservation: vi.fn(),
+  getReservation: vi.fn().mockResolvedValue({
+    id: "1",
+    code: "RSV-1",
+    status_code: "confirmed",
+    check_in_date: "2027-01-01",
+    check_out_date: "2027-01-03",
+    accommodation_unit_id: null,
+    total_amount: "100.0000",
+  }),
+  reservationAction: vi.fn().mockResolvedValue({}),
   listGuestProfiles: vi.fn().mockResolvedValue([]),
   listProperties: vi.fn().mockResolvedValue([]),
   listAccommodationCategories: vi.fn().mockResolvedValue([]),
@@ -56,4 +66,13 @@ test("restores an autosaved draft", async () => {
 test("disables creating until the form is valid", () => {
   renderWithQuery(<Reservations token="test-token" />);
   expect(screen.getByRole("button", { name: /^create$/i })).toBeDisabled();
+});
+
+test("runs a status action from the detail drawer", async () => {
+  renderWithQuery(<Reservations token="test-token" />);
+  fireEvent.click(await screen.findByRole("row", { name: /RSV-1/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Check in" }));
+  await waitFor(() =>
+    expect(vi.mocked(reservationAction)).toHaveBeenCalledWith("test-token", "1", "check-in"),
+  );
 });

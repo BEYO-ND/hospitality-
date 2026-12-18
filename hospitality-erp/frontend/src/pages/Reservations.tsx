@@ -12,6 +12,8 @@ import {
   listProperties,
   listReservations,
   quoteRate,
+  reservationAction,
+  type ReservationActionName,
 } from "../api";
 import { Button } from "../components/ui/button";
 import { Field } from "../components/ui/field";
@@ -20,11 +22,11 @@ import { Combobox } from "../components/ui/combobox";
 import { DataTable } from "../components/ui/data-table";
 import { CopyButton } from "../components/ui/copy-button";
 import { Drawer } from "../components/ui/drawer";
+import { toast } from "../components/ui/toast";
 import { Skeleton } from "../components/ui/skeleton";
 import { Select } from "../components/ui/select";
 import { StatusBadge } from "../components/ui/badge";
 import { ErrorState } from "../components/feedback/error-state";
-import { toast } from "../components/ui/toast";
 import { formatMoney } from "../lib/format";
 
 interface Props {
@@ -58,6 +60,20 @@ const defaults: FormValues = {
 
 const DRAFT_KEY = "reservation-draft";
 
+const ACTIONS: Record<string, { label: string; action: ReservationActionName }[]> = {
+  tentative: [
+    { label: "Confirm", action: "confirm" },
+    { label: "Cancel", action: "cancel" },
+    { label: "No-show", action: "no-show" },
+  ],
+  confirmed: [
+    { label: "Check in", action: "check-in" },
+    { label: "Cancel", action: "cancel" },
+    { label: "No-show", action: "no-show" },
+  ],
+  checked_in: [{ label: "Check out", action: "check-out" }],
+};
+
 function readDraft(): Partial<Record<string, string>> | null {
   try {
     return JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null");
@@ -73,6 +89,15 @@ export function Reservations({ token, defaultPropertyId }: Props) {
   const reservations = useQuery({ queryKey: ["reservations"], queryFn: () => listReservations(token) });
   const guests = useQuery({ queryKey: ["guest-profiles"], queryFn: () => listGuestProfiles(token) });
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
+  const action = useMutation({
+    mutationFn: (name: ReservationActionName) => reservationAction(token, selectedId!, name),
+    onSuccess: () => {
+      toast("Reservation updated", "success");
+      void queryClient.invalidateQueries({ queryKey: ["reservation", selectedId] });
+      void queryClient.invalidateQueries({ queryKey: ["reservations"] });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
   const detail = useQuery({
     queryKey: ["reservation", selectedId],
     queryFn: () => getReservation(token, selectedId!),
@@ -216,6 +241,23 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               <dd>{formatMoney(detail.data.total_amount)}</dd>
             </div>
           </dl>
+        )}
+        {detail.data && (
+          <div className="mt-4 grid gap-2">
+            <div className="flex flex-wrap gap-2">
+              {(ACTIONS[detail.data.status_code] ?? []).map((item) => (
+                <Button
+                  key={item.action}
+                  variant="secondary"
+                  disabled={action.isPending}
+                  onClick={() => action.mutate(item.action)}
+                >
+                  {item.label}
+                </Button>
+              ))}
+            </div>
+            {action.error && <p className="text-sm text-danger">{action.error.message}</p>}
+          </div>
         )}
       </Drawer>
 

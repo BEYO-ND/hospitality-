@@ -757,3 +757,18 @@ export function inviteMember(
 export function getReservation(token: string, id: string): Promise<Reservation> {
   return request<Reservation>(`/reservations/${id}`, { headers: auth(token) });
 }
+
+export type ReservationActionName = "confirm" | "check-in" | "check-out" | "cancel" | "no-show";
+
+export function reservationAction(
+  token: string,
+  id: string,
+  action: ReservationActionName,
+  reason?: string,
+): Promise<Reservation> {
+  return request<Reservation>(`/reservations/${id}/${action}`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ reason }),
+  });
+}
