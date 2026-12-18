@@ -3,6 +3,7 @@ import { useState } from "react";
 import { addOrderLine, cancelOrder, completeOrder, createOrder, listOrders, submitOrder } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { StatusBadge } from "../components/ui/badge";
 import { formatMoney } from "../lib/format";
 
@@ -15,6 +16,7 @@ export function Restaurant({ token }: Props) {
   const [order, setOrder] = useState({ property_id: "", outlet_id: "", order_type: "dine_in", customer_type: "external_customer" });
   const [selected, setSelected] = useState<string | null>(null);
   const [line, setLine] = useState({ menu_item_id: "", quantity: "1" });
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   const orders = useQuery({ queryKey: ["orders"], queryFn: () => listOrders(token) });
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["orders"] });
@@ -90,12 +92,24 @@ export function Restaurant({ token }: Props) {
             <Button variant="secondary" disabled={complete.isPending} onClick={() => complete.mutate()}>
               Complete
             </Button>
-            <Button variant="secondary" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+            <Button variant="secondary" disabled={cancel.isPending} onClick={() => setConfirmCancel(true)}>
               Cancel
             </Button>
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={confirmCancel}
+        title="Cancel this order?"
+        description="A cancelled order cannot be reopened."
+        confirmLabel="Cancel order"
+        busy={cancel.isPending}
+        onCancel={() => setConfirmCancel(false)}
+        onConfirm={() => {
+          cancel.mutate();
+          setConfirmCancel(false);
+        }}
+      />
     </section>
   );
 }
