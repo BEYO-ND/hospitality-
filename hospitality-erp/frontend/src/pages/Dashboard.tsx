@@ -22,6 +22,8 @@ import { useEffect, useState } from "react";
 import { getPermissions, listProperties, type LoginResponse } from "../api";
 import { PageHeader } from "../components/layout/page";
 import { CommandPalette } from "../components/layout/command-palette";
+import { NotFound } from "../components/feedback/not-found";
+import { PermissionDenied } from "../components/feedback/permission-denied";
 import { AccountMenu } from "../components/layout/account-menu";
 import { filterNavGroups, SidebarNav, type NavGroup } from "../components/layout/sidebar";
 import { Badge } from "../components/ui/badge";
@@ -113,15 +115,19 @@ export function Dashboard({ session, onLogout }: Props) {
   const granted = new Set(permissions.data ?? []);
   const visibleGroups = permissions.data ? filterNavGroups(groups, granted) : groups;
 
+  const knownIds = new Set(groups.flatMap((group) => group.items.map((item) => item.id)));
+  const visibleIds = new Set(visibleGroups.flatMap((group) => group.items.map((item) => item.id)));
+  const isKnown = knownIds.has(view);
+  const isAllowed = !permissions.data || visibleIds.has(view);
+
   useEffect(() => {
-    if (!permissions.data) {
+    if (!permissions.data || window.location.hash) {
       return;
     }
-    const visibleIds = new Set(filterNavGroups(groups, new Set(permissions.data)).flatMap((group) => group.items.map((item) => item.id)));
     if (!visibleIds.has(view)) {
       navigate((visibleIds.values().next().value as string | undefined) ?? "permissions");
     }
-  }, [permissions.data, view, navigate]);
+  }, [permissions.data, view, navigate, visibleIds]);
 
   function select(id: string) {
     navigate(id);
@@ -202,7 +208,11 @@ export function Dashboard({ session, onLogout }: Props) {
         />
 
         <div className="mt-6">
-          {view === "reservations" && <Reservations token={session.access_token} defaultPropertyId={propertyId ?? undefined} />}
+          {!isKnown && <NotFound onHome={() => select("reservations")} />}
+          {isKnown && !isAllowed && <PermissionDenied onHome={() => select("reservations")} />}
+          {isKnown && isAllowed && (
+            <>
+              {view === "reservations" && <Reservations token={session.access_token} defaultPropertyId={propertyId ?? undefined} />}
           {view === "folio" && <FolioDetailPage token={session.access_token} />}
           {view === "restaurant" && <Restaurant token={session.access_token} />}
           {view === "inventory" && <Inventory token={session.access_token} />}
@@ -229,6 +239,8 @@ export function Dashboard({ session, onLogout }: Props) {
                 </ul>
               )}
             </section>
+          )}
+            </>
           )}
         </div>
       </main>
