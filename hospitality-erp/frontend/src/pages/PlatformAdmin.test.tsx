@@ -1,0 +1,72 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { vi } from "vitest";
+import { createPlatformTenant, grantPlatformAdmin, setPlatformAdminStatus, updatePlatformTenant } from "../api";
+import { PlatformAdmin } from "./PlatformAdmin";
+
+vi.mock("../api", () => ({
+  listPlatformTenants: vi
+    .fn()
+    .mockResolvedValue([{ id: "tenant-1", code: "demo", name: "Demo", status: "active", region_code: "eu-west" }]),
+  listPlatformAdmins: vi.fn().mockResolvedValue([{ id: "admin-1", user_id: "user-1", status: "active" }]),
+  createPlatformTenant: vi
+    .fn()
+    .mockResolvedValue({ id: "tenant-2", code: "new", name: "New", status: "trial", region_code: "eu-west" }),
+  updatePlatformTenant: vi
+    .fn()
+    .mockResolvedValue({ id: "tenant-1", code: "demo", name: "Renamed", status: "suspended", region_code: "eu-west" }),
+  grantPlatformAdmin: vi.fn().mockResolvedValue({ id: "admin-2", user_id: "user-2", status: "active" }),
+  setPlatformAdminStatus: vi.fn().mockResolvedValue({ id: "admin-1", user_id: "user-1", status: "suspended" }),
+}));
+
+function renderWithQuery(ui: React.ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+
+test("lists tenants and admins", async () => {
+  renderWithQuery(<PlatformAdmin token="t" />);
+  expect(await screen.findByText("demo")).toBeInTheDocument();
+  expect(await screen.findByText("user-1")).toBeInTheDocument();
+});
+
+test("creates and updates a tenant", async () => {
+  renderWithQuery(<PlatformAdmin token="t" />);
+  await screen.findByText("demo");
+
+  fireEvent.change(screen.getByPlaceholderText("Code"), { target: { value: "new" } });
+  fireEvent.change(screen.getAllByPlaceholderText("Name")[0], { target: { value: "New Tenant" } });
+  fireEvent.click(screen.getByRole("button", { name: /create tenant/i }));
+  await waitFor(() =>
+    expect(vi.mocked(createPlatformTenant)).toHaveBeenCalledWith("t", {
+      code: "new",
+      name: "New Tenant",
+      region_code: "eu-west",
+      currency_code: "EUR",
+      timezone: "UTC",
+    }),
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: /^select$/i }));
+  fireEvent.change(screen.getAllByPlaceholderText("Name")[1], { target: { value: "Renamed" } });
+  fireEvent.change(screen.getAllByRole("combobox")[0], { target: { value: "suspended" } });
+  fireEvent.click(screen.getByRole("button", { name: /update tenant/i }));
+  await waitFor(() =>
+    expect(vi.mocked(updatePlatformTenant)).toHaveBeenCalledWith("t", "tenant-1", {
+      name: "Renamed",
+      status: "suspended",
+    }),
+  );
+});
+
+test("grants and suspends a platform admin", async () => {
+  renderWithQuery(<PlatformAdmin token="t" />);
+  await screen.findByText("user-1");
+
+  fireEvent.change(screen.getByPlaceholderText("User ID to grant"), { target: { value: "user-2" } });
+  fireEvent.click(screen.getByRole("button", { name: /grant platform admin/i }));
+  await waitFor(() => expect(vi.mocked(grantPlatformAdmin)).toHaveBeenCalledWith("t", "user-2"));
+
+  fireEvent.click(screen.getByRole("button", { name: /^suspend$/i }));
+  await waitFor(() => expect(vi.mocked(setPlatformAdminStatus)).toHaveBeenCalledWith("t", "user-1", "suspended"));
+});
