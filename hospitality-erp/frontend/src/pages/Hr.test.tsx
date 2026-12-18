@@ -11,16 +11,14 @@ vi.mock("../api", () => ({
   createPayrollRun: vi
     .fn()
     .mockResolvedValue({ id: "run-2", run_number: "PAY-2", status: "draft", total_net: "0.0000" }),
-  calculatePayrollRun: vi
-    .fn()
-    .mockResolvedValue({
-      id: "run-1",
-      run_number: "PAY-1",
-      status: "calculated",
-      total_net: "3100.0000",
-      total_gross: "3100.0000",
-      total_deductions: "0.0000",
-    }),
+  calculatePayrollRun: vi.fn().mockResolvedValue({
+    id: "run-1",
+    run_number: "PAY-1",
+    status: "calculated",
+    total_net: "3100.0000",
+    total_gross: "3100.0000",
+    total_deductions: "0.0000",
+  }),
   approvePayrollRun: vi
     .fn()
     .mockResolvedValue({ id: "run-1", run_number: "PAY-1", status: "approved", total_net: "3100.0000" }),
