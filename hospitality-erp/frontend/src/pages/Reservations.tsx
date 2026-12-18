@@ -6,6 +6,7 @@ import { createReservation, listAccommodationCategories, listAccommodationUnits,
 import { Button } from "../components/ui/button";
 import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
+import { Combobox } from "../components/ui/combobox";
 import { Select } from "../components/ui/select";
 import { StatusBadge } from "../components/ui/badge";
 import { TableSkeleton } from "../components/ui/skeleton";
@@ -120,24 +121,22 @@ export function Reservations({ token, defaultPropertyId }: Props) {
       <h3 className="mb-2 text-base font-semibold">New reservation</h3>
       <form onSubmit={handleSubmit((values) => create.mutate(values))} className="grid max-w-xl gap-3">
         <Field label="Property" error={errors.property_id?.message}>
-          <Select {...register("property_id")}>
-            <option value="">Select a property</option>
-            {(properties.data ?? []).map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.code} - {row.name}
-              </option>
-            ))}
-          </Select>
+          <Combobox
+            id="property"
+            placeholder="Search properties..."
+            options={(properties.data ?? []).map((row) => ({ value: row.id, label: `${row.code} - ${row.name}` }))}
+            value={watch("property_id")}
+            onChange={(value) => setValue("property_id", value, { shouldValidate: true })}
+          />
         </Field>
         <Field label="Guest profile" error={errors.guest_profile_id?.message}>
-          <Select {...register("guest_profile_id")}>
-            <option value="">Select a guest</option>
-            {(guests.data ?? []).map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.name}
-              </option>
-            ))}
-          </Select>
+          <Combobox
+            id="guest"
+            placeholder="Search guests..."
+            options={(guests.data ?? []).map((row) => ({ value: row.id, label: row.name }))}
+            value={watch("guest_profile_id")}
+            onChange={(value) => setValue("guest_profile_id", value, { shouldValidate: true })}
+          />
         </Field>
         <Field label="Category" error={errors.accommodation_category_id?.message}>
           <Select {...register("accommodation_category_id")}>
