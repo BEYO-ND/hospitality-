@@ -22,7 +22,7 @@ python3 -m venv .venv
 .venv/bin/pip install -e '.[dev]'
 ```
 
-The default settings expect PostgreSQL at `localhost:5432` with role/database `hospitality` / `hospitality`. On this machine a local PostgreSQL 16 server is used; the Compose `postgres` service would conflict on port 5432. Redis runs from Compose:
+The default settings expect PostgreSQL at `localhost:5432` with role/database `hospitality` / `hospitality`. On this machine a local PostgreSQL 16 server is used; the Compose `postgres` service is mapped to host port `5433` so both can run (containers still use `postgres:5432`). The full Compose stack has been verified end to end. Redis runs from Compose:
 
 ```bash
 cd hospitality-erp

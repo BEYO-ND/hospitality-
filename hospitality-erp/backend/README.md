@@ -118,7 +118,7 @@ pytest
 ## Environment notes (this machine, verified)
 
 - Docker is reachable only through `DOCKER_HOST=unix:///var/run/docker.sock` here; the default Docker Desktop socket path does not exist.
-- A local PostgreSQL 16 server already listens on `5432`, so the Compose `postgres` service would conflict. The current development database is the local server with role/database `hospitality` (created 2026-12-17) and is reachable by asyncpg.
+- A local PostgreSQL 16 server listens on `5432`; the Compose `postgres` service is therefore mapped to host port `5433` (containers still use `postgres:5432` internally). The live development database is the local server with role/database `hospitality` (created 2026-12-17), reachable by asyncpg.
 - Redis runs from Compose (`hospitality-redis`, `redis-cli ping` → `PONG`).
 
 
