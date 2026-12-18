@@ -50,7 +50,7 @@ Last updated: 2026-12-18.
 |---:|---|---|
 | 31 | Unified field component | Done |
 | 32 | Inline validation messages | Done |
-| 33 | Busy state on submit buttons | Partial (main forms) |
+| 33 | Busy state on submit buttons | Done |
 | 34 | Disable submit until valid | Done (reservation form) |
 | 35 | Unsaved-changes guard | Done (beforeunload) |
 | 36 | Autosave drafts | Done (reservation form) |
@@ -98,7 +98,7 @@ Last updated: 2026-12-18.
 | 68 | Human-readable API errors | Done |
 | 69 | Success summaries after actions | Partial (toasts) |
 | 70 | Row-level errors | Partial (reservation drawer) |
-| 71 | Double-submit protection | Partial (disabled pending states) |
+| 71 | Double-submit protection | Done (every mutation button is disabled while pending) |
 | 72 | Disable actions that cannot apply | Done (status actions) |
 | 73 | State-machine-driven status buttons | Done |
 | 74 | Timelines (reservation history) | Done |
@@ -148,9 +148,9 @@ Last updated: 2026-12-18.
 
 | Status | Count |
 |---|---:|
-| Done | 90 |
-| Partial | 7 |
+| Done | 92 |
+| Partial | 5 |
 | N/A | 3 |
 | Open | 0 |
 
-The partials (#33, #41, #69, #70, #71, #81, #94) are incremental polish on working features.
+The partials (#41, #69, #70, #81, #94) are incremental polish on working features.

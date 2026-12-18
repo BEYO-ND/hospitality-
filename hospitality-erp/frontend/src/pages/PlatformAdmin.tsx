@@ -185,6 +185,7 @@ export function PlatformAdmin({ token }: Props) {
                 <td className="py-2">
                   <Button
                     variant="ghost"
+                    disabled={setAdminStatus.isPending}
                     onClick={() =>
                       setAdminStatus.mutate({
                         userId: row.user_id,

@@ -127,7 +127,7 @@ export function Finance({ token }: Props) {
                 </td>
                 <td className="py-2">
                   {row.status === "draft" && (
-                    <Button variant="ghost" onClick={() => postJournal.mutate(row.id)}>
+                    <Button variant="ghost" disabled={postJournal.isPending} onClick={() => postJournal.mutate(row.id)}>
                       Post
                     </Button>
                   )}
