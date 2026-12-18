@@ -12,6 +12,7 @@ from app.api.audit import router as audit_router
 from app.api.finance import router as finance_router
 from app.api.guests import router as guests_router
 from app.api.hr import router as hr_router
+from app.api.integrations import router as integrations_router
 from app.api.inventory import router as inventory_router
 from app.api.laundry import router as laundry_router
 from app.api.operations import router as operations_router
@@ -85,6 +86,7 @@ def create_app() -> FastAPI:
     app.include_router(audit_router)
     app.include_router(hr_router)
     app.include_router(platform_router)
+    app.include_router(integrations_router)
 
     @app.get("/health", tags=["system"])
     async def health() -> dict[str, str]:

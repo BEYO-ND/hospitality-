@@ -6,14 +6,16 @@ import asyncio
 import uuid
 from datetime import datetime, timezone
 
+import httpx
 import pytest
 from sqlalchemy import delete, text
 from sqlalchemy.exc import IntegrityError
 
 from app.db import get_engine, get_session_factory
+from app.main import app
 from app.models.audit import PlatformAuditLog
 from app.models.billing import BillingPeriod, UsageRecord
-from app.models.identity import User
+from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
 from app.models.integrations import (
     IntegrationConnection,
     OutboxDeadLetter,
@@ -68,8 +70,18 @@ async def _scenario() -> None:
                 aggregate_type="reservation",
                 aggregate_id=uuid.uuid4(),
             )
-            session.add(event)
+            failed_event = OutboxEvent(
+                tenant_id=t1,
+                event_type="test.failed",
+                occurred_at=datetime.now(timezone.utc),
+                aggregate_type="test",
+                aggregate_id=uuid.uuid4(),
+                status="failed",
+                next_attempt_at=datetime.now(timezone.utc),
+            )
+            session.add_all([event, failed_event])
             await session.flush()
+            failed_id = failed_event.event_id
             session.add(
                 UsageRecord(
                     tenant_id=t1,
@@ -127,6 +139,33 @@ async def _scenario() -> None:
                 )
             )
             event_id, endpoint_id = event.event_id, endpoint.id
+            permission_ids = []
+            for code in ("integrations.outbox.read", "integrations.outbox.retry"):
+                permission = (
+                    await session.execute(text("SELECT id FROM identity.permission WHERE code = :code"), {"code": code})
+                ).scalar_one_or_none()
+                if permission is None:
+                    row = Permission(code=code, module_code="N")
+                    session.add(row)
+                    await session.flush()
+                    permission = row.id
+                permission_ids.append(permission)
+            role = Role(tenant_id=t1, code="integrator", name="Integrator", created_by=u1)
+            membership = TenantMembership(tenant_id=t1, user_id=u1, status="active", created_by=u1)
+            session.add_all([role, membership])
+            await session.flush()
+            for permission_id in permission_ids:
+                session.add(RolePermission(tenant_id=t1, role_id=role.id, permission_id=permission_id, created_by=u1))
+            session.add(
+                TenantMembershipRole(
+                    tenant_id=t1,
+                    membership_id=membership.id,
+                    role_id=role.id,
+                    assigned_by=u1,
+                    assigned_at=datetime.now(timezone.utc),
+                )
+            )
+            membership_id = membership.id
             notification_id = notification.id
 
         with pytest.raises(IntegrityError):
@@ -189,7 +228,7 @@ async def _scenario() -> None:
 
         async with tenant_session(t1) as session:
             events = (await session.execute(text("SELECT count(*) FROM integrations.outbox_event"))).scalar_one()
-            assert events == 1
+            assert events == 2
             usage = (await session.execute(text("SELECT count(*) FROM billing.usage_record"))).scalar_one()
             assert usage == 1
             deliveries = (await session.execute(text("SELECT count(*) FROM integrations.webhook_delivery"))).scalar_one()
@@ -198,6 +237,20 @@ async def _scenario() -> None:
             assert notification_deliveries == 1
             audit_rows = (await session.execute(text("SELECT count(*) FROM audit.platform_audit_log"))).scalar_one()
             assert audit_rows == 1
+
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            headers = {"X-Tenant-Id": str(t1), "X-Membership-Id": str(membership_id)}
+            listed = await client.get("/api/v1/outbox-events", headers=headers)
+            assert listed.status_code == 200
+            assert len(listed.json()) == 2
+            retried = await client.post(f"/api/v1/outbox-events/{failed_id}/retry", headers=headers)
+            assert retried.status_code == 200
+            assert retried.json()["status"] == "pending"
+            conflict = await client.post(f"/api/v1/outbox-events/{event_id}/retry", headers=headers)
+            assert conflict.status_code == 409
+            dead = await client.get("/api/v1/dead-letters", headers=headers)
+            assert dead.status_code == 200
 
         async with tenant_session(t2) as session:
             events = (await session.execute(text("SELECT count(*) FROM integrations.outbox_event"))).scalar_one()
@@ -213,6 +266,8 @@ async def _scenario() -> None:
                 for model in (NotificationDelivery, Notification, NotificationTemplate, WebhookDelivery, WebhookEndpoint, IntegrationConnection, OutboxDeadLetter, UsageRecord, OutboxEvent):
                     await session.execute(delete(model).where(model.tenant_id == tenant_id))
                 await session.execute(delete(BillingPeriod).where(BillingPeriod.tenant_id == tenant_id))
+                for model in (TenantMembershipRole, RolePermission, TenantMembership, Role):
+                    await session.execute(delete(model).where(model.tenant_id == tenant_id))
         async with get_session_factory()() as session:
             if created_metric:
                 await session.execute(delete(UsageMetric).where(UsageMetric.id == metric_id))
