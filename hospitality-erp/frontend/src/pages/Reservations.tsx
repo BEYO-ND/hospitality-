@@ -9,6 +9,7 @@ import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { Combobox } from "../components/ui/combobox";
 import { DataTable } from "../components/ui/data-table";
+import { CopyButton } from "../components/ui/copy-button";
 import { Drawer } from "../components/ui/drawer";
 import { Skeleton } from "../components/ui/skeleton";
 import { Select } from "../components/ui/select";
@@ -130,7 +131,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
             <div className="flex justify-between gap-4"><dt className="text-muted">Status</dt><dd><StatusBadge status={detail.data.status_code} /></dd></div>
             <div className="flex justify-between gap-4"><dt className="text-muted">Check-in</dt><dd>{detail.data.check_in_date}</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-muted">Check-out</dt><dd>{detail.data.check_out_date}</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-muted">Unit</dt><dd className="font-mono text-xs">{detail.data.accommodation_unit_id ?? "unassigned"}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">Unit</dt><dd className="flex items-center gap-1 font-mono text-xs">{detail.data.accommodation_unit_id ?? "unassigned"} {detail.data.accommodation_unit_id && <CopyButton value={detail.data.accommodation_unit_id} label="unit id" />}</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-muted">Total</dt><dd>{formatMoney(detail.data.total_amount)}</dd></div>
           </dl>
         )}

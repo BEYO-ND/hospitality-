@@ -1,6 +1,7 @@
 import { UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../ui/button";
+import { CopyButton } from "../ui/copy-button";
 
 interface Props {
   tenantId: string;
@@ -52,9 +53,9 @@ export function AccountMenu({ tenantId, membershipId, onLogout }: Props) {
           className="absolute right-0 z-20 mt-2 w-72 rounded-card border border-line bg-surface p-3 text-sm shadow-card"
         >
           <p className="text-xs uppercase tracking-wide text-muted">Tenant</p>
-          <p className="mb-2 break-all font-mono text-xs text-ink">{tenantId}</p>
+          <p className="mb-2 flex items-center gap-1 break-all font-mono text-xs text-ink">{tenantId} <CopyButton value={tenantId} label="tenant id" /></p>
           <p className="text-xs uppercase tracking-wide text-muted">Membership</p>
-          <p className="mb-3 break-all font-mono text-xs text-ink">{membershipId}</p>
+          <p className="mb-3 flex items-center gap-1 break-all font-mono text-xs text-ink">{membershipId} <CopyButton value={membershipId} label="membership id" /></p>
           <Button variant="secondary" className="w-full" onClick={onLogout}>
             Sign out
           </Button>
