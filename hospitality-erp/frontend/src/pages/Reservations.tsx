@@ -1,13 +1,16 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { createReservation, listAccommodationCategories, listAccommodationUnits, listGuestProfiles, listProperties, listReservations, quoteRate } from "../api";
+import { createReservation, getReservation, listAccommodationCategories, listAccommodationUnits, listGuestProfiles, listProperties, listReservations, quoteRate } from "../api";
 import { Button } from "../components/ui/button";
 import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { Combobox } from "../components/ui/combobox";
 import { DataTable } from "../components/ui/data-table";
+import { Drawer } from "../components/ui/drawer";
+import { Skeleton } from "../components/ui/skeleton";
 import { Select } from "../components/ui/select";
 import { StatusBadge } from "../components/ui/badge";
 import { ErrorState } from "../components/feedback/error-state";
@@ -45,9 +48,15 @@ const defaults: FormValues = {
 
 export function Reservations({ token, defaultPropertyId }: Props) {
   const queryClient = useQueryClient();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const reservations = useQuery({ queryKey: ["reservations"], queryFn: () => listReservations(token) });
   const guests = useQuery({ queryKey: ["guest-profiles"], queryFn: () => listGuestProfiles(token) });
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
+  const detail = useQuery({
+    queryKey: ["reservation", selectedId],
+    queryFn: () => getReservation(token, selectedId!),
+    enabled: selectedId !== null,
+  });
   const categories = useQuery({ queryKey: ["accommodation-categories"], queryFn: () => listAccommodationCategories(token) });
   const units = useQuery({ queryKey: ["accommodation-units"], queryFn: () => listAccommodationUnits(token) });
   const {
@@ -109,8 +118,24 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           searchText={(row) => `${row.code} ${row.status_code}`}
           emptyTitle="No reservations yet"
           emptyDescription="Create the first reservation with the form below."
+          onRowClick={(row) => setSelectedId(row.id)}
         />
       )}
+      <Drawer open={selectedId !== null} onClose={() => setSelectedId(null)} title="Reservation">
+        {detail.isLoading && <Skeleton className="h-24 w-full" />}
+        {detail.error && <ErrorState message={detail.error.message} onRetry={() => void detail.refetch()} />}
+        {detail.data && (
+          <dl className="grid gap-2">
+            <div className="flex justify-between gap-4"><dt className="text-muted">Code</dt><dd className="font-mono">{detail.data.code}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">Status</dt><dd><StatusBadge status={detail.data.status_code} /></dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">Check-in</dt><dd>{detail.data.check_in_date}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">Check-out</dt><dd>{detail.data.check_out_date}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">Unit</dt><dd className="font-mono text-xs">{detail.data.accommodation_unit_id ?? "unassigned"}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-muted">Total</dt><dd>{formatMoney(detail.data.total_amount)}</dd></div>
+          </dl>
+        )}
+      </Drawer>
+
       <h3 className="mb-2 text-base font-semibold">New reservation</h3>
       <form onSubmit={handleSubmit((values) => create.mutate(values))} className="grid max-w-xl gap-3">
         <Field label="Property" error={errors.property_id?.message}>

@@ -652,3 +652,7 @@ export function setMembershipRoles(token: string, membershipId: string, roleIds:
 export function inviteMember(token: string, body: { email: string; initial_role_id?: string }): Promise<{ invitation_id: string; token: string; expires_at: string }> {
   return request("/memberships/invitations", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
+
+export function getReservation(token: string, id: string): Promise<Reservation> {
+  return request<Reservation>(`/reservations/${id}`, { headers: auth(token) });
+}
