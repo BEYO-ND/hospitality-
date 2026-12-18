@@ -1,0 +1,149 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`badge variants markup is stable 1`] = `
+<div>
+  <div>
+    <span
+      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-brand-soft text-brand-strong"
+    >
+      default
+    </span>
+    <span
+      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-success/10 text-success"
+    >
+      success
+    </span>
+    <span
+      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-warning/10 text-warning"
+    >
+      warning
+    </span>
+    <span
+      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-danger/10 text-danger"
+    >
+      danger
+    </span>
+    <span
+      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-info/10 text-info"
+    >
+      info
+    </span>
+    <span
+      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-canvas text-muted"
+    >
+      muted
+    </span>
+  </div>
+</div>
+`;
+
+exports[`feedback states markup is stable 1`] = `
+<div>
+  <div>
+    <div
+      class="grid justify-items-center gap-2 rounded-card border border-dashed border-line bg-canvas/50 px-6 py-10 text-center"
+    >
+      <p
+        class="text-base font-medium text-ink"
+      >
+        No reservations yet
+      </p>
+      <p
+        class="max-w-md text-sm text-muted"
+      >
+        Create the first one.
+      </p>
+    </div>
+    <div
+      class="grid justify-items-center gap-2 rounded-card border border-danger/30 bg-danger/5 px-6 py-8 text-center"
+      role="alert"
+    >
+      <p
+        class="text-base font-medium text-danger"
+      >
+        Something went wrong
+      </p>
+      <p
+        class="max-w-md break-words text-sm text-muted"
+      >
+        409: Unit is blocked
+      </p>
+      <button
+        class="inline-flex items-center justify-center rounded-control px-4 py-2 text-sm font-medium transition-colors disabled:cursor-default disabled:opacity-50 border border-line bg-surface text-ink hover:bg-canvas"
+      >
+        Try again
+      </button>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`status badge markup is stable 1`] = `
+<div>
+  <div>
+    <span
+      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-warning/10 text-warning"
+    >
+      <span
+        aria-hidden="true"
+        class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-current"
+      />
+      tentative
+    </span>
+    <span
+      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-success/10 text-success"
+    >
+      <span
+        aria-hidden="true"
+        class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-current"
+      />
+      confirmed
+    </span>
+    <span
+      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-info/10 text-info"
+    >
+      <span
+        aria-hidden="true"
+        class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-current"
+      />
+      checked_in
+    </span>
+    <span
+      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-canvas text-muted"
+    >
+      <span
+        aria-hidden="true"
+        class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-current"
+      />
+      checked_out
+    </span>
+    <span
+      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-danger/10 text-danger"
+    >
+      <span
+        aria-hidden="true"
+        class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-current"
+      />
+      cancelled
+    </span>
+    <span
+      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-warning/10 text-warning"
+    >
+      <span
+        aria-hidden="true"
+        class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-current"
+      />
+      no_show
+    </span>
+    <span
+      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-success/10 text-success"
+    >
+      <span
+        aria-hidden="true"
+        class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-current"
+      />
+      posted
+    </span>
+  </div>
+</div>
+`;
