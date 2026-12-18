@@ -1,4 +1,5 @@
-import { filterNavGroups, type NavGroup } from "./sidebar";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { filterNavGroups, SidebarNav, type NavGroup } from "./sidebar";
 
 const groups: NavGroup[] = [
   {
@@ -32,4 +33,22 @@ test("hides unauthorized items and empty groups", () => {
 test("drops groups with no visible items", () => {
   const visible = filterNavGroups(groups, new Set());
   expect(visible.map((group) => group.label)).toEqual(["Administration"]);
+});
+
+test("prefetches a page on hover and focus", () => {
+  const onPrefetch = vi.fn();
+  render(
+    <SidebarNav
+      groups={[{ label: "Front office", items: [{ id: "reservations", label: "Reservations" }] }]}
+      active="reservations"
+      onSelect={() => {}}
+      onPrefetch={onPrefetch}
+    />,
+  );
+  const button = screen.getByRole("button", { name: "Reservations" });
+  fireEvent.mouseEnter(button);
+  expect(onPrefetch).toHaveBeenCalledWith("reservations");
+  onPrefetch.mockClear();
+  fireEvent.focus(button);
+  expect(onPrefetch).toHaveBeenCalledWith("reservations");
 });

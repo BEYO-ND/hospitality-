@@ -21,6 +21,7 @@ interface Props {
   onSelect: (id: string) => void;
   pinnedIds?: string[];
   onTogglePin?: (id: string) => void;
+  onPrefetch?: (id: string) => void;
 }
 
 export function filterNavGroups(groups: NavGroup[], granted: Set<string>): NavGroup[] {
@@ -34,7 +35,7 @@ export function filterNavGroups(groups: NavGroup[], granted: Set<string>): NavGr
     .filter((group) => group.items.length > 0);
 }
 
-export function SidebarNav({ groups, active, onSelect, pinnedIds = [], onTogglePin }: Props) {
+export function SidebarNav({ groups, active, onSelect, pinnedIds = [], onTogglePin, onPrefetch }: Props) {
   return (
     <nav className="grid gap-6">
       {groups.map((group) => (
@@ -49,6 +50,8 @@ export function SidebarNav({ groups, active, onSelect, pinnedIds = [], onToggleP
                   <button
                     type="button"
                     onClick={() => onSelect(item.id)}
+                    onMouseEnter={() => onPrefetch?.(item.id)}
+                    onFocus={() => onPrefetch?.(item.id)}
                     aria-current={active === item.id ? "page" : undefined}
                     className={cn(
                       "flex flex-1 items-center gap-2 rounded-control px-2 py-1.5 text-left text-sm transition-colors",

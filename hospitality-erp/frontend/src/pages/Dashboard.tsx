@@ -48,19 +48,37 @@ interface Props {
 
 
 
-const Access = lazy(() => import("./Access").then((module) => ({ default: module.Access })));
-const Billing = lazy(() => import("./Billing").then((module) => ({ default: module.Billing })));
-const Finance = lazy(() => import("./Finance").then((module) => ({ default: module.Finance })));
-const FolioDetailPage = lazy(() => import("./FolioDetail").then((module) => ({ default: module.FolioDetailPage })));
-const Housekeeping = lazy(() => import("./Housekeeping").then((module) => ({ default: module.Housekeeping })));
-const Hr = lazy(() => import("./Hr").then((module) => ({ default: module.Hr })));
-const Inventory = lazy(() => import("./Inventory").then((module) => ({ default: module.Inventory })));
-const Laundry = lazy(() => import("./Laundry").then((module) => ({ default: module.Laundry })));
-const PlatformAdmin = lazy(() => import("./PlatformAdmin").then((module) => ({ default: module.PlatformAdmin })));
-const Procurement = lazy(() => import("./Procurement").then((module) => ({ default: module.Procurement })));
-const Reports = lazy(() => import("./Reports").then((module) => ({ default: module.Reports })));
-const Reservations = lazy(() => import("./Reservations").then((module) => ({ default: module.Reservations })));
-const Restaurant = lazy(() => import("./Restaurant").then((module) => ({ default: module.Restaurant })));
+const pageLoaders = {
+  access: () => import("./Access"),
+  billing: () => import("./Billing"),
+  finance: () => import("./Finance"),
+  folio: () => import("./FolioDetail"),
+  housekeeping: () => import("./Housekeeping"),
+  hr: () => import("./Hr"),
+  inventory: () => import("./Inventory"),
+  laundry: () => import("./Laundry"),
+  platform: () => import("./PlatformAdmin"),
+  procurement: () => import("./Procurement"),
+  reports: () => import("./Reports"),
+  reservations: () => import("./Reservations"),
+  restaurant: () => import("./Restaurant"),
+} as const;
+
+type LoaderId = keyof typeof pageLoaders;
+
+const Access = lazy(() => pageLoaders.access().then((module) => ({ default: module.Access })));
+const Billing = lazy(() => pageLoaders.billing().then((module) => ({ default: module.Billing })));
+const Finance = lazy(() => pageLoaders.finance().then((module) => ({ default: module.Finance })));
+const FolioDetailPage = lazy(() => pageLoaders.folio().then((module) => ({ default: module.FolioDetailPage })));
+const Housekeeping = lazy(() => pageLoaders.housekeeping().then((module) => ({ default: module.Housekeeping })));
+const Hr = lazy(() => pageLoaders.hr().then((module) => ({ default: module.Hr })));
+const Inventory = lazy(() => pageLoaders.inventory().then((module) => ({ default: module.Inventory })));
+const Laundry = lazy(() => pageLoaders.laundry().then((module) => ({ default: module.Laundry })));
+const PlatformAdmin = lazy(() => pageLoaders.platform().then((module) => ({ default: module.PlatformAdmin })));
+const Procurement = lazy(() => pageLoaders.procurement().then((module) => ({ default: module.Procurement })));
+const Reports = lazy(() => pageLoaders.reports().then((module) => ({ default: module.Reports })));
+const Reservations = lazy(() => pageLoaders.reservations().then((module) => ({ default: module.Reservations })));
+const Restaurant = lazy(() => pageLoaders.restaurant().then((module) => ({ default: module.Restaurant })));
 
 const groups: NavGroup[] = [
   {
@@ -196,7 +214,14 @@ export function Dashboard({ session, onLogout }: Props) {
       />
       <aside className="hidden w-60 shrink-0 self-start rounded-card border border-line bg-surface p-4 shadow-card lg:block">
         <p className="mb-4 px-2 text-lg font-semibold text-ink">Hospitality ERP</p>
-        <SidebarNav groups={displayGroups} active={view} onSelect={select} pinnedIds={pinned} onTogglePin={togglePin} />
+        <SidebarNav
+          groups={displayGroups}
+          active={view}
+          onSelect={select}
+          pinnedIds={pinned}
+          onTogglePin={togglePin}
+          onPrefetch={(id) => void pageLoaders[id as LoaderId]?.()}
+        />
       </aside>
 
       {drawerOpen && (
@@ -209,7 +234,14 @@ export function Dashboard({ session, onLogout }: Props) {
                 <X size={16} />
               </Button>
             </div>
-            <SidebarNav groups={displayGroups} active={view} onSelect={select} pinnedIds={pinned} onTogglePin={togglePin} />
+            <SidebarNav
+          groups={displayGroups}
+          active={view}
+          onSelect={select}
+          pinnedIds={pinned}
+          onTogglePin={togglePin}
+          onPrefetch={(id) => void pageLoaders[id as LoaderId]?.()}
+        />
           </aside>
         </div>
       )}
