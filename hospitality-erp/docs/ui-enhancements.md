@@ -136,7 +136,7 @@ Last updated: 2026-12-18.
 | 91 | Generated typed API client | Done |
 | 92 | MSW mocks from OpenAPI | Done |
 | 93 | Component tests for every page | Done |
-| 94 | Visual regression | Partial (DOM snapshots; no pixel tests) |
+| 94 | Visual regression | Done (Playwright pixel snapshots of Storybook stories) |
 | 95 | Route-level code splitting | Done |
 | 96 | Lazy-load heavy pages | Done |
 | 97 | Prefetch on hover/focus | Done |
@@ -148,9 +148,9 @@ Last updated: 2026-12-18.
 
 | Status | Count |
 |---|---:|
-| Done | 93 |
-| Partial | 4 |
+| Done | 94 |
+| Partial | 3 |
 | N/A | 3 |
 | Open | 0 |
 
-The partials (#41, #69, #70, #94) are incremental polish on working features.
+The partials (#41, #69, #70) are incremental polish on working features.
