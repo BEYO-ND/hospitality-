@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { getOccupancyReport, getRevenueReport, getStockReport } from "../api";
 import { Button } from "../components/ui/button";
+import { dateRangePreset, type DateRangePreset } from "../lib/dates";
 import { Input } from "../components/ui/input";
 
 interface Props {
@@ -31,6 +32,21 @@ export function Reports({ token }: Props) {
   return (
     <section className="grid gap-6">
       <h2 className="text-lg font-semibold">Reports</h2>
+      <div className="flex flex-wrap gap-2">
+        {(["today", "7d", "30d", "month"] as DateRangePreset[]).map((preset) => (
+          <Button
+            key={preset}
+            variant="secondary"
+            onClick={() => {
+              const range = dateRangePreset(preset);
+              setRange(range);
+              setApplied(range);
+            }}
+          >
+            {preset === "today" ? "Today" : preset === "7d" ? "Last 7 days" : preset === "30d" ? "Last 30 days" : "This month"}
+          </Button>
+        ))}
+      </div>
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
