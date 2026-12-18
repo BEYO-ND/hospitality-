@@ -26,6 +26,7 @@ import { NotFound } from "../components/feedback/not-found";
 import { PermissionDenied } from "../components/feedback/permission-denied";
 import { AccountMenu } from "../components/layout/account-menu";
 import { Breadcrumbs } from "../components/layout/breadcrumbs";
+import { ShortcutsHelp } from "../components/layout/shortcuts-help";
 import { filterNavGroups, SidebarNav, type NavGroup } from "../components/layout/sidebar";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
@@ -254,6 +255,7 @@ export function Dashboard({ session, onLogout }: Props) {
       </main>
 
       <CommandPalette groups={visibleGroups} onSelect={select} />
+      <ShortcutsHelp />
     </div>
   );
 }
