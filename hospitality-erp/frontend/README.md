@@ -22,6 +22,16 @@ src/
   styles.css
 ```
 
+## Quality gates
+
+```bash
+npm run lint          # eslint (typescript, react-hooks, jsx-a11y)
+npm run format:check  # prettier
+npm test              # vitest + testing-library
+npm run build         # tsc -b && vite build
+npm run check:bundle  # bundle-size budget (after build)
+```
+
 ## Run
 
 ```bash

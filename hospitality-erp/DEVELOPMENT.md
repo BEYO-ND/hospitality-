@@ -49,8 +49,8 @@ Shortcuts (from `backend/`): `make install migrate test lint cov run worker`.
 ```bash
 cd hospitality-erp/backend
 .venv/bin/ruff check app tests migrations   # lint
-.venv/bin/pytest -q                          # 61 passed
-.venv/bin/pytest -q --cov=app --cov-report=term  # coverage (94%)
+.venv/bin/pytest -q                          # 66 passed
+.venv/bin/pytest -q --cov=app --cov-report=term  # coverage (93%)
 ```
 
 Tests need the migrated database. They create and clean up their own tenants, so no fixture data is required.
@@ -89,8 +89,10 @@ The worker dispatches a tenant's outbox and routes events to the billing and rep
 cd hospitality-erp/frontend
 npm install
 npm run dev     # http://localhost:5173, proxies /api to :8000
-npm test        # vitest (jsdom)
-npm run build   # tsc -b && vite build
+npm test          # vitest (jsdom) - 74 tests
+npm run lint      # eslint incl. jsx-a11y
+npm run format:check
+npm run build     # tsc -b && vite build
 ```
 
 ## 8. Documentation package
