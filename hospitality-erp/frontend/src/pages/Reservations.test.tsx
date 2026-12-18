@@ -85,9 +85,7 @@ test("runs a status action from the detail drawer", async () => {
   renderWithQuery(<Reservations token="test-token" />);
   fireEvent.click(await screen.findByRole("row", { name: /RSV-1/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Check in" }));
-  await waitFor(() =>
-    expect(vi.mocked(reservationAction)).toHaveBeenCalledWith("test-token", "1", "check-in"),
-  );
+  await waitFor(() => expect(vi.mocked(reservationAction)).toHaveBeenCalledWith("test-token", "1", "check-in"));
 });
 
 test("shows the reservation history timeline in the drawer", async () => {
