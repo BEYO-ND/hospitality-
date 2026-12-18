@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Printer } from "lucide-react";
 import { useState } from "react";
 import { getFolio, postFolioPayment } from "../api";
+import { ErrorState } from "../components/feedback/error-state";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Skeleton } from "../components/ui/skeleton";
-import { ErrorState } from "../components/feedback/error-state";
-import { toast } from "../components/ui/toast";
 import { formatMoney } from "../lib/format";
 
 interface Props {
@@ -26,19 +26,17 @@ export function FolioDetailPage({ token }: Props) {
   });
   const pay = useMutation({
     mutationFn: () => postFolioPayment(token, folioId, { method, amount, idempotency_key: `ui-${Date.now()}` }),
-    onSuccess: (data) => {
+    onSuccess: () => {
       setAmount("");
-      toast(`Payment posted - balance ${data.balance}`, "success");
       void queryClient.invalidateQueries({ queryKey: ["folio", folioId] });
     },
-    onError: (error: Error) => toast(error.message, "error"),
   });
 
   return (
     <section>
       <h2 className="mb-2 text-lg font-semibold">Folio</h2>
       <form
-        className="mb-4 grid max-w-md gap-3"
+        className="no-print mb-4 grid max-w-md gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           setFolioId(folioInput);
@@ -52,35 +50,48 @@ export function FolioDetailPage({ token }: Props) {
           Load
         </Button>
       </form>
+
       {folio.isLoading && <Skeleton className="h-24 w-full max-w-md" />}
       {folio.error && <ErrorState message={folio.error.message} onRetry={() => void folio.refetch()} />}
+
       {folio.data && (
         <div className="grid gap-4">
-          <p className="text-sm">
-            Folio <code className="rounded bg-gray-100 px-1">{folio.data.folio.code}</code> · {folio.data.folio.status} · balance{" "}
-            <strong>{folio.data.balance}</strong>
-          </p>
-          <div>
-            <h3 className="mb-1 text-base font-semibold">Lines</h3>
-            <ul className="list-disc pl-5 text-sm">
-              {folio.data.lines.map((line) => (
-                <li key={line.id}>
-                  {line.line_type}: {formatMoney(line.amount)} ({line.status})
-                </li>
-              ))}
-            </ul>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm">
+              Folio <code className="rounded bg-gray-100 px-1">{folio.data.folio.code}</code> · {folio.data.folio.status} · balance{" "}
+              <strong>{formatMoney(folio.data.balance)}</strong>
+            </p>
+            <Button variant="secondary" className="no-print" onClick={() => window.print()}>
+              <Printer size={14} className="mr-1" /> Print
+            </Button>
           </div>
-          <div>
-            <h3 className="mb-1 text-base font-semibold">Payments</h3>
-            <ul className="list-disc pl-5 text-sm">
-              {folio.data.payments.map((payment) => (
-                <li key={payment.id}>
-                  {payment.method}: {formatMoney(payment.amount)} ({payment.status})
-                </li>
-              ))}
-            </ul>
+
+          <div id="print-section" className="grid gap-4">
+            <h1 className="hidden text-xl font-semibold print:block">Folio {folio.data.folio.code}</h1>
+            <div>
+              <h3 className="mb-1 text-base font-semibold">Lines</h3>
+              <ul className="list-disc pl-5 text-sm">
+                {folio.data.lines.map((line) => (
+                  <li key={line.id}>
+                    {line.line_type}: {formatMoney(line.amount)} ({line.status})
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3 className="mb-1 text-base font-semibold">Payments</h3>
+              <ul className="list-disc pl-5 text-sm">
+                {folio.data.payments.map((payment) => (
+                  <li key={payment.id}>
+                    {payment.method}: {formatMoney(payment.amount)} ({payment.status})
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <p className="text-right text-sm font-semibold">Balance: {formatMoney(folio.data.balance)}</p>
           </div>
-          <div>
+
+          <div className="no-print">
             <h3 className="mb-1 text-base font-semibold">Record payment</h3>
             <form
               className="grid max-w-md gap-3"
