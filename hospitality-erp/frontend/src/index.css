@@ -60,3 +60,14 @@
     scroll-behavior: auto !important;
   }
 }
+
+@keyframes route-progress {
+  from {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}

@@ -25,6 +25,7 @@ import { CommandPalette } from "../components/layout/command-palette";
 import { NotFound } from "../components/feedback/not-found";
 import { PermissionDenied } from "../components/feedback/permission-denied";
 import { AccountMenu } from "../components/layout/account-menu";
+import { Breadcrumbs } from "../components/layout/breadcrumbs";
 import { filterNavGroups, SidebarNav, type NavGroup } from "../components/layout/sidebar";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
@@ -134,7 +135,8 @@ export function Dashboard({ session, onLogout }: Props) {
     setDrawerOpen(false);
   }
 
-  const activeLabel = groups.flatMap((group) => group.items).find((item) => item.id === view)?.label ?? "Page";
+  const activeGroup = groups.find((group) => group.items.some((item) => item.id === view));
+  const activeLabel = activeGroup?.items.find((item) => item.id === view)?.label ?? "Page";
 
   useEffect(() => {
     document.title = `${activeLabel} · Hospitality ERP`;
@@ -142,6 +144,11 @@ export function Dashboard({ session, onLogout }: Props) {
 
   return (
     <div className="mx-auto mt-10 flex w-full max-w-6xl gap-6 px-4 pb-10">
+      <div
+        key={view}
+        aria-hidden="true"
+        className="fixed left-0 top-0 z-50 h-0.5 w-full origin-left bg-brand animate-[route-progress_400ms_ease-out] motion-reduce:hidden"
+      />
       <aside className="hidden w-60 shrink-0 self-start rounded-card border border-line bg-surface p-4 shadow-card lg:block">
         <p className="mb-4 px-2 text-lg font-semibold text-ink">Hospitality ERP</p>
         <SidebarNav groups={visibleGroups} active={view} onSelect={select} />
@@ -207,6 +214,7 @@ export function Dashboard({ session, onLogout }: Props) {
           }
         />
 
+        <Breadcrumbs group={activeGroup?.label} label={activeLabel} onHome={() => select("reservations")} />
         <div className="mt-6">
           {!isKnown && <NotFound onHome={() => select("reservations")} />}
           {isKnown && !isAllowed && <PermissionDenied onHome={() => select("reservations")} />}
