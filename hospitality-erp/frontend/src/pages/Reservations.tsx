@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { createReservation, listAccommodationCategories, listAccommodationUnits, listGuestProfiles, listProperties, listReservations, quoteRate } from "../api";
 import { Button } from "../components/ui/button";
+import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { Select } from "../components/ui/select";
 import { StatusBadge } from "../components/ui/badge";
@@ -193,15 +194,5 @@ export function Reservations({ token, defaultPropertyId }: Props) {
         {create.error && <p className="text-sm text-red-700">{create.error.message}</p>}
       </form>
     </section>
-  );
-}
-
-function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
-  return (
-    <label className="grid gap-1 text-sm font-medium">
-      {label}
-      {children}
-      {error && <span className="text-xs font-normal text-red-700">{error}</span>}
-    </label>
   );
 }

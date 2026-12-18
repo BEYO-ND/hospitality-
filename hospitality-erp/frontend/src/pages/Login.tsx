@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "../components/ui/button";
+import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { login, type LoginResponse } from "../api";
 
@@ -31,18 +32,15 @@ export function Login({ onLogin }: Props) {
     <main id="main-content" className="mx-auto mt-24 w-full max-w-md rounded-xl border border-gray-200 bg-white p-8 shadow-lg">
       <h1 className="mb-6 text-2xl font-semibold text-gray-900">Hospitality ERP</h1>
       <form onSubmit={submit} className="grid gap-4">
-        <label className="grid gap-1 text-sm font-medium">
-          Email
+        <Field label="Email">
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        </label>
-        <label className="grid gap-1 text-sm font-medium">
-          Password
+        </Field>
+        <Field label="Password">
           <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </label>
-        <label className="grid gap-1 text-sm font-medium">
-          Tenant code
+        </Field>
+        <Field label="Tenant code" hint="Shown in your invitation or by your administrator">
           <Input value={tenantCode} onChange={(e) => setTenantCode(e.target.value)} required />
-        </label>
+        </Field>
         <Button type="submit" disabled={busy}>
           {busy ? "Signing in..." : "Sign in"}
         </Button>
