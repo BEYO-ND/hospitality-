@@ -356,9 +356,11 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           )}
           {quote.error && <span className="text-sm text-red-700">{quote.error.message}</span>}
         </div>
-        <Button type="submit" disabled={create.isPending || !isValid} className="w-40">
-          {create.isPending ? "Creating..." : "Create"}
-        </Button>
+        <div className="sticky bottom-0 z-10 -mx-1 flex bg-surface/95 py-2 backdrop-blur sm:static sm:bg-transparent sm:backdrop-blur-none">
+          <Button type="submit" disabled={create.isPending || !isValid} className="w-40">
+            {create.isPending ? "Creating..." : "Create"}
+          </Button>
+        </div>
         {create.error && <p className="text-sm text-red-700">{create.error.message}</p>}
       </form>
     </section>
