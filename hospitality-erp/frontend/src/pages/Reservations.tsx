@@ -7,6 +7,9 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Select } from "../components/ui/select";
 import { StatusBadge } from "../components/ui/badge";
+import { TableSkeleton } from "../components/ui/skeleton";
+import { EmptyState } from "../components/feedback/empty-state";
+import { ErrorState } from "../components/feedback/error-state";
 import { formatMoney } from "../lib/format";
 
 interface Props {
@@ -74,7 +77,13 @@ export function Reservations({ token }: Props) {
   return (
     <section>
       <h2 className="mb-2 text-lg font-semibold">Reservations</h2>
-      {reservations.error && <p className="text-sm text-red-700">{reservations.error.message}</p>}
+      {reservations.isLoading ? (
+        <TableSkeleton rows={4} columns={5} />
+      ) : reservations.error ? (
+        <ErrorState message={reservations.error.message} onRetry={() => void reservations.refetch()} />
+      ) : (reservations.data ?? []).length === 0 ? (
+        <EmptyState title="No reservations yet" description="Create the first reservation with the form below." />
+      ) : (
       <div className="overflow-x-auto">
         <table className="mb-6 w-full border-collapse text-sm">
           <thead>
@@ -99,6 +108,7 @@ export function Reservations({ token }: Props) {
           </tbody>
         </table>
       </div>
+      )}
       <h3 className="mb-2 text-base font-semibold">New reservation</h3>
       <form onSubmit={handleSubmit((values) => create.mutate(values))} className="grid max-w-xl gap-3">
         <Field label="Property" error={errors.property_id?.message}>

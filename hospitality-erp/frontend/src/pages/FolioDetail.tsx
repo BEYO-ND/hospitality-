@@ -3,6 +3,8 @@ import { useState } from "react";
 import { getFolio, postFolioPayment } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { Skeleton } from "../components/ui/skeleton";
+import { ErrorState } from "../components/feedback/error-state";
 import { formatMoney } from "../lib/format";
 
 interface Props {
@@ -47,7 +49,8 @@ export function FolioDetailPage({ token }: Props) {
           Load
         </Button>
       </form>
-      {folio.error && <p className="text-sm text-red-700">{folio.error.message}</p>}
+      {folio.isLoading && <Skeleton className="h-24 w-full max-w-md" />}
+      {folio.error && <ErrorState message={folio.error.message} onRetry={() => void folio.refetch()} />}
       {folio.data && (
         <div className="grid gap-4">
           <p className="text-sm">

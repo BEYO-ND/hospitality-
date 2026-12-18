@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { vi } from "vitest";
+import { listReservations } from "../api";
 import { Reservations } from "./Reservations";
 
 vi.mock("../api", () => ({
@@ -33,4 +34,10 @@ test("renders reservations returned by the api", async () => {
   const row = await screen.findByRole("row", { name: /RSV-1/ });
   expect(row).toHaveTextContent("confirmed");
   expect(row).toHaveTextContent("100.00");
+});
+
+test("shows an empty state when there are no reservations", async () => {
+  vi.mocked(listReservations).mockResolvedValueOnce([]);
+  renderWithQuery(<Reservations token="test-token" />);
+  expect(await screen.findByText(/no reservations yet/i)).toBeInTheDocument();
 });

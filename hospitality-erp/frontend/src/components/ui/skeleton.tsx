@@ -1,0 +1,19 @@
+import { cn } from "../../lib/utils";
+
+export function Skeleton({ className }: { className?: string }) {
+  return <div className={cn("animate-pulse rounded-control bg-line/40", className)} aria-hidden="true" />;
+}
+
+export function TableSkeleton({ rows = 5, columns = 4 }: { rows?: number; columns?: number }) {
+  return (
+    <div role="status" aria-label="Loading" className="grid gap-2 py-2">
+      {Array.from({ length: rows }).map((_, rowIndex) => (
+        <div key={rowIndex} className="grid gap-3" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+          {Array.from({ length: columns }).map((_, columnIndex) => (
+            <Skeleton key={columnIndex} className="h-5" />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
