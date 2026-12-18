@@ -1,7 +1,7 @@
 import { cn } from "../../lib/utils";
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-control bg-line/40", className)} aria-hidden="true" />;
+  return <div className={cn("animate-pulse rounded-control bg-line/40 motion-reduce:animate-none", className)} aria-hidden="true" />;
 }
 
 export function TableSkeleton({ rows = 5, columns = 4 }: { rows?: number; columns?: number }) {

@@ -42,5 +42,10 @@ const STATUS_VARIANTS: Record<string, Variant> = {
 };
 
 export function StatusBadge({ status }: { status: string }) {
-  return <Badge variant={STATUS_VARIANTS[status] ?? "default"}>{status}</Badge>;
+  return (
+    <Badge variant={STATUS_VARIANTS[status] ?? "default"}>
+      <span aria-hidden="true" className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-current" />
+      {status}
+    </Badge>
+  );
 }

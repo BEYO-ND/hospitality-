@@ -156,7 +156,7 @@ export function Dashboard({ session, onLogout }: Props) {
         </div>
       )}
 
-      <main className="min-w-0 flex-1 rounded-card border border-line bg-surface p-6 text-ink shadow-card sm:p-8">
+      <main id="main-content" className="min-w-0 flex-1 rounded-card border border-line bg-surface p-6 text-ink shadow-card sm:p-8">
         <PageHeader
           title={
             <span className="flex items-center gap-2">
