@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import { listReservations } from "../api";
 import { Reservations } from "./Reservations";
@@ -29,6 +29,8 @@ function renderWithQuery(ui: React.ReactElement) {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
+beforeEach(() => localStorage.clear());
+
 test("renders reservations returned by the api", async () => {
   renderWithQuery(<Reservations token="test-token" />);
   const row = await screen.findByRole("row", { name: /RSV-1/ });
@@ -40,4 +42,13 @@ test("shows an empty state when there are no reservations", async () => {
   vi.mocked(listReservations).mockResolvedValueOnce([]);
   renderWithQuery(<Reservations token="test-token" />);
   expect(await screen.findByText(/no reservations yet/i)).toBeInTheDocument();
+});
+
+test("restores an autosaved draft", async () => {
+  localStorage.setItem(
+    "reservation-draft",
+    JSON.stringify({ property_id: "11111111-1111-1111-1111-111111111111", base_amount: "55" }),
+  );
+  renderWithQuery(<Reservations token="test-token" />);
+  await waitFor(() => expect(screen.getByLabelText(/base amount/i)).toHaveValue("55"));
 });

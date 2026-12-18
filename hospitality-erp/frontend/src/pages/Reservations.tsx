@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { createReservation, getReservation, listAccommodationCategories, listAccommodationUnits, listGuestProfiles, listProperties, listReservations, quoteRate } from "../api";
@@ -47,8 +47,19 @@ const defaults: FormValues = {
   base_amount: "0",
 };
 
+const DRAFT_KEY = "reservation-draft";
+
+function readDraft(): Partial<Record<string, string>> | null {
+  try {
+    return JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
 export function Reservations({ token, defaultPropertyId }: Props) {
   const queryClient = useQueryClient();
+  const [draft] = useState(readDraft);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const reservations = useQuery({ queryKey: ["reservations"], queryFn: () => listReservations(token) });
   const guests = useQuery({ queryKey: ["guest-profiles"], queryFn: () => listGuestProfiles(token) });
@@ -66,11 +77,34 @@ export function Reservations({ token, defaultPropertyId }: Props) {
     reset,
     setValue,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { ...defaults, property_id: defaultPropertyId ?? "" },
+    defaultValues: {
+      ...defaults,
+      ...(draft ?? {}),
+      property_id: draft?.property_id ?? defaultPropertyId ?? "",
+    },
   });
+  const watched = watch();
+  const serialized = JSON.stringify(watched);
+
+  useEffect(() => {
+    const timeout = setTimeout(() => localStorage.setItem(DRAFT_KEY, serialized), 400);
+    return () => clearTimeout(timeout);
+  }, [serialized]);
+
+
+  useEffect(() => {
+    if (!isDirty) {
+      return;
+    }
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [isDirty]);
   const quote = useMutation({
     mutationFn: () =>
       quoteRate(token, {
@@ -85,6 +119,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
     mutationFn: (values: FormValues) =>
       createReservation(token, { ...values, accommodation_unit_id: values.accommodation_unit_id || undefined }),
     onSuccess: () => {
+      localStorage.removeItem(DRAFT_KEY);
       reset({ ...defaults, property_id: defaultPropertyId ?? "" });
       toast("Reservation created", "success");
       void queryClient.invalidateQueries({ queryKey: ["reservations"] });
