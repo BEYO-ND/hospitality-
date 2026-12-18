@@ -32,5 +32,5 @@ test("renders reservations returned by the api", async () => {
   renderWithQuery(<Reservations token="test-token" />);
   const row = await screen.findByRole("row", { name: /RSV-1/ });
   expect(row).toHaveTextContent("confirmed");
-  expect(row).toHaveTextContent("100.0000");
+  expect(row).toHaveTextContent("100.00");
 });

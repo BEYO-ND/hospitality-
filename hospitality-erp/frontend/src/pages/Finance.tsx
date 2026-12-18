@@ -12,6 +12,7 @@ import {
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
+import { formatMoney } from "../lib/format";
 
 interface Props {
   token: string;
@@ -167,8 +168,8 @@ export function Finance({ token }: Props) {
             {(aps.data ?? []).map((row) => (
               <tr key={row.id} className="border-b border-gray-100">
                 <td className="py-2 pr-3 font-mono">{row.invoice_number}</td>
-                <td className="py-2 pr-3">{row.total}</td>
-                <td className="py-2 pr-3">{row.balance}</td>
+                <td className="py-2 pr-3">{formatMoney(row.total)}</td>
+                <td className="py-2 pr-3">{formatMoney(row.balance)}</td>
                 <td className="py-2"><StatusBadge status={row.status} /></td>
               </tr>
             ))}
@@ -206,7 +207,7 @@ export function Finance({ token }: Props) {
               <tr key={row.id} className="border-b border-gray-100">
                 <td className="py-2 pr-3">{row.payment_type}</td>
                 <td className="py-2 pr-3">{row.direction}</td>
-                <td className="py-2 pr-3">{row.amount}</td>
+                <td className="py-2 pr-3">{formatMoney(row.amount)}</td>
                 <td className="py-2"><StatusBadge status={row.status} /></td>
               </tr>
             ))}

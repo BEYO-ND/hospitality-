@@ -4,6 +4,7 @@ import { approvePayrollRun, calculatePayrollRun, createPayrollRun, listPayrollRu
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
+import { formatMoney } from "../lib/format";
 
 interface Props {
   token: string;
@@ -53,7 +54,7 @@ export function Hr({ token }: Props) {
             <tr key={row.id} className={`border-b border-gray-100 ${selected === row.id ? "bg-blue-50" : ""}`}>
               <td className="py-2 pr-3 font-mono">{row.run_number}</td>
               <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
-              <td className="py-2 pr-3">{row.total_net}</td>
+              <td className="py-2 pr-3">{formatMoney(row.total_net)}</td>
               <td className="py-2">
                 <Button variant="ghost" onClick={() => setSelected(row.id)}>
                   {selected === row.id ? "Selected" : "Select"}

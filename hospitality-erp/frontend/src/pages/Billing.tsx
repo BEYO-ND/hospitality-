@@ -13,6 +13,7 @@ import {
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
+import { formatMoney } from "../lib/format";
 
 interface Props {
   token: string;
@@ -84,7 +85,7 @@ export function Billing({ token }: Props) {
               <tr key={row.id} className={`border-b border-gray-100 ${selectedSubscription === row.id ? "bg-blue-50" : ""}`}>
                 <td className="py-2 pr-3 font-mono text-xs">{row.id}</td>
                 <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
-                <td className="py-2 pr-3">{row.base_amount}</td>
+                <td className="py-2 pr-3">{formatMoney(row.base_amount)}</td>
                 <td className="py-2">
                   <Button variant="ghost" onClick={() => setSelectedSubscription(row.id)}>
                     {selectedSubscription === row.id ? "Selected" : "Select"}

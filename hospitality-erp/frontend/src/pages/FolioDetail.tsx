@@ -3,6 +3,7 @@ import { useState } from "react";
 import { getFolio, postFolioPayment } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { formatMoney } from "../lib/format";
 
 interface Props {
   token: string;
@@ -58,7 +59,7 @@ export function FolioDetailPage({ token }: Props) {
             <ul className="list-disc pl-5 text-sm">
               {folio.data.lines.map((line) => (
                 <li key={line.id}>
-                  {line.line_type}: {line.amount} ({line.status})
+                  {line.line_type}: {formatMoney(line.amount)} ({line.status})
                 </li>
               ))}
             </ul>
@@ -68,7 +69,7 @@ export function FolioDetailPage({ token }: Props) {
             <ul className="list-disc pl-5 text-sm">
               {folio.data.payments.map((payment) => (
                 <li key={payment.id}>
-                  {payment.method}: {payment.amount} ({payment.status})
+                  {payment.method}: {formatMoney(payment.amount)} ({payment.status})
                 </li>
               ))}
             </ul>

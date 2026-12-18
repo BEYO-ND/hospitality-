@@ -4,6 +4,7 @@ import { addLaundryLine, createLaundryJob, laundryAction, listLaundryJobs } from
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
+import { formatMoney } from "../lib/format";
 
 interface Props {
   token: string;
@@ -65,7 +66,7 @@ export function Laundry({ token }: Props) {
               <td className="py-2 pr-3 font-mono">{row.job_number}</td>
               <td className="py-2 pr-3">{row.service_mode}</td>
               <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
-              <td className="py-2 pr-3">{row.total_cost}</td>
+              <td className="py-2 pr-3">{formatMoney(row.total_cost)}</td>
               <td className="py-2">
                 <Button variant="ghost" onClick={() => setSelected(row.id)}>
                   {selected === row.id ? "Selected" : "Select"}

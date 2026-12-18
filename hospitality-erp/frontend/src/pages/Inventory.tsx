@@ -3,6 +3,7 @@ import { useState } from "react";
 import { listStockBalances, listStockMovements, postStockMovement } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { formatMoney } from "../lib/format";
 
 interface Props {
   token: string;
@@ -83,7 +84,7 @@ export function Inventory({ token }: Props) {
               <tr key={row.id} className="border-b border-gray-100">
                 <td className="py-1 pr-3">{row.movement_type}</td>
                 <td className="py-1 pr-3">{row.quantity}</td>
-                <td className="py-1">{row.unit_cost}</td>
+                <td className="py-1">{formatMoney(row.unit_cost)}</td>
               </tr>
             ))}
           </tbody>

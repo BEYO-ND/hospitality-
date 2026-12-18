@@ -7,6 +7,7 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Select } from "../components/ui/select";
 import { StatusBadge } from "../components/ui/badge";
+import { formatMoney } from "../lib/format";
 
 interface Props {
   token: string;
@@ -92,7 +93,7 @@ export function Reservations({ token }: Props) {
                 <td className="py-2 pr-3"><StatusBadge status={row.status_code} /></td>
                 <td className="py-2 pr-3">{row.check_in_date}</td>
                 <td className="py-2 pr-3">{row.check_out_date}</td>
-                <td className="py-2">{row.total_amount}</td>
+                <td className="py-2">{formatMoney(row.total_amount)}</td>
               </tr>
             ))}
           </tbody>
