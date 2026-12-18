@@ -59,3 +59,23 @@ test("exports CSV with escaping", () => {
   expect(csv.split("\n")[0]).toBe('Code,"Amount, total"');
   expect(csv.split("\n")[1]).toBe('"A ""quoted"" code",1.0000');
 });
+
+test("hides a column through the column picker", () => {
+  renderTable();
+  expect(screen.getByRole("columnheader", { name: "Amount" })).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Columns"));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Amount" }));
+  expect(screen.queryByRole("columnheader", { name: "Amount" })).not.toBeInTheDocument();
+});
+
+test("selects rows and exposes bulk actions", () => {
+  const bulk = vi.fn((rows) => <button type="button">Bulk {rows.length}</button>);
+  renderTable({ selectable: true, bulkActions: bulk });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Select row 1" }));
+  expect(screen.getByText("1 selected")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Bulk 1" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("checkbox", { name: /select all/i }));
+  expect(screen.getByText("2 selected")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+  expect(screen.queryByText(/selected$/)).not.toBeInTheDocument();
+});

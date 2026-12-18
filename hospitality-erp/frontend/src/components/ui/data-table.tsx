@@ -25,6 +25,8 @@ interface Props<T> {
   emptyTitle?: string;
   emptyDescription?: string;
   onRowClick?: (row: T) => void;
+  selectable?: boolean;
+  bulkActions?: (selectedRows: T[], clear: () => void) => React.ReactNode;
 }
 
 function rawValue<T>(row: T, column: Column<T>): unknown {
@@ -56,8 +58,12 @@ export function DataTable<T>({
   emptyTitle = "Nothing here yet",
   emptyDescription,
   onRowClick,
+  selectable = false,
+  bulkActions,
 }: Props<T>) {
   const [query, setQuery] = useState("");
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<{ key: string; direction: "asc" | "desc" } | null>(null);
   const [page, setPage] = useState(0);
 
@@ -93,6 +99,46 @@ export function DataTable<T>({
   const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
   const visible = sorted.slice(currentPage * pageSize, currentPage * pageSize + pageSize);
+  const visibleColumns = columns.filter((column) => !hidden.has(column.key));
+  const pageKeys = visible.map(rowKey);
+  const allOnPageSelected = pageKeys.length > 0 && pageKeys.every((key) => selected.has(key));
+  const selectedRows = rows.filter((row) => selected.has(rowKey(row)));
+
+  function toggleColumn(key: string) {
+    setHidden((current) => {
+      const next = new Set(current);
+      if (next.has(key)) {
+        next.delete(key);
+      } else if (columns.length - next.size > 1) {
+        next.add(key);
+      }
+      return next;
+    });
+  }
+
+  function toggleRow(key: string) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  }
+
+  function togglePage() {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (allOnPageSelected) {
+        pageKeys.forEach((key) => next.delete(key));
+      } else {
+        pageKeys.forEach((key) => next.add(key));
+      }
+      return next;
+    });
+  }
 
   function toggleSort(key: string) {
     setPage(0);
@@ -134,7 +180,34 @@ export function DataTable<T>({
               <Download size={14} className="mr-1" /> CSV
             </Button>
           )}
+          <details className="relative">
+            <summary className="cursor-pointer rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink">
+              Columns
+            </summary>
+            <div className="absolute z-20 mt-1 grid gap-1 rounded-control border border-line bg-surface p-2 shadow-card">
+              {columns.map((column) => (
+                <label key={column.key} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={!hidden.has(column.key)}
+                    onChange={() => toggleColumn(column.key)}
+                  />
+                  {column.header}
+                </label>
+              ))}
+            </div>
+          </details>
           <span className="text-xs text-muted">{sorted.length} row(s)</span>
+        </div>
+      )}
+
+      {selectable && selected.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-control bg-brand-soft px-3 py-2 text-sm text-brand-strong">
+          <span>{selected.size} selected</span>
+          {bulkActions?.(selectedRows, () => setSelected(new Set()))}
+          <Button variant="ghost" onClick={() => setSelected(new Set())}>
+            Clear
+          </Button>
         </div>
       )}
 
@@ -148,7 +221,17 @@ export function DataTable<T>({
             <table className="w-full border-collapse text-sm">
               <thead className="sticky top-0 bg-surface">
                 <tr className="border-b border-line text-left text-muted">
-                  {columns.map((column) => (
+                  {selectable && (
+                    <th scope="col" className="w-8 px-2 py-2">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all rows on this page"
+                        checked={allOnPageSelected}
+                        onChange={togglePage}
+                      />
+                    </th>
+                  )}
+                  {visibleColumns.map((column) => (
                     <th key={column.key} scope="col" className="px-2 py-2">
                       {column.sortable ? (
                         <button
@@ -171,19 +254,32 @@ export function DataTable<T>({
                 </tr>
               </thead>
               <tbody>
-                {visible.map((row) => (
-                  <tr
-                    key={rowKey(row)}
-                    onClick={onRowClick ? () => onRowClick(row) : undefined}
-                    className={cn("border-b border-line/60", onRowClick && "cursor-pointer hover:bg-canvas")}
-                  >
-                    {columns.map((column) => (
-                      <td key={column.key} className="px-2 py-2">
-                        {column.render ? column.render(row) : String(rawValue(row, column) ?? "—")}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
+                {visible.map((row) => {
+                  const key = rowKey(row);
+                  return (
+                    <tr
+                      key={key}
+                      onClick={onRowClick ? () => onRowClick(row) : undefined}
+                      className={cn("border-b border-line/60", onRowClick && "cursor-pointer hover:bg-canvas")}
+                    >
+                      {selectable && (
+                        <td className="w-8 px-2 py-2" onClick={(event) => event.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select row ${key}`}
+                            checked={selected.has(key)}
+                            onChange={() => toggleRow(key)}
+                          />
+                        </td>
+                      )}
+                      {visibleColumns.map((column) => (
+                        <td key={column.key} className="px-2 py-2">
+                          {column.render ? column.render(row) : String(rawValue(row, column) ?? "—")}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
