@@ -69,7 +69,7 @@ exports[`feedback states markup is stable 1`] = `
         409: Unit is blocked
       </p>
       <button
-        class="inline-flex items-center justify-center rounded-control px-4 py-2 text-sm font-medium transition-colors disabled:cursor-default disabled:opacity-50 border border-line bg-surface text-ink hover:bg-canvas"
+        class="inline-flex min-h-11 items-center justify-center rounded-control px-4 py-2 text-sm font-medium transition-colors disabled:cursor-default disabled:opacity-50 sm:min-h-9 border border-line bg-surface text-ink hover:bg-canvas"
       >
         Try again
       </button>

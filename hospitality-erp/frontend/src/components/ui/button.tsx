@@ -16,7 +16,7 @@ export function Button({ className, variant = "default", ...props }: Props) {
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center rounded-control px-4 py-2 text-sm font-medium transition-colors disabled:cursor-default disabled:opacity-50",
+        "inline-flex min-h-11 items-center justify-center rounded-control px-4 py-2 text-sm font-medium transition-colors disabled:cursor-default disabled:opacity-50 sm:min-h-9",
         variants[variant],
         className,
       )}
