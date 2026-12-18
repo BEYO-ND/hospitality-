@@ -33,10 +33,7 @@ export function FolioDetailPage({ token }: Props) {
         queryClient.setQueryData(["folio", folioId], {
           ...previous,
           balance: (Number(previous.balance) - Number(amount || 0)).toFixed(4),
-          payments: [
-            ...previous.payments,
-            { id: `pending-${Date.now()}`, method, amount, status: "pending" },
-          ],
+          payments: [...previous.payments, { id: `pending-${Date.now()}`, method, amount, status: "pending" }],
         });
       }
       return { previous };
@@ -76,8 +73,8 @@ export function FolioDetailPage({ token }: Props) {
         <div className="grid gap-4">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm">
-              Folio <code className="rounded bg-gray-100 px-1">{folio.data.folio.code}</code> · {folio.data.folio.status} · balance{" "}
-              <strong>{formatMoney(folio.data.balance)}</strong>
+              Folio <code className="rounded bg-gray-100 px-1">{folio.data.folio.code}</code> ·{" "}
+              {folio.data.folio.status} · balance <strong>{formatMoney(folio.data.balance)}</strong>
             </p>
             <Button variant="secondary" className="no-print" onClick={() => window.print()}>
               <Printer size={14} className="mr-1" /> Print

@@ -27,7 +27,14 @@ export function Hr({ token }: Props) {
   const runs = useQuery({ queryKey: ["payroll-runs"], queryFn: () => listPayrollRuns(token) });
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["payroll-runs"] });
 
-  const create = useMutation({ mutationFn: () => createPayrollRun(token, run), onSuccess: (row) => { setSelected(row.id); setRun(emptyRun); invalidate(); } });
+  const create = useMutation({
+    mutationFn: () => createPayrollRun(token, run),
+    onSuccess: (row) => {
+      setSelected(row.id);
+      setRun(emptyRun);
+      invalidate();
+    },
+  });
   const calculate = useMutation({ mutationFn: () => calculatePayrollRun(token, selected!), onSuccess: invalidate });
   const approve = useMutation({ mutationFn: () => approvePayrollRun(token, selected!), onSuccess: invalidate });
   const post = useMutation({ mutationFn: () => postPayrollRun(token, selected!, journalId), onSuccess: invalidate });
@@ -53,7 +60,9 @@ export function Hr({ token }: Props) {
           {(runs.data ?? []).map((row) => (
             <tr key={row.id} className={`border-b border-gray-100 ${selected === row.id ? "bg-blue-50" : ""}`}>
               <td className="py-2 pr-3 font-mono">{row.run_number}</td>
-              <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
+              <td className="py-2 pr-3">
+                <StatusBadge status={row.status} />
+              </td>
               <td className="py-2 pr-3">{formatMoney(row.total_net)}</td>
               <td className="py-2">
                 <Button variant="ghost" onClick={() => setSelected(row.id)}>
@@ -67,10 +76,26 @@ export function Hr({ token }: Props) {
 
       <div className="grid max-w-xl gap-3">
         <h3 className="text-base font-semibold">New payroll run</h3>
-        <Input placeholder="Legal entity ID" value={run.legal_entity_id} onChange={(e) => setRun({ ...run, legal_entity_id: e.target.value })} />
-        <Input placeholder="Accounting book ID" value={run.accounting_book_id} onChange={(e) => setRun({ ...run, accounting_book_id: e.target.value })} />
-        <Input placeholder="Financial period ID" value={run.financial_period_id} onChange={(e) => setRun({ ...run, financial_period_id: e.target.value })} />
-        <Input type="date" value={run.period_start} onChange={(e) => setRun({ ...run, period_start: e.target.value })} />
+        <Input
+          placeholder="Legal entity ID"
+          value={run.legal_entity_id}
+          onChange={(e) => setRun({ ...run, legal_entity_id: e.target.value })}
+        />
+        <Input
+          placeholder="Accounting book ID"
+          value={run.accounting_book_id}
+          onChange={(e) => setRun({ ...run, accounting_book_id: e.target.value })}
+        />
+        <Input
+          placeholder="Financial period ID"
+          value={run.financial_period_id}
+          onChange={(e) => setRun({ ...run, financial_period_id: e.target.value })}
+        />
+        <Input
+          type="date"
+          value={run.period_start}
+          onChange={(e) => setRun({ ...run, period_start: e.target.value })}
+        />
         <Input type="date" value={run.period_end} onChange={(e) => setRun({ ...run, period_end: e.target.value })} />
         <Button className="w-40" disabled={create.isPending} onClick={() => create.mutate()}>
           Create run
@@ -90,7 +115,11 @@ export function Hr({ token }: Props) {
               Approve
             </Button>
           </div>
-          <Input placeholder="Posted journal entry ID" value={journalId} onChange={(e) => setJournalId(e.target.value)} />
+          <Input
+            placeholder="Posted journal entry ID"
+            value={journalId}
+            onChange={(e) => setJournalId(e.target.value)}
+          />
           <Button className="w-40" onClick={() => post.mutate()} disabled={post.isPending}>
             Post
           </Button>

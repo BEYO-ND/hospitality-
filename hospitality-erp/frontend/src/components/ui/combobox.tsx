@@ -57,7 +57,9 @@ export function Combobox({ options, value, onChange, placeholder = "Search...", 
         aria-expanded={open}
         aria-controls={listId}
         aria-autocomplete="list"
-        aria-activedescendant={open && filtered[highlight] ? `${controlId}-opt-${filtered[highlight].value}` : undefined}
+        aria-activedescendant={
+          open && filtered[highlight] ? `${controlId}-opt-${filtered[highlight].value}` : undefined
+        }
         placeholder={selected ? selected.label : placeholder}
         value={query}
         onFocus={() => setOpen(true)}

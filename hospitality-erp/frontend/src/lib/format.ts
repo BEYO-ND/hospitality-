@@ -4,10 +4,7 @@ function toNumber(value: string | number): number {
   return typeof value === "number" ? value : Number(value);
 }
 
-export function formatMoney(
-  value: string | number | null | undefined,
-  currency: string = DEFAULT_CURRENCY,
-): string {
+export function formatMoney(value: string | number | null | undefined, currency: string = DEFAULT_CURRENCY): string {
   if (value === null || value === undefined || value === "") {
     return "—";
   }

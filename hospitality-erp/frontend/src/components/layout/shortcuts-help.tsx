@@ -12,10 +12,7 @@ function isTyping(target: EventTarget | null): boolean {
   if (!element) {
     return false;
   }
-  return (
-    ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName) ||
-    element.isContentEditable === true
-  );
+  return ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName) || element.isContentEditable === true;
 }
 
 export function ShortcutsHelp() {

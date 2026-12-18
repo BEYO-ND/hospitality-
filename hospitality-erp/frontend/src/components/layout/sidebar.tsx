@@ -28,9 +28,7 @@ export function filterNavGroups(groups: NavGroup[], granted: Set<string>): NavGr
   return groups
     .map((group) => ({
       ...group,
-      items: group.items.filter(
-        (item) => !item.permissions || item.permissions.some((code) => granted.has(code)),
-      ),
+      items: group.items.filter((item) => !item.permissions || item.permissions.some((code) => granted.has(code))),
     }))
     .filter((group) => group.items.length > 0);
 }
@@ -55,9 +53,7 @@ export function SidebarNav({ groups, active, onSelect, pinnedIds = [], onToggleP
                     aria-current={active === item.id ? "page" : undefined}
                     className={cn(
                       "flex flex-1 items-center gap-2 rounded-control px-2 py-1.5 text-left text-sm transition-colors",
-                      active === item.id
-                        ? "bg-brand-soft font-medium text-brand-strong"
-                        : "text-ink hover:bg-canvas",
+                      active === item.id ? "bg-brand-soft font-medium text-brand-strong" : "text-ink hover:bg-canvas",
                     )}
                   >
                     {Icon && <Icon size={16} aria-hidden="true" />}

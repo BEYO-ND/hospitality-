@@ -49,6 +49,7 @@ jobs:
           node-version: "20"
       - run: npm ci
       - run: npm run lint
+      - run: npm run format:check
       - run: npm test
       - run: npm run generate:api
       - run: git diff --exit-code -- .

@@ -39,9 +39,22 @@ export function Housekeeping({ token }: Props) {
     void queryClient.invalidateQueries({ queryKey: ["room-status"] });
   };
 
-  const create = useMutation({ mutationFn: () => createHousekeepingTask(token, taskForm), onSuccess: (row) => { setSelected(row.id); setTaskForm(emptyTask); invalidate(); } });
-  const assign = useMutation({ mutationFn: () => assignHousekeepingTask(token, selected!, employeeId), onSuccess: invalidate });
-  const complete = useMutation({ mutationFn: () => completeHousekeepingTask(token, selected!, inspectionRequired), onSuccess: invalidate });
+  const create = useMutation({
+    mutationFn: () => createHousekeepingTask(token, taskForm),
+    onSuccess: (row) => {
+      setSelected(row.id);
+      setTaskForm(emptyTask);
+      invalidate();
+    },
+  });
+  const assign = useMutation({
+    mutationFn: () => assignHousekeepingTask(token, selected!, employeeId),
+    onSuccess: invalidate,
+  });
+  const complete = useMutation({
+    mutationFn: () => completeHousekeepingTask(token, selected!, inspectionRequired),
+    onSuccess: invalidate,
+  });
   const inspect = useMutation({
     mutationFn: () =>
       recordRoomInspection(token, {
@@ -64,7 +77,11 @@ export function Housekeeping({ token }: Props) {
         <Button variant="secondary" onClick={() => setLookedUpUnit(unitId)}>
           Look up
         </Button>
-        {roomStatus.data && <span className="text-sm">Status: <strong>{roomStatus.data.status_code}</strong></span>}
+        {roomStatus.data && (
+          <span className="text-sm">
+            Status: <strong>{roomStatus.data.status_code}</strong>
+          </span>
+        )}
         {roomStatus.error && <span className="text-sm text-red-700">{roomStatus.error.message}</span>}
       </div>
 
@@ -82,7 +99,9 @@ export function Housekeeping({ token }: Props) {
           {(tasks.data ?? []).map((row) => (
             <tr key={row.id} className={`border-b border-gray-100 ${selected === row.id ? "bg-blue-50" : ""}`}>
               <td className="py-2 pr-3 font-mono">{row.task_number}</td>
-              <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
+              <td className="py-2 pr-3">
+                <StatusBadge status={row.status} />
+              </td>
               <td className="py-2 pr-3 font-mono text-xs">{row.accommodation_unit_id}</td>
               <td className="py-2 pr-3 font-mono text-xs">{row.assigned_to_employee_id ?? "—"}</td>
               <td className="py-2">
@@ -97,9 +116,21 @@ export function Housekeeping({ token }: Props) {
 
       <div className="grid max-w-xl gap-3">
         <h3 className="text-base font-semibold">New cleaning task</h3>
-        <Input placeholder="Property ID" value={taskForm.property_id} onChange={(e) => setTaskForm({ ...taskForm, property_id: e.target.value })} />
-        <Input placeholder="Unit ID" value={taskForm.accommodation_unit_id} onChange={(e) => setTaskForm({ ...taskForm, accommodation_unit_id: e.target.value })} />
-        <Input placeholder="Task type ID" value={taskForm.task_type_id} onChange={(e) => setTaskForm({ ...taskForm, task_type_id: e.target.value })} />
+        <Input
+          placeholder="Property ID"
+          value={taskForm.property_id}
+          onChange={(e) => setTaskForm({ ...taskForm, property_id: e.target.value })}
+        />
+        <Input
+          placeholder="Unit ID"
+          value={taskForm.accommodation_unit_id}
+          onChange={(e) => setTaskForm({ ...taskForm, accommodation_unit_id: e.target.value })}
+        />
+        <Input
+          placeholder="Task type ID"
+          value={taskForm.task_type_id}
+          onChange={(e) => setTaskForm({ ...taskForm, task_type_id: e.target.value })}
+        />
         <Button className="w-40" disabled={create.isPending} onClick={() => create.mutate()}>
           Create task
         </Button>
@@ -115,7 +146,11 @@ export function Housekeeping({ token }: Props) {
             </Button>
           </div>
           <label className="flex items-center gap-2 text-sm font-medium">
-            <input type="checkbox" checked={inspectionRequired} onChange={(e) => setInspectionRequired(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={inspectionRequired}
+              onChange={(e) => setInspectionRequired(e.target.checked)}
+            />
             Inspection required on completion
           </label>
           <Button variant="secondary" className="w-40" onClick={() => complete.mutate()} disabled={complete.isPending}>
@@ -133,7 +168,11 @@ export function Housekeeping({ token }: Props) {
               <option value="fail">fail</option>
               <option value="conditional">conditional</option>
             </select>
-            <Input placeholder="Item name" value={inspection.itemName} onChange={(e) => setInspection({ ...inspection, itemName: e.target.value })} />
+            <Input
+              placeholder="Item name"
+              value={inspection.itemName}
+              onChange={(e) => setInspection({ ...inspection, itemName: e.target.value })}
+            />
             <select
               className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm"
               value={inspection.itemResult}

@@ -56,7 +56,8 @@ export function PlatformAdmin({ token }: Props) {
     },
   });
   const setAdminStatus = useMutation({
-    mutationFn: ({ userId, status }: { userId: string; status: string }) => setPlatformAdminStatus(token, userId, status),
+    mutationFn: ({ userId, status }: { userId: string; status: string }) =>
+      setPlatformAdminStatus(token, userId, status),
     onSuccess: invalidate,
   });
 
@@ -85,7 +86,9 @@ export function PlatformAdmin({ token }: Props) {
               <tr key={row.id} className={`border-b border-gray-100 ${selectedTenant === row.id ? "bg-blue-50" : ""}`}>
                 <td className="py-2 pr-3 font-mono">{row.code}</td>
                 <td className="py-2 pr-3">{row.name}</td>
-                <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
+                <td className="py-2 pr-3">
+                  <StatusBadge status={row.status} />
+                </td>
                 <td className="py-2 pr-3">{row.region_code}</td>
                 <td className="py-2">
                   <Button
@@ -107,11 +110,31 @@ export function PlatformAdmin({ token }: Props) {
 
       <div className="grid max-w-xl gap-3">
         <h3 className="text-base font-semibold">New tenant</h3>
-        <Input placeholder="Code" value={tenantForm.code} onChange={(e) => setTenantForm({ ...tenantForm, code: e.target.value })} />
-        <Input placeholder="Name" value={tenantForm.name} onChange={(e) => setTenantForm({ ...tenantForm, name: e.target.value })} />
-        <Input placeholder="Region" value={tenantForm.region_code} onChange={(e) => setTenantForm({ ...tenantForm, region_code: e.target.value })} />
-        <Input placeholder="Currency" value={tenantForm.currency_code} onChange={(e) => setTenantForm({ ...tenantForm, currency_code: e.target.value })} />
-        <Input placeholder="Timezone" value={tenantForm.timezone} onChange={(e) => setTenantForm({ ...tenantForm, timezone: e.target.value })} />
+        <Input
+          placeholder="Code"
+          value={tenantForm.code}
+          onChange={(e) => setTenantForm({ ...tenantForm, code: e.target.value })}
+        />
+        <Input
+          placeholder="Name"
+          value={tenantForm.name}
+          onChange={(e) => setTenantForm({ ...tenantForm, name: e.target.value })}
+        />
+        <Input
+          placeholder="Region"
+          value={tenantForm.region_code}
+          onChange={(e) => setTenantForm({ ...tenantForm, region_code: e.target.value })}
+        />
+        <Input
+          placeholder="Currency"
+          value={tenantForm.currency_code}
+          onChange={(e) => setTenantForm({ ...tenantForm, currency_code: e.target.value })}
+        />
+        <Input
+          placeholder="Timezone"
+          value={tenantForm.timezone}
+          onChange={(e) => setTenantForm({ ...tenantForm, timezone: e.target.value })}
+        />
         <Button className="w-40" disabled={createTenant.isPending} onClick={() => createTenant.mutate()}>
           Create tenant
         </Button>
@@ -131,7 +154,12 @@ export function PlatformAdmin({ token }: Props) {
             <option value="suspended">suspended</option>
             <option value="cancelled">cancelled</option>
           </select>
-          <Button className="w-40" variant="secondary" onClick={() => updateTenant.mutate()} disabled={updateTenant.isPending}>
+          <Button
+            className="w-40"
+            variant="secondary"
+            onClick={() => updateTenant.mutate()}
+            disabled={updateTenant.isPending}
+          >
             Update tenant
           </Button>
         </div>
@@ -151,11 +179,18 @@ export function PlatformAdmin({ token }: Props) {
             {(admins.data ?? []).map((row) => (
               <tr key={row.id} className="border-b border-gray-100">
                 <td className="py-2 pr-3 font-mono text-xs">{row.user_id}</td>
-                <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
+                <td className="py-2 pr-3">
+                  <StatusBadge status={row.status} />
+                </td>
                 <td className="py-2">
                   <Button
                     variant="ghost"
-                    onClick={() => setAdminStatus.mutate({ userId: row.user_id, status: row.status === "active" ? "suspended" : "active" })}
+                    onClick={() =>
+                      setAdminStatus.mutate({
+                        userId: row.user_id,
+                        status: row.status === "active" ? "suspended" : "active",
+                      })
+                    }
                   >
                     {row.status === "active" ? "Suspend" : "Activate"}
                   </Button>

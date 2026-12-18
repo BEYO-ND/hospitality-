@@ -19,14 +19,16 @@ const columns = [
 ];
 
 function renderTable(overrides: Partial<React.ComponentProps<typeof DataTable<Row>>> = {}) {
-  return render(
-    <DataTable<Row> columns={columns} rows={rows} rowKey={(row) => row.id} pageSize={2} {...overrides} />,
-  );
+  return render(<DataTable<Row> columns={columns} rows={rows} rowKey={(row) => row.id} pageSize={2} {...overrides} />);
 }
 
 test("sorts by a column in both directions", () => {
   renderTable();
-  const codes = () => screen.getAllByRole("row").slice(1).map((row) => row.textContent);
+  const codes = () =>
+    screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => row.textContent);
   expect(codes()[0]).toContain("RSV-B");
   fireEvent.click(screen.getByRole("button", { name: "Code" }));
   expect(codes()[0]).toContain("RSV-A");

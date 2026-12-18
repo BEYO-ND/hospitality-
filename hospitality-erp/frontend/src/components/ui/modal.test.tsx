@@ -24,9 +24,7 @@ test("renders a modal only when open and closes on Escape", () => {
 test("confirm dialog calls the handlers", () => {
   const onConfirm = vi.fn();
   const onCancel = vi.fn();
-  render(
-    <ConfirmDialog open title="Delete?" description="Irreversible" onConfirm={onConfirm} onCancel={onCancel} />,
-  );
+  render(<ConfirmDialog open title="Delete?" description="Irreversible" onConfirm={onConfirm} onCancel={onCancel} />);
   expect(screen.getByText("Irreversible")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
   expect(onConfirm).toHaveBeenCalledTimes(1);

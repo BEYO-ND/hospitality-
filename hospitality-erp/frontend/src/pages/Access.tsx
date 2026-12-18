@@ -76,7 +76,9 @@ export function Access({ token }: Props) {
               <tr key={row.id} className="border-b border-gray-100">
                 <td className="py-2 pr-3 font-mono">{row.code}</td>
                 <td className="py-2 pr-3">{row.name}</td>
-                <td className="py-2"><StatusBadge status={row.status} /></td>
+                <td className="py-2">
+                  <StatusBadge status={row.status} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -85,8 +87,16 @@ export function Access({ token }: Props) {
 
       <div className="grid max-w-xl gap-3">
         <h3 className="text-base font-semibold">New role</h3>
-        <Input placeholder="Code" value={roleForm.code} onChange={(e) => setRoleForm({ ...roleForm, code: e.target.value })} />
-        <Input placeholder="Name" value={roleForm.name} onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })} />
+        <Input
+          placeholder="Code"
+          value={roleForm.code}
+          onChange={(e) => setRoleForm({ ...roleForm, code: e.target.value })}
+        />
+        <Input
+          placeholder="Name"
+          value={roleForm.name}
+          onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })}
+        />
         <Button className="w-32" disabled={createRoleMutation.isPending} onClick={() => createRoleMutation.mutate()}>
           Create role
         </Button>
@@ -104,9 +114,14 @@ export function Access({ token }: Props) {
           </thead>
           <tbody>
             {(memberships.data ?? []).map((row) => (
-              <tr key={row.id} className={`border-b border-gray-100 ${selectedMembership === row.id ? "bg-blue-50" : ""}`}>
+              <tr
+                key={row.id}
+                className={`border-b border-gray-100 ${selectedMembership === row.id ? "bg-blue-50" : ""}`}
+              >
                 <td className="py-2 pr-3 font-mono text-xs">{row.user_id}</td>
-                <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
+                <td className="py-2 pr-3">
+                  <StatusBadge status={row.status} />
+                </td>
                 <td className="py-2">
                   <Button
                     variant="ghost"
@@ -135,7 +150,12 @@ export function Access({ token }: Props) {
               </label>
             ))}
           </div>
-          <Button className="w-36" variant="secondary" disabled={assignMutation.isPending} onClick={() => assignMutation.mutate()}>
+          <Button
+            className="w-36"
+            variant="secondary"
+            disabled={assignMutation.isPending}
+            onClick={() => assignMutation.mutate()}
+          >
             Save roles
           </Button>
         </div>
@@ -143,7 +163,11 @@ export function Access({ token }: Props) {
 
       <div className="grid max-w-xl gap-3">
         <h3 className="text-base font-semibold">Invite a member</h3>
-        <Input placeholder="Email" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} />
+        <Input
+          placeholder="Email"
+          value={invite.email}
+          onChange={(e) => setInvite({ ...invite, email: e.target.value })}
+        />
         <select
           className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm"
           value={invite.initial_role_id}
@@ -156,7 +180,12 @@ export function Access({ token }: Props) {
             </option>
           ))}
         </select>
-        <Button className="w-40" variant="secondary" disabled={inviteMutation.isPending} onClick={() => inviteMutation.mutate()}>
+        <Button
+          className="w-40"
+          variant="secondary"
+          disabled={inviteMutation.isPending}
+          onClick={() => inviteMutation.mutate()}
+        >
           Send invitation
         </Button>
         {inviteToken && (

@@ -23,7 +23,10 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.error) {
       return (
-        <div role="alert" className="mx-auto mt-24 grid max-w-lg justify-items-center gap-3 rounded-card border border-danger/30 bg-surface p-8 text-center shadow-card">
+        <div
+          role="alert"
+          className="mx-auto mt-24 grid max-w-lg justify-items-center gap-3 rounded-card border border-danger/30 bg-surface p-8 text-center shadow-card"
+        >
           <p className="text-lg font-semibold text-danger">The page hit an unexpected error</p>
           <p className="text-sm text-muted">Your session is still active. Reload to continue.</p>
           <details className="max-w-full text-left text-xs text-muted">

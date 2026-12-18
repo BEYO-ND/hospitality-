@@ -49,10 +49,17 @@ export function Toaster() {
         <div
           key={item.id}
           role="status"
-          className={cn("flex items-center gap-3 rounded-control border px-4 py-2 text-sm shadow-card", variantClasses[item.variant])}
+          className={cn(
+            "flex items-center gap-3 rounded-control border px-4 py-2 text-sm shadow-card",
+            variantClasses[item.variant],
+          )}
         >
           <span>{item.message}</span>
-          <button aria-label="Dismiss" className="text-xs opacity-70 hover:opacity-100" onClick={() => dismiss(item.id)}>
+          <button
+            aria-label="Dismiss"
+            className="text-xs opacity-70 hover:opacity-100"
+            onClick={() => dismiss(item.id)}
+          >
             ✕
           </button>
         </div>

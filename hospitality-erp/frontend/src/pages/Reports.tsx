@@ -43,7 +43,13 @@ export function Reports({ token }: Props) {
               setApplied(range);
             }}
           >
-            {preset === "today" ? "Today" : preset === "7d" ? "Last 7 days" : preset === "30d" ? "Last 30 days" : "This month"}
+            {preset === "today"
+              ? "Today"
+              : preset === "7d"
+                ? "Last 7 days"
+                : preset === "30d"
+                  ? "Last 30 days"
+                  : "This month"}
           </Button>
         ))}
       </div>

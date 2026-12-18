@@ -3,7 +3,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { createReservation, getReservation, listAccommodationCategories, listAccommodationUnits, listGuestProfiles, listProperties, listReservations, quoteRate } from "../api";
+import {
+  createReservation,
+  getReservation,
+  listAccommodationCategories,
+  listAccommodationUnits,
+  listGuestProfiles,
+  listProperties,
+  listReservations,
+  quoteRate,
+} from "../api";
 import { Button } from "../components/ui/button";
 import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
@@ -69,7 +78,10 @@ export function Reservations({ token, defaultPropertyId }: Props) {
     queryFn: () => getReservation(token, selectedId!),
     enabled: selectedId !== null,
   });
-  const categories = useQuery({ queryKey: ["accommodation-categories"], queryFn: () => listAccommodationCategories(token) });
+  const categories = useQuery({
+    queryKey: ["accommodation-categories"],
+    queryFn: () => listAccommodationCategories(token),
+  });
   const units = useQuery({ queryKey: ["accommodation-units"], queryFn: () => listAccommodationUnits(token) });
   const {
     register,
@@ -94,7 +106,6 @@ export function Reservations({ token, defaultPropertyId }: Props) {
     const timeout = setTimeout(() => localStorage.setItem(DRAFT_KEY, serialized), 400);
     return () => clearTimeout(timeout);
   }, [serialized]);
-
 
   useEffect(() => {
     if (!isDirty) {
@@ -136,8 +147,18 @@ export function Reservations({ token, defaultPropertyId }: Props) {
       ) : (
         <DataTable
           columns={[
-            { key: "code", header: "Code", sortable: true, render: (row) => <span className="font-mono">{row.code}</span> },
-            { key: "status_code", header: "Status", sortable: true, render: (row) => <StatusBadge status={row.status_code} /> },
+            {
+              key: "code",
+              header: "Code",
+              sortable: true,
+              render: (row) => <span className="font-mono">{row.code}</span>,
+            },
+            {
+              key: "status_code",
+              header: "Status",
+              sortable: true,
+              render: (row) => <StatusBadge status={row.status_code} />,
+            },
             { key: "check_in_date", header: "Check-in", sortable: true },
             { key: "check_out_date", header: "Check-out", sortable: true },
             {
@@ -163,12 +184,37 @@ export function Reservations({ token, defaultPropertyId }: Props) {
         {detail.error && <ErrorState message={detail.error.message} onRetry={() => void detail.refetch()} />}
         {detail.data && (
           <dl className="grid gap-2">
-            <div className="flex justify-between gap-4"><dt className="text-muted">Code</dt><dd className="font-mono">{detail.data.code}</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-muted">Status</dt><dd><StatusBadge status={detail.data.status_code} /></dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-muted">Check-in</dt><dd>{detail.data.check_in_date}</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-muted">Check-out</dt><dd>{detail.data.check_out_date}</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-muted">Unit</dt><dd className="flex items-center gap-1 font-mono text-xs">{detail.data.accommodation_unit_id ?? "unassigned"} {detail.data.accommodation_unit_id && <CopyButton value={detail.data.accommodation_unit_id} label="unit id" />}</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-muted">Total</dt><dd>{formatMoney(detail.data.total_amount)}</dd></div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Code</dt>
+              <dd className="font-mono">{detail.data.code}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Status</dt>
+              <dd>
+                <StatusBadge status={detail.data.status_code} />
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Check-in</dt>
+              <dd>{detail.data.check_in_date}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Check-out</dt>
+              <dd>{detail.data.check_out_date}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Unit</dt>
+              <dd className="flex items-center gap-1 font-mono text-xs">
+                {detail.data.accommodation_unit_id ?? "unassigned"}{" "}
+                {detail.data.accommodation_unit_id && (
+                  <CopyButton value={detail.data.accommodation_unit_id} label="unit id" />
+                )}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">Total</dt>
+              <dd>{formatMoney(detail.data.total_amount)}</dd>
+            </div>
           </dl>
         )}
       </Drawer>
@@ -207,7 +253,11 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           <Select {...register("accommodation_unit_id")}>
             <option value="">No unit assigned</option>
             {(units.data ?? [])
-              .filter((row) => !watch("accommodation_category_id") || row.accommodation_category_id === watch("accommodation_category_id"))
+              .filter(
+                (row) =>
+                  !watch("accommodation_category_id") ||
+                  row.accommodation_category_id === watch("accommodation_category_id"),
+              )
               .map((row) => (
                 <option key={row.id} value={row.id}>
                   {row.code}

@@ -46,8 +46,6 @@ interface Props {
   onLogout: () => void;
 }
 
-
-
 const pageLoaders = {
   access: () => import("./Access"),
   billing: () => import("./Billing"),
@@ -86,7 +84,12 @@ const groups: NavGroup[] = [
     items: [
       { id: "reservations", label: "Reservations", icon: CalendarDays, permissions: ["pms.reservation.read"] },
       { id: "folio", label: "Folio", icon: Wallet, permissions: ["guests.folio.read"] },
-      { id: "housekeeping", label: "Housekeeping", icon: Building2, permissions: ["operations.housekeeping.read", "operations.room_status.read"] },
+      {
+        id: "housekeeping",
+        label: "Housekeeping",
+        icon: Building2,
+        permissions: ["operations.housekeeping.read", "operations.room_status.read"],
+      },
     ],
   },
   {
@@ -96,16 +99,36 @@ const groups: NavGroup[] = [
   {
     label: "Stock",
     items: [
-      { id: "inventory", label: "Inventory", icon: Package, permissions: ["inventory.balance.read", "inventory.movement.read"] },
-      { id: "procurement", label: "Procurement", icon: ShoppingCart, permissions: ["procurement.request.read", "procurement.order.read"] },
+      {
+        id: "inventory",
+        label: "Inventory",
+        icon: Package,
+        permissions: ["inventory.balance.read", "inventory.movement.read"],
+      },
+      {
+        id: "procurement",
+        label: "Procurement",
+        icon: ShoppingCart,
+        permissions: ["procurement.request.read", "procurement.order.read"],
+      },
       { id: "laundry", label: "Laundry", icon: Shirt, permissions: ["laundry.job.read"] },
     ],
   },
   {
     label: "Finance",
     items: [
-      { id: "finance", label: "Finance", icon: Landmark, permissions: ["finance.journal.read", "finance.ap_invoice.read"] },
-      { id: "billing", label: "Billing", icon: CreditCard, permissions: ["platform.subscription.read", "platform.billing.read"] },
+      {
+        id: "finance",
+        label: "Finance",
+        icon: Landmark,
+        permissions: ["finance.journal.read", "finance.ap_invoice.read"],
+      },
+      {
+        id: "billing",
+        label: "Billing",
+        icon: CreditCard,
+        permissions: ["platform.subscription.read", "platform.billing.read"],
+      },
     ],
   },
   {
@@ -115,7 +138,12 @@ const groups: NavGroup[] = [
   {
     label: "Administration",
     items: [
-      { id: "access", label: "Access", icon: ShieldCheck, permissions: ["identity.role.read", "identity.membership.read"] },
+      {
+        id: "access",
+        label: "Access",
+        icon: ShieldCheck,
+        permissions: ["identity.role.read", "identity.membership.read"],
+      },
       { id: "platform", label: "Platform Admin", icon: Building2 },
       { id: "reports", label: "Reports", icon: BarChart3, permissions: ["reporting.read"] },
       { id: "permissions", label: "Permissions", icon: KeyRound },
@@ -178,7 +206,12 @@ export function Dashboard({ session, onLogout }: Props) {
 
   const itemsById = new Map(groups.flatMap((group) => group.items).map((item) => [item.id, item]));
   const shortcutGroups: NavGroup[] = [
-    { label: "Pinned", items: pinned.map((id) => itemsById.get(id)).filter((item): item is NonNullable<typeof item> => !!item && visibleIds.has(item.id)) },
+    {
+      label: "Pinned",
+      items: pinned
+        .map((id) => itemsById.get(id))
+        .filter((item): item is NonNullable<typeof item> => !!item && visibleIds.has(item.id)),
+    },
     {
       label: "Recent",
       items: recent
@@ -229,7 +262,12 @@ export function Dashboard({ session, onLogout }: Props) {
 
       {drawerOpen && (
         <div className="fixed inset-0 z-30 flex lg:hidden">
-          <button type="button" aria-label="Close menu" className="absolute inset-0 bg-ink/40" onClick={() => setDrawerOpen(false)} />
+          <button
+            type="button"
+            aria-label="Close menu"
+            className="absolute inset-0 bg-ink/40"
+            onClick={() => setDrawerOpen(false)}
+          />
           <aside className="relative z-10 h-full w-72 overflow-y-auto bg-surface p-4">
             <div className="mb-4 flex items-center justify-between">
               <p className="text-lg font-semibold text-ink">Hospitality ERP</p>
@@ -238,18 +276,21 @@ export function Dashboard({ session, onLogout }: Props) {
               </Button>
             </div>
             <SidebarNav
-          groups={displayGroups}
-          active={view}
-          onSelect={select}
-          pinnedIds={pinned}
-          onTogglePin={togglePin}
-          onPrefetch={(id) => void pageLoaders[id as LoaderId]?.()}
-        />
+              groups={displayGroups}
+              active={view}
+              onSelect={select}
+              pinnedIds={pinned}
+              onTogglePin={togglePin}
+              onPrefetch={(id) => void pageLoaders[id as LoaderId]?.()}
+            />
           </aside>
         </div>
       )}
 
-      <main id="main-content" className="min-w-0 flex-1 rounded-card border border-line bg-surface p-6 text-ink shadow-card sm:p-8">
+      <main
+        id="main-content"
+        className="min-w-0 flex-1 rounded-card border border-line bg-surface p-6 text-ink shadow-card sm:p-8"
+      >
         <PageHeader
           title={
             <span className="flex items-center gap-2">
@@ -285,11 +326,7 @@ export function Dashboard({ session, onLogout }: Props) {
                   {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
                 </Button>
               </Tooltip>
-              <AccountMenu
-                tenantId={session.tenant_id}
-                membershipId={session.membership_id}
-                onLogout={onLogout}
-              />
+              <AccountMenu tenantId={session.tenant_id} membershipId={session.membership_id} onLogout={onLogout} />
             </>
           }
         />
@@ -297,40 +334,42 @@ export function Dashboard({ session, onLogout }: Props) {
         <Breadcrumbs group={activeGroup?.label} label={activeLabel} onHome={() => select("reservations")} />
         <div className="mt-6">
           <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-          {!isKnown && <NotFound onHome={() => select("reservations")} />}
-          {isKnown && !isAllowed && <PermissionDenied onHome={() => select("reservations")} />}
-          {isKnown && isAllowed && (
-            <>
-              {view === "reservations" && <Reservations token={session.access_token} defaultPropertyId={propertyId ?? undefined} />}
-          {view === "folio" && <FolioDetailPage token={session.access_token} />}
-          {view === "restaurant" && <Restaurant token={session.access_token} />}
-          {view === "inventory" && <Inventory token={session.access_token} />}
-          {view === "procurement" && <Procurement token={session.access_token} />}
-          {view === "hr" && <Hr token={session.access_token} />}
-          {view === "billing" && <Billing token={session.access_token} />}
-          {view === "housekeeping" && <Housekeeping token={session.access_token} />}
-          {view === "laundry" && <Laundry token={session.access_token} />}
-          {view === "finance" && <Finance token={session.access_token} />}
-          {view === "platform" && <PlatformAdmin token={session.access_token} />}
-          {view === "access" && <Access token={session.access_token} />}
-          {view === "reports" && <Reports token={session.access_token} />}
-          {view === "permissions" && (
-            <section>
-              <h2 className="mb-2 text-lg font-semibold">Permissions</h2>
-              {permissions.error && <p className="text-sm text-danger">{permissions.error.message}</p>}
-              {(permissions.data ?? []).length === 0 ? (
-                <p className="text-sm text-muted">No permissions granted.</p>
-              ) : (
-                <ul className="list-disc pl-5 text-sm">
-                  {(permissions.data ?? []).map((code) => (
-                    <li key={code}>{code}</li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
-            </>
-          )}
+            {!isKnown && <NotFound onHome={() => select("reservations")} />}
+            {isKnown && !isAllowed && <PermissionDenied onHome={() => select("reservations")} />}
+            {isKnown && isAllowed && (
+              <>
+                {view === "reservations" && (
+                  <Reservations token={session.access_token} defaultPropertyId={propertyId ?? undefined} />
+                )}
+                {view === "folio" && <FolioDetailPage token={session.access_token} />}
+                {view === "restaurant" && <Restaurant token={session.access_token} />}
+                {view === "inventory" && <Inventory token={session.access_token} />}
+                {view === "procurement" && <Procurement token={session.access_token} />}
+                {view === "hr" && <Hr token={session.access_token} />}
+                {view === "billing" && <Billing token={session.access_token} />}
+                {view === "housekeeping" && <Housekeeping token={session.access_token} />}
+                {view === "laundry" && <Laundry token={session.access_token} />}
+                {view === "finance" && <Finance token={session.access_token} />}
+                {view === "platform" && <PlatformAdmin token={session.access_token} />}
+                {view === "access" && <Access token={session.access_token} />}
+                {view === "reports" && <Reports token={session.access_token} />}
+                {view === "permissions" && (
+                  <section>
+                    <h2 className="mb-2 text-lg font-semibold">Permissions</h2>
+                    {permissions.error && <p className="text-sm text-danger">{permissions.error.message}</p>}
+                    {(permissions.data ?? []).length === 0 ? (
+                      <p className="text-sm text-muted">No permissions granted.</p>
+                    ) : (
+                      <ul className="list-disc pl-5 text-sm">
+                        {(permissions.data ?? []).map((code) => (
+                          <li key={code}>{code}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                )}
+              </>
+            )}
           </Suspense>
         </div>
       </main>

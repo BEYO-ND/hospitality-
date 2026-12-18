@@ -31,9 +31,7 @@ export function CommandPalette({ groups, onSelect }: Props) {
   }, []);
 
   const items = groups.flatMap((group) => group.items.map((item) => ({ ...item, group: group.label })));
-  const filtered = query
-    ? items.filter((item) => item.label.toLowerCase().includes(query.toLowerCase()))
-    : items;
+  const filtered = query ? items.filter((item) => item.label.toLowerCase().includes(query.toLowerCase())) : items;
 
   function choose(id: string) {
     onSelect(id);

@@ -5,9 +5,9 @@ import { addOrderLine } from "../api";
 import { Restaurant } from "./Restaurant";
 
 vi.mock("../api", () => ({
-  listOrders: vi.fn().mockResolvedValue([
-    { id: "o1", order_number: "ORD-1", status_code: "open", total_amount: "0.0000" },
-  ]),
+  listOrders: vi
+    .fn()
+    .mockResolvedValue([{ id: "o1", order_number: "ORD-1", status_code: "open", total_amount: "0.0000" }]),
   createOrder: vi.fn(),
   addOrderLine: vi.fn().mockResolvedValue({ id: "l1", line_no: 1, unit_price: "8.0000", tax_amount: "0.0000" }),
   submitOrder: vi.fn(),

@@ -42,9 +42,7 @@ function csvCell(value: string): string {
 export function toCsv<T>(columns: Column<T>[], rows: T[]): string {
   const header = columns.map((column) => csvCell(column.header)).join(",");
   const lines = rows.map((row) =>
-    columns
-      .map((column) => csvCell(String(column.csv ? column.csv(row) : (rawValue(row, column) ?? ""))))
-      .join(","),
+    columns.map((column) => csvCell(String(column.csv ? column.csv(row) : (rawValue(row, column) ?? "")))).join(","),
   );
   return [header, ...lines].join("\n");
 }
@@ -64,9 +62,7 @@ export function DataTable<T>({
   selectable = false,
   bulkActions,
 }: Props<T>) {
-  const [query, setQuery] = useState(() =>
-    storageKey ? (localStorage.getItem(`${storageKey}:query`) ?? "") : "",
-  );
+  const [query, setQuery] = useState(() => (storageKey ? (localStorage.getItem(`${storageKey}:query`) ?? "") : ""));
   useEffect(() => {
     if (storageKey) {
       localStorage.setItem(`${storageKey}:query`, query);
@@ -198,11 +194,7 @@ export function DataTable<T>({
             <div className="absolute z-20 mt-1 grid gap-1 rounded-control border border-line bg-surface p-2 shadow-card">
               {columns.map((column) => (
                 <label key={column.key} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={!hidden.has(column.key)}
-                    onChange={() => toggleColumn(column.key)}
-                  />
+                  <input type="checkbox" checked={!hidden.has(column.key)} onChange={() => toggleColumn(column.key)} />
                   {column.header}
                 </label>
               ))}
@@ -260,82 +252,82 @@ export function DataTable<T>({
               })}
             </ul>
           ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead className="sticky top-0 bg-surface">
-                <tr className="border-b border-line text-left text-muted">
-                  {selectable && (
-                    <th scope="col" className="w-8 px-2 py-2">
-                      <input
-                        type="checkbox"
-                        aria-label="Select all rows on this page"
-                        checked={allOnPageSelected}
-                        onChange={togglePage}
-                      />
-                    </th>
-                  )}
-                  {visibleColumns.map((column) => (
-                    <th
-                      key={column.key}
-                      scope="col"
-                      className="px-2 py-2"
-                      aria-sort={
-                        column.sortable
-                          ? sort?.key === column.key
-                            ? sort.direction === "asc"
-                              ? "ascending"
-                              : "descending"
-                            : "none"
-                          : undefined
-                      }
-                    >
-                      {column.sortable ? (
-                        <button
-                          type="button"
-                          onClick={() => toggleSort(column.key)}
-                          className="inline-flex items-center gap-1 hover:text-ink"
-                        >
-                          {column.header}
-                          {sort?.key === column.key &&
-                            (sort.direction === "asc" ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
-                        </button>
-                      ) : (
-                        column.header
-                      )}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((row) => {
-                  const key = rowKey(row);
-                  return (
-                    <tr
-                      key={key}
-                      onClick={onRowClick ? () => onRowClick(row) : undefined}
-                      className={cn("border-b border-line/60", onRowClick && "cursor-pointer hover:bg-canvas")}
-                    >
-                      {selectable && (
-                        <td className="w-8 px-2 py-2" onClick={(event) => event.stopPropagation()}>
-                          <input
-                            type="checkbox"
-                            aria-label={`Select row ${key}`}
-                            checked={selected.has(key)}
-                            onChange={() => toggleRow(key)}
-                          />
-                        </td>
-                      )}
-                      {visibleColumns.map((column) => (
-                        <td key={column.key} className="px-2 py-2">
-                          {column.render ? column.render(row) : String(rawValue(row, column) ?? "—")}
-                        </td>
-                      ))}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
+                <thead className="sticky top-0 bg-surface">
+                  <tr className="border-b border-line text-left text-muted">
+                    {selectable && (
+                      <th scope="col" className="w-8 px-2 py-2">
+                        <input
+                          type="checkbox"
+                          aria-label="Select all rows on this page"
+                          checked={allOnPageSelected}
+                          onChange={togglePage}
+                        />
+                      </th>
+                    )}
+                    {visibleColumns.map((column) => (
+                      <th
+                        key={column.key}
+                        scope="col"
+                        className="px-2 py-2"
+                        aria-sort={
+                          column.sortable
+                            ? sort?.key === column.key
+                              ? sort.direction === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : "none"
+                            : undefined
+                        }
+                      >
+                        {column.sortable ? (
+                          <button
+                            type="button"
+                            onClick={() => toggleSort(column.key)}
+                            className="inline-flex items-center gap-1 hover:text-ink"
+                          >
+                            {column.header}
+                            {sort?.key === column.key &&
+                              (sort.direction === "asc" ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
+                          </button>
+                        ) : (
+                          column.header
+                        )}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((row) => {
+                    const key = rowKey(row);
+                    return (
+                      <tr
+                        key={key}
+                        onClick={onRowClick ? () => onRowClick(row) : undefined}
+                        className={cn("border-b border-line/60", onRowClick && "cursor-pointer hover:bg-canvas")}
+                      >
+                        {selectable && (
+                          <td className="w-8 px-2 py-2" onClick={(event) => event.stopPropagation()}>
+                            <input
+                              type="checkbox"
+                              aria-label={`Select row ${key}`}
+                              checked={selected.has(key)}
+                              onChange={() => toggleRow(key)}
+                            />
+                          </td>
+                        )}
+                        {visibleColumns.map((column) => (
+                          <td key={column.key} className="px-2 py-2">
+                            {column.render ? column.render(row) : String(rawValue(row, column) ?? "—")}
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
           {pageCount > 1 && (
             <div className="flex items-center justify-end gap-2 text-sm">
@@ -345,7 +337,11 @@ export function DataTable<T>({
               <span className="text-muted">
                 Page {currentPage + 1} of {pageCount}
               </span>
-              <Button variant="secondary" disabled={currentPage >= pageCount - 1} onClick={() => setPage(currentPage + 1)}>
+              <Button
+                variant="secondary"
+                disabled={currentPage >= pageCount - 1}
+                onClick={() => setPage(currentPage + 1)}
+              >
                 Next
               </Button>
             </div>

@@ -13,7 +13,12 @@ interface Props {
 
 export function Restaurant({ token }: Props) {
   const queryClient = useQueryClient();
-  const [order, setOrder] = useState({ property_id: "", outlet_id: "", order_type: "dine_in", customer_type: "external_customer" });
+  const [order, setOrder] = useState({
+    property_id: "",
+    outlet_id: "",
+    order_type: "dine_in",
+    customer_type: "external_customer",
+  });
   const [selected, setSelected] = useState<string | null>(null);
   const [line, setLine] = useState({ menu_item_id: "", quantity: "1" });
   const [draftLines, setDraftLines] = useState<{ menu_item_id: string; quantity: string }[]>([]);
@@ -60,7 +65,9 @@ export function Restaurant({ token }: Props) {
             {(orders.data ?? []).map((row) => (
               <tr key={row.id} className={`border-b border-gray-100 ${selected === row.id ? "bg-blue-50" : ""}`}>
                 <td className="py-2 pr-3 font-mono">{row.order_number}</td>
-                <td className="py-2 pr-3"><StatusBadge status={row.status_code} /></td>
+                <td className="py-2 pr-3">
+                  <StatusBadge status={row.status_code} />
+                </td>
                 <td className="py-2 pr-3">{formatMoney(row.total_amount)}</td>
                 <td className="py-2">
                   <Button variant="ghost" onClick={() => setSelected(row.id)}>
@@ -75,8 +82,16 @@ export function Restaurant({ token }: Props) {
 
       <div className="grid max-w-xl gap-3">
         <h3 className="text-base font-semibold">New order</h3>
-        <Input placeholder="Property ID" value={order.property_id} onChange={(e) => setOrder({ ...order, property_id: e.target.value })} />
-        <Input placeholder="Outlet ID" value={order.outlet_id} onChange={(e) => setOrder({ ...order, outlet_id: e.target.value })} />
+        <Input
+          placeholder="Property ID"
+          value={order.property_id}
+          onChange={(e) => setOrder({ ...order, property_id: e.target.value })}
+        />
+        <Input
+          placeholder="Outlet ID"
+          value={order.outlet_id}
+          onChange={(e) => setOrder({ ...order, outlet_id: e.target.value })}
+        />
         <Button className="w-40" disabled={create.isPending} onClick={() => create.mutate()}>
           Create order
         </Button>
@@ -85,11 +100,21 @@ export function Restaurant({ token }: Props) {
       {selectedOrder && (
         <div className="grid max-w-xl gap-3">
           <h3 className="text-base font-semibold">
-            Selected <code className="rounded bg-gray-100 px-1">{selectedOrder.order_number}</code> · {selectedOrder.status_code}
+            Selected <code className="rounded bg-gray-100 px-1">{selectedOrder.order_number}</code> ·{" "}
+            {selectedOrder.status_code}
           </h3>
           <div className="flex flex-wrap items-end gap-2">
-            <Input placeholder="Menu item ID" value={line.menu_item_id} onChange={(e) => setLine({ ...line, menu_item_id: e.target.value })} />
-            <Input placeholder="Quantity" className="w-28" value={line.quantity} onChange={(e) => setLine({ ...line, quantity: e.target.value })} />
+            <Input
+              placeholder="Menu item ID"
+              value={line.menu_item_id}
+              onChange={(e) => setLine({ ...line, menu_item_id: e.target.value })}
+            />
+            <Input
+              placeholder="Quantity"
+              className="w-28"
+              value={line.quantity}
+              onChange={(e) => setLine({ ...line, quantity: e.target.value })}
+            />
             <Button
               variant="secondary"
               disabled={!line.menu_item_id}
@@ -120,7 +145,11 @@ export function Restaurant({ token }: Props) {
             </ul>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" disabled={addLine.isPending || draftLines.length === 0} onClick={() => addLine.mutate()}>
+            <Button
+              variant="secondary"
+              disabled={addLine.isPending || draftLines.length === 0}
+              onClick={() => addLine.mutate()}
+            >
               {addLine.isPending ? "Posting..." : `Submit ${draftLines.length || ""} line(s)`}
             </Button>
             <Button variant="secondary" disabled={submit.isPending} onClick={() => submit.mutate()}>

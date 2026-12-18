@@ -21,9 +21,7 @@ export const useNavigationStore = create<NavigationState>()(
         })),
       togglePin: (id) =>
         set((state) => ({
-          pinned: state.pinned.includes(id)
-            ? state.pinned.filter((item) => item !== id)
-            : [...state.pinned, id],
+          pinned: state.pinned.includes(id) ? state.pinned.filter((item) => item !== id) : [...state.pinned, id],
         })),
     }),
     { name: "hospitality-navigation", storage: createJSONStorage(() => localStorage) },

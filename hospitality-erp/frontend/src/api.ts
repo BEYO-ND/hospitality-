@@ -222,7 +222,10 @@ export interface MovementCreate {
   unit_cost?: string;
 }
 
-export function postStockMovement(token: string, body: MovementCreate): Promise<{ id: string; quantity: string; unit_cost: string }> {
+export function postStockMovement(
+  token: string,
+  body: MovementCreate,
+): Promise<{ id: string; quantity: string; unit_cost: string }> {
   return request("/stock-movements", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
 
@@ -248,16 +251,33 @@ export function listPurchaseOrders(token: string): Promise<PurchaseOrder[]> {
 
 export function createPurchaseRequest(
   token: string,
-  body: { property_id: string; lines: { description: string; quantity: string; estimated_unit_cost: string; inventory_item_id?: string; uom_id?: string }[] },
+  body: {
+    property_id: string;
+    lines: {
+      description: string;
+      quantity: string;
+      estimated_unit_cost: string;
+      inventory_item_id?: string;
+      uom_id?: string;
+    }[];
+  },
 ): Promise<PurchaseRequest> {
-  return request<PurchaseRequest>("/purchase-requests", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+  return request<PurchaseRequest>("/purchase-requests", {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
 }
 
 export function submitPurchaseRequest(token: string, id: string): Promise<PurchaseRequest> {
   return request<PurchaseRequest>(`/purchase-requests/${id}/submit`, { method: "POST", headers: auth(token) });
 }
 
-export function approvePurchaseRequest(token: string, id: string, decision: "approved" | "rejected"): Promise<PurchaseRequest> {
+export function approvePurchaseRequest(
+  token: string,
+  id: string,
+  decision: "approved" | "rejected",
+): Promise<PurchaseRequest> {
   return request<PurchaseRequest>(`/purchase-requests/${id}/approve`, {
     method: "POST",
     headers: auth(token),
@@ -265,8 +285,16 @@ export function approvePurchaseRequest(token: string, id: string, decision: "app
   });
 }
 
-export function orderFromRequest(token: string, id: string, body: { supplier_id: string; legal_entity_id: string }): Promise<PurchaseOrder> {
-  return request<PurchaseOrder>(`/purchase-requests/${id}/orders`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+export function orderFromRequest(
+  token: string,
+  id: string,
+  body: { supplier_id: string; legal_entity_id: string },
+): Promise<PurchaseOrder> {
+  return request<PurchaseOrder>(`/purchase-requests/${id}/orders`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
 }
 
 export function issuePurchaseOrder(token: string, id: string): Promise<PurchaseOrder> {
@@ -286,12 +314,21 @@ export function listPayrollRuns(token: string): Promise<PayrollRun[]> {
 
 export function createPayrollRun(
   token: string,
-  body: { legal_entity_id: string; accounting_book_id: string; financial_period_id: string; period_start: string; period_end: string },
+  body: {
+    legal_entity_id: string;
+    accounting_book_id: string;
+    financial_period_id: string;
+    period_start: string;
+    period_end: string;
+  },
 ): Promise<PayrollRun> {
   return request<PayrollRun>("/payroll-runs", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
 
-export function calculatePayrollRun(token: string, id: string): Promise<PayrollRun & { total_gross: string; total_deductions: string }> {
+export function calculatePayrollRun(
+  token: string,
+  id: string,
+): Promise<PayrollRun & { total_gross: string; total_deductions: string }> {
   return request(`/payroll-runs/${id}/calculate`, { method: "POST", headers: auth(token) });
 }
 
@@ -332,7 +369,11 @@ export function createSubscription(
   return request<Subscription>("/subscriptions", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
 
-export function applySubscriptionChange(token: string, id: string, body: { change_type: string; to_value: Record<string, unknown> }): Promise<{ id: string; change_type: string }> {
+export function applySubscriptionChange(
+  token: string,
+  id: string,
+  body: { change_type: string; to_value: Record<string, unknown> },
+): Promise<{ id: string; change_type: string }> {
   return request(`/subscriptions/${id}/changes`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
 
@@ -341,7 +382,11 @@ export function listBillingPeriods(token: string): Promise<BillingPeriod[]> {
 }
 
 export function createBillingPeriod(token: string, year: number, month: number): Promise<BillingPeriod> {
-  return request<BillingPeriod>("/billing-periods", { method: "POST", headers: auth(token), body: JSON.stringify({ year, month }) });
+  return request<BillingPeriod>("/billing-periods", {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ year, month }),
+  });
 }
 
 export function lockBillingPeriod(token: string, id: string): Promise<BillingPeriod> {
@@ -352,7 +397,12 @@ export function closeBillingPeriod(token: string, id: string): Promise<BillingPe
   return request<BillingPeriod>(`/billing-periods/${id}/close`, { method: "POST", headers: auth(token) });
 }
 
-export function issueSaasInvoice(token: string, periodId: string, subscriptionId: string, taxRate: string): Promise<{ id: string; invoice_number: string; total: string; status: string }> {
+export function issueSaasInvoice(
+  token: string,
+  periodId: string,
+  subscriptionId: string,
+  taxRate: string,
+): Promise<{ id: string; invoice_number: string; total: string; status: string }> {
   return request(`/billing-periods/${periodId}/invoice`, {
     method: "POST",
     headers: auth(token),
@@ -372,7 +422,10 @@ export function listHousekeepingTasks(token: string): Promise<HousekeepingTask[]
   return request<HousekeepingTask[]>("/housekeeping-tasks", { headers: auth(token) });
 }
 
-export function getRoomStatus(token: string, unitId: string): Promise<{ accommodation_unit_id: string; status_code: string }> {
+export function getRoomStatus(
+  token: string,
+  unitId: string,
+): Promise<{ accommodation_unit_id: string; status_code: string }> {
   return request(`/room-status/${unitId}`, { headers: auth(token) });
 }
 
@@ -383,7 +436,11 @@ export function createHousekeepingTask(
   return request("/housekeeping-tasks", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
 
-export function assignHousekeepingTask(token: string, id: string, employeeId: string): Promise<{ id: string; status: string }> {
+export function assignHousekeepingTask(
+  token: string,
+  id: string,
+  employeeId: string,
+): Promise<{ id: string; status: string }> {
   return request(`/housekeeping-tasks/${id}/assign`, {
     method: "POST",
     headers: auth(token),
@@ -391,7 +448,11 @@ export function assignHousekeepingTask(token: string, id: string, employeeId: st
   });
 }
 
-export function completeHousekeepingTask(token: string, id: string, inspectionRequired: boolean): Promise<{ id: string; status: string }> {
+export function completeHousekeepingTask(
+  token: string,
+  id: string,
+  inspectionRequired: boolean,
+): Promise<{ id: string; status: string }> {
   return request(`/housekeeping-tasks/${id}/complete`, {
     method: "POST",
     headers: auth(token),
@@ -428,11 +489,23 @@ export function createPlatformTenant(
   token: string,
   body: { code: string; name: string; region_code: string; currency_code: string; timezone: string },
 ): Promise<PlatformTenant> {
-  return request<PlatformTenant>("/platform/tenants", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+  return request<PlatformTenant>("/platform/tenants", {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
 }
 
-export function updatePlatformTenant(token: string, id: string, body: { name?: string; status?: string }): Promise<PlatformTenant> {
-  return request<PlatformTenant>(`/platform/tenants/${id}`, { method: "PATCH", headers: auth(token), body: JSON.stringify(body) });
+export function updatePlatformTenant(
+  token: string,
+  id: string,
+  body: { name?: string; status?: string },
+): Promise<PlatformTenant> {
+  return request<PlatformTenant>(`/platform/tenants/${id}`, {
+    method: "PATCH",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
 }
 
 export function listPlatformAdmins(token: string): Promise<PlatformAdminRow[]> {
@@ -494,7 +567,11 @@ export function createJournalEntry(
     lines: { account_id: string; debit_amount?: string; credit_amount?: string }[];
   },
 ): Promise<JournalEntry> {
-  return request<JournalEntry>("/journal-entries", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+  return request<JournalEntry>("/journal-entries", {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
 }
 
 export function postJournalEntry(token: string, id: string): Promise<JournalEntry> {
@@ -566,7 +643,11 @@ export function addLaundryLine(
   return request(`/laundry-jobs/${jobId}/lines`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
 
-export function laundryAction(token: string, jobId: string, action: "dispatch" | "receive" | "complete"): Promise<LaundryJob> {
+export function laundryAction(
+  token: string,
+  jobId: string,
+  action: "dispatch" | "receive" | "complete",
+): Promise<LaundryJob> {
   return request<LaundryJob>(`/laundry-jobs/${jobId}/${action}`, { method: "POST", headers: auth(token) });
 }
 
@@ -643,7 +724,10 @@ export function listRoles(token: string): Promise<RoleRow[]> {
   return request<RoleRow[]>("/roles", { headers: auth(token) });
 }
 
-export function createRole(token: string, body: { code: string; name: string; description?: string }): Promise<RoleRow> {
+export function createRole(
+  token: string,
+  body: { code: string; name: string; description?: string },
+): Promise<RoleRow> {
   return request<RoleRow>("/roles", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
 
@@ -651,7 +735,11 @@ export function listMemberships(token: string): Promise<MembershipRow[]> {
   return request<MembershipRow[]>("/memberships", { headers: auth(token) });
 }
 
-export function setMembershipRoles(token: string, membershipId: string, roleIds: string[]): Promise<{ role_id: string; status: string }[]> {
+export function setMembershipRoles(
+  token: string,
+  membershipId: string,
+  roleIds: string[],
+): Promise<{ role_id: string; status: string }[]> {
   return request(`/memberships/${membershipId}/roles`, {
     method: "PUT",
     headers: auth(token),
@@ -659,7 +747,10 @@ export function setMembershipRoles(token: string, membershipId: string, roleIds:
   });
 }
 
-export function inviteMember(token: string, body: { email: string; initial_role_id?: string }): Promise<{ invitation_id: string; token: string; expires_at: string }> {
+export function inviteMember(
+  token: string,
+  body: { email: string; initial_role_id?: string },
+): Promise<{ invitation_id: string; token: string; expires_at: string }> {
   return request("/memberships/invitations", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
 

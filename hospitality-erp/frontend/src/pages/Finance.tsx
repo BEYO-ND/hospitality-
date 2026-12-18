@@ -121,7 +121,9 @@ export function Finance({ token }: Props) {
               <tr key={row.id} className="border-b border-gray-100">
                 <td className="py-2 pr-3 font-mono">{row.journal_number}</td>
                 <td className="py-2 pr-3">{row.posting_date}</td>
-                <td className="py-2 pr-3"><StatusBadge status={row.status} /></td>
+                <td className="py-2 pr-3">
+                  <StatusBadge status={row.status} />
+                </td>
                 <td className="py-2">
                   {row.status === "draft" && (
                     <Button variant="ghost" onClick={() => postJournal.mutate(row.id)}>
@@ -137,16 +139,44 @@ export function Finance({ token }: Props) {
 
       <div className="grid max-w-xl gap-3">
         <h3 className="text-base font-semibold">New balanced journal</h3>
-        <Input placeholder="Accounting book ID" value={journalForm.accounting_book_id} onChange={(e) => setJournalForm({ ...journalForm, accounting_book_id: e.target.value })} />
-        <Input placeholder="Financial period ID" value={journalForm.financial_period_id} onChange={(e) => setJournalForm({ ...journalForm, financial_period_id: e.target.value })} />
-        <Input type="date" value={journalForm.posting_date} onChange={(e) => setJournalForm({ ...journalForm, posting_date: e.target.value })} />
+        <Input
+          placeholder="Accounting book ID"
+          value={journalForm.accounting_book_id}
+          onChange={(e) => setJournalForm({ ...journalForm, accounting_book_id: e.target.value })}
+        />
+        <Input
+          placeholder="Financial period ID"
+          value={journalForm.financial_period_id}
+          onChange={(e) => setJournalForm({ ...journalForm, financial_period_id: e.target.value })}
+        />
+        <Input
+          type="date"
+          value={journalForm.posting_date}
+          onChange={(e) => setJournalForm({ ...journalForm, posting_date: e.target.value })}
+        />
         <div className="flex flex-wrap items-end gap-2">
-          <Input placeholder="Debit account ID" value={journalForm.debit_account_id} onChange={(e) => setJournalForm({ ...journalForm, debit_account_id: e.target.value })} />
-          <Input placeholder="Debit amount" value={journalForm.debit_amount} onChange={(e) => setJournalForm({ ...journalForm, debit_amount: e.target.value })} />
+          <Input
+            placeholder="Debit account ID"
+            value={journalForm.debit_account_id}
+            onChange={(e) => setJournalForm({ ...journalForm, debit_account_id: e.target.value })}
+          />
+          <Input
+            placeholder="Debit amount"
+            value={journalForm.debit_amount}
+            onChange={(e) => setJournalForm({ ...journalForm, debit_amount: e.target.value })}
+          />
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          <Input placeholder="Credit account ID" value={journalForm.credit_account_id} onChange={(e) => setJournalForm({ ...journalForm, credit_account_id: e.target.value })} />
-          <Input placeholder="Credit amount" value={journalForm.credit_amount} onChange={(e) => setJournalForm({ ...journalForm, credit_amount: e.target.value })} />
+          <Input
+            placeholder="Credit account ID"
+            value={journalForm.credit_account_id}
+            onChange={(e) => setJournalForm({ ...journalForm, credit_account_id: e.target.value })}
+          />
+          <Input
+            placeholder="Credit amount"
+            value={journalForm.credit_amount}
+            onChange={(e) => setJournalForm({ ...journalForm, credit_amount: e.target.value })}
+          />
         </div>
         <Button className="w-44" disabled={createJournal.isPending} onClick={() => createJournal.mutate()}>
           Create journal
@@ -170,7 +200,9 @@ export function Finance({ token }: Props) {
                 <td className="py-2 pr-3 font-mono">{row.invoice_number}</td>
                 <td className="py-2 pr-3">{formatMoney(row.total)}</td>
                 <td className="py-2 pr-3">{formatMoney(row.balance)}</td>
-                <td className="py-2"><StatusBadge status={row.status} /></td>
+                <td className="py-2">
+                  <StatusBadge status={row.status} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -179,13 +211,41 @@ export function Finance({ token }: Props) {
 
       <div className="grid max-w-xl gap-3">
         <h3 className="text-base font-semibold">New AP invoice</h3>
-        <Input placeholder="Property ID" value={apForm.property_id} onChange={(e) => setApForm({ ...apForm, property_id: e.target.value })} />
-        <Input placeholder="Legal entity ID" value={apForm.legal_entity_id} onChange={(e) => setApForm({ ...apForm, legal_entity_id: e.target.value })} />
-        <Input placeholder="Accounting book ID" value={apForm.accounting_book_id} onChange={(e) => setApForm({ ...apForm, accounting_book_id: e.target.value })} />
-        <Input placeholder="Supplier ID" value={apForm.supplier_id} onChange={(e) => setApForm({ ...apForm, supplier_id: e.target.value })} />
-        <Input placeholder="Invoice number" value={apForm.invoice_number} onChange={(e) => setApForm({ ...apForm, invoice_number: e.target.value })} />
-        <Input type="date" value={apForm.invoice_date} onChange={(e) => setApForm({ ...apForm, invoice_date: e.target.value })} />
-        <Input placeholder="Total amount" value={apForm.total_amount} onChange={(e) => setApForm({ ...apForm, total_amount: e.target.value })} />
+        <Input
+          placeholder="Property ID"
+          value={apForm.property_id}
+          onChange={(e) => setApForm({ ...apForm, property_id: e.target.value })}
+        />
+        <Input
+          placeholder="Legal entity ID"
+          value={apForm.legal_entity_id}
+          onChange={(e) => setApForm({ ...apForm, legal_entity_id: e.target.value })}
+        />
+        <Input
+          placeholder="Accounting book ID"
+          value={apForm.accounting_book_id}
+          onChange={(e) => setApForm({ ...apForm, accounting_book_id: e.target.value })}
+        />
+        <Input
+          placeholder="Supplier ID"
+          value={apForm.supplier_id}
+          onChange={(e) => setApForm({ ...apForm, supplier_id: e.target.value })}
+        />
+        <Input
+          placeholder="Invoice number"
+          value={apForm.invoice_number}
+          onChange={(e) => setApForm({ ...apForm, invoice_number: e.target.value })}
+        />
+        <Input
+          type="date"
+          value={apForm.invoice_date}
+          onChange={(e) => setApForm({ ...apForm, invoice_date: e.target.value })}
+        />
+        <Input
+          placeholder="Total amount"
+          value={apForm.total_amount}
+          onChange={(e) => setApForm({ ...apForm, total_amount: e.target.value })}
+        />
         <Button className="w-44" disabled={createAp.isPending} onClick={() => createAp.mutate()}>
           Create AP invoice
         </Button>
@@ -208,7 +268,9 @@ export function Finance({ token }: Props) {
                 <td className="py-2 pr-3">{row.payment_type}</td>
                 <td className="py-2 pr-3">{row.direction}</td>
                 <td className="py-2 pr-3">{formatMoney(row.amount)}</td>
-                <td className="py-2"><StatusBadge status={row.status} /></td>
+                <td className="py-2">
+                  <StatusBadge status={row.status} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -217,9 +279,21 @@ export function Finance({ token }: Props) {
 
       <div className="grid max-w-xl gap-3">
         <h3 className="text-base font-semibold">New AP payment allocated to an invoice</h3>
-        <Input placeholder="Legal entity ID" value={paymentForm.legal_entity_id} onChange={(e) => setPaymentForm({ ...paymentForm, legal_entity_id: e.target.value })} />
-        <Input placeholder="AP invoice ID" value={paymentForm.invoice_id} onChange={(e) => setPaymentForm({ ...paymentForm, invoice_id: e.target.value })} />
-        <Input placeholder="Amount" value={paymentForm.amount} onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })} />
+        <Input
+          placeholder="Legal entity ID"
+          value={paymentForm.legal_entity_id}
+          onChange={(e) => setPaymentForm({ ...paymentForm, legal_entity_id: e.target.value })}
+        />
+        <Input
+          placeholder="AP invoice ID"
+          value={paymentForm.invoice_id}
+          onChange={(e) => setPaymentForm({ ...paymentForm, invoice_id: e.target.value })}
+        />
+        <Input
+          placeholder="Amount"
+          value={paymentForm.amount}
+          onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
+        />
         <Button className="w-44" disabled={createPayment.isPending} onClick={() => createPayment.mutate()}>
           Record payment
         </Button>

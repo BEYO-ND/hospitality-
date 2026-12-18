@@ -106,13 +106,37 @@ export function Inventory({ token }: Props) {
             <option value="adjustment">adjustment</option>
           </select>
         </label>
-        <Input placeholder="Property ID" value={movement.property_id} onChange={(e) => setMovement({ ...movement, property_id: e.target.value })} />
-        <Input placeholder="Item ID" value={movement.item_id} onChange={(e) => setMovement({ ...movement, item_id: e.target.value })} />
-        <Input placeholder="Warehouse ID" value={movement.warehouse_id} onChange={(e) => setMovement({ ...movement, warehouse_id: e.target.value })} />
-        <Input placeholder="UoM ID" value={movement.uom_id} onChange={(e) => setMovement({ ...movement, uom_id: e.target.value })} />
-        <Input placeholder="Quantity" value={movement.quantity} onChange={(e) => setMovement({ ...movement, quantity: e.target.value })} />
+        <Input
+          placeholder="Property ID"
+          value={movement.property_id}
+          onChange={(e) => setMovement({ ...movement, property_id: e.target.value })}
+        />
+        <Input
+          placeholder="Item ID"
+          value={movement.item_id}
+          onChange={(e) => setMovement({ ...movement, item_id: e.target.value })}
+        />
+        <Input
+          placeholder="Warehouse ID"
+          value={movement.warehouse_id}
+          onChange={(e) => setMovement({ ...movement, warehouse_id: e.target.value })}
+        />
+        <Input
+          placeholder="UoM ID"
+          value={movement.uom_id}
+          onChange={(e) => setMovement({ ...movement, uom_id: e.target.value })}
+        />
+        <Input
+          placeholder="Quantity"
+          value={movement.quantity}
+          onChange={(e) => setMovement({ ...movement, quantity: e.target.value })}
+        />
         {movement.movement_type === "receipt" && (
-          <Input placeholder="Unit cost" value={movement.unit_cost} onChange={(e) => setMovement({ ...movement, unit_cost: e.target.value })} />
+          <Input
+            placeholder="Unit cost"
+            value={movement.unit_cost}
+            onChange={(e) => setMovement({ ...movement, unit_cost: e.target.value })}
+          />
         )}
         <Button className="w-40" disabled={post.isPending} onClick={() => post.mutate()}>
           {post.isPending ? "Posting..." : "Post"}

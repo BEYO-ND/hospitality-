@@ -51,7 +51,10 @@ export function Login({ onLogin }: Props) {
   }
 
   return (
-    <main id="main-content" className="mx-auto mt-24 w-full max-w-md rounded-xl border border-gray-200 bg-white p-8 shadow-lg">
+    <main
+      id="main-content"
+      className="mx-auto mt-24 w-full max-w-md rounded-xl border border-gray-200 bg-white p-8 shadow-lg"
+    >
       <h1 className="mb-6 text-2xl font-semibold text-gray-900">Hospitality ERP</h1>
       <form onSubmit={submit} className="grid gap-4">
         <Field label="Email">
