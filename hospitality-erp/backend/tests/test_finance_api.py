@@ -22,6 +22,7 @@ from app.models.finance import (
     AssetDepreciation,
     BankAccount,
     BankReconciliation,
+    Budget,
     FinancialPeriod,
     JournalEntry,
     JournalLine,
@@ -57,6 +58,8 @@ PERMISSION_CODES = [
     "finance.asset.create",
     "finance.depreciation.run",
     "finance.depreciation.post",
+    "finance.budget.read",
+    "finance.budget.create",
 ]
 
 
@@ -427,6 +430,37 @@ async def _scenario() -> None:
             )
             assert second_run.status_code == 201
             assert second_run.json() == []
+
+            budget = await client.post(
+                "/api/v1/budgets",
+                json={
+                    "accounting_book_id": str(book_id),
+                    "financial_period_id": str(period_id),
+                    "account_id": str(cash_id),
+                    "amount": "80.0000",
+                },
+                headers=headers,
+            )
+            assert budget.status_code == 201
+            duplicate_budget = await client.post(
+                "/api/v1/budgets",
+                json={
+                    "accounting_book_id": str(book_id),
+                    "financial_period_id": str(period_id),
+                    "account_id": str(cash_id),
+                    "amount": "90.0000",
+                },
+                headers=headers,
+            )
+            assert duplicate_budget.status_code == 409
+            variance = await client.get(
+                f"/api/v1/budgets/variance?accounting_book_id={book_id}&financial_period_id={period_id}",
+                headers=headers,
+            )
+            assert variance.status_code == 200
+            assert variance.json()[0]["budget_amount"] == "80.0000"
+            assert variance.json()[0]["actual_amount"] == "100.0000"
+            assert variance.json()[0]["variance"] == "-20.0000"
     finally:
         async with tenant_session(tenant_id) as session:
             await session.execute(text("ALTER TABLE finance.journal_entry DISABLE TRIGGER trg_journal_entry_immutable"))
@@ -436,7 +470,7 @@ async def _scenario() -> None:
             await session.execute(text("DELETE FROM audit.platform_audit_log WHERE tenant_id = :t"), {"t": tenant_id})
             await session.execute(text("ALTER TABLE audit.platform_audit_log ENABLE TRIGGER trg_platform_audit_log_immutable"))
             await session.execute(text("ALTER TABLE audit.platform_audit_log FORCE ROW LEVEL SECURITY"))
-            for model in (AssetDepreciation, Asset, AssetCategory):
+            for model in (AssetDepreciation, Asset, AssetCategory, Budget):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             for model in (BankReconciliation, JournalLine, JournalEntry, Account, FinancialPeriod):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))

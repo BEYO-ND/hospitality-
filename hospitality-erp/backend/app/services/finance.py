@@ -3,7 +3,7 @@ import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.finance import (
@@ -13,6 +13,7 @@ from app.models.finance import (
     AssetCategory,
     AssetDepreciation,
     BankReconciliation,
+    Budget,
     FinancialPeriod,
     JournalEntry,
     JournalLine,
@@ -514,3 +515,71 @@ async def post_depreciation(
     asset.accumulated_depreciation += row.amount
     await session.flush()
     return row
+
+
+async def create_budget(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    accounting_book_id: uuid.UUID,
+    financial_period_id: uuid.UUID,
+    amount: Decimal,
+    cost_center_id: uuid.UUID | None = None,
+    account_id: uuid.UUID | None = None,
+) -> Budget:
+    row = Budget(
+        tenant_id=tenant_id,
+        accounting_book_id=accounting_book_id,
+        financial_period_id=financial_period_id,
+        cost_center_id=cost_center_id,
+        account_id=account_id,
+        amount=amount,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def budget_variance(
+    session: AsyncSession, *, accounting_book_id: uuid.UUID, financial_period_id: uuid.UUID
+) -> list[dict]:
+    """Budget versus posted actuals, matched on account and cost centre."""
+    rows = (
+        await session.execute(
+            text(
+                """
+                SELECT b.id,
+                       b.account_id,
+                       b.cost_center_id,
+                       b.amount AS budget_amount,
+                       COALESCE((
+                           SELECT SUM(jl.debit_amount - jl.credit_amount)
+                           FROM finance.journal_line jl
+                           JOIN finance.journal_entry je ON je.id = jl.journal_entry_id
+                           WHERE je.tenant_id = b.tenant_id
+                             AND je.status = 'posted'
+                             AND je.financial_period_id = b.financial_period_id
+                             AND jl.account_id IS NOT DISTINCT FROM b.account_id
+                             AND jl.cost_center_id IS NOT DISTINCT FROM b.cost_center_id
+                       ), 0) AS actual_amount
+                FROM finance.budget b
+                WHERE b.tenant_id = current_setting('app.tenant_id')::uuid
+                  AND b.accounting_book_id = :book_id
+                  AND b.financial_period_id = :period_id
+                ORDER BY b.id
+                """
+            ),
+            {"book_id": accounting_book_id, "period_id": financial_period_id},
+        )
+    ).all()
+    return [
+        {
+            "budget_id": str(row.id),
+            "account_id": str(row.account_id) if row.account_id else None,
+            "cost_center_id": str(row.cost_center_id) if row.cost_center_id else None,
+            "budget_amount": str(Decimal(row.budget_amount).quantize(Decimal("0.0001"))),
+            "actual_amount": str(Decimal(row.actual_amount).quantize(Decimal("0.0001"))),
+            "variance": str((Decimal(row.budget_amount) - Decimal(row.actual_amount)).quantize(Decimal("0.0001"))),
+        }
+        for row in rows
+    ]

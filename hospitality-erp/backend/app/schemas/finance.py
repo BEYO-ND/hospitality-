@@ -117,3 +117,11 @@ class DepreciationRun(BaseModel):
 
 class DepreciationPost(BaseModel):
     journal_entry_id: uuid.UUID
+
+
+class BudgetCreate(BaseModel):
+    accounting_book_id: uuid.UUID
+    financial_period_id: uuid.UUID
+    amount: Decimal = Field(ge=0)
+    cost_center_id: uuid.UUID | None = None
+    account_id: uuid.UUID | None = None

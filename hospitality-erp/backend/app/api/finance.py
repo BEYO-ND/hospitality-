@@ -8,7 +8,14 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.finance import Asset, AssetCategory, BankAccount, BankReconciliation, FinancialPeriod
+from app.models.finance import (
+    Asset,
+    AssetCategory,
+    BankAccount,
+    BankReconciliation,
+    Budget,
+    FinancialPeriod,
+)
 from app.schemas.finance import (
     ApInvoiceCreate,
     ArInvoiceCreate,
@@ -16,6 +23,7 @@ from app.schemas.finance import (
     AssetCreate,
     BankAccountCreate,
     BankReconciliationCreate,
+    BudgetCreate,
     DepreciationPost,
     DepreciationRun,
     FinancialPeriodCreate,
@@ -407,3 +415,48 @@ async def post_depreciation(
     except service.FinanceError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     return {"id": str(row.id), "status": row.status, "accumulated_amount": str(row.accumulated_amount)}
+
+
+@router.get("/budgets")
+async def list_budgets(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.budget.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(Budget).order_by(Budget.created_at.desc()))).scalars().all()
+    return [
+        {
+            "id": str(r.id),
+            "accounting_book_id": str(r.accounting_book_id),
+            "financial_period_id": str(r.financial_period_id),
+            "account_id": str(r.account_id) if r.account_id else None,
+            "cost_center_id": str(r.cost_center_id) if r.cost_center_id else None,
+            "amount": str(r.amount),
+            "status": r.status,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/budgets", status_code=status.HTTP_201_CREATED)
+async def create_budget(
+    payload: BudgetCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.budget.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_budget(session, tenant_id=principal.tenant_id, **payload.model_dump())
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate budget bucket or invalid reference")
+    return {"id": str(row.id), "amount": str(row.amount)}
+
+
+@router.get("/budgets/variance")
+async def budget_variance(
+    accounting_book_id: uuid.UUID,
+    financial_period_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.budget.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    return await service.budget_variance(
+        session, accounting_book_id=accounting_book_id, financial_period_id=financial_period_id
+    )
