@@ -17,6 +17,9 @@ from app.models.finance import (
     AccountingBook,
     ApInvoice,
     ArInvoice,
+    Asset,
+    AssetCategory,
+    AssetDepreciation,
     BankAccount,
     BankReconciliation,
     FinancialPeriod,
@@ -50,6 +53,10 @@ PERMISSION_CODES = [
     "finance.period.manage",
     "finance.period.close",
     "finance.period.reopen",
+    "finance.asset.read",
+    "finance.asset.create",
+    "finance.depreciation.run",
+    "finance.depreciation.post",
 ]
 
 
@@ -377,6 +384,49 @@ async def _scenario() -> None:
             assert reopened.json()["status"] == "open"
             periods = await client.get("/api/v1/financial-periods", headers=headers)
             assert len(periods.json()) == 2
+
+            category = await client.post(
+                "/api/v1/asset-categories",
+                json={"code": "HVAC", "name": "HVAC", "useful_life_months": 12},
+                headers=headers,
+            )
+            assert category.status_code == 201
+            asset = await client.post(
+                "/api/v1/assets",
+                json={
+                    "asset_number": "AST-1",
+                    "category_id": category.json()["id"],
+                    "legal_entity_id": str(entity_id),
+                    "accounting_book_id": str(book_id),
+                    "acquisition_date": "2026-01-01",
+                    "acquisition_cost": "1200.0000",
+                },
+                headers=headers,
+            )
+            assert asset.status_code == 201
+            run = await client.post(
+                "/api/v1/assets/depreciation-run",
+                json={"accounting_book_id": str(book_id), "financial_period_id": str(period_id)},
+                headers=headers,
+            )
+            assert run.status_code == 201
+            assert run.json()[0]["amount"] == "100.0000"
+            posted_depreciation = await client.post(
+                f"/api/v1/asset-depreciations/{run.json()[0]['id']}/post",
+                json={"journal_entry_id": str(journal_id)},
+                headers=headers,
+            )
+            assert posted_depreciation.status_code == 200
+            assert posted_depreciation.json()["status"] == "posted"
+            assets = await client.get("/api/v1/assets", headers=headers)
+            assert assets.json()[0]["accumulated_depreciation"] == "100.0000"
+            second_run = await client.post(
+                "/api/v1/assets/depreciation-run",
+                json={"accounting_book_id": str(book_id), "financial_period_id": str(period_id)},
+                headers=headers,
+            )
+            assert second_run.status_code == 201
+            assert second_run.json() == []
     finally:
         async with tenant_session(tenant_id) as session:
             await session.execute(text("ALTER TABLE finance.journal_entry DISABLE TRIGGER trg_journal_entry_immutable"))
@@ -386,6 +436,8 @@ async def _scenario() -> None:
             await session.execute(text("DELETE FROM audit.platform_audit_log WHERE tenant_id = :t"), {"t": tenant_id})
             await session.execute(text("ALTER TABLE audit.platform_audit_log ENABLE TRIGGER trg_platform_audit_log_immutable"))
             await session.execute(text("ALTER TABLE audit.platform_audit_log FORCE ROW LEVEL SECURITY"))
+            for model in (AssetDepreciation, Asset, AssetCategory):
+                await session.execute(delete(model).where(model.tenant_id == tenant_id))
             for model in (BankReconciliation, JournalLine, JournalEntry, Account, FinancialPeriod):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(text("ALTER TABLE finance.journal_entry ENABLE TRIGGER trg_journal_entry_immutable"))

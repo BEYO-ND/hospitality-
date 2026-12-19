@@ -9,6 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.finance import (
     ApInvoice,
     ArInvoice,
+    Asset,
+    AssetCategory,
+    AssetDepreciation,
     BankReconciliation,
     FinancialPeriod,
     JournalEntry,
@@ -390,4 +393,124 @@ async def reopen_financial_period(
         resource_type="financial_period",
         resource_id=row.id,
     )
+    return row
+
+
+async def create_asset_category(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    code: str,
+    name: str,
+    useful_life_months: int,
+    depreciation_method: str,
+    created_by: uuid.UUID,
+) -> AssetCategory:
+    row = AssetCategory(
+        tenant_id=tenant_id,
+        code=code,
+        name=name,
+        useful_life_months=useful_life_months,
+        depreciation_method=depreciation_method,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def create_asset(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    asset_number: str,
+    category_id: uuid.UUID,
+    legal_entity_id: uuid.UUID,
+    accounting_book_id: uuid.UUID,
+    acquisition_date: date,
+    acquisition_cost: Decimal,
+    created_by: uuid.UUID,
+    property_id: uuid.UUID | None = None,
+) -> Asset:
+    row = Asset(
+        tenant_id=tenant_id,
+        asset_number=asset_number,
+        category_id=category_id,
+        property_id=property_id,
+        legal_entity_id=legal_entity_id,
+        accounting_book_id=accounting_book_id,
+        acquisition_date=acquisition_date,
+        acquisition_cost=acquisition_cost,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def run_depreciation(
+    session: AsyncSession, *, accounting_book_id: uuid.UUID, financial_period_id: uuid.UUID
+) -> list[AssetDepreciation]:
+    period = await session.get(FinancialPeriod, financial_period_id)
+    if period is None or period.accounting_book_id != accounting_book_id:
+        raise FinanceError("Financial period does not belong to the accounting book")
+    if period.status != "open":
+        raise FinanceError("Financial period is not open")
+    assets = list(
+        (
+            await session.execute(
+                select(Asset).where(Asset.accounting_book_id == accounting_book_id, Asset.status == "in_service")
+            )
+        )
+        .scalars()
+        .all()
+    )
+    created: list[AssetDepreciation] = []
+    for asset in assets:
+        category = await session.get(AssetCategory, asset.category_id)
+        if category is None or category.depreciation_method != "straight_line" or category.useful_life_months <= 0:
+            continue
+        existing = (
+            await session.execute(
+                select(AssetDepreciation.id).where(
+                    AssetDepreciation.asset_id == asset.id,
+                    AssetDepreciation.financial_period_id == financial_period_id,
+                )
+            )
+        ).first()
+        if existing is not None:
+            continue
+        remaining = asset.acquisition_cost - asset.accumulated_depreciation
+        amount = min((asset.acquisition_cost / category.useful_life_months).quantize(Decimal("0.0001")), remaining)
+        if amount <= 0:
+            continue
+        row = AssetDepreciation(
+            tenant_id=asset.tenant_id,
+            asset_id=asset.id,
+            financial_period_id=financial_period_id,
+            amount=amount,
+            accumulated_amount=asset.accumulated_depreciation + amount,
+            status="planned",
+        )
+        session.add(row)
+        created.append(row)
+    await session.flush()
+    return created
+
+
+async def post_depreciation(
+    session: AsyncSession, *, depreciation_id: uuid.UUID, journal_entry_id: uuid.UUID
+) -> AssetDepreciation:
+    row = await session.get(AssetDepreciation, depreciation_id)
+    if row is None:
+        raise LookupError("Depreciation row not found")
+    if row.status != "planned":
+        raise FinanceError("Only a planned depreciation can be posted")
+    journal = await session.get(JournalEntry, journal_entry_id)
+    if journal is None or journal.status != "posted":
+        raise FinanceError("Finance journal must exist and be posted")
+    row.journal_entry_id = journal.id
+    row.status = "posted"
+    row.posted_at = datetime.now(timezone.utc)
+    asset = await session.get(Asset, row.asset_id)
+    asset.accumulated_depreciation += row.amount
+    await session.flush()
     return row

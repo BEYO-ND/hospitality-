@@ -8,12 +8,16 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.finance import BankAccount, BankReconciliation, FinancialPeriod
+from app.models.finance import Asset, AssetCategory, BankAccount, BankReconciliation, FinancialPeriod
 from app.schemas.finance import (
     ApInvoiceCreate,
     ArInvoiceCreate,
+    AssetCategoryCreate,
+    AssetCreate,
     BankAccountCreate,
     BankReconciliationCreate,
+    DepreciationPost,
+    DepreciationRun,
     FinancialPeriodCreate,
     JournalEntryCreate,
     PaymentCreate,
@@ -316,3 +320,90 @@ async def reopen_financial_period(
     except (LookupError, service.FinanceError) as exc:
         raise _error(exc)
     return {"id": str(row.id), "status": row.status}
+
+
+@router.get("/asset-categories")
+async def list_asset_categories(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.asset.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(AssetCategory).order_by(AssetCategory.code))).scalars().all()
+    return [{"id": str(r.id), "code": r.code, "name": r.name, "useful_life_months": r.useful_life_months} for r in rows]
+
+
+@router.post("/asset-categories", status_code=status.HTTP_201_CREATED)
+async def create_asset_category(
+    payload: AssetCategoryCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.asset.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = await service.create_asset_category(
+        session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+    )
+    return {"id": str(row.id), "code": row.code}
+
+
+@router.get("/assets")
+async def list_assets(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.asset.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(Asset).order_by(Asset.asset_number))).scalars().all()
+    return [
+        {
+            "id": str(r.id),
+            "asset_number": r.asset_number,
+            "acquisition_cost": str(r.acquisition_cost),
+            "accumulated_depreciation": str(r.accumulated_depreciation),
+            "status": r.status,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/assets", status_code=status.HTTP_201_CREATED)
+async def create_asset(
+    payload: AssetCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.asset.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_asset(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate asset number or invalid reference")
+    return {"id": str(row.id), "asset_number": row.asset_number}
+
+
+@router.post("/assets/depreciation-run", status_code=status.HTTP_201_CREATED)
+async def run_depreciation(
+    payload: DepreciationRun,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.depreciation.run"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    try:
+        rows = await service.run_depreciation(
+            session, accounting_book_id=payload.accounting_book_id, financial_period_id=payload.financial_period_id
+        )
+    except service.FinanceError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return [{"id": str(row.id), "asset_id": str(row.asset_id), "amount": str(row.amount)} for row in rows]
+
+
+@router.post("/asset-depreciations/{depreciation_id}/post")
+async def post_depreciation(
+    depreciation_id: uuid.UUID,
+    payload: DepreciationPost,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.depreciation.post"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.post_depreciation(
+            session, depreciation_id=depreciation_id, journal_entry_id=payload.journal_entry_id
+        )
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Depreciation not found")
+    except service.FinanceError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"id": str(row.id), "status": row.status, "accumulated_amount": str(row.accumulated_amount)}

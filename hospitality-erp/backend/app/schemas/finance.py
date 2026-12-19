@@ -91,3 +91,29 @@ class FinancialPeriodCreate(BaseModel):
     accounting_book_id: uuid.UUID
     year: int
     month: int
+
+
+class AssetCategoryCreate(BaseModel):
+    code: str
+    name: str
+    useful_life_months: int = Field(ge=1)
+    depreciation_method: str = "straight_line"
+
+
+class AssetCreate(BaseModel):
+    asset_number: str
+    category_id: uuid.UUID
+    legal_entity_id: uuid.UUID
+    accounting_book_id: uuid.UUID
+    acquisition_date: date
+    acquisition_cost: Decimal = Field(ge=0)
+    property_id: uuid.UUID | None = None
+
+
+class DepreciationRun(BaseModel):
+    accounting_book_id: uuid.UUID
+    financial_period_id: uuid.UUID
+
+
+class DepreciationPost(BaseModel):
+    journal_entry_id: uuid.UUID
