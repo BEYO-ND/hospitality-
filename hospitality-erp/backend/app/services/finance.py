@@ -14,7 +14,11 @@ from app.models.finance import (
     AssetDepreciation,
     BankReconciliation,
     Budget,
+    ConsolidationGroup,
+    ConsolidationGroupMember,
+    EliminationEntry,
     FinancialPeriod,
+    IntercompanyTransaction,
     JournalEntry,
     JournalLine,
     Payment,
@@ -583,3 +587,83 @@ async def budget_variance(
         }
         for row in rows
     ]
+
+
+async def create_consolidation_group(
+    session: AsyncSession, *, tenant_id: uuid.UUID, organization_id: uuid.UUID, code: str, name: str
+) -> ConsolidationGroup:
+    row = ConsolidationGroup(tenant_id=tenant_id, organization_id=organization_id, code=code, name=name)
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def add_group_member(
+    session: AsyncSession, *, group_id: uuid.UUID, legal_entity_id: uuid.UUID, effective_from: date
+) -> ConsolidationGroupMember:
+    group = await session.get(ConsolidationGroup, group_id)
+    if group is None:
+        raise LookupError("Consolidation group not found")
+    row = ConsolidationGroupMember(
+        tenant_id=group.tenant_id,
+        consolidation_group_id=group.id,
+        legal_entity_id=legal_entity_id,
+        effective_from=effective_from,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def create_intercompany_transaction(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    from_legal_entity_id: uuid.UUID,
+    to_legal_entity_id: uuid.UUID,
+    transaction_date: date,
+    amount: Decimal,
+    property_id: uuid.UUID | None = None,
+    description: str | None = None,
+) -> IntercompanyTransaction:
+    if from_legal_entity_id == to_legal_entity_id:
+        raise FinanceError("Intercompany entities must differ")
+    if amount <= 0:
+        raise FinanceError("Amount must be positive")
+    row = IntercompanyTransaction(
+        tenant_id=tenant_id,
+        from_legal_entity_id=from_legal_entity_id,
+        to_legal_entity_id=to_legal_entity_id,
+        property_id=property_id,
+        transaction_date=transaction_date,
+        amount=amount,
+        description=description,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def eliminate_intercompany(
+    session: AsyncSession,
+    *,
+    intercompany_transaction_id: uuid.UUID,
+    consolidation_group_id: uuid.UUID,
+    financial_period_id: uuid.UUID,
+    created_by: uuid.UUID,
+) -> EliminationEntry:
+    transaction = await session.get(IntercompanyTransaction, intercompany_transaction_id)
+    if transaction is None:
+        raise LookupError("Intercompany transaction not found")
+    entry = EliminationEntry(
+        tenant_id=transaction.tenant_id,
+        consolidation_group_id=consolidation_group_id,
+        financial_period_id=financial_period_id,
+        intercompany_transaction_id=transaction.id,
+        amount=transaction.amount,
+        created_by=created_by,
+    )
+    session.add(entry)
+    transaction.status = "eliminated"
+    await session.flush()
+    return entry

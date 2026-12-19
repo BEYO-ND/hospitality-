@@ -125,3 +125,28 @@ class BudgetCreate(BaseModel):
     amount: Decimal = Field(ge=0)
     cost_center_id: uuid.UUID | None = None
     account_id: uuid.UUID | None = None
+
+
+class ConsolidationGroupCreate(BaseModel):
+    organization_id: uuid.UUID
+    code: str
+    name: str
+
+
+class ConsolidationMemberCreate(BaseModel):
+    legal_entity_id: uuid.UUID
+    effective_from: date
+
+
+class IntercompanyCreate(BaseModel):
+    from_legal_entity_id: uuid.UUID
+    to_legal_entity_id: uuid.UUID
+    transaction_date: date
+    amount: Decimal = Field(gt=0)
+    property_id: uuid.UUID | None = None
+    description: str | None = None
+
+
+class EliminateRequest(BaseModel):
+    consolidation_group_id: uuid.UUID
+    financial_period_id: uuid.UUID

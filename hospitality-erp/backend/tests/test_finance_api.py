@@ -23,7 +23,11 @@ from app.models.finance import (
     BankAccount,
     BankReconciliation,
     Budget,
+    ConsolidationGroup,
+    ConsolidationGroupMember,
+    EliminationEntry,
     FinancialPeriod,
+    IntercompanyTransaction,
     JournalEntry,
     JournalLine,
     Payment,
@@ -60,6 +64,8 @@ PERMISSION_CODES = [
     "finance.depreciation.post",
     "finance.budget.read",
     "finance.budget.create",
+    "finance.consolidation.read",
+    "finance.consolidation.manage",
 ]
 
 
@@ -461,8 +467,74 @@ async def _scenario() -> None:
             assert variance.json()[0]["budget_amount"] == "80.0000"
             assert variance.json()[0]["actual_amount"] == "100.0000"
             assert variance.json()[0]["variance"] == "-20.0000"
+
+            async with tenant_session(tenant_id) as session:
+                entity2 = LegalEntity(
+                    tenant_id=tenant_id, organization_id=org.id, code="LE2", legal_name="Legal Two", created_by=user_id
+                )
+                session.add(entity2)
+                await session.flush()
+                entity2_id = entity2.id
+
+            group = await client.post(
+                "/api/v1/consolidation-groups",
+                json={"organization_id": str(org.id), "code": "GRP", "name": "Group"},
+                headers=headers,
+            )
+            assert group.status_code == 201
+            group_id = group.json()["id"]
+            member = await client.post(
+                f"/api/v1/consolidation-groups/{group_id}/members",
+                json={"legal_entity_id": str(entity_id), "effective_from": "2026-01-01"},
+                headers=headers,
+            )
+            assert member.status_code == 201
+            duplicate_member = await client.post(
+                f"/api/v1/consolidation-groups/{group_id}/members",
+                json={"legal_entity_id": str(entity_id), "effective_from": "2026-01-01"},
+                headers=headers,
+            )
+            assert duplicate_member.status_code == 409
+            intercompany = await client.post(
+                "/api/v1/intercompany-transactions",
+                json={
+                    "from_legal_entity_id": str(entity_id),
+                    "to_legal_entity_id": str(entity2_id),
+                    "transaction_date": "2026-12-18",
+                    "amount": "500.0000",
+                },
+                headers=headers,
+            )
+            assert intercompany.status_code == 201
+            same_entity = await client.post(
+                "/api/v1/intercompany-transactions",
+                json={
+                    "from_legal_entity_id": str(entity_id),
+                    "to_legal_entity_id": str(entity_id),
+                    "transaction_date": "2026-12-18",
+                    "amount": "1.0000",
+                },
+                headers=headers,
+            )
+            assert same_entity.status_code == 409
+            elimination = await client.post(
+                f"/api/v1/intercompany-transactions/{intercompany.json()['id']}/eliminate",
+                json={"consolidation_group_id": group_id, "financial_period_id": str(period_id)},
+                headers=headers,
+            )
+            assert elimination.status_code == 201
+            duplicate_elimination = await client.post(
+                f"/api/v1/intercompany-transactions/{intercompany.json()['id']}/eliminate",
+                json={"consolidation_group_id": group_id, "financial_period_id": str(period_id)},
+                headers=headers,
+            )
+            assert duplicate_elimination.status_code == 409
+            eliminations = await client.get("/api/v1/elimination-entries", headers=headers)
+            assert len(eliminations.json()) == 1
     finally:
         async with tenant_session(tenant_id) as session:
+            for model in (EliminationEntry, IntercompanyTransaction, ConsolidationGroupMember, ConsolidationGroup):
+                await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(text("ALTER TABLE finance.journal_entry DISABLE TRIGGER trg_journal_entry_immutable"))
             await session.execute(text("ALTER TABLE finance.journal_line DISABLE TRIGGER trg_journal_line_immutable"))
             await session.execute(text("ALTER TABLE audit.platform_audit_log NO FORCE ROW LEVEL SECURITY"))

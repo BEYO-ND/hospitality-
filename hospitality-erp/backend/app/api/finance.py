@@ -14,7 +14,10 @@ from app.models.finance import (
     BankAccount,
     BankReconciliation,
     Budget,
+    ConsolidationGroup,
+    EliminationEntry,
     FinancialPeriod,
+    IntercompanyTransaction,
 )
 from app.schemas.finance import (
     ApInvoiceCreate,
@@ -24,9 +27,13 @@ from app.schemas.finance import (
     BankAccountCreate,
     BankReconciliationCreate,
     BudgetCreate,
+    ConsolidationGroupCreate,
+    ConsolidationMemberCreate,
     DepreciationPost,
     DepreciationRun,
+    EliminateRequest,
     FinancialPeriodCreate,
+    IntercompanyCreate,
     JournalEntryCreate,
     PaymentCreate,
 )
@@ -460,3 +467,122 @@ async def budget_variance(
     return await service.budget_variance(
         session, accounting_book_id=accounting_book_id, financial_period_id=financial_period_id
     )
+
+
+@router.get("/consolidation-groups")
+async def list_consolidation_groups(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.consolidation.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(ConsolidationGroup).order_by(ConsolidationGroup.code))).scalars().all()
+    return [{"id": str(r.id), "code": r.code, "name": r.name, "status": r.status} for r in rows]
+
+
+@router.post("/consolidation-groups", status_code=status.HTTP_201_CREATED)
+async def create_consolidation_group(
+    payload: ConsolidationGroupCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.consolidation.manage"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_consolidation_group(session, tenant_id=principal.tenant_id, **payload.model_dump())
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate group code or invalid organization")
+    return {"id": str(row.id), "code": row.code}
+
+
+@router.post("/consolidation-groups/{group_id}/members", status_code=status.HTTP_201_CREATED)
+async def add_consolidation_member(
+    group_id: uuid.UUID,
+    payload: ConsolidationMemberCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.consolidation.manage"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.add_group_member(
+            session, group_id=group_id, legal_entity_id=payload.legal_entity_id, effective_from=payload.effective_from
+        )
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Consolidation group not found")
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Member already exists for that date")
+    return {"id": str(row.id), "legal_entity_id": str(row.legal_entity_id)}
+
+
+@router.get("/intercompany-transactions")
+async def list_intercompany_transactions(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.consolidation.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(select(IntercompanyTransaction).order_by(IntercompanyTransaction.transaction_date.desc()))
+    ).scalars().all()
+    return [
+        {
+            "id": str(r.id),
+            "from_legal_entity_id": str(r.from_legal_entity_id),
+            "to_legal_entity_id": str(r.to_legal_entity_id),
+            "transaction_date": r.transaction_date.isoformat(),
+            "amount": str(r.amount),
+            "status": r.status,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/intercompany-transactions", status_code=status.HTTP_201_CREATED)
+async def create_intercompany_transaction(
+    payload: IntercompanyCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.consolidation.manage"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_intercompany_transaction(
+            session, tenant_id=principal.tenant_id, **payload.model_dump()
+        )
+    except service.FinanceError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Invalid legal entity")
+    return {"id": str(row.id), "amount": str(row.amount)}
+
+
+@router.post("/intercompany-transactions/{transaction_id}/eliminate", status_code=status.HTTP_201_CREATED)
+async def eliminate_intercompany(
+    transaction_id: uuid.UUID,
+    payload: EliminateRequest,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.consolidation.manage"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.eliminate_intercompany(
+            session,
+            intercompany_transaction_id=transaction_id,
+            consolidation_group_id=payload.consolidation_group_id,
+            financial_period_id=payload.financial_period_id,
+            created_by=principal.user_id,
+        )
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Intercompany transaction not found")
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An elimination already exists for this group, period and transaction")
+    return {"id": str(row.id), "amount": str(row.amount)}
+
+
+@router.get("/elimination-entries")
+async def list_elimination_entries(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.consolidation.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(EliminationEntry).order_by(EliminationEntry.created_at.desc()))).scalars().all()
+    return [
+        {
+            "id": str(r.id),
+            "consolidation_group_id": str(r.consolidation_group_id),
+            "financial_period_id": str(r.financial_period_id),
+            "intercompany_transaction_id": str(r.intercompany_transaction_id) if r.intercompany_transaction_id else None,
+            "amount": str(r.amount),
+            "status": r.status,
+        }
+        for r in rows
+    ]
