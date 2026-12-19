@@ -150,3 +150,22 @@ class IntercompanyCreate(BaseModel):
 class EliminateRequest(BaseModel):
     consolidation_group_id: uuid.UUID
     financial_period_id: uuid.UUID
+
+
+class TaxCodeCreate(BaseModel):
+    code: str
+    name: str
+    description: str | None = None
+
+
+class TaxRuleCreate(BaseModel):
+    rate: Decimal = Field(ge=0)
+    calculation_order: int = Field(default=1, ge=1)
+    effective_from: date
+    effective_to: date | None = None
+
+
+class TaxComponentCreate(BaseModel):
+    component_tax_code_id: uuid.UUID
+    calculation_order: int = Field(default=1, ge=1)
+    base_includes_prior_components: bool = False

@@ -18,6 +18,8 @@ from app.models.finance import (
     EliminationEntry,
     FinancialPeriod,
     IntercompanyTransaction,
+    TaxCode,
+    TaxRule,
 )
 from app.schemas.finance import (
     ApInvoiceCreate,
@@ -36,6 +38,9 @@ from app.schemas.finance import (
     IntercompanyCreate,
     JournalEntryCreate,
     PaymentCreate,
+    TaxCodeCreate,
+    TaxComponentCreate,
+    TaxRuleCreate,
 )
 from app.services import finance as service
 
@@ -586,3 +591,74 @@ async def list_elimination_entries(
         }
         for r in rows
     ]
+
+
+@router.get("/tax-codes")
+async def list_tax_codes(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.tax.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(TaxCode).order_by(TaxCode.code))).scalars().all()
+    return [{"id": str(r.id), "code": r.code, "name": r.name, "status": r.status} for r in rows]
+
+
+@router.post("/tax-codes", status_code=status.HTTP_201_CREATED)
+async def create_tax_code(
+    payload: TaxCodeCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.tax.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_tax_code(session, tenant_id=principal.tenant_id, **payload.model_dump())
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate tax code")
+    return {"id": str(row.id), "code": row.code}
+
+
+@router.get("/tax-codes/{tax_code_id}/rules")
+async def list_tax_rules(
+    tax_code_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.tax.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(
+            select(TaxRule).where(TaxRule.tax_code_id == tax_code_id).order_by(TaxRule.effective_from, TaxRule.calculation_order)
+        )
+    ).scalars().all()
+    return [
+        {"id": str(r.id), "rate": str(r.rate), "calculation_order": r.calculation_order, "effective_from": r.effective_from.isoformat()}
+        for r in rows
+    ]
+
+
+@router.post("/tax-codes/{tax_code_id}/rules", status_code=status.HTTP_201_CREATED)
+async def create_tax_rule(
+    tax_code_id: uuid.UUID,
+    payload: TaxRuleCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.tax.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_tax_rule(session, tenant_id=principal.tenant_id, tax_code_id=tax_code_id, **payload.model_dump())
+    except service.FinanceError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A rule already exists for that code, date and order")
+    return {"id": str(row.id), "rate": str(row.rate)}
+
+
+@router.post("/tax-rules/{tax_rule_id}/components", status_code=status.HTTP_201_CREATED)
+async def create_tax_component(
+    tax_rule_id: uuid.UUID,
+    payload: TaxComponentCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.tax.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_tax_component(session, tenant_id=principal.tenant_id, tax_rule_id=tax_rule_id, **payload.model_dump())
+    except service.FinanceError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate component order or invalid tax code")
+    return {"id": str(row.id), "calculation_order": row.calculation_order}

@@ -32,6 +32,9 @@ from app.models.finance import (
     JournalLine,
     Payment,
     PaymentAllocation,
+    TaxCode,
+    TaxComponent,
+    TaxRule,
 )
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
 from app.models.organization import LegalEntity, Organization, Property
@@ -66,6 +69,8 @@ PERMISSION_CODES = [
     "finance.budget.create",
     "finance.consolidation.read",
     "finance.consolidation.manage",
+    "finance.tax.read",
+    "finance.tax.create",
 ]
 
 
@@ -531,8 +536,37 @@ async def _scenario() -> None:
             assert duplicate_elimination.status_code == 409
             eliminations = await client.get("/api/v1/elimination-entries", headers=headers)
             assert len(eliminations.json()) == 1
+
+            tax_code = await client.post("/api/v1/tax-codes", json={"code": "VAT10", "name": "VAT 10"}, headers=headers)
+            assert tax_code.status_code == 201
+            duplicate_tax_code = await client.post("/api/v1/tax-codes", json={"code": "VAT10", "name": "VAT 10"}, headers=headers)
+            assert duplicate_tax_code.status_code == 409
+            tax_rule = await client.post(
+                f"/api/v1/tax-codes/{tax_code.json()['id']}/rules",
+                json={"rate": "0.100000", "effective_from": "2026-01-01"},
+                headers=headers,
+            )
+            assert tax_rule.status_code == 201
+            duplicate_tax_rule = await client.post(
+                f"/api/v1/tax-codes/{tax_code.json()['id']}/rules",
+                json={"rate": "0.200000", "effective_from": "2026-01-01"},
+                headers=headers,
+            )
+            assert duplicate_tax_rule.status_code == 409
+            component = await client.post(
+                f"/api/v1/tax-rules/{tax_rule.json()['id']}/components",
+                json={"component_tax_code_id": tax_code.json()["id"]},
+                headers=headers,
+            )
+            assert component.status_code == 201
+            rules = await client.get(f"/api/v1/tax-codes/{tax_code.json()['id']}/rules", headers=headers)
+            assert len(rules.json()) == 1
+            codes = await client.get("/api/v1/tax-codes", headers=headers)
+            assert len(codes.json()) == 1
     finally:
         async with tenant_session(tenant_id) as session:
+            for model in (TaxComponent, TaxRule, TaxCode):
+                await session.execute(delete(model).where(model.tenant_id == tenant_id))
             for model in (EliminationEntry, IntercompanyTransaction, ConsolidationGroupMember, ConsolidationGroup):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(text("ALTER TABLE finance.journal_entry DISABLE TRIGGER trg_journal_entry_immutable"))

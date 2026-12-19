@@ -23,6 +23,9 @@ from app.models.finance import (
     JournalLine,
     Payment,
     PaymentAllocation,
+    TaxCode,
+    TaxComponent,
+    TaxRule,
 )
 
 
@@ -667,3 +670,62 @@ async def eliminate_intercompany(
     transaction.status = "eliminated"
     await session.flush()
     return entry
+
+
+async def create_tax_code(
+    session: AsyncSession, *, tenant_id: uuid.UUID, code: str, name: str, description: str | None = None
+) -> TaxCode:
+    row = TaxCode(tenant_id=tenant_id, code=code, name=name, description=description)
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def create_tax_rule(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    tax_code_id: uuid.UUID,
+    rate: Decimal,
+    calculation_order: int,
+    effective_from: date,
+    effective_to: date | None = None,
+) -> TaxRule:
+    if rate < 0:
+        raise FinanceError("Tax rate cannot be negative")
+    if calculation_order < 1:
+        raise FinanceError("Calculation order must be positive")
+    row = TaxRule(
+        tenant_id=tenant_id,
+        tax_code_id=tax_code_id,
+        rate=rate,
+        calculation_order=calculation_order,
+        effective_from=effective_from,
+        effective_to=effective_to,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def create_tax_component(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    tax_rule_id: uuid.UUID,
+    component_tax_code_id: uuid.UUID,
+    calculation_order: int,
+    base_includes_prior_components: bool = False,
+) -> TaxComponent:
+    if calculation_order < 1:
+        raise FinanceError("Calculation order must be positive")
+    row = TaxComponent(
+        tenant_id=tenant_id,
+        tax_rule_id=tax_rule_id,
+        component_tax_code_id=component_tax_code_id,
+        calculation_order=calculation_order,
+        base_includes_prior_components=base_includes_prior_components,
+    )
+    session.add(row)
+    await session.flush()
+    return row
