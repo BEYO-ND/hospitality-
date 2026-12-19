@@ -3,10 +3,13 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
+from app.schemas.integrations import NotificationTemplateCreate, WebhookEndpointCreate
 from app.services import integrations as service
+from app.services import notifications as notification_service
 
 router = APIRouter(prefix="/api/v1", tags=["integrations"])
 
@@ -63,3 +66,57 @@ async def retry_outbox_event(
     except service.IntegrationError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     return {"event_id": str(event.event_id), "status": event.status}
+
+
+@router.get("/notification-templates")
+async def list_notification_templates(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("notifications.template.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = await notification_service.list_templates(session)
+    return [
+        {"id": str(r.id), "code": r.code, "name": r.name, "channel": r.channel, "is_active": r.is_active} for r in rows
+    ]
+
+
+@router.post("/notification-templates", status_code=status.HTTP_201_CREATED)
+async def create_notification_template(
+    payload: NotificationTemplateCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("notifications.template.manage"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await notification_service.create_template(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate template code")
+    return {"id": str(row.id), "code": row.code}
+
+
+@router.get("/webhook-endpoints")
+async def list_webhook_endpoints(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("integrations.webhook.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = await notification_service.list_webhook_endpoints(session)
+    return [
+        {"id": str(r.id), "endpoint_url": r.endpoint_url, "is_active": r.is_active} for r in rows
+    ]
+
+
+@router.post("/webhook-endpoints", status_code=status.HTTP_201_CREATED)
+async def create_webhook_endpoint(
+    payload: WebhookEndpointCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("integrations.webhook.manage"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await notification_service.create_webhook_endpoint(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate endpoint URL or invalid connection")
+    return {"id": str(row.id), "endpoint_url": row.endpoint_url}

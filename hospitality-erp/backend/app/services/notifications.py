@@ -168,3 +168,61 @@ async def deliver_notification(
         delivery.delivered_at = datetime.now(timezone.utc)
     await session.flush()
     return delivery
+
+
+async def create_template(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    code: str,
+    name: str,
+    channel: str,
+    subject_template: str,
+    body_template: str,
+    created_by: uuid.UUID,
+) -> NotificationTemplate:
+    if channel not in ("email", "sms"):
+        raise ValueError("Channel must be email or sms")
+    row = NotificationTemplate(
+        tenant_id=tenant_id,
+        code=code,
+        name=name,
+        channel=channel,
+        subject_template=subject_template,
+        body_template=body_template,
+        created_by=created_by,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def list_templates(session: AsyncSession) -> list[NotificationTemplate]:
+    return list((await session.execute(select(NotificationTemplate).order_by(NotificationTemplate.code))).scalars().all())
+
+
+async def create_webhook_endpoint(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    integration_connection_id: uuid.UUID,
+    endpoint_url: str,
+    secret_ref: str,
+    created_by: uuid.UUID,
+    is_active: bool = True,
+) -> WebhookEndpoint:
+    row = WebhookEndpoint(
+        tenant_id=tenant_id,
+        integration_connection_id=integration_connection_id,
+        endpoint_url=endpoint_url,
+        secret_ref=secret_ref,
+        is_active=is_active,
+        created_by=created_by,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def list_webhook_endpoints(session: AsyncSession) -> list[WebhookEndpoint]:
+    return list((await session.execute(select(WebhookEndpoint).order_by(WebhookEndpoint.endpoint_url))).scalars().all())

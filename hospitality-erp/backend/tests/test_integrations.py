@@ -139,8 +139,16 @@ async def _scenario() -> None:
                 )
             )
             event_id, endpoint_id = event.event_id, endpoint.id
+            connection_id = connection.id
             permission_ids = []
-            for code in ("integrations.outbox.read", "integrations.outbox.retry"):
+            for code in (
+                "integrations.outbox.read",
+                "integrations.outbox.retry",
+                "notifications.template.read",
+                "notifications.template.manage",
+                "integrations.webhook.read",
+                "integrations.webhook.manage",
+            ):
                 permission = (
                     await session.execute(text("SELECT id FROM identity.permission WHERE code = :code"), {"code": code})
                 ).scalar_one_or_none()
@@ -251,6 +259,57 @@ async def _scenario() -> None:
             assert conflict.status_code == 409
             dead = await client.get("/api/v1/dead-letters", headers=headers)
             assert dead.status_code == 200
+
+            template = await client.post(
+                "/api/v1/notification-templates",
+                json={
+                    "code": "API-WELCOME",
+                    "name": "Welcome",
+                    "channel": "email",
+                    "subject_template": "Hi {name}",
+                    "body_template": "Welcome {name}",
+                },
+                headers=headers,
+            )
+            assert template.status_code == 201, template.text
+            duplicate_template = await client.post(
+                "/api/v1/notification-templates",
+                json={
+                    "code": "API-WELCOME",
+                    "name": "Welcome",
+                    "channel": "email",
+                    "subject_template": "Hi",
+                    "body_template": "Welcome",
+                },
+                headers=headers,
+            )
+            assert duplicate_template.status_code == 409
+            bad_channel = await client.post(
+                "/api/v1/notification-templates",
+                json={
+                    "code": "PUSH",
+                    "name": "Push",
+                    "channel": "push",
+                    "subject_template": "Hi",
+                    "body_template": "Hi",
+                },
+                headers=headers,
+            )
+            assert bad_channel.status_code == 422
+            templates = await client.get("/api/v1/notification-templates", headers=headers)
+            assert len(templates.json()) == 2
+
+            endpoint_payload = {
+                "integration_connection_id": str(connection_id),
+                "endpoint_url": "https://example.org/hook",
+                "secret_ref": "secrets/hook/second",
+            }
+            endpoint = await client.post("/api/v1/webhook-endpoints", json=endpoint_payload, headers=headers)
+            assert endpoint.status_code == 201, endpoint.text
+            duplicate_endpoint = await client.post("/api/v1/webhook-endpoints", json=endpoint_payload, headers=headers)
+            assert duplicate_endpoint.status_code == 409
+            endpoints = await client.get("/api/v1/webhook-endpoints", headers=headers)
+            assert len(endpoints.json()) == 2
 
         async with tenant_session(t2) as session:
             events = (await session.execute(text("SELECT count(*) FROM integrations.outbox_event"))).scalar_one()
