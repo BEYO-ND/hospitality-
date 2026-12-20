@@ -2,10 +2,9 @@ import { cn } from "../../lib/utils";
 
 export function Skeleton({ className }: { className?: string }) {
   return (
-    <div
-      className={cn("animate-pulse rounded-control bg-line/40 motion-reduce:animate-none", className)}
-      aria-hidden="true"
-    />
+    <div className={cn("relative overflow-hidden rounded-control bg-line/40", className)} aria-hidden="true">
+      <div className="absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-surface/80 to-transparent motion-reduce:animate-none" />
+    </div>
   );
 }
 

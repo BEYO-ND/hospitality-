@@ -10,7 +10,7 @@ export function Page({ children, className }: PageProps) {
   return (
     <main
       className={cn(
-        "mx-auto mt-10 w-full max-w-5xl rounded-card border border-line bg-surface p-8 text-ink shadow-card",
+        "mx-auto mt-10 w-full max-w-5xl animate-fade-up rounded-card border border-line/80 bg-surface p-6 text-ink shadow-card sm:p-8",
         className,
       )}
     >
@@ -28,9 +28,9 @@ interface PageHeaderProps {
 export function PageHeader({ title, subtitle, actions }: PageHeaderProps) {
   return (
     <header className="mb-2 flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold text-ink">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+      <div className="min-w-0">
+        <h1 className="font-display text-[1.6rem] font-semibold leading-tight tracking-tight text-ink">{title}</h1>
+        {subtitle && <div className="mt-1.5 text-sm text-muted">{subtitle}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
@@ -50,7 +50,7 @@ export function Section({ title, actions, children, className }: SectionProps) {
     <section className={cn("grid gap-3", className)}>
       {(title || actions) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {title && <h2 className="text-lg font-semibold text-ink">{title}</h2>}
+          {title && <h2 className="text-lg font-semibold tracking-tight text-ink">{title}</h2>}
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}

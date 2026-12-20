@@ -19,5 +19,12 @@ export const useThemeStore = create<ThemeState>()(
 );
 
 export function applyTheme(theme: Theme): void {
-  document.documentElement.classList.toggle("dark", theme === "dark");
+  const apply = () => document.documentElement.classList.toggle("dark", theme === "dark");
+  const doc = document as Document & { startViewTransition?: (callback: () => void) => void };
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (doc.startViewTransition && !reducedMotion) {
+    doc.startViewTransition(apply);
+  } else {
+    apply();
+  }
 }

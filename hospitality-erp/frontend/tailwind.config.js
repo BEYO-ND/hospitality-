@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: "class",
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
@@ -9,6 +10,12 @@ export default {
           strong: "rgb(var(--color-brand-strong) / <alpha-value>)",
           soft: "rgb(var(--color-brand-soft) / <alpha-value>)",
         },
+        accent: {
+          DEFAULT: "rgb(var(--color-accent) / <alpha-value>)",
+          soft: "rgb(var(--color-accent-soft) / <alpha-value>)",
+        },
+        deep: "rgb(var(--color-deep) / <alpha-value>)",
+        paper: "rgb(var(--color-paper) / <alpha-value>)",
         canvas: "rgb(var(--color-canvas) / <alpha-value>)",
         surface: "rgb(var(--color-surface) / <alpha-value>)",
         ink: "rgb(var(--color-ink) / <alpha-value>)",
@@ -19,12 +26,37 @@ export default {
         danger: "rgb(var(--color-danger) / <alpha-value>)",
         info: "rgb(var(--color-info) / <alpha-value>)",
       },
+      fontFamily: {
+        sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        display: ["Fraunces", "Georgia", "ui-serif", "serif"],
+      },
       borderRadius: {
         control: "var(--radius-control)",
         card: "var(--radius-card)",
       },
       boxShadow: {
-        card: "0 8px 24px rgba(15, 23, 42, 0.08)",
+        card: "0 1px 2px rgba(24, 37, 33, 0.04), 0 10px 28px -14px rgba(24, 37, 33, 0.14)",
+        lift: "0 2px 4px rgba(24, 37, 33, 0.05), 0 22px 44px -18px rgba(24, 37, 33, 0.24)",
+        glow: "0 0 0 1px rgb(var(--color-brand) / 0.14), 0 10px 30px -8px rgb(var(--color-brand) / 0.35)",
+        gold: "0 0 0 1px rgb(var(--color-accent) / 0.2), 0 10px 30px -10px rgb(var(--color-accent) / 0.4)",
+      },
+      keyframes: {
+        "fade-up": {
+          from: { opacity: "0", transform: "translateY(10px)" },
+          to: { opacity: "1", transform: "none" },
+        },
+        "fade-in": { from: { opacity: "0" }, to: { opacity: "1" } },
+        "scale-in": {
+          from: { opacity: "0", transform: "scale(0.97)" },
+          to: { opacity: "1", transform: "none" },
+        },
+        shimmer: { "100%": { transform: "translateX(100%)" } },
+      },
+      animation: {
+        "fade-up": "fade-up 350ms cubic-bezier(0.22, 1, 0.36, 1) both",
+        "fade-in": "fade-in 250ms ease-out both",
+        "scale-in": "scale-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both",
+        shimmer: "shimmer 1.6s ease-in-out infinite",
       },
     },
   },

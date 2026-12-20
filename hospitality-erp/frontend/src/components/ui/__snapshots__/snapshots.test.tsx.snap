@@ -4,32 +4,32 @@ exports[`badge variants markup is stable 1`] = `
 <div>
   <div>
     <span
-      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-brand-soft text-brand-strong"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-brand-soft text-brand-strong ring-brand/20"
     >
       default
     </span>
     <span
-      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-success/10 text-success"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-success/10 text-success ring-success/20"
     >
       success
     </span>
     <span
-      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-warning/10 text-warning"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-warning/10 text-warning ring-warning/20"
     >
       warning
     </span>
     <span
-      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-danger/10 text-danger"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-danger/10 text-danger ring-danger/20"
     >
       danger
     </span>
     <span
-      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-info/10 text-info"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-info/10 text-info ring-info/20"
     >
       info
     </span>
     <span
-      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-canvas text-muted"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-canvas text-muted ring-line/60"
     >
       muted
     </span>
@@ -69,7 +69,7 @@ exports[`feedback states markup is stable 1`] = `
         409: Unit is blocked
       </p>
       <button
-        class="inline-flex min-h-11 items-center justify-center rounded-control px-4 py-2 text-sm font-medium transition-colors disabled:cursor-default disabled:opacity-50 sm:min-h-9 border border-line bg-surface text-ink hover:bg-canvas"
+        class="group/btn relative inline-flex min-h-11 items-center justify-center gap-2 overflow-hidden rounded-control px-4 py-2 text-sm font-semibold tracking-[-0.01em] transition-all duration-200 ease-out active:scale-[0.985] disabled:pointer-events-none disabled:opacity-50 sm:min-h-9 border border-line bg-surface text-ink hover:border-brand/40 hover:bg-brand-soft/40"
       >
         Try again
       </button>
@@ -82,65 +82,65 @@ exports[`status badge markup is stable 1`] = `
 <div>
   <div>
     <span
-      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-warning/10 text-warning"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-warning/10 text-warning ring-warning/20"
     >
       <span
         aria-hidden="true"
-        class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-current"
+        class="inline-block h-1.5 w-1.5 rounded-full bg-current"
       />
       tentative
     </span>
     <span
-      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-success/10 text-success"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-success/10 text-success ring-success/20"
     >
       <span
         aria-hidden="true"
-        class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-current"
+        class="inline-block h-1.5 w-1.5 rounded-full bg-current"
       />
       confirmed
     </span>
     <span
-      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-info/10 text-info"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-info/10 text-info ring-info/20"
     >
       <span
         aria-hidden="true"
-        class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-current"
+        class="inline-block h-1.5 w-1.5 rounded-full bg-current animate-[pulse-dot_2.4s_ease-in-out_infinite] motion-reduce:animate-none"
       />
-      checked_in
+      checked in
     </span>
     <span
-      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-canvas text-muted"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-canvas text-muted ring-line/60"
     >
       <span
         aria-hidden="true"
-        class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-current"
+        class="inline-block h-1.5 w-1.5 rounded-full bg-current"
       />
-      checked_out
+      checked out
     </span>
     <span
-      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-danger/10 text-danger"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-danger/10 text-danger ring-danger/20"
     >
       <span
         aria-hidden="true"
-        class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-current"
+        class="inline-block h-1.5 w-1.5 rounded-full bg-current"
       />
       cancelled
     </span>
     <span
-      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-warning/10 text-warning"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-warning/10 text-warning ring-warning/20"
     >
       <span
         aria-hidden="true"
-        class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-current"
+        class="inline-block h-1.5 w-1.5 rounded-full bg-current"
       />
-      no_show
+      no show
     </span>
     <span
-      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-success/10 text-success"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-success/10 text-success ring-success/20"
     >
       <span
         aria-hidden="true"
-        class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-current"
+        class="inline-block h-1.5 w-1.5 rounded-full bg-current"
       />
       posted
     </span>

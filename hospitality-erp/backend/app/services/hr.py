@@ -6,7 +6,15 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.hr import AttendanceRecord, EmployeeExpense, LeaveBalance, LeaveRequest, LeaveTransaction
+from app.models.hr import (
+    AttendanceRecord,
+    EmployeeExpense,
+    EmploymentContract,
+    LeaveBalance,
+    LeaveRequest,
+    LeaveTransaction,
+    Position,
+)
 
 
 class HrError(Exception):
@@ -172,5 +180,51 @@ async def clock_out(session: AsyncSession, *, record_id: uuid.UUID) -> Attendanc
     worked = (row.clock_out_at - row.clock_in_at).total_seconds() / 3600
     row.hours_worked = max(Decimal("0"), Decimal(str(worked)) - (row.break_minutes / Decimal("60"))).quantize(Decimal("0.01"))
     row.status = "completed"
+    await session.flush()
+    return row
+
+
+async def create_position(
+    session: AsyncSession, *, tenant_id: uuid.UUID, code: str, name: str, created_by: uuid.UUID, grade: str | None = None
+) -> Position:
+    row = Position(tenant_id=tenant_id, code=code, name=name, grade=grade, created_by=created_by)
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def create_contract(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    employee_id: uuid.UUID,
+    contract_number: str,
+    contract_type: str,
+    start_date,
+    base_salary_amount: Decimal,
+    pay_frequency: str,
+    created_by: uuid.UUID,
+    position_id: uuid.UUID | None = None,
+    end_date=None,
+    work_hours_per_week: Decimal | None = None,
+    status_value: str = "draft",
+) -> EmploymentContract:
+    if end_date is not None and end_date < start_date:
+        raise HrError("end_date must not be before start_date")
+    row = EmploymentContract(
+        tenant_id=tenant_id,
+        employee_id=employee_id,
+        contract_number=contract_number,
+        position_id=position_id,
+        contract_type=contract_type,
+        start_date=start_date,
+        end_date=end_date,
+        work_hours_per_week=work_hours_per_week,
+        base_salary_amount=base_salary_amount,
+        pay_frequency=pay_frequency,
+        status=status_value,
+        created_by=created_by,
+    )
+    session.add(row)
     await session.flush()
     return row

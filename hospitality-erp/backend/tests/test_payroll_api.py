@@ -29,6 +29,7 @@ from app.models.hr import (
     PayrollLineDetail,
     PayrollRun,
     PayrollRunLine,
+    Position,
     Shift,
 )
 from app.models.identity import (
@@ -42,6 +43,7 @@ from app.models.identity import (
 )
 from app.models.organization import LegalEntity, Organization, Property
 from app.models.tenancy import Tenant
+from app.services.modules import module_code_for
 from app.tenant_context import tenant_session
 
 PERMISSION_CODES = [
@@ -60,6 +62,10 @@ PERMISSION_CODES = [
     "hr.shift.read",
     "hr.shift.create",
     "hr.attendance.record",
+    "hr.position.read",
+    "hr.position.create",
+    "hr.contract.read",
+    "hr.contract.create",
 ]
 
 
@@ -84,7 +90,7 @@ async def _scenario() -> None:
         for code in PERMISSION_CODES:
             existing = (await session.execute(text("SELECT id FROM identity.permission WHERE code = :code"), {"code": code})).scalar_one_or_none()
             if existing is None:
-                row = Permission(code=code, module_code=code.split(".")[0])
+                row = Permission(code=code, module_code=module_code_for(code))
                 session.add(row)
                 await session.flush()
                 existing = row.id
@@ -282,6 +288,39 @@ async def _scenario() -> None:
             assert posted.status_code == 200
             assert posted.json()["status"] == "posted"
 
+            contracts = await client.get(f"/api/v1/employees/{employee_id}/contracts", headers=headers)
+            assert contracts.status_code == 200
+            assert len(contracts.json()) == 1
+            position = await client.post("/api/v1/positions", json={"code": "FD", "name": "Front Desk"}, headers=headers)
+            assert position.status_code == 201
+            duplicate_position = await client.post("/api/v1/positions", json={"code": "FD", "name": "Front Desk"}, headers=headers)
+            assert duplicate_position.status_code == 409
+            positions = await client.get("/api/v1/positions", headers=headers)
+            assert len(positions.json()) == 1
+            new_contract = await client.post(
+                f"/api/v1/employees/{employee_id}/contracts",
+                json={
+                    "contract_number": "C-API",
+                    "start_date": "2027-01-01",
+                    "base_salary_amount": "1000.0000",
+                    "position_id": position.json()["id"],
+                },
+                headers=headers,
+            )
+            assert new_contract.status_code == 201
+            assert new_contract.json()["status"] == "draft"
+            second_active = await client.post(
+                f"/api/v1/employees/{employee_id}/contracts",
+                json={
+                    "contract_number": "C-ACTIVE",
+                    "start_date": "2027-02-01",
+                    "base_salary_amount": "1000.0000",
+                    "status": "active",
+                },
+                headers=headers,
+            )
+            assert second_active.status_code == 409
+
             shifts = await client.get("/api/v1/shifts", headers=headers)
             assert shifts.status_code == 200
             assert shifts.json() == []
@@ -379,7 +418,7 @@ async def _scenario() -> None:
         async with tenant_session(tenant_id) as session:
             await session.execute(text("ALTER TABLE finance.journal_entry DISABLE TRIGGER trg_journal_entry_immutable"))
             await session.execute(text("ALTER TABLE finance.journal_line DISABLE TRIGGER trg_journal_line_immutable"))
-            for model in (AttendanceRecord, Shift, LeaveTransaction, LeaveRequest, LeaveBalance, LeaveType, EmployeeExpense, ExpenseCategory, PayrollLineDetail, PayrollRunLine, PayrollRun, EmployeeCompensation, PayrollComponent, EmploymentContract, Employee):
+            for model in (AttendanceRecord, Shift, LeaveTransaction, LeaveRequest, LeaveBalance, LeaveType, EmployeeExpense, ExpenseCategory, PayrollLineDetail, PayrollRunLine, PayrollRun, EmployeeCompensation, PayrollComponent, EmploymentContract, Position, Employee):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(delete(JournalLine).where(JournalLine.tenant_id == tenant_id))
             await session.execute(delete(JournalEntry).where(JournalEntry.tenant_id == tenant_id))

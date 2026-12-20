@@ -1,9 +1,10 @@
 """HR leave and expense schemas."""
 import uuid
+from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class LeaveDecision(BaseModel):
@@ -41,3 +42,21 @@ class ClockIn(BaseModel):
     property_id: uuid.UUID
     employee_id: uuid.UUID
     shift_id: uuid.UUID | None = None
+
+
+class PositionCreate(BaseModel):
+    code: str
+    name: str
+    grade: str | None = None
+
+
+class ContractCreate(BaseModel):
+    contract_number: str
+    contract_type: str = "full_time"
+    start_date: date
+    end_date: date | None = None
+    position_id: uuid.UUID | None = None
+    work_hours_per_week: Decimal | None = Field(default=None, ge=0)
+    base_salary_amount: Decimal = Field(ge=0)
+    pay_frequency: str = "monthly"
+    status: str = "draft"

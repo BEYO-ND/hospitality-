@@ -9,8 +9,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.hr import LeaveType, Shift
-from app.schemas.hr import ClockIn, ExpenseReimburse, LeaveDecision, LeaveTypeCreate, ShiftCreate
+from app.models.hr import EmploymentContract, LeaveType, Position, Shift
+from app.schemas.hr import (
+    ClockIn,
+    ContractCreate,
+    ExpenseReimburse,
+    LeaveDecision,
+    LeaveTypeCreate,
+    PositionCreate,
+    ShiftCreate,
+)
 from app.services import hr as service
 
 router = APIRouter(prefix="/api/v1", tags=["hr"])
@@ -213,3 +221,69 @@ async def clock_out(
         "hours_worked": str(row.hours_worked),
         "clock_out_at": row.clock_out_at.isoformat() if row.clock_out_at else None,
     }
+
+
+@router.get("/positions")
+async def list_positions(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.position.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(Position).order_by(Position.code))).scalars().all()
+    return [{"id": str(r.id), "code": r.code, "name": r.name, "grade": r.grade, "status": r.status} for r in rows]
+
+
+@router.post("/positions", status_code=status.HTTP_201_CREATED)
+async def create_position(
+    payload: PositionCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.position.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_position(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate position code")
+    return {"id": str(row.id), "code": row.code}
+
+
+@router.get("/employees/{employee_id}/contracts")
+async def list_contracts(
+    employee_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.contract.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(
+            select(EmploymentContract)
+            .where(EmploymentContract.employee_id == employee_id)
+            .order_by(EmploymentContract.start_date.desc())
+        )
+    ).scalars().all()
+    return [
+        {"id": str(r.id), "contract_number": r.contract_number, "status": r.status, "base_salary_amount": str(r.base_salary_amount)}
+        for r in rows
+    ]
+
+
+@router.post("/employees/{employee_id}/contracts", status_code=status.HTTP_201_CREATED)
+async def create_contract(
+    employee_id: uuid.UUID,
+    payload: ContractCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.contract.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_contract(
+            session,
+            tenant_id=principal.tenant_id,
+            employee_id=employee_id,
+            created_by=principal.user_id,
+            status_value=payload.status,
+            **payload.model_dump(exclude={"status"}),
+        )
+    except service.HrError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate contract number or a second active contract")
+    return {"id": str(row.id), "contract_number": row.contract_number, "status": row.status}

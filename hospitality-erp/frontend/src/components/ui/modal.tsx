@@ -57,7 +57,7 @@ export function Modal({ open, onClose, title, children, footer }: ModalProps) {
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-40 grid place-items-center bg-ink/40 p-4">
+    <div className="fixed inset-0 z-40 grid place-items-center bg-ink/45 p-4 backdrop-blur-sm animate-fade-in">
       <button
         type="button"
         aria-label="Close dialog"
@@ -71,9 +71,9 @@ export function Modal({ open, onClose, title, children, footer }: ModalProps) {
         aria-modal="true"
         aria-labelledby="modal-title"
         tabIndex={-1}
-        className="relative z-10 w-full max-w-lg rounded-card border border-line bg-surface p-6 shadow-card outline-none"
+        className="relative z-10 w-full max-w-lg animate-scale-in rounded-[1.25rem] border border-line/80 bg-surface p-6 shadow-lift outline-none motion-reduce:animate-none"
       >
-        <h2 id="modal-title" className="text-lg font-semibold text-ink">
+        <h2 id="modal-title" className="font-display text-xl font-semibold text-ink">
           {title}
         </h2>
         {children && <div className="mt-3 text-sm text-ink">{children}</div>}
