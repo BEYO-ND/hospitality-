@@ -24,3 +24,9 @@ class NotificationCreate(BaseModel):
     recipient_code: str = Field(min_length=1, max_length=160)
     payload: dict = {}
     event_id: uuid.UUID | None = None
+
+
+class IntegrationConnectionCreate(BaseModel):
+    provider: str = Field(min_length=1, max_length=60)
+    name: str = Field(min_length=1, max_length=160)
+    config: dict = {}

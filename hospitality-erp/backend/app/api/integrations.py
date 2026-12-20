@@ -8,8 +8,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
+from app.models.integrations import IntegrationConnection, IntegrationLog, WebhookDelivery
 from app.models.notifications import NotificationTemplate
-from app.schemas.integrations import NotificationCreate, NotificationTemplateCreate, WebhookEndpointCreate
+from app.schemas.integrations import (
+    IntegrationConnectionCreate,
+    NotificationCreate,
+    NotificationTemplateCreate,
+    WebhookEndpointCreate,
+)
 from app.services import integrations as service
 from app.services import notifications as notification_service
 
@@ -171,3 +177,50 @@ async def deliver_notification(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Delivery not found")
     result = await notification_service.deliver_notification(session, delivery_id=delivery.id, sender=_console_sender)
     return {"id": str(result.id), "status": result.status, "attempts": result.attempts}
+
+
+@router.get("/integration-connections")
+async def list_integration_connections(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("integrations.connection.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(IntegrationConnection).order_by(IntegrationConnection.name))).scalars().all()
+    return [{"id": str(r.id), "provider": r.provider, "name": r.name, "is_active": r.is_active} for r in rows]
+
+
+@router.post("/integration-connections", status_code=status.HTTP_201_CREATED)
+async def create_integration_connection(
+    payload: IntegrationConnectionCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("integrations.connection.manage"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = IntegrationConnection(tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump())
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate provider/name")
+    return {"id": str(row.id), "name": row.name}
+
+
+@router.get("/integration-logs")
+async def list_integration_logs(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("integrations.log.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(IntegrationLog).order_by(IntegrationLog.occurred_at.desc()).limit(100))).scalars().all()
+    return [
+        {"id": str(r.id), "action": r.action, "status": r.status, "occurred_at": r.occurred_at.isoformat()} for r in rows
+    ]
+
+
+@router.get("/webhook-deliveries")
+async def list_webhook_deliveries(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("integrations.webhook.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(WebhookDelivery).order_by(WebhookDelivery.created_at.desc()).limit(100))).scalars().all()
+    return [
+        {"id": str(r.id), "event_id": str(r.event_id), "endpoint_id": str(r.endpoint_id), "status": r.status, "attempts": r.attempts}
+        for r in rows
+    ]

@@ -142,6 +142,9 @@ async def _scenario() -> None:
             connection_id = connection.id
             permission_ids = []
             for code in (
+                "integrations.connection.read",
+                "integrations.connection.manage",
+                "integrations.log.read",
                 "notifications.send",
                 "integrations.outbox.read",
                 "integrations.outbox.retry",
@@ -260,6 +263,25 @@ async def _scenario() -> None:
             assert conflict.status_code == 409
             dead = await client.get("/api/v1/dead-letters", headers=headers)
             assert dead.status_code == 200
+
+            new_connection = await client.post(
+                "/api/v1/integration-connections",
+                json={"provider": "email_sms", "name": "Second"},
+                headers=headers,
+            )
+            assert new_connection.status_code == 201
+            duplicate_connection = await client.post(
+                "/api/v1/integration-connections",
+                json={"provider": "email_sms", "name": "Second"},
+                headers=headers,
+            )
+            assert duplicate_connection.status_code == 409
+            connections = await client.get("/api/v1/integration-connections", headers=headers)
+            assert len(connections.json()) == 2
+            logs = await client.get("/api/v1/integration-logs", headers=headers)
+            assert logs.status_code == 200
+            deliveries = await client.get("/api/v1/webhook-deliveries", headers=headers)
+            assert len(deliveries.json()) == 1
 
             template = await client.post(
                 "/api/v1/notification-templates",
