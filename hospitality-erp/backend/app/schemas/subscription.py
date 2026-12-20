@@ -29,3 +29,11 @@ class InvoiceIssue(BaseModel):
 class BillingPeriodCreate(BaseModel):
     year: int
     month: int
+
+
+class UsageRateCreate(BaseModel):
+    metric_id: uuid.UUID
+    unit_price_amount: Decimal = Field(ge=0)
+    effective_from: date
+    property_id: uuid.UUID | None = None
+    effective_to: date | None = None

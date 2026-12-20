@@ -6,7 +6,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.billing import BillingPeriod, SaasInvoice, SaasInvoiceLine, UsageSummary
+from app.models.billing import BillingPeriod, SaasInvoice, SaasInvoiceLine, UsageRate, UsageSummary
 from app.models.tenancy import Subscription, SubscriptionChange, SubscriptionModule, SubscriptionPropertyFee
 
 
@@ -330,3 +330,30 @@ async def close_billing_period(
     period.closed_by = closed_by
     await session.flush()
     return period
+
+
+async def create_usage_rate(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    metric_id: uuid.UUID,
+    unit_price_amount: Decimal,
+    effective_from: date,
+    created_by: uuid.UUID,
+    property_id: uuid.UUID | None = None,
+    effective_to: date | None = None,
+) -> UsageRate:
+    if unit_price_amount < 0:
+        raise SubscriptionError("Unit price cannot be negative")
+    row = UsageRate(
+        tenant_id=tenant_id,
+        metric_id=metric_id,
+        property_id=property_id,
+        unit_price_amount=unit_price_amount,
+        effective_from=effective_from,
+        effective_to=effective_to,
+        created_by=created_by,
+    )
+    session.add(row)
+    await session.flush()
+    return row

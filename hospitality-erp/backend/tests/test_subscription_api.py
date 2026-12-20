@@ -183,6 +183,23 @@ async def _scenario() -> None:
             assert listing.status_code == 200
             assert len(listing.json()) == 1
 
+            rate = await client.post(
+                "/api/v1/usage-rates",
+                json={"metric_id": str(metric_id), "unit_price_amount": "2.0000", "effective_from": "2026-06-01"},
+                headers=headers,
+            )
+            assert rate.status_code == 201
+            duplicate_rate = await client.post(
+                "/api/v1/usage-rates",
+                json={"metric_id": str(metric_id), "unit_price_amount": "3.0000", "effective_from": "2026-06-01"},
+                headers=headers,
+            )
+            assert duplicate_rate.status_code == 409
+            rates = await client.get("/api/v1/usage-rates", headers=headers)
+            assert len(rates.json()) == 2
+            metrics = await client.get("/api/v1/usage-metrics", headers=headers)
+            assert len(metrics.json()) >= 1
+
             new_period = await client.post("/api/v1/billing-periods", json={"year": 2027, "month": 1}, headers=headers)
             assert new_period.status_code == 201
             new_period_id = new_period.json()["id"]

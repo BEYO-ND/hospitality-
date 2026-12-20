@@ -3,11 +3,20 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.schemas.subscription import BillingPeriodCreate, InvoiceIssue, SubscriptionChangeCreate, SubscriptionCreate
+from app.models.billing import UsageRate
+from app.models.platform import UsageMetric
+from app.schemas.subscription import (
+    BillingPeriodCreate,
+    InvoiceIssue,
+    SubscriptionChangeCreate,
+    SubscriptionCreate,
+    UsageRateCreate,
+)
 from app.services import subscription as service
 
 router = APIRouter(prefix="/api/v1", tags=["platform"])
@@ -154,3 +163,65 @@ async def close_billing_period(
     except (LookupError, service.SubscriptionError) as exc:
         raise _error(exc)
     return _period(row)
+
+
+@router.get("/usage-metrics")
+async def list_usage_metrics(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("platform.billing.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(UsageMetric).order_by(UsageMetric.code))).scalars().all()
+    return [{"id": str(r.id), "code": r.code, "event_type": r.event_type, "unit": r.unit, "is_billable": r.is_billable} for r in rows]
+
+
+@router.get("/usage-rates")
+async def list_usage_rates(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("platform.billing.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(select(UsageRate).order_by(UsageRate.effective_from.desc()))
+    ).scalars().all()
+    return [
+        {
+            "id": str(r.id),
+            "metric_id": str(r.metric_id),
+            "property_id": str(r.property_id) if r.property_id else None,
+            "unit_price_amount": str(r.unit_price_amount),
+            "effective_from": r.effective_from.isoformat(),
+            "effective_to": r.effective_to.isoformat() if r.effective_to else None,
+            "status": r.status,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/usage-rates", status_code=status.HTTP_201_CREATED)
+async def create_usage_rate(
+    payload: UsageRateCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("platform.billing.manage"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    duplicate = (
+        await session.execute(
+            text(
+                "SELECT 1 FROM billing.usage_rate WHERE tenant_id = :tenant_id AND metric_id = :metric_id "
+                "AND property_id IS NOT DISTINCT FROM :property_id AND effective_from = :effective_from"
+            ),
+            {
+                "tenant_id": principal.tenant_id,
+                "metric_id": payload.metric_id,
+                "property_id": payload.property_id,
+                "effective_from": payload.effective_from,
+            },
+        )
+    ).first()
+    if duplicate is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A rate already exists for that scope and date")
+    try:
+        row = await service.create_usage_rate(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except service.SubscriptionError as exc:
+        raise _error(exc)
+    return {"id": str(row.id), "unit_price_amount": str(row.unit_price_amount)}

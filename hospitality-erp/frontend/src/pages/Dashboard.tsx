@@ -244,28 +244,22 @@ export function Dashboard({ session, onLogout }: Props) {
 
   return (
     <div className="relative min-h-screen">
-      {/* Ambient brand field: two slow-drifting color washes behind the shell. */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -left-40 -top-48 h-[34rem] w-[34rem] rounded-full bg-brand/[0.07] blur-3xl animate-[aurora-drift_26s_ease-in-out_infinite] motion-reduce:animate-none" />
-        <div className="absolute -right-48 top-1/3 h-[30rem] w-[30rem] rounded-full bg-accent/[0.08] blur-3xl animate-[aurora-drift_32s_ease-in-out_infinite_reverse] motion-reduce:animate-none" />
-      </div>
-
       <div className="relative mx-auto flex w-full max-w-7xl gap-6 px-4 pb-10 pt-6">
         <div
           key={view}
           aria-hidden="true"
-          className="fixed left-0 top-0 z-50 h-0.5 w-full origin-left bg-gradient-to-r from-brand via-accent to-brand animate-[route-progress_400ms_ease-out] motion-reduce:hidden"
+          className="fixed left-0 top-0 z-50 h-0.5 w-full origin-left bg-brand animate-[route-progress_400ms_ease-out] motion-reduce:hidden"
         />
-        <aside className="glass sticky top-6 hidden w-64 shrink-0 self-start rounded-card border border-line/70 p-4 shadow-card lg:block">
+        <aside className="sticky top-6 hidden w-64 shrink-0 self-start rounded-card border border-deep/40 bg-deep p-4 text-paper shadow-card lg:block">
           <div className="mb-5 flex items-center gap-2.5 px-1">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand font-display text-lg font-semibold text-paper shadow-glow dark:text-deep">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-soft font-display text-lg font-semibold text-brand-strong shadow-[0_4px_14px_-4px_rgba(0,0,0,0.4)]">
               H
             </span>
             <span className="min-w-0">
-              <span className="block truncate font-display text-[15px] font-semibold leading-tight text-ink">
-                Hospitality <span className="text-brand">Plus</span>
+              <span className="block truncate font-display text-[15px] font-semibold leading-tight text-white">
+                Hospitality <span className="text-brand-soft dark:text-brand">Plus</span>
               </span>
-              <span className="block text-[10px] uppercase tracking-[0.18em] text-muted">ERP Suite</span>
+              <span className="block text-[10px] uppercase tracking-[0.18em] text-white/60">ERP Suite</span>
             </span>
           </div>
           <SidebarNav
@@ -286,12 +280,17 @@ export function Dashboard({ session, onLogout }: Props) {
               className="absolute inset-0 bg-ink/40 backdrop-blur-sm animate-fade-in"
               onClick={() => setDrawerOpen(false)}
             />
-            <aside className="glass relative z-10 h-full w-72 animate-[slide-in-left_250ms_ease-out] overflow-y-auto p-4 shadow-lift">
+            <aside className="relative z-10 h-full w-72 animate-[slide-in-left_250ms_ease-out] overflow-y-auto bg-deep p-4 text-paper shadow-lift">
               <div className="mb-4 flex items-center justify-between">
-                <p className="font-display text-lg font-semibold text-ink">
-                  Hospitality <span className="text-brand">Plus</span>
+                <p className="font-display text-lg font-semibold text-white">
+                  Hospitality <span className="text-brand-soft dark:text-brand">Plus</span>
                 </p>
-                <Button variant="ghost" aria-label="Close menu" onClick={() => setDrawerOpen(false)}>
+                <Button
+                  variant="ghost"
+                  className="text-white hover:bg-white/10"
+                  aria-label="Close menu"
+                  onClick={() => setDrawerOpen(false)}
+                >
                   <X size={16} />
                 </Button>
               </div>
@@ -309,7 +308,7 @@ export function Dashboard({ session, onLogout }: Props) {
 
         <main
           id="main-content"
-          className="glass relative min-w-0 flex-1 rounded-card border border-line/70 p-5 text-ink shadow-card sm:p-8"
+          className="relative min-w-0 flex-1 rounded-card border border-line bg-surface p-5 text-ink shadow-card sm:p-8"
         >
           <PageHeader
             title={
@@ -327,7 +326,7 @@ export function Dashboard({ session, onLogout }: Props) {
             }
             subtitle={
               <>
-                <Badge variant="muted">tenant {session.tenant_id.slice(0, 8)}</Badge>{" "}
+                <Badge variant="default">tenant {session.tenant_id.slice(0, 8)}</Badge>{" "}
                 <Badge variant="muted">membership {session.membership_id.slice(0, 8)}</Badge>
               </>
             }
