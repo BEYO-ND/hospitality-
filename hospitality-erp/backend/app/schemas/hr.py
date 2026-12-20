@@ -76,3 +76,14 @@ class CompensationCreate(BaseModel):
     effective_to: date | None = None
     amount: Decimal | None = Field(default=None, ge=0)
     percentage: Decimal | None = Field(default=None, ge=0)
+
+
+class EmployeeCreate(BaseModel):
+    employee_number: str
+    first_name: str
+    last_name: str
+    hire_date: date
+    display_name: str | None = None
+    property_id: uuid.UUID | None = None
+    department_id: uuid.UUID | None = None
+    work_email: str | None = None

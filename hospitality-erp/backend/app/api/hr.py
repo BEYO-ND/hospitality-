@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.models.hr import (
+    Employee,
     EmployeeCompensation,
     EmploymentContract,
     LeaveBalance,
@@ -22,6 +23,7 @@ from app.schemas.hr import (
     ClockIn,
     CompensationCreate,
     ContractCreate,
+    EmployeeCreate,
     ExpenseReimburse,
     LeaveDecision,
     LeaveTypeCreate,
@@ -386,3 +388,36 @@ async def list_leave_balances(
         }
         for r in rows
     ]
+
+
+@router.get("/employees")
+async def list_employees(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.employee.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(Employee).order_by(Employee.employee_number))).scalars().all()
+    return [
+        {
+            "id": str(r.id),
+            "employee_number": r.employee_number,
+            "display_name": r.display_name,
+            "status": r.status,
+            "property_id": str(r.property_id) if r.property_id else None,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/employees", status_code=status.HTTP_201_CREATED)
+async def create_employee(
+    payload: EmployeeCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.employee.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_employee(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate employee number or work email")
+    return {"id": str(row.id), "employee_number": row.employee_number, "status": row.status}

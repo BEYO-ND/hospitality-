@@ -56,22 +56,12 @@ export function SidebarNav({ groups, active, onSelect, pinnedIds = [], onToggleP
                     onFocus={() => onPrefetch?.(item.id)}
                     aria-current={isActive ? "page" : undefined}
                     className={cn(
-                      "relative flex flex-1 items-center gap-2.5 overflow-hidden rounded-control px-2.5 py-2 text-left text-sm transition-all duration-200 ease-out",
+                      "relative flex flex-1 items-center gap-2.5 overflow-hidden rounded-full px-3.5 py-2 text-left text-sm transition-all duration-200 ease-out",
                       isActive
                         ? "bg-brand-soft font-semibold text-brand-strong shadow-[0_4px_14px_-6px_rgba(0,0,0,0.35)]"
                         : "text-white/90 hover:translate-x-0.5 hover:bg-white/10 hover:text-white",
                     )}
                   >
-                    {/* Sliding active indicator */}
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "absolute left-0 top-1/2 w-1 -translate-y-1/2 rounded-r-full transition-all duration-300 ease-out",
-                        isActive
-                          ? "h-4 bg-accent opacity-100"
-                          : "h-0 bg-white/50 opacity-0 group-hover:h-2 group-hover:opacity-100",
-                      )}
-                    />
                     {Icon && (
                       <Icon
                         size={16}
@@ -83,6 +73,9 @@ export function SidebarNav({ groups, active, onSelect, pinnedIds = [], onToggleP
                       />
                     )}
                     <span className="truncate">{item.label}</span>
+                    {isActive && (
+                      <span aria-hidden="true" className="ml-auto h-1.5 w-1.5 rounded-full bg-accent" />
+                    )}
                   </button>
                   {onTogglePin && (
                     <button

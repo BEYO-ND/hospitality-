@@ -66,6 +66,8 @@ PERMISSION_CODES = [
     "hr.position.create",
     "hr.contract.read",
     "hr.contract.create",
+    "hr.employee.read",
+    "hr.employee.create",
     "hr.leave.read",
 ]
 
@@ -288,6 +290,35 @@ async def _scenario() -> None:
             )
             assert posted.status_code == 200
             assert posted.json()["status"] == "posted"
+
+            employees = await client.get("/api/v1/employees", headers=headers)
+            assert employees.status_code == 200
+            assert len(employees.json()) == 1
+            second_employee = await client.post(
+                "/api/v1/employees",
+                json={
+                    "employee_number": "E-2",
+                    "first_name": "Bob",
+                    "last_name": "Staff",
+                    "hire_date": "2027-01-01",
+                    "property_id": str(hr_property.id),
+                },
+                headers=headers,
+            )
+            assert second_employee.status_code == 201
+            duplicate_employee = await client.post(
+                "/api/v1/employees",
+                json={
+                    "employee_number": "E-2",
+                    "first_name": "Bob",
+                    "last_name": "Staff",
+                    "hire_date": "2027-01-01",
+                },
+                headers=headers,
+            )
+            assert duplicate_employee.status_code == 409
+            all_employees = await client.get("/api/v1/employees", headers=headers)
+            assert len(all_employees.json()) == 2
 
             contracts = await client.get(f"/api/v1/employees/{employee_id}/contracts", headers=headers)
             assert contracts.status_code == 200

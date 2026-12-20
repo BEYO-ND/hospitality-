@@ -51,8 +51,8 @@
     --color-deep: 8 116 67;
     --color-paper: 243 251 246;
 
-    --radius-control: 0.5rem;
-    --radius-card: 0.875rem;
+    --radius-control: 0.625rem;
+    --radius-card: 1.25rem;
   }
 
   .dark {

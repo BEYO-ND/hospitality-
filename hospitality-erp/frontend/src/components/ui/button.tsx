@@ -26,7 +26,7 @@ export function Button({ className, variant = "default", ...props }: Props) {
   return (
     <button
       className={cn(
-        "group/btn relative inline-flex min-h-11 items-center justify-center gap-2 overflow-hidden rounded-control px-4 py-2 text-sm font-semibold tracking-[-0.01em]",
+        "group/btn relative inline-flex min-h-11 items-center justify-center gap-2 overflow-hidden rounded-full px-5 py-2 text-[13px] font-semibold tracking-[0.01em]",
         "transition-all duration-200 ease-out active:scale-[0.985] disabled:pointer-events-none disabled:opacity-50 sm:min-h-9",
         // Light sweep on hover for the filled variants.
         (variant === "default" || variant === "accent" || variant === "danger") &&

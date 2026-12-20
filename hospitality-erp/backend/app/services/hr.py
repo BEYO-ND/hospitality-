@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.hr import (
     AttendanceRecord,
+    Employee,
     EmployeeCompensation,
     EmployeeExpense,
     EmploymentContract,
@@ -279,6 +280,37 @@ async def create_compensation(
         percentage=percentage,
         effective_from=effective_from,
         effective_to=effective_to,
+        created_by=created_by,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def create_employee(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    employee_number: str,
+    first_name: str,
+    last_name: str,
+    hire_date,
+    created_by: uuid.UUID,
+    display_name: str | None = None,
+    property_id: uuid.UUID | None = None,
+    department_id: uuid.UUID | None = None,
+    work_email: str | None = None,
+) -> Employee:
+    row = Employee(
+        tenant_id=tenant_id,
+        employee_number=employee_number,
+        first_name=first_name,
+        last_name=last_name,
+        display_name=display_name or f"{first_name} {last_name}".strip(),
+        property_id=property_id,
+        department_id=department_id,
+        work_email=work_email,
+        hire_date=hire_date,
         created_by=created_by,
     )
     session.add(row)
