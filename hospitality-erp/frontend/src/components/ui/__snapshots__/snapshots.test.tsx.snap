@@ -41,33 +41,92 @@ exports[`feedback states markup is stable 1`] = `
 <div>
   <div>
     <div
-      class="grid justify-items-center gap-2 rounded-card border border-dashed border-line bg-canvas/50 px-6 py-10 text-center"
+      class="grid justify-items-center gap-3 rounded-card border border-dashed border-line bg-canvas/40 px-6 py-12 text-center"
     >
-      <p
-        class="text-base font-medium text-ink"
+      <span
+        class="grid h-11 w-11 place-items-center rounded-full bg-brand-soft text-brand-strong"
       >
-        No reservations yet
-      </p>
-      <p
-        class="max-w-md text-sm text-muted"
+        <svg
+          aria-hidden="true"
+          class="lucide lucide-inbox"
+          fill="none"
+          height="18"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+          width="18"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <polyline
+            points="22 12 16 12 14 15 10 15 8 12 2 12"
+          />
+          <path
+            d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"
+          />
+        </svg>
+      </span>
+      <div
+        class="grid gap-1"
       >
-        Create the first one.
-      </p>
+        <p
+          class="font-medium text-ink"
+        >
+          No reservations yet
+        </p>
+        <p
+          class="max-w-md text-sm text-muted"
+        >
+          Create the first one.
+        </p>
+      </div>
     </div>
     <div
-      class="grid justify-items-center gap-2 rounded-card border border-danger/30 bg-danger/5 px-6 py-8 text-center"
+      class="grid justify-items-center gap-3 rounded-card border border-danger/25 bg-danger/5 px-6 py-10 text-center"
       role="alert"
     >
-      <p
-        class="text-base font-medium text-danger"
+      <span
+        class="grid h-11 w-11 place-items-center rounded-full bg-danger/10 text-danger"
       >
-        Something went wrong
-      </p>
-      <p
-        class="max-w-md break-words text-sm text-muted"
+        <svg
+          aria-hidden="true"
+          class="lucide lucide-triangle-alert"
+          fill="none"
+          height="18"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+          width="18"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+          />
+          <path
+            d="M12 9v4"
+          />
+          <path
+            d="M12 17h.01"
+          />
+        </svg>
+      </span>
+      <div
+        class="grid gap-1"
       >
-        409: Unit is blocked
-      </p>
+        <p
+          class="font-medium text-ink"
+        >
+          Something went wrong
+        </p>
+        <p
+          class="max-w-md break-words text-sm text-muted"
+        >
+          409: Unit is blocked
+        </p>
+      </div>
       <button
         class="group/btn relative inline-flex min-h-11 items-center justify-center gap-2 overflow-hidden rounded-control px-4 py-2 text-sm font-semibold tracking-[-0.01em] transition-all duration-200 ease-out active:scale-[0.985] disabled:pointer-events-none disabled:opacity-50 sm:min-h-9 border border-line bg-surface text-ink hover:border-brand/40 hover:bg-brand-soft/50 hover:text-brand-strong"
       >

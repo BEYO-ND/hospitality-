@@ -461,7 +461,7 @@ export function DataTable<T>({
               <div className="flex items-center gap-2">
                 <Button
                   variant="secondary"
-                  aria-label="Previous page"
+                 
                   disabled={currentPage === 0}
                   onClick={() => setPage(currentPage - 1)}
                 >
@@ -470,7 +470,7 @@ export function DataTable<T>({
                 </Button>
                 <Button
                   variant="secondary"
-                  aria-label="Next page"
+                 
                   disabled={currentPage >= pageCount - 1}
                   onClick={() => setPage(currentPage + 1)}
                 >

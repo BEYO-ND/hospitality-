@@ -6,12 +6,21 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.db import get_session_factory
 from app.dependencies import get_bearer_claims
-from app.schemas.platform import PlatformAdminCreate, PlatformAdminStatus, PlatformTenantCreate, PlatformTenantUpdate
+from app.models.platform import Module, Plan, PlanModule
+from app.schemas.platform import (
+    PlanModuleLink,
+    PlatformAdminCreate,
+    PlatformAdminStatus,
+    PlatformModuleCreate,
+    PlatformPlanCreate,
+    PlatformTenantCreate,
+    PlatformTenantUpdate,
+)
 from app.services import platform_admin as service
 
 router = APIRouter(prefix="/api/v1/platform", tags=["platform-admin"])
@@ -100,3 +109,58 @@ async def set_admin_status(user_id: uuid.UUID, payload: PlatformAdminStatus, adm
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
         await session.commit()
     return {"user_id": str(row.user_id), "status": row.status}
+
+
+@router.get("/plans")
+async def list_plans(admin_id: AdminId) -> list[dict]:
+    async with get_session_factory()() as session:
+        rows = (await session.execute(select(Plan).order_by(Plan.code))).scalars().all()
+    return [{"id": str(r.id), "code": r.code, "name": r.name, "billing_interval": r.billing_interval, "is_active": r.is_active} for r in rows]
+
+
+@router.post("/plans", status_code=status.HTTP_201_CREATED)
+async def create_plan(payload: PlatformPlanCreate, admin_id: AdminId) -> dict:
+    async with get_session_factory()() as session:
+        row = Plan(**payload.model_dump())
+        session.add(row)
+        try:
+            await session.flush()
+        except IntegrityError:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate plan code")
+        await session.commit()
+    return {"id": str(row.id), "code": row.code}
+
+
+@router.get("/modules")
+async def list_modules(admin_id: AdminId) -> list[dict]:
+    async with get_session_factory()() as session:
+        rows = (await session.execute(select(Module).order_by(Module.code))).scalars().all()
+    return [{"id": str(r.id), "code": r.code, "name": r.name, "is_core": r.is_core} for r in rows]
+
+
+@router.post("/modules", status_code=status.HTTP_201_CREATED)
+async def create_module(payload: PlatformModuleCreate, admin_id: AdminId) -> dict:
+    async with get_session_factory()() as session:
+        row = Module(**payload.model_dump())
+        session.add(row)
+        try:
+            await session.flush()
+        except IntegrityError:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate module code")
+        await session.commit()
+    return {"id": str(row.id), "code": row.code}
+
+
+@router.post("/plans/{plan_id}/modules", status_code=status.HTTP_201_CREATED)
+async def link_plan_module(plan_id: uuid.UUID, payload: PlanModuleLink, admin_id: AdminId) -> dict:
+    async with get_session_factory()() as session:
+        if await session.get(Plan, plan_id) is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plan not found")
+        row = PlanModule(plan_id=plan_id, module_id=payload.module_id, is_included=payload.is_included)
+        session.add(row)
+        try:
+            await session.flush()
+        except IntegrityError:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Module already linked or unknown module")
+        await session.commit()
+    return {"id": str(row.id), "plan_id": str(row.plan_id), "module_id": str(row.module_id)}

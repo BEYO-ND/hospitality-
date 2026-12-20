@@ -7,13 +7,13 @@ import uuid
 
 import httpx
 import pytest
-from sqlalchemy import delete, text
+from sqlalchemy import delete, select, text
 
 from app.db import get_engine, get_session_factory
 from app.main import app
 from app.models.audit import PlatformAuditLog
 from app.models.identity import User
-from app.models.platform import PlatformAdmin
+from app.models.platform import Module, Plan, PlanModule, PlatformAdmin
 from app.models.tenancy import Tenant
 from app.services.tokens import create_access_token
 
@@ -95,6 +95,46 @@ async def _scenario() -> None:
             assert suspended.status_code == 200
             assert suspended.json()["status"] == "suspended"
 
+            plan = await client.post(
+                "/api/v1/platform/plans",
+                json={"code": f"plan-{suffix}", "name": "Starter", "billing_interval": "monthly"},
+                headers=admin_headers,
+            )
+            assert plan.status_code == 201
+            duplicate_plan = await client.post(
+                "/api/v1/platform/plans",
+                json={"code": f"plan-{suffix}", "name": "Starter", "billing_interval": "monthly"},
+                headers=admin_headers,
+            )
+            assert duplicate_plan.status_code == 409
+            module = await client.post(
+                "/api/v1/platform/modules",
+                json={"code": f"mod-{suffix}", "name": "Extra module"},
+                headers=admin_headers,
+            )
+            assert module.status_code == 201
+            link = await client.post(
+                f"/api/v1/platform/plans/{plan.json()['id']}/modules",
+                json={"module_id": module.json()["id"]},
+                headers=admin_headers,
+            )
+            assert link.status_code == 201
+            duplicate_link = await client.post(
+                f"/api/v1/platform/plans/{plan.json()['id']}/modules",
+                json={"module_id": module.json()["id"]},
+                headers=admin_headers,
+            )
+            assert duplicate_link.status_code == 409
+            plans = await client.get("/api/v1/platform/plans", headers=admin_headers)
+            assert any(row["code"] == f"plan-{suffix}" for row in plans.json())
+            modules = await client.get("/api/v1/platform/modules", headers=admin_headers)
+            assert any(row["code"] == f"mod-{suffix}" for row in modules.json())
+
+        async with get_session_factory()() as session:
+            await session.execute(delete(PlanModule).where(PlanModule.plan_id.in_(select(Plan.id).where(Plan.code == f"plan-{suffix}"))))
+            await session.execute(delete(Plan).where(Plan.code == f"plan-{suffix}"))
+            await session.execute(delete(Module).where(Module.code == f"mod-{suffix}"))
+            await session.commit()
         async with get_session_factory()() as session:
             # Platform-scope audit rows are outside the tenant policy; read as owner.
             await session.execute(text("ALTER TABLE audit.platform_audit_log NO FORCE ROW LEVEL SECURITY"))
@@ -109,6 +149,11 @@ async def _scenario() -> None:
                 "platform.admin.suspended",
             ]
     finally:
+        async with get_session_factory()() as session:
+            await session.execute(delete(PlanModule).where(PlanModule.plan_id.in_(select(Plan.id).where(Plan.code == f"plan-{suffix}"))))
+            await session.execute(delete(Plan).where(Plan.code == f"plan-{suffix}"))
+            await session.execute(delete(Module).where(Module.code == f"mod-{suffix}"))
+            await session.commit()
         async with get_session_factory()() as session:
             # Platform-scope audit rows are outside the tenant policy; cleanup lifts the
             # guard and the force flag transactionally, then restores both.

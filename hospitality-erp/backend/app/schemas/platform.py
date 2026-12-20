@@ -25,3 +25,20 @@ class PlatformAdminCreate(BaseModel):
 
 class PlatformAdminStatus(BaseModel):
     status: str
+
+
+class PlatformPlanCreate(BaseModel):
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=120)
+    billing_interval: str = "monthly"
+
+
+class PlatformModuleCreate(BaseModel):
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=120)
+    is_core: bool = False
+
+
+class PlanModuleLink(BaseModel):
+    module_id: uuid.UUID
+    is_included: bool = True

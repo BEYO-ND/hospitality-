@@ -31,13 +31,18 @@ export function ShortcutsHelp() {
 
   return (
     <Modal open={open} onClose={() => setOpen(false)} title="Keyboard shortcuts">
-      <dl className="grid gap-2">
+      <dl className="grid gap-1">
         {SHORTCUTS.map(([keys, description]) => (
-          <div key={keys} className="flex items-center justify-between gap-4">
+          <div
+            key={keys}
+            className="flex items-center justify-between gap-4 rounded-control px-1 py-1.5 odd:bg-canvas/60"
+          >
             <dt>
-              <kbd className="rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-xs">{keys}</kbd>
+              <kbd className="rounded-md border border-line bg-canvas px-2 py-0.5 font-mono text-[11px] font-medium text-ink shadow-[0_1px_0_rgb(var(--color-line))]">
+                {keys}
+              </kbd>
             </dt>
-            <dd className="text-muted">{description}</dd>
+            <dd className="text-xs text-muted">{description}</dd>
           </div>
         ))}
       </dl>

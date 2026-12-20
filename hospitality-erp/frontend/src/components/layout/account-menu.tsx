@@ -50,7 +50,7 @@ export function AccountMenu({ tenantId, membershipId, onLogout }: Props) {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-20 mt-2 w-72 rounded-card border border-line bg-surface p-3 text-sm shadow-card"
+          className="absolute right-0 z-20 mt-2 w-72 origin-top-right animate-scale-in rounded-card border border-line bg-surface p-3 text-sm shadow-lift"
         >
           <p className="text-xs uppercase tracking-wide text-muted">Tenant</p>
           <p className="mb-2 flex items-center gap-1 break-all font-mono text-xs text-ink">

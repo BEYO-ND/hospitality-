@@ -1,9 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
+import { Banknote, BedDouble, Boxes } from "lucide-react";
 import { useState } from "react";
 import { getOccupancyReport, getRevenueReport, getStockReport } from "../api";
 import { Button } from "../components/ui/button";
+import { DataTable } from "../components/ui/data-table";
+import { StatCard } from "../components/ui/stat-card";
 import { dateRangePreset, type DateRangePreset } from "../lib/dates";
 import { Input } from "../components/ui/input";
+import { PageHeader, Section } from "../components/layout/page";
+import { ErrorState } from "../components/feedback/error-state";
+import { formatMoney } from "../lib/format";
 
 interface Props {
   token: string;
@@ -11,6 +17,13 @@ interface Props {
 
 const today = new Date().toISOString().slice(0, 10);
 const monthAgo = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+
+const PRESET_LABELS: Record<DateRangePreset, string> = {
+  today: "Today",
+  "7d": "Last 7 days",
+  "30d": "Last 30 days",
+  month: "This month",
+};
 
 export function Reports({ token }: Props) {
   const [range, setRange] = useState({ start: monthAgo, end: today });
@@ -29,32 +42,36 @@ export function Reports({ token }: Props) {
     queryFn: () => getStockReport(token),
   });
 
+  const roomsOccupied = (occupancy.data ?? []).reduce((sum, row) => sum + Number(row.rooms_occupied), 0);
+  const revenueTotal = (revenue.data ?? []).reduce((sum, row) => sum + Number(row.amount), 0);
+  const stockValue = (stock.data ?? []).reduce((sum, row) => sum + Number(row.value_amount), 0);
+
   return (
-    <section className="grid gap-6">
-      <h2 className="text-lg font-semibold">Reports</h2>
-      <div className="flex flex-wrap gap-2">
-        {(["today", "7d", "30d", "month"] as DateRangePreset[]).map((preset) => (
-          <Button
-            key={preset}
-            variant="secondary"
-            onClick={() => {
-              const range = dateRangePreset(preset);
-              setRange(range);
-              setApplied(range);
-            }}
-          >
-            {preset === "today"
-              ? "Today"
-              : preset === "7d"
-                ? "Last 7 days"
-                : preset === "30d"
-                  ? "Last 30 days"
-                  : "This month"}
-          </Button>
-        ))}
-      </div>
+    <div className="grid gap-6">
+      <PageHeader
+        title="Reports"
+        subtitle="Occupancy, revenue and stock value for the selected period."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {(["today", "7d", "30d", "month"] as DateRangePreset[]).map((preset) => (
+              <Button
+                key={preset}
+                variant="secondary"
+                onClick={() => {
+                  const next = dateRangePreset(preset);
+                  setRange(next);
+                  setApplied(next);
+                }}
+              >
+                {PRESET_LABELS[preset]}
+              </Button>
+            ))}
+          </div>
+        }
+      />
+
       <form
-        className="flex flex-wrap items-end gap-3"
+        className="flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface p-4 shadow-card"
         onSubmit={(event) => {
           event.preventDefault();
           setApplied(range);
@@ -71,76 +88,78 @@ export function Reports({ token }: Props) {
         <Button type="submit">Apply</Button>
       </form>
 
-      <div>
-        <h3 className="mb-1 text-base font-semibold">Occupancy</h3>
-        {occupancy.error && <p className="text-sm text-danger">{occupancy.error.message}</p>}
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="py-2 pr-3">Property</th>
-              <th className="py-2 pr-3">Date</th>
-              <th className="py-2">Rooms occupied</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(occupancy.data ?? []).map((row) => (
-              <tr key={`${row.property_id}-${row.stay_date}`} className="border-b border-line/60">
-                <td className="py-1 pr-3 font-mono text-xs">{row.property_id}</td>
-                <td className="py-1 pr-3">{row.stay_date}</td>
-                <td className="py-1">{row.rooms_occupied}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard label="Rooms occupied" value={roomsOccupied} hint="For the selected period" icon={BedDouble} />
+        <StatCard
+          label="Revenue"
+          value={formatMoney(revenueTotal)}
+          hint="All revenue lines"
+          icon={Banknote}
+          tone="accent"
+        />
+        <StatCard label="Stock value" value={formatMoney(stockValue)} hint="On hand, all warehouses" icon={Boxes} />
       </div>
 
-      <div>
-        <h3 className="mb-1 text-base font-semibold">Revenue</h3>
-        {revenue.error && <p className="text-sm text-danger">{revenue.error.message}</p>}
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="py-2 pr-3">Date</th>
-              <th className="py-2 pr-3">Line type</th>
-              <th className="py-2">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(revenue.data ?? []).map((row) => (
-              <tr key={`${row.business_date}-${row.line_type}`} className="border-b border-line/60">
-                <td className="py-1 pr-3">{row.business_date}</td>
-                <td className="py-1 pr-3">{row.line_type}</td>
-                <td className="py-1">{row.amount}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Section title="Occupancy">
+        {occupancy.error ? (
+          <ErrorState message={occupancy.error.message} onRetry={() => void occupancy.refetch()} />
+        ) : (
+          <DataTable
+            columns={[
+              { key: "property_id", header: "Property", render: (row) => <span className="font-mono text-xs">{row.property_id}</span> },
+              { key: "stay_date", header: "Date", sortable: true },
+              { key: "rooms_occupied", header: "Rooms occupied", sortable: true },
+            ]}
+            rows={occupancy.data ?? []}
+            rowKey={(row) => `${row.property_id}-${row.stay_date}`}
+            loading={occupancy.isLoading}
+            searchable
+            emptyTitle="No occupancy data"
+            emptyDescription="There are no room nights recorded for this period."
+          />
+        )}
+      </Section>
 
-      <div>
-        <h3 className="mb-1 text-base font-semibold">Stock value</h3>
-        {stock.error && <p className="text-sm text-danger">{stock.error.message}</p>}
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="py-2 pr-3">Item</th>
-              <th className="py-2 pr-3">Warehouse</th>
-              <th className="py-2 pr-3">Quantity</th>
-              <th className="py-2">Value</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(stock.data ?? []).map((row) => (
-              <tr key={`${row.item_id}-${row.warehouse_id}`} className="border-b border-line/60">
-                <td className="py-1 pr-3 font-mono text-xs">{row.item_id}</td>
-                <td className="py-1 pr-3 font-mono text-xs">{row.warehouse_id}</td>
-                <td className="py-1 pr-3">{row.quantity}</td>
-                <td className="py-1">{row.value_amount}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+      <Section title="Revenue">
+        {revenue.error ? (
+          <ErrorState message={revenue.error.message} onRetry={() => void revenue.refetch()} />
+        ) : (
+          <DataTable
+            columns={[
+              { key: "business_date", header: "Date", sortable: true },
+              { key: "line_type", header: "Line type", sortable: true },
+              { key: "amount", header: "Amount", sortable: true },
+            ]}
+            rows={revenue.data ?? []}
+            rowKey={(row) => `${row.business_date}-${row.line_type}`}
+            loading={revenue.isLoading}
+            searchable
+            emptyTitle="No revenue yet"
+            emptyDescription="No revenue lines were posted in this period."
+          />
+        )}
+      </Section>
+
+      <Section title="Stock value">
+        {stock.error ? (
+          <ErrorState message={stock.error.message} onRetry={() => void stock.refetch()} />
+        ) : (
+          <DataTable
+            columns={[
+              { key: "item_id", header: "Item", render: (row) => <span className="font-mono text-xs">{row.item_id}</span> },
+              { key: "warehouse_id", header: "Warehouse", render: (row) => <span className="font-mono text-xs">{row.warehouse_id}</span> },
+              { key: "quantity", header: "Quantity", sortable: true },
+              { key: "value_amount", header: "Value", sortable: true },
+            ]}
+            rows={stock.data ?? []}
+            rowKey={(row) => `${row.item_id}-${row.warehouse_id}`}
+            loading={stock.isLoading}
+            searchable
+            emptyTitle="No stock on hand"
+            emptyDescription="No stock balances have been posted yet."
+          />
+        )}
+      </Section>
+    </div>
   );
 }
