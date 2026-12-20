@@ -6,7 +6,7 @@ interface Props {
 
 export function Breadcrumbs({ group, label, onHome }: Props) {
   return (
-    <nav aria-label="Breadcrumb" className="mt-4 text-xs text-muted">
+    <nav aria-label="Breadcrumb" className="min-w-0 truncate text-xs text-muted">
       <ol className="flex flex-wrap items-center gap-1">
         <li>
           <button type="button" className="hover:text-ink" onClick={onHome}>

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.models.inventory import (
+    Batch,
     Item,
     Location,
     ReorderRule,
@@ -17,15 +18,18 @@ from app.models.inventory import (
     StockCountLine,
     StockMovement,
     Uom,
+    UomConversion,
     Warehouse,
 )
 from app.schemas.inventory import (
+    BatchCreate,
     ItemCreate,
     LocationCreate,
     MovementCreate,
     ReorderRuleCreate,
     StockCountCreate,
     StockCountLines,
+    UomConversionCreate,
     UomCreate,
     WarehouseCreate,
 )
@@ -314,3 +318,71 @@ async def create_reorder_rule(
     except IntegrityError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Invalid item, property or warehouse")
     return {"id": str(row.id), "item_id": str(row.item_id)}
+
+
+@router.get("/batches")
+async def list_batches(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("inventory.batch.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(Batch).order_by(Batch.batch_number))).scalars().all()
+    return [
+        {
+            "id": str(r.id),
+            "item_id": str(r.item_id),
+            "batch_number": r.batch_number,
+            "expiry_date": r.expiry_date.isoformat() if r.expiry_date else None,
+            "status": r.status,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/batches", status_code=status.HTTP_201_CREATED)
+async def create_batch(
+    payload: BatchCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("inventory.batch.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = Batch(tenant_id=principal.tenant_id, **payload.model_dump())
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate batch number or invalid reference")
+    return {"id": str(row.id), "batch_number": row.batch_number}
+
+
+@router.get("/uom-conversions")
+async def list_uom_conversions(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("inventory.uom.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(UomConversion).order_by(UomConversion.effective_from.desc()))).scalars().all()
+    return [
+        {
+            "id": str(r.id),
+            "from_uom_id": str(r.from_uom_id),
+            "to_uom_id": str(r.to_uom_id),
+            "factor": str(r.factor),
+            "effective_from": r.effective_from.isoformat(),
+        }
+        for r in rows
+    ]
+
+
+@router.post("/uom-conversions", status_code=status.HTTP_201_CREATED)
+async def create_uom_conversion(
+    payload: UomConversionCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("inventory.uom.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    if payload.from_uom_id == payload.to_uom_id:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="UoMs must differ")
+    row = UomConversion(tenant_id=principal.tenant_id, **payload.model_dump())
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate conversion or invalid UoM")
+    return {"id": str(row.id), "factor": str(row.factor)}

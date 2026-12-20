@@ -21,7 +21,6 @@ import {
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { listProperties, type LoginResponse } from "../api";
 import { api } from "../api/client";
-import { PageHeader } from "../components/layout/page";
 import { CommandPalette } from "../components/layout/command-palette";
 import { NotFound } from "../components/feedback/not-found";
 import { PermissionDenied } from "../components/feedback/permission-denied";
@@ -30,7 +29,6 @@ import { Breadcrumbs } from "../components/layout/breadcrumbs";
 import { ErrorBoundary } from "../components/feedback/error-boundary";
 import { ShortcutsHelp } from "../components/layout/shortcuts-help";
 import { filterNavGroups, SidebarNav, type NavGroup } from "../components/layout/sidebar";
-import { Badge } from "../components/ui/badge";
 import { Skeleton } from "../components/ui/skeleton";
 import { Button } from "../components/ui/button";
 import { Tooltip } from "../components/ui/tooltip";
@@ -243,120 +241,117 @@ export function Dashboard({ session, onLogout }: Props) {
   }, [session.access_token]);
 
   return (
-    <div className="relative min-h-screen">
-      <div className="relative mx-auto flex w-full max-w-7xl gap-6 px-4 pb-10 pt-6">
-        <div
-          key={view}
-          aria-hidden="true"
-          className="fixed left-0 top-0 z-50 h-0.5 w-full origin-left bg-brand animate-[route-progress_400ms_ease-out] motion-reduce:hidden"
+    <div className="flex min-h-screen">
+      <div
+        key={view}
+        aria-hidden="true"
+        className="fixed left-0 top-0 z-50 h-0.5 w-full origin-left bg-brand animate-[route-progress_400ms_ease-out] motion-reduce:hidden"
+      />
+
+      {/* Desktop sidebar: full height, flush left */}
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto bg-deep px-3 py-5 text-paper lg:flex">
+        <div className="mb-6 flex items-center gap-2.5 px-2">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-soft font-display text-lg font-semibold text-brand-strong shadow-[0_4px_14px_-4px_rgba(0,0,0,0.4)]">
+            H
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate font-display text-[15px] font-semibold leading-tight text-white">
+              Hospitality <span className="text-brand-soft dark:text-brand">Plus</span>
+            </span>
+            <span className="block text-[10px] uppercase tracking-[0.18em] text-white/60">ERP Suite</span>
+          </span>
+        </div>
+        <SidebarNav
+          groups={displayGroups}
+          active={view}
+          onSelect={select}
+          pinnedIds={pinned}
+          onTogglePin={togglePin}
+          onPrefetch={(id) => void pageLoaders[id as LoaderId]?.()}
         />
-        <aside className="sticky top-6 hidden w-64 shrink-0 self-start rounded-card border border-deep/40 bg-deep p-4 text-paper shadow-card lg:block">
-          <div className="mb-5 flex items-center gap-2.5 px-1">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-soft font-display text-lg font-semibold text-brand-strong shadow-[0_4px_14px_-4px_rgba(0,0,0,0.4)]">
-              H
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate font-display text-[15px] font-semibold leading-tight text-white">
+        <div className="mt-auto space-y-1 px-2.5 pt-6 text-[11px] leading-relaxed text-white/70">
+          <p className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
+            tenant {session.tenant_id.slice(0, 8)}
+          </p>
+          <p className="pl-3">membership {session.membership_id.slice(0, 8)}</p>
+        </div>
+      </aside>
+
+      {/* Mobile drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-30 flex lg:hidden">
+          <button
+            type="button"
+            aria-label="Close menu"
+            className="absolute inset-0 bg-ink/40 backdrop-blur-sm animate-fade-in"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <aside className="relative z-10 h-full w-72 animate-[slide-in-left_250ms_ease-out] overflow-y-auto bg-deep p-4 text-paper shadow-lift">
+            <div className="mb-4 flex items-center justify-between">
+              <p className="font-display text-lg font-semibold text-white">
                 Hospitality <span className="text-brand-soft dark:text-brand">Plus</span>
-              </span>
-              <span className="block text-[10px] uppercase tracking-[0.18em] text-white/60">ERP Suite</span>
-            </span>
-          </div>
-          <SidebarNav
-            groups={displayGroups}
-            active={view}
-            onSelect={select}
-            pinnedIds={pinned}
-            onTogglePin={togglePin}
-            onPrefetch={(id) => void pageLoaders[id as LoaderId]?.()}
-          />
-        </aside>
-
-        {drawerOpen && (
-          <div className="fixed inset-0 z-30 flex lg:hidden">
-            <button
-              type="button"
-              aria-label="Close menu"
-              className="absolute inset-0 bg-ink/40 backdrop-blur-sm animate-fade-in"
-              onClick={() => setDrawerOpen(false)}
+              </p>
+              <Button
+                variant="ghost"
+                className="text-white hover:bg-white/10"
+                aria-label="Close menu"
+                onClick={() => setDrawerOpen(false)}
+              >
+                <X size={16} />
+              </Button>
+            </div>
+            <SidebarNav
+              groups={displayGroups}
+              active={view}
+              onSelect={select}
+              pinnedIds={pinned}
+              onTogglePin={togglePin}
+              onPrefetch={(id) => void pageLoaders[id as LoaderId]?.()}
             />
-            <aside className="relative z-10 h-full w-72 animate-[slide-in-left_250ms_ease-out] overflow-y-auto bg-deep p-4 text-paper shadow-lift">
-              <div className="mb-4 flex items-center justify-between">
-                <p className="font-display text-lg font-semibold text-white">
-                  Hospitality <span className="text-brand-soft dark:text-brand">Plus</span>
-                </p>
-                <Button
-                  variant="ghost"
-                  className="text-white hover:bg-white/10"
-                  aria-label="Close menu"
-                  onClick={() => setDrawerOpen(false)}
-                >
-                  <X size={16} />
-                </Button>
-              </div>
-              <SidebarNav
-                groups={displayGroups}
-                active={view}
-                onSelect={select}
-                pinnedIds={pinned}
-                onTogglePin={togglePin}
-                onPrefetch={(id) => void pageLoaders[id as LoaderId]?.()}
-              />
-            </aside>
+          </aside>
+        </div>
+      )}
+
+      {/* Main column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-surface/90 px-4 py-2.5 backdrop-blur sm:px-6">
+          <Button
+            variant="ghost"
+            className="lg:hidden"
+            aria-label="Open menu"
+            onClick={() => setDrawerOpen(true)}
+          >
+            <Menu size={18} />
+          </Button>
+          <div className="min-w-0 flex-1">
+            <Breadcrumbs group={activeGroup?.label} label={activeLabel} onHome={() => select("reservations")} />
           </div>
-        )}
+          <div className="flex items-center gap-2">
+            <Select
+              aria-label="Active property"
+              className="hidden w-52 md:block"
+              value={propertyId ?? ""}
+              onChange={(event) => setPropertyId(event.target.value || null)}
+            >
+              <option value="">All properties</option>
+              {(properties.data ?? []).map((property) => (
+                <option key={property.id} value={property.id}>
+                  {property.code} - {property.name}
+                </option>
+              ))}
+            </Select>
+            <Tooltip label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
+              <Button variant="secondary" aria-label="Toggle theme" onClick={toggleTheme}>
+                {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+              </Button>
+            </Tooltip>
+            <AccountMenu tenantId={session.tenant_id} membershipId={session.membership_id} onLogout={onLogout} />
+          </div>
+        </header>
 
-        <main
-          id="main-content"
-          className="relative min-w-0 flex-1 rounded-card border border-line bg-surface p-5 text-ink shadow-card sm:p-8"
-        >
-          <PageHeader
-            title={
-              <span className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  className="lg:hidden"
-                  aria-label="Open menu"
-                  onClick={() => setDrawerOpen(true)}
-                >
-                  <Menu size={18} />
-                </Button>
-                Hospitality ERP
-              </span>
-            }
-            subtitle={
-              <>
-                <Badge variant="default">tenant {session.tenant_id.slice(0, 8)}</Badge>{" "}
-                <Badge variant="muted">membership {session.membership_id.slice(0, 8)}</Badge>
-              </>
-            }
-            actions={
-              <>
-                <Select
-                  aria-label="Active property"
-                  className="w-52"
-                  value={propertyId ?? ""}
-                  onChange={(event) => setPropertyId(event.target.value || null)}
-                >
-                  <option value="">All properties</option>
-                  {(properties.data ?? []).map((property) => (
-                    <option key={property.id} value={property.id}>
-                      {property.code} - {property.name}
-                    </option>
-                  ))}
-                </Select>
-                <Tooltip label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
-                  <Button variant="secondary" aria-label="Toggle theme" onClick={toggleTheme}>
-                    {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-                  </Button>
-                </Tooltip>
-                <AccountMenu tenantId={session.tenant_id} membershipId={session.membership_id} onLogout={onLogout} />
-              </>
-            }
-          />
-
-          <Breadcrumbs group={activeGroup?.label} label={activeLabel} onHome={() => select("reservations")} />
-          <div className="mt-6">
+        <main id="main-content" className="min-w-0 flex-1 px-4 py-5 text-ink sm:px-6 lg:px-8">
+          <div className="min-h-full rounded-card border border-line bg-surface p-5 shadow-card sm:p-7">
             <Suspense fallback={<Skeleton className="h-64 w-full" />}>
               <ErrorBoundary key={view}>
                 <div className="animate-fade-up motion-reduce:animate-none">
@@ -401,10 +396,10 @@ export function Dashboard({ session, onLogout }: Props) {
             </Suspense>
           </div>
         </main>
-
-        <CommandPalette groups={visibleGroups} onSelect={select} />
-        <ShortcutsHelp />
       </div>
+
+      <CommandPalette groups={visibleGroups} onSelect={select} />
+      <ShortcutsHelp />
     </div>
   );
 }

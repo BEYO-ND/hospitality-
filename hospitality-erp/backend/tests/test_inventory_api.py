@@ -15,6 +15,7 @@ from app.db import get_engine, get_session_factory
 from app.main import app
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
 from app.models.inventory import (
+    Batch,
     Category,
     Item,
     Location,
@@ -47,6 +48,8 @@ PERMISSION_CODES = [
     "inventory.warehouse.create",
     "inventory.location.read",
     "inventory.location.create",
+    "inventory.batch.read",
+    "inventory.batch.create",
     "inventory.reorder.read",
     "inventory.reorder.create",
 ]
@@ -154,6 +157,36 @@ async def _scenario() -> None:
             locations = await client.get(f"/api/v1/warehouses/{new_warehouse.json()['id']}/locations", headers=headers)
             assert len(locations.json()) == 1
 
+            batch = await client.post(
+                "/api/v1/batches",
+                json={"property_id": str(property_id), "item_id": str(item_id), "batch_number": "LOT-1"},
+                headers=headers,
+            )
+            assert batch.status_code == 201
+            duplicate_batch = await client.post(
+                "/api/v1/batches",
+                json={"property_id": str(property_id), "item_id": str(item_id), "batch_number": "LOT-1"},
+                headers=headers,
+            )
+            assert duplicate_batch.status_code == 409
+            batches = await client.get("/api/v1/batches", headers=headers)
+            assert len(batches.json()) == 1
+
+            conversion = await client.post(
+                "/api/v1/uom-conversions",
+                json={"from_uom_id": str(kg_id), "to_uom_id": str(g_id), "factor": "1000", "effective_from": "2026-01-01"},
+                headers=headers,
+            )
+            assert conversion.status_code == 201
+            duplicate_conversion = await client.post(
+                "/api/v1/uom-conversions",
+                json={"from_uom_id": str(kg_id), "to_uom_id": str(g_id), "factor": "1000", "effective_from": "2026-01-01"},
+                headers=headers,
+            )
+            assert duplicate_conversion.status_code == 409
+            conversions = await client.get("/api/v1/uom-conversions", headers=headers)
+            assert len(conversions.json()) == 2
+
             reorder = await client.post(
                 "/api/v1/reorder-rules",
                 json={
@@ -248,7 +281,7 @@ async def _scenario() -> None:
             assert avg == Decimal("6.0000")
     finally:
         async with tenant_session(tenant_id) as session:
-            for model in (ReorderRule, StockCountLine, StockCount, StockBalance, StockMovement, Location, Warehouse, Item, UomConversion, Uom, Category):
+            for model in (ReorderRule, Batch, StockCountLine, StockCount, StockBalance, StockMovement, Location, Warehouse, Item, UomConversion, Uom, Category):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             for model in (TenantMembershipRole, RolePermission, TenantMembership, Role):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))

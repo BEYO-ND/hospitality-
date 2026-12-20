@@ -74,3 +74,19 @@ class ReorderRuleCreate(BaseModel):
     warehouse_id: uuid.UUID | None = None
     reorder_level: Decimal = Field(ge=0)
     reorder_quantity: Decimal = Field(gt=0)
+
+
+class BatchCreate(BaseModel):
+    property_id: uuid.UUID
+    item_id: uuid.UUID
+    batch_number: str
+    expiry_date: date | None = None
+    supplier_id: uuid.UUID | None = None
+
+
+class UomConversionCreate(BaseModel):
+    from_uom_id: uuid.UUID
+    to_uom_id: uuid.UUID
+    factor: Decimal = Field(gt=0)
+    effective_from: date
+    effective_to: date | None = None

@@ -54,65 +54,60 @@ export function Login({ onLogin }: Props) {
   }
 
   return (
-    <main
-      id="main-content"
-      className="relative grid min-h-screen place-items-center overflow-hidden bg-canvas px-4 py-10"
-    >
-      {/* Ambient field: light green and light orange washes on the canvas */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div className="absolute -left-32 -top-32 h-[32rem] w-[32rem] rounded-full bg-brand/15 blur-3xl animate-[aurora-drift_22s_ease-in-out_infinite] motion-reduce:animate-none" />
-        <div className="absolute -bottom-40 -right-24 h-[30rem] w-[30rem] rounded-full bg-accent/20 blur-3xl animate-[aurora-drift_28s_ease-in-out_infinite_reverse] motion-reduce:animate-none" />
-        <div className="absolute left-1/2 top-1/2 h-[26rem] w-[26rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-surface/60 blur-3xl" />
-      </div>
+    <main id="main-content" className="relative grid min-h-screen overflow-hidden bg-canvas md:grid-cols-[1.1fr_1fr]">
+      {/* Brand panel: full-bleed half of the screen */}
+      <section className="grain relative hidden flex-col justify-between overflow-hidden bg-deep p-12 text-paper md:flex lg:p-16">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-brand/30 blur-3xl motion-safe:animate-[aurora-drift_24s_ease-in-out_infinite]" />
+          <div className="absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-accent/20 blur-3xl motion-safe:animate-[aurora-drift_30s_ease-in-out_infinite_reverse]" />
+          <div className="absolute right-16 top-1/2 h-56 w-56 animate-[float-slow_9s_ease-in-out_infinite] rounded-full border border-accent/30 motion-reduce:animate-none" />
+          <div className="absolute right-24 top-[calc(50%+3rem)] h-56 w-56 animate-[float-slow_11s_ease-in-out_infinite_reverse] rounded-full border border-brand-soft/30 motion-reduce:animate-none" />
+        </div>
 
-      <div className="relative grid w-full max-w-4xl animate-scale-in overflow-hidden rounded-[1.5rem] border border-line bg-surface/90 shadow-lift backdrop-blur-xl motion-reduce:animate-none md:grid-cols-[1.05fr_1fr]">
-        {/* Brand panel */}
-        <section className="grain relative hidden flex-col justify-between overflow-hidden bg-deep p-10 text-paper md:flex">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-            <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-brand/30 blur-3xl" />
-            <div className="absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-accent/20 blur-3xl" />
-            <div className="absolute right-10 top-1/2 h-40 w-40 rounded-full border border-accent/30 motion-safe:animate-[float-slow_9s_ease-in-out_infinite]" />
-            <div className="absolute right-16 top-[calc(50%+2rem)] h-40 w-40 rounded-full border border-brand-soft/30 motion-safe:animate-[float-slow_11s_ease-in-out_infinite_reverse]" />
-          </div>
-
-          <div className="relative flex items-center gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-brand-soft font-display text-xl font-semibold text-brand-strong shadow-[0_6px_18px_-6px_rgba(0,0,0,0.45)]">
-              H
+        <div className="relative flex items-center gap-3">
+          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-brand-soft font-display text-xl font-semibold text-brand-strong shadow-[0_6px_18px_-6px_rgba(0,0,0,0.45)]">
+            H
+          </span>
+          <span>
+            <span className="block font-display text-lg font-semibold leading-tight text-white">
+              Hospitality <span className="text-brand-soft dark:text-brand">Plus</span>
             </span>
-            <span>
-              <span className="block font-display text-lg font-semibold leading-tight text-white">
-                Hospitality <span className="text-brand-soft dark:text-brand">Plus</span>
-              </span>
-              <span className="block text-[10px] uppercase tracking-[0.22em] text-white/60">ERP Suite</span>
-            </span>
-          </div>
+            <span className="block text-[10px] uppercase tracking-[0.22em] text-white/60">ERP Suite</span>
+          </span>
+        </div>
 
-          <div className="relative">
-            <h1 className="font-display text-[2.15rem] font-medium leading-[1.15] tracking-tight text-white">
-              Where every stay
-              <br />
-              feels <span className="text-[#FFD9A0]">effortless.</span>
-            </h1>
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-paper/75">
-              One suite for reservations, housekeeping, finance and the people behind them.
-            </p>
-            <ul className="mt-7 grid gap-2.5 text-sm text-paper/90">
-              {HIGHLIGHTS.map((item) => (
-                <li key={item} className="flex items-center gap-2.5">
-                  <span className="grid h-5 w-5 place-items-center rounded-full bg-white/10 text-[#FFD9A0]">
-                    <Sparkles size={11} aria-hidden="true" />
-                  </span>
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
+        <div className="relative max-w-md">
+          <h1 className="font-display text-4xl font-medium leading-[1.12] tracking-tight text-white lg:text-5xl">
+            Where every stay
+            <br />
+            feels <span className="text-[#FFD9A0]">effortless.</span>
+          </h1>
+          <p className="mt-5 max-w-sm text-sm leading-relaxed text-paper/75">
+            One suite for reservations, housekeeping, finance and the people behind them.
+          </p>
+          <ul className="mt-8 grid gap-3 text-sm text-paper/90">
+            {HIGHLIGHTS.map((item) => (
+              <li key={item} className="flex items-center gap-2.5">
+                <span className="grid h-5 w-5 place-items-center rounded-full bg-white/10 text-[#FFD9A0]">
+                  <Sparkles size={11} aria-hidden="true" />
+                </span>
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
 
-          <p className="relative text-xs text-paper/50">© {new Date().getFullYear()} Hospitality Plus</p>
-        </section>
+        <p className="relative text-xs text-paper/50">© {new Date().getFullYear()} Hospitality Plus</p>
+      </section>
 
-        {/* Form panel */}
-        <section className="p-7 sm:p-10">
+      {/* Form panel: fills the other half, form centered at a comfortable measure */}
+      <section className="relative flex items-center justify-center px-6 py-12">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand/10 blur-3xl motion-safe:animate-[aurora-drift_22s_ease-in-out_infinite]" />
+          <div className="absolute -bottom-32 -left-16 h-72 w-72 rounded-full bg-accent/15 blur-3xl motion-safe:animate-[aurora-drift_28s_ease-in-out_infinite_reverse]" />
+        </div>
+
+        <div className="relative w-full max-w-md animate-fade-up motion-reduce:animate-none">
           <div className="mb-8 flex items-center gap-2.5 md:hidden">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-soft font-display text-lg font-semibold text-brand-strong">
               H
@@ -127,8 +122,8 @@ export function Login({ onLogin }: Props) {
               <ShieldCheck size={12} className="text-brand" aria-hidden="true" />
               Secure sign in
             </p>
-            <h2 className="font-display text-2xl font-semibold tracking-tight">{t("app.name")}</h2>
-            <p className="mt-1 text-sm text-muted">Welcome back - sign in to your property workspace.</p>
+            <h2 className="font-display text-3xl font-semibold tracking-tight">{t("app.name")}</h2>
+            <p className="mt-1.5 text-sm text-muted">Welcome back - sign in to your property workspace.</p>
           </div>
 
           <form onSubmit={submit} className="grid gap-4">
@@ -185,8 +180,8 @@ export function Login({ onLogin }: Props) {
               {error}
             </p>
           )}
-        </section>
-      </div>
+        </div>
+      </section>
     </main>
   );
 }
