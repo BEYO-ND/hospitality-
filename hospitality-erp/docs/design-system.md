@@ -90,3 +90,6 @@ emphasis), `danger` (red destructive), `secondary` (neutral white outline),
 
 Badge variants map to the system: success = light green/deep green,
 warning = light orange/deep orange, danger = light red/dark red.
+
+Stat cards (`ui/stat-card.tsx`) are white KPI cards with a green, orange or
+red top indicator and icon chip - used on Reports and ready for any dashboard.

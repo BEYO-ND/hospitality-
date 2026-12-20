@@ -24,3 +24,19 @@ class OrderLineCreate(BaseModel):
 
 class PreparedUpdate(BaseModel):
     prepared_quantity: Decimal = Field(ge=0)
+
+
+class DiscountCreate(BaseModel):
+    code: str
+    discount_type: str = "manual"
+    amount: Decimal = Field(gt=0)
+    order_line_id: uuid.UUID | None = None
+
+
+class WasteCreate(BaseModel):
+    inventory_item_id: uuid.UUID | None = None
+    menu_item_id: uuid.UUID | None = None
+    uom_id: uuid.UUID | None = None
+    quantity: Decimal = Field(gt=0)
+    cost_amount: Decimal = Field(ge=0)
+    reason: str = "spoilage"

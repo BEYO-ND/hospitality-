@@ -25,9 +25,11 @@ from app.models.restaurant import (
     Menu,
     MenuItem,
     MenuItemPrice,
+    OrderDiscount,
     OrderLine,
     Outlet,
     SalesOrder,
+    WasteRecord,
 )
 from app.models.tenancy import Tenant
 from app.services.modules import module_code_for
@@ -41,6 +43,9 @@ PERMISSION_CODES = [
     "restaurant.order.cancel",
     "restaurant.kitchen.update",
     "restaurant.order.charge_folio",
+    "restaurant.order.discount",
+    "restaurant.waste.read",
+    "restaurant.waste.create",
 ]
 
 
@@ -239,16 +244,46 @@ async def _scenario() -> None:
             charged_again = await client.post(f"/api/v1/orders/{order_id}/folio-charge", headers=headers)
             assert charged_again.status_code == 409
 
+            second_order = await client.post(
+                "/api/v1/orders",
+                json={"property_id": str(property_id), "outlet_id": str(outlet_id)},
+                headers=headers,
+            )
+            second_id = second_order.json()["id"]
+            await client.post(
+                f"/api/v1/orders/{second_id}/lines",
+                json={"menu_item_id": str(item_id), "quantity": "1.0000", "idempotency_key": "line-2"},
+                headers=headers,
+            )
+            discount = await client.post(
+                f"/api/v1/orders/{second_id}/discounts",
+                json={"code": "PROMO", "amount": "1.0000"},
+                headers=headers,
+            )
+            assert discount.status_code == 201
+            await client.post(f"/api/v1/orders/{second_id}/submit", headers=headers)
+            completed_second = await client.post(f"/api/v1/orders/{second_id}/complete", headers=headers)
+            assert Decimal(completed_second.json()["total_amount"]) == Decimal("8.35")
+
+            waste = await client.post(
+                f"/api/v1/outlets/{outlet_id}/waste",
+                json={"menu_item_id": str(item_id), "quantity": "1.0000", "cost_amount": "2.0000", "reason": "spoilage"},
+                headers=headers,
+            )
+            assert waste.status_code == 201
+            waste_list = await client.get(f"/api/v1/outlets/{outlet_id}/waste", headers=headers)
+            assert len(waste_list.json()) == 1
+
             listing = await client.get("/api/v1/orders", headers=headers)
             assert listing.status_code == 200
-            assert len(listing.json()) == 1
+            assert len(listing.json()) == 2
 
         async with tenant_session(tenant_id) as session:
             events = (await session.execute(text("SELECT event_type FROM integrations.outbox_event"))).scalars().all()
-            assert events == ["restaurant.order.completed"]
+            assert events == ["restaurant.order.completed", "restaurant.order.completed"]
     finally:
         async with tenant_session(tenant_id) as session:
-            for model in (KitchenTicketLine, KitchenTicket, OrderLine, FolioChargeRequest, SalesOrder, FolioLine, FolioAuthorization, Folio, GuestProfile, MenuItemPrice, MenuItem, Menu, Outlet, TaxRule, TaxCode, AccountingBook, LegalEntity, TenantMembershipRole, RolePermission, TenantMembership, Role):
+            for model in (WasteRecord, OrderDiscount, KitchenTicketLine, KitchenTicket, OrderLine, FolioChargeRequest, SalesOrder, FolioLine, FolioAuthorization, Folio, GuestProfile, MenuItemPrice, MenuItem, Menu, Outlet, TaxRule, TaxCode, AccountingBook, LegalEntity, TenantMembershipRole, RolePermission, TenantMembership, Role):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(delete(OutboxEvent).where(OutboxEvent.tenant_id == tenant_id))
             await session.execute(delete(Property).where(Property.tenant_id == tenant_id))

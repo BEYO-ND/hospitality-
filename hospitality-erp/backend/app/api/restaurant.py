@@ -8,8 +8,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.restaurant import SalesOrder
-from app.schemas.restaurant import OrderCreate, OrderLineCreate, PreparedUpdate
+from app.models.restaurant import SalesOrder, WasteRecord
+from app.schemas.restaurant import DiscountCreate, OrderCreate, OrderLineCreate, PreparedUpdate, WasteCreate
 from app.services import restaurant as service
 
 router = APIRouter(prefix="/api/v1", tags=["restaurant"])
@@ -154,3 +154,56 @@ async def charge_order_to_folio(
     except IntegrityError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Order already charged to the folio")
     return {"id": str(request.id), "status": request.status, "amount": str(request.amount)}
+
+
+@router.post("/orders/{order_id}/discounts", status_code=status.HTTP_201_CREATED)
+async def apply_order_discount(
+    order_id: uuid.UUID,
+    payload: DiscountCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("restaurant.order.discount"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.apply_order_discount(
+            session, order_id=order_id, applied_by=principal.user_id, **payload.model_dump()
+        )
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    except service.OrderError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"id": str(row.id), "amount": str(row.amount)}
+
+
+@router.get("/outlets/{outlet_id}/waste")
+async def list_waste(
+    outlet_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("restaurant.waste.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(
+            select(WasteRecord).where(WasteRecord.outlet_id == outlet_id).order_by(WasteRecord.occurred_at.desc())
+        )
+    ).scalars().all()
+    return [
+        {"id": str(r.id), "quantity": str(r.quantity), "cost_amount": str(r.cost_amount), "reason": r.reason}
+        for r in rows
+    ]
+
+
+@router.post("/outlets/{outlet_id}/waste", status_code=status.HTTP_201_CREATED)
+async def record_waste(
+    outlet_id: uuid.UUID,
+    payload: WasteCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("restaurant.waste.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.record_waste(
+            session, outlet_id=outlet_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Outlet not found")
+    except service.OrderError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"id": str(row.id), "quantity": str(row.quantity)}

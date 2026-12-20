@@ -11,7 +11,16 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.guests import Folio, FolioLine
-from app.models.restaurant import FolioChargeRequest, KitchenTicket, KitchenTicketLine, OrderLine, SalesOrder
+from app.models.restaurant import (
+    FolioChargeRequest,
+    KitchenTicket,
+    KitchenTicketLine,
+    OrderDiscount,
+    OrderLine,
+    Outlet,
+    SalesOrder,
+    WasteRecord,
+)
 from app.services.modules import module_code_for
 from app.services.outbox import emit_event
 
@@ -330,3 +339,71 @@ async def charge_order_to_folio(
     session.add(request)
     await session.flush()
     return request
+
+
+async def apply_order_discount(
+    session: AsyncSession,
+    *,
+    order_id: uuid.UUID,
+    code: str,
+    discount_type: str,
+    amount: Decimal,
+    applied_by: uuid.UUID,
+    order_line_id: uuid.UUID | None = None,
+) -> OrderDiscount:
+    order = await session.get(SalesOrder, order_id)
+    if order is None:
+        raise LookupError("Order not found")
+    if order.status_code in ("completed", "cancelled", "voided"):
+        raise OrderError("Order is terminal")
+    if amount <= 0:
+        raise OrderError("Discount amount must be positive")
+    row = OrderDiscount(
+        tenant_id=order.tenant_id,
+        property_id=order.property_id,
+        sales_order_id=order.id,
+        order_line_id=order_line_id,
+        applied_by=applied_by,
+        code=code,
+        discount_type=discount_type,
+        amount=amount,
+    )
+    session.add(row)
+    order.discount_amount += amount
+    await session.flush()
+    return row
+
+
+async def record_waste(
+    session: AsyncSession,
+    *,
+    outlet_id: uuid.UUID,
+    quantity: Decimal,
+    cost_amount: Decimal,
+    reason: str,
+    created_by: uuid.UUID,
+    inventory_item_id: uuid.UUID | None = None,
+    menu_item_id: uuid.UUID | None = None,
+    uom_id: uuid.UUID | None = None,
+) -> WasteRecord:
+    outlet = await session.get(Outlet, outlet_id)
+    if outlet is None:
+        raise LookupError("Outlet not found")
+    if quantity <= 0 or cost_amount < 0:
+        raise OrderError("Quantity must be positive and cost non-negative")
+    row = WasteRecord(
+        tenant_id=outlet.tenant_id,
+        property_id=outlet.property_id,
+        outlet_id=outlet.id,
+        inventory_item_id=inventory_item_id,
+        menu_item_id=menu_item_id,
+        uom_id=uom_id,
+        quantity=quantity,
+        cost_amount=cost_amount,
+        reason=reason,
+        occurred_at=datetime.now(timezone.utc),
+        created_by=created_by,
+    )
+    session.add(row)
+    await session.flush()
+    return row
