@@ -25,6 +25,7 @@ from app.models.finance import (
     Budget,
     ConsolidationGroup,
     ConsolidationGroupMember,
+    CostCenter,
     EliminationEntry,
     FinancialPeriod,
     IntercompanyTransaction,
@@ -71,6 +72,10 @@ PERMISSION_CODES = [
     "finance.consolidation.manage",
     "finance.tax.read",
     "finance.tax.create",
+    "finance.account.read",
+    "finance.account.create",
+    "finance.cost_center.read",
+    "finance.cost_center.create",
 ]
 
 
@@ -537,6 +542,30 @@ async def _scenario() -> None:
             eliminations = await client.get("/api/v1/elimination-entries", headers=headers)
             assert len(eliminations.json()) == 1
 
+            new_account = await client.post(
+                "/api/v1/accounts",
+                json={"code": "1200", "name": "Bank", "account_type": "asset", "parent_account_id": str(cash_id)},
+                headers=headers,
+            )
+            assert new_account.status_code == 201
+            duplicate_account = await client.post(
+                "/api/v1/accounts", json={"code": "1200", "name": "Bank", "account_type": "asset"}, headers=headers
+            )
+            assert duplicate_account.status_code == 409
+            accounts = await client.get("/api/v1/accounts", headers=headers)
+            assert len(accounts.json()) == 3
+
+            cost_center = await client.post(
+                "/api/v1/cost-centers", json={"code": "FO", "name": "Front Office"}, headers=headers
+            )
+            assert cost_center.status_code == 201
+            duplicate_cost_center = await client.post(
+                "/api/v1/cost-centers", json={"code": "FO", "name": "Front Office"}, headers=headers
+            )
+            assert duplicate_cost_center.status_code == 409
+            cost_centers = await client.get("/api/v1/cost-centers", headers=headers)
+            assert len(cost_centers.json()) == 1
+
             tax_code = await client.post("/api/v1/tax-codes", json={"code": "VAT10", "name": "VAT 10"}, headers=headers)
             assert tax_code.status_code == 201
             duplicate_tax_code = await client.post("/api/v1/tax-codes", json={"code": "VAT10", "name": "VAT 10"}, headers=headers)
@@ -565,7 +594,7 @@ async def _scenario() -> None:
             assert len(codes.json()) == 1
     finally:
         async with tenant_session(tenant_id) as session:
-            for model in (TaxComponent, TaxRule, TaxCode):
+            for model in (TaxComponent, TaxRule, TaxCode, CostCenter):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             for model in (EliminationEntry, IntercompanyTransaction, ConsolidationGroupMember, ConsolidationGroup):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))

@@ -9,12 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.models.finance import (
+    Account,
     Asset,
     AssetCategory,
     BankAccount,
     BankReconciliation,
     Budget,
     ConsolidationGroup,
+    CostCenter,
     EliminationEntry,
     FinancialPeriod,
     IntercompanyTransaction,
@@ -22,6 +24,7 @@ from app.models.finance import (
     TaxRule,
 )
 from app.schemas.finance import (
+    AccountCreate,
     ApInvoiceCreate,
     ArInvoiceCreate,
     AssetCategoryCreate,
@@ -31,6 +34,7 @@ from app.schemas.finance import (
     BudgetCreate,
     ConsolidationGroupCreate,
     ConsolidationMemberCreate,
+    CostCenterCreate,
     DepreciationPost,
     DepreciationRun,
     EliminateRequest,
@@ -662,3 +666,57 @@ async def create_tax_component(
     except IntegrityError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate component order or invalid tax code")
     return {"id": str(row.id), "calculation_order": row.calculation_order}
+
+
+@router.get("/accounts")
+async def list_accounts(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.account.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(Account).order_by(Account.code))).scalars().all()
+    return [
+        {"id": str(r.id), "code": r.code, "name": r.name, "account_type": r.account_type, "status": r.status}
+        for r in rows
+    ]
+
+
+@router.post("/accounts", status_code=status.HTTP_201_CREATED)
+async def create_account(
+    payload: AccountCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.account.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = Account(tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump())
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate account code or invalid parent")
+    return {"id": str(row.id), "code": row.code}
+
+
+@router.get("/cost-centers")
+async def list_cost_centers(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.cost_center.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(CostCenter).order_by(CostCenter.code))).scalars().all()
+    return [
+        {"id": str(r.id), "code": r.code, "name": r.name, "property_id": str(r.property_id) if r.property_id else None}
+        for r in rows
+    ]
+
+
+@router.post("/cost-centers", status_code=status.HTTP_201_CREATED)
+async def create_cost_center(
+    payload: CostCenterCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.cost_center.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = CostCenter(tenant_id=principal.tenant_id, **payload.model_dump())
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate cost centre code or invalid reference")
+    return {"id": str(row.id), "code": row.code}

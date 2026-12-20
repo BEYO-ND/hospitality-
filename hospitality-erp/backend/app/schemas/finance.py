@@ -169,3 +169,18 @@ class TaxComponentCreate(BaseModel):
     component_tax_code_id: uuid.UUID
     calculation_order: int = Field(default=1, ge=1)
     base_includes_prior_components: bool = False
+
+
+class AccountCreate(BaseModel):
+    code: str
+    name: str
+    account_type: str
+    parent_account_id: uuid.UUID | None = None
+    is_control: bool = False
+
+
+class CostCenterCreate(BaseModel):
+    code: str
+    name: str
+    property_id: uuid.UUID | None = None
+    department_id: uuid.UUID | None = None
