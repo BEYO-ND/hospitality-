@@ -17,3 +17,10 @@ class WebhookEndpointCreate(BaseModel):
     endpoint_url: str = Field(min_length=1, max_length=500)
     secret_ref: str = Field(min_length=1, max_length=255)
     is_active: bool = True
+
+
+class NotificationCreate(BaseModel):
+    template_id: uuid.UUID
+    recipient_code: str = Field(min_length=1, max_length=160)
+    payload: dict = {}
+    event_id: uuid.UUID | None = None

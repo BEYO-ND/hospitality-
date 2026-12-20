@@ -142,6 +142,7 @@ async def _scenario() -> None:
             connection_id = connection.id
             permission_ids = []
             for code in (
+                "notifications.send",
                 "integrations.outbox.read",
                 "integrations.outbox.retry",
                 "notifications.template.read",
@@ -298,6 +299,22 @@ async def _scenario() -> None:
             assert bad_channel.status_code == 422
             templates = await client.get("/api/v1/notification-templates", headers=headers)
             assert len(templates.json()) == 2
+
+            created_notification = await client.post(
+                "/api/v1/notifications",
+                json={
+                    "template_id": template.json()["id"],
+                    "recipient_code": "guest@example.com",
+                    "payload": {"name": "Ada"},
+                },
+                headers=headers,
+            )
+            assert created_notification.status_code == 201
+            delivered = await client.post(
+                f"/api/v1/notifications/{created_notification.json()['notification_id']}/deliver", headers=headers
+            )
+            assert delivered.status_code == 200
+            assert delivered.json()["status"] == "sent"
 
             endpoint_payload = {
                 "integration_connection_id": str(connection_id),

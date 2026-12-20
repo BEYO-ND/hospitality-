@@ -3,11 +3,13 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.schemas.integrations import NotificationTemplateCreate, WebhookEndpointCreate
+from app.models.notifications import NotificationTemplate
+from app.schemas.integrations import NotificationCreate, NotificationTemplateCreate, WebhookEndpointCreate
 from app.services import integrations as service
 from app.services import notifications as notification_service
 
@@ -120,3 +122,52 @@ async def create_webhook_endpoint(
     except IntegrityError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate endpoint URL or invalid connection")
     return {"id": str(row.id), "endpoint_url": row.endpoint_url}
+
+
+async def _console_sender(subject: str, body: str, channel: str, recipient: str) -> None:
+    """Development sender: no external provider is configured."""
+    print(f"[notification:{channel}] to={recipient} subject={subject!r} body={body!r}")
+
+
+@router.post("/notifications", status_code=status.HTTP_201_CREATED)
+async def create_notification(
+    payload: NotificationCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("notifications.send"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    template = await session.get(NotificationTemplate, payload.template_id)
+    if template is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Template not found")
+    if not template.is_active:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Template is inactive")
+    notification = await notification_service.create_notification(
+        session,
+        template=template,
+        recipient_code=payload.recipient_code,
+        payload=payload.payload,
+        created_by=principal.user_id,
+        event_id=payload.event_id,
+    )
+    delivery = await notification_service.queue_delivery(session, notification=notification)
+    return {"notification_id": str(notification.id), "delivery_id": str(delivery.id), "channel": delivery.channel}
+
+
+@router.post("/notifications/{notification_id}/deliver")
+async def deliver_notification(
+    notification_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("notifications.send"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    from app.models.notifications import NotificationDelivery
+
+    delivery = (
+        await session.execute(
+            select(NotificationDelivery)
+            .where(NotificationDelivery.notification_id == notification_id)
+            .order_by(NotificationDelivery.created_at)
+        )
+    ).scalars().first()
+    if delivery is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Delivery not found")
+    result = await notification_service.deliver_notification(session, delivery_id=delivery.id, sender=_console_sender)
+    return {"id": str(result.id), "status": result.status, "attempts": result.attempts}
