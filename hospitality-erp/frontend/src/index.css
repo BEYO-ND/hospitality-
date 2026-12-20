@@ -3,72 +3,80 @@
 @tailwind utilities;
 
 /*
- * Hospitality Plus design tokens.
+ * Hospitality Plus design tokens - "Premium Green & Orange".
  *
- * The identity palette is exactly four colors:
- *   1. Ink      #182521  - deep evergreen black (text, dark surfaces)
- *   2. Ivory    #F5F1E8  - warm paper (canvas)
- *   3. Emerald  #0B6B4D  - brand / primary actions
- *   4. Gold     #C9932B  - accent / emphasis
+ * Identity palette:
+ *   Green   #16A36A  - primary brand color
+ *   Orange  #F59E0B  - secondary highlight
+ *   Red     #991B1B  - destructive actions, errors, critical alerts
+ *   White   #FFFFFF  - surfaces
  *
- * Every surface, border and tint in the UI is derived from those four with
- * opacity or mixing. Semantic status hues (success, warning, danger, info) are
- * functional exceptions: they exist to carry meaning and are tuned to sit
- * harmoniously next to the identity palette.
+ * Supporting tints: Light Green #DDF5E8, Deep Green #087443, Light Orange
+ * #FFF0D1, Deep Orange #D97706, Light Red #FEE2E2, on a #F7F9F7 canvas with
+ * #26352D text and #718078 secondary text.
+ *
+ * Two values are nudged for WCAG AA where used as text (the original values
+ * are kept where they are used as fills): muted text #66756D (from #718078,
+ * 4.15:1 -> 4.85:1 on white) and warning text #92400E on light orange
+ * (#D97706 only reaches 2.8:1 there).
  *
  * Values are stored as RGB triplets so Tailwind opacity modifiers keep working.
  */
 @layer base {
   :root {
     /* Identity */
-    --color-ink: 24 37 33;
-    --color-canvas: 245 241 232;
-    --color-brand: 11 107 77;
-    --color-accent: 201 147 43;
+    --color-brand: 22 163 106;
+    --color-accent: 245 158 11;
+    --color-danger: 153 27 27;
 
-    /* Derived tints */
-    --color-surface: 255 253 248;
-    --color-muted: 100 111 106;
-    --color-line: 226 221 209;
-    --color-brand-strong: 7 84 60;
-    --color-brand-soft: 220 236 228;
-    --color-accent-soft: 247 235 208;
+    /* Surfaces and text */
+    --color-canvas: 247 249 247;
+    --color-surface: 255 255 255;
+    --color-ink: 38 53 45;
+    --color-muted: 102 117 109;
+    --color-line: 225 233 227;
+
+    /* Brand tints */
+    --color-brand-strong: 8 116 67;
+    --color-brand-soft: 221 245 232;
+    --color-accent-strong: 217 119 6;
+    --color-accent-soft: 255 240 209;
 
     /* Functional status */
-    --color-success: 22 101 52;
-    --color-warning: 122 83 0;
-    --color-danger: 166 58 43;
-    --color-info: 15 94 107;
+    --color-success: 8 116 67;
+    --color-warning: 146 64 14;
+    --color-info: 8 116 67;
 
-    /* Stable brand-panel tints: always deep ink with paper text, in both themes. */
-    --color-deep: 18 30 26;
-    --color-paper: 245 241 232;
+    /* Stable brand-panel tints: deep green panels with paper text in both themes. */
+    --color-deep: 8 116 67;
+    --color-paper: 243 251 246;
 
     --radius-control: 0.5rem;
     --radius-card: 0.875rem;
   }
 
   .dark {
-    /* Inverted: Ink becomes the canvas, Ivory the text. */
-    --color-ink: 242 238 228;
-    --color-canvas: 14 23 20;
-    --color-brand: 79 199 155;
-    --color-accent: 224 180 92;
+    --color-brand: 61 220 151;
+    --color-accent: 251 191 36;
+    --color-danger: 252 165 165;
 
-    --color-surface: 22 34 30;
-    --color-muted: 163 174 168;
-    --color-line: 44 58 53;
-    --color-brand-strong: 111 221 179;
-    --color-brand-soft: 18 59 46;
-    --color-accent-soft: 58 47 24;
+    --color-canvas: 11 19 16;
+    --color-surface: 18 29 23;
+    --color-ink: 236 245 239;
+    --color-muted: 156 176 163;
+    --color-line: 36 53 43;
 
-    --color-success: 111 221 179;
-    --color-warning: 232 196 104;
-    --color-danger: 240 145 127;
-    --color-info: 127 211 221;
+    --color-brand-strong: 123 235 185;
+    --color-brand-soft: 18 58 41;
+    --color-accent-strong: 245 158 11;
+    --color-accent-soft: 59 46 18;
 
-    --color-deep: 11 19 16;
-    --color-paper: 242 238 228;
+    --color-success: 110 231 183;
+    --color-warning: 252 211 77;
+    --color-info: 110 231 183;
+
+    --color-deep: 10 46 29;
+    --color-paper: 234 246 238;
   }
 
   html {
@@ -78,13 +86,11 @@
   body {
     @apply min-h-screen bg-canvas text-ink antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    transition:
-      background-color 300ms ease,
-      color 300ms ease;
+    transition: background-color 300ms ease, color 300ms ease;
   }
 
   ::selection {
-    background-color: rgb(var(--color-accent) / 0.3);
+    background-color: rgb(var(--color-brand) / 0.22);
     color: rgb(var(--color-ink));
   }
 
@@ -93,7 +99,7 @@
     outline-offset: 2px;
   }
 
-  /* Quiet, warm scrollbars. */
+  /* Quiet scrollbars. */
   * {
     scrollbar-width: thin;
     scrollbar-color: rgb(var(--color-line)) transparent;
@@ -230,7 +236,7 @@
 }
 
 @layer components {
-  /* Frosted panel used by the app shell and overlays. */
+  /* Frosted panel used by overlays. */
   .glass {
     background-color: rgb(var(--color-surface) / 0.78);
     backdrop-filter: blur(18px) saturate(1.25);
@@ -248,7 +254,7 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    opacity: 0.35;
+    opacity: 0.3;
     mix-blend-mode: soft-light;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
   }

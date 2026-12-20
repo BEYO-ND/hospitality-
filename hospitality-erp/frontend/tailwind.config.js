@@ -12,6 +12,7 @@ export default {
         },
         accent: {
           DEFAULT: "rgb(var(--color-accent) / <alpha-value>)",
+          strong: "rgb(var(--color-accent-strong) / <alpha-value>)",
           soft: "rgb(var(--color-accent-soft) / <alpha-value>)",
         },
         deep: "rgb(var(--color-deep) / <alpha-value>)",
@@ -35,10 +36,10 @@ export default {
         card: "var(--radius-card)",
       },
       boxShadow: {
-        card: "0 1px 2px rgba(24, 37, 33, 0.04), 0 10px 28px -14px rgba(24, 37, 33, 0.14)",
-        lift: "0 2px 4px rgba(24, 37, 33, 0.05), 0 22px 44px -18px rgba(24, 37, 33, 0.24)",
-        glow: "0 0 0 1px rgb(var(--color-brand) / 0.14), 0 10px 30px -8px rgb(var(--color-brand) / 0.35)",
-        gold: "0 0 0 1px rgb(var(--color-accent) / 0.2), 0 10px 30px -10px rgb(var(--color-accent) / 0.4)",
+        card: "0 1px 2px rgba(38, 53, 45, 0.04), 0 10px 28px -14px rgba(8, 116, 67, 0.14)",
+        lift: "0 2px 4px rgba(38, 53, 45, 0.05), 0 22px 44px -18px rgba(8, 116, 67, 0.22)",
+        glow: "0 0 0 1px rgb(var(--color-brand) / 0.16), 0 10px 30px -8px rgb(var(--color-brand) / 0.35)",
+        gold: "0 0 0 1px rgb(var(--color-accent) / 0.22), 0 10px 30px -10px rgb(var(--color-accent) / 0.4)",
       },
       keyframes: {
         "fade-up": {

@@ -18,6 +18,7 @@ from app.models.inventory import (
     Category,
     Item,
     Location,
+    ReorderRule,
     StockBalance,
     StockCount,
     StockCountLine,
@@ -46,6 +47,8 @@ PERMISSION_CODES = [
     "inventory.warehouse.create",
     "inventory.location.read",
     "inventory.location.create",
+    "inventory.reorder.read",
+    "inventory.reorder.create",
 ]
 
 
@@ -150,6 +153,26 @@ async def _scenario() -> None:
             assert location.status_code == 201
             locations = await client.get(f"/api/v1/warehouses/{new_warehouse.json()['id']}/locations", headers=headers)
             assert len(locations.json()) == 1
+
+            reorder = await client.post(
+                "/api/v1/reorder-rules",
+                json={
+                    "item_id": str(item_id),
+                    "warehouse_id": str(warehouse_id),
+                    "reorder_level": "10.0000",
+                    "reorder_quantity": "25.0000",
+                },
+                headers=headers,
+            )
+            assert reorder.status_code == 201
+            invalid_reorder = await client.post(
+                "/api/v1/reorder-rules",
+                json={"item_id": str(item_id), "reorder_level": "10", "reorder_quantity": "0"},
+                headers=headers,
+            )
+            assert invalid_reorder.status_code == 422
+            reorder_list = await client.get("/api/v1/reorder-rules", headers=headers)
+            assert len(reorder_list.json()) == 1
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             def movement(key: str, qty: str, cost: str | None, uom: str = str(kg_id), mtype: str = "receipt") -> dict:
@@ -225,7 +248,7 @@ async def _scenario() -> None:
             assert avg == Decimal("6.0000")
     finally:
         async with tenant_session(tenant_id) as session:
-            for model in (StockCountLine, StockCount, StockBalance, StockMovement, Location, Warehouse, Item, UomConversion, Uom, Category):
+            for model in (ReorderRule, StockCountLine, StockCount, StockBalance, StockMovement, Location, Warehouse, Item, UomConversion, Uom, Category):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             for model in (TenantMembershipRole, RolePermission, TenantMembership, Role):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))

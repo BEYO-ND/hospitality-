@@ -2,13 +2,14 @@ import { cn } from "../../lib/utils";
 
 type Variant = "default" | "success" | "warning" | "danger" | "info" | "muted";
 
+/* Light tint background + deep text, per the green/orange/red system. */
 const variants: Record<Variant, string> = {
-  default: "bg-brand-soft text-brand-strong ring-brand/20",
-  success: "bg-success/10 text-success ring-success/20",
-  warning: "bg-warning/10 text-warning ring-warning/20",
-  danger: "bg-danger/10 text-danger ring-danger/20",
-  info: "bg-info/10 text-info ring-info/20",
-  muted: "bg-canvas text-muted ring-line/60",
+  default: "bg-brand-soft text-brand-strong ring-brand/25",
+  success: "bg-brand-soft text-brand-strong ring-brand/25",
+  warning: "bg-accent-soft text-warning ring-accent/30",
+  danger: "bg-danger/10 text-danger ring-danger/25",
+  info: "bg-brand-soft text-brand-strong ring-brand/25",
+  muted: "bg-canvas text-muted ring-line/70",
 };
 
 interface Props extends React.HTMLAttributes<HTMLSpanElement> {

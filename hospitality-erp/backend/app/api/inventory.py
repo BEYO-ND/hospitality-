@@ -8,11 +8,22 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.inventory import Item, Location, StockBalance, StockCount, StockCountLine, StockMovement, Uom, Warehouse
+from app.models.inventory import (
+    Item,
+    Location,
+    ReorderRule,
+    StockBalance,
+    StockCount,
+    StockCountLine,
+    StockMovement,
+    Uom,
+    Warehouse,
+)
 from app.schemas.inventory import (
     ItemCreate,
     LocationCreate,
     MovementCreate,
+    ReorderRuleCreate,
     StockCountCreate,
     StockCountLines,
     UomCreate,
@@ -268,3 +279,38 @@ async def create_location(
     except IntegrityError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate location code")
     return {"id": str(row.id), "code": row.code}
+
+
+@router.get("/reorder-rules")
+async def list_reorder_rules(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("inventory.reorder.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(ReorderRule).order_by(ReorderRule.created_at.desc()))).scalars().all()
+    return [
+        {
+            "id": str(r.id),
+            "item_id": str(r.item_id),
+            "property_id": str(r.property_id) if r.property_id else None,
+            "warehouse_id": str(r.warehouse_id) if r.warehouse_id else None,
+            "reorder_level": str(r.reorder_level),
+            "reorder_quantity": str(r.reorder_quantity),
+            "status": r.status,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/reorder-rules", status_code=status.HTTP_201_CREATED)
+async def create_reorder_rule(
+    payload: ReorderRuleCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("inventory.reorder.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = ReorderRule(tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump())
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Invalid item, property or warehouse")
+    return {"id": str(row.id), "item_id": str(row.item_id)}

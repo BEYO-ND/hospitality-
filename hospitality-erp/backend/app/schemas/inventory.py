@@ -66,3 +66,11 @@ class WarehouseCreate(BaseModel):
 class LocationCreate(BaseModel):
     code: str = Field(min_length=1, max_length=40)
     name: str | None = None
+
+
+class ReorderRuleCreate(BaseModel):
+    item_id: uuid.UUID
+    property_id: uuid.UUID | None = None
+    warehouse_id: uuid.UUID | None = None
+    reorder_level: Decimal = Field(ge=0)
+    reorder_quantity: Decimal = Field(gt=0)
