@@ -48,11 +48,11 @@ export function Laundry({ token }: Props) {
   return (
     <section className="grid gap-6">
       <h2 className="text-lg font-semibold">Laundry</h2>
-      {error && <p className="text-sm text-red-700">{error.message}</p>}
+      {error && <p className="text-sm text-danger">{error.message}</p>}
 
       <table className="w-full border-collapse text-sm">
         <thead>
-          <tr className="border-b border-gray-200 text-left text-gray-600">
+          <tr className="border-b border-line text-left text-muted">
             <th className="py-2 pr-3">Job</th>
             <th className="py-2 pr-3">Mode</th>
             <th className="py-2 pr-3">Status</th>
@@ -62,7 +62,7 @@ export function Laundry({ token }: Props) {
         </thead>
         <tbody>
           {(jobs.data ?? []).map((row) => (
-            <tr key={row.id} className={`border-b border-gray-100 ${selected === row.id ? "bg-blue-50" : ""}`}>
+            <tr key={row.id} className={`border-b border-line/60 ${selected === row.id ? "bg-brand-soft/60" : ""}`}>
               <td className="py-2 pr-3 font-mono">{row.job_number}</td>
               <td className="py-2 pr-3">{row.service_mode}</td>
               <td className="py-2 pr-3">
@@ -89,7 +89,7 @@ export function Laundry({ token }: Props) {
         <label className="grid gap-1 text-sm font-medium">
           Service mode
           <select
-            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm"
+            className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
             value={jobForm.service_mode}
             onChange={(e) => setJobForm({ ...jobForm, service_mode: e.target.value })}
           >
@@ -112,7 +112,7 @@ export function Laundry({ token }: Props) {
       {selectedJob && (
         <div className="grid max-w-xl gap-3">
           <h3 className="text-base font-semibold">
-            Selected <code className="rounded bg-gray-100 px-1">{selectedJob.job_number}</code> · {selectedJob.status}
+            Selected <code className="rounded bg-canvas px-1">{selectedJob.job_number}</code> · {selectedJob.status}
           </h3>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => action.mutate("dispatch")} disabled={action.isPending}>

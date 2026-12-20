@@ -45,11 +45,11 @@ export function Hr({ token }: Props) {
   return (
     <section className="grid gap-6">
       <h2 className="text-lg font-semibold">HR · Payroll</h2>
-      {error && <p className="text-sm text-red-700">{error.message}</p>}
+      {error && <p className="text-sm text-danger">{error.message}</p>}
 
       <table className="w-full border-collapse text-sm">
         <thead>
-          <tr className="border-b border-gray-200 text-left text-gray-600">
+          <tr className="border-b border-line text-left text-muted">
             <th className="py-2 pr-3">Run</th>
             <th className="py-2 pr-3">Status</th>
             <th className="py-2 pr-3">Net</th>
@@ -58,7 +58,7 @@ export function Hr({ token }: Props) {
         </thead>
         <tbody>
           {(runs.data ?? []).map((row) => (
-            <tr key={row.id} className={`border-b border-gray-100 ${selected === row.id ? "bg-blue-50" : ""}`}>
+            <tr key={row.id} className={`border-b border-line/60 ${selected === row.id ? "bg-brand-soft/60" : ""}`}>
               <td className="py-2 pr-3 font-mono">{row.run_number}</td>
               <td className="py-2 pr-3">
                 <StatusBadge status={row.status} />
@@ -105,7 +105,7 @@ export function Hr({ token }: Props) {
       {selectedRun && (
         <div className="grid max-w-xl gap-3">
           <h3 className="text-base font-semibold">
-            Selected <code className="rounded bg-gray-100 px-1">{selectedRun.run_number}</code> · {selectedRun.status}
+            Selected <code className="rounded bg-canvas px-1">{selectedRun.run_number}</code> · {selectedRun.status}
           </h3>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => calculate.mutate()} disabled={calculate.isPending}>

@@ -73,10 +73,10 @@ export function Reports({ token }: Props) {
 
       <div>
         <h3 className="mb-1 text-base font-semibold">Occupancy</h3>
-        {occupancy.error && <p className="text-sm text-red-700">{occupancy.error.message}</p>}
+        {occupancy.error && <p className="text-sm text-danger">{occupancy.error.message}</p>}
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-600">
+            <tr className="border-b border-line text-left text-muted">
               <th className="py-2 pr-3">Property</th>
               <th className="py-2 pr-3">Date</th>
               <th className="py-2">Rooms occupied</th>
@@ -84,7 +84,7 @@ export function Reports({ token }: Props) {
           </thead>
           <tbody>
             {(occupancy.data ?? []).map((row) => (
-              <tr key={`${row.property_id}-${row.stay_date}`} className="border-b border-gray-100">
+              <tr key={`${row.property_id}-${row.stay_date}`} className="border-b border-line/60">
                 <td className="py-1 pr-3 font-mono text-xs">{row.property_id}</td>
                 <td className="py-1 pr-3">{row.stay_date}</td>
                 <td className="py-1">{row.rooms_occupied}</td>
@@ -96,10 +96,10 @@ export function Reports({ token }: Props) {
 
       <div>
         <h3 className="mb-1 text-base font-semibold">Revenue</h3>
-        {revenue.error && <p className="text-sm text-red-700">{revenue.error.message}</p>}
+        {revenue.error && <p className="text-sm text-danger">{revenue.error.message}</p>}
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-600">
+            <tr className="border-b border-line text-left text-muted">
               <th className="py-2 pr-3">Date</th>
               <th className="py-2 pr-3">Line type</th>
               <th className="py-2">Amount</th>
@@ -107,7 +107,7 @@ export function Reports({ token }: Props) {
           </thead>
           <tbody>
             {(revenue.data ?? []).map((row) => (
-              <tr key={`${row.business_date}-${row.line_type}`} className="border-b border-gray-100">
+              <tr key={`${row.business_date}-${row.line_type}`} className="border-b border-line/60">
                 <td className="py-1 pr-3">{row.business_date}</td>
                 <td className="py-1 pr-3">{row.line_type}</td>
                 <td className="py-1">{row.amount}</td>
@@ -119,10 +119,10 @@ export function Reports({ token }: Props) {
 
       <div>
         <h3 className="mb-1 text-base font-semibold">Stock value</h3>
-        {stock.error && <p className="text-sm text-red-700">{stock.error.message}</p>}
+        {stock.error && <p className="text-sm text-danger">{stock.error.message}</p>}
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-600">
+            <tr className="border-b border-line text-left text-muted">
               <th className="py-2 pr-3">Item</th>
               <th className="py-2 pr-3">Warehouse</th>
               <th className="py-2 pr-3">Quantity</th>
@@ -131,7 +131,7 @@ export function Reports({ token }: Props) {
           </thead>
           <tbody>
             {(stock.data ?? []).map((row) => (
-              <tr key={`${row.item_id}-${row.warehouse_id}`} className="border-b border-gray-100">
+              <tr key={`${row.item_id}-${row.warehouse_id}`} className="border-b border-line/60">
                 <td className="py-1 pr-3 font-mono text-xs">{row.item_id}</td>
                 <td className="py-1 pr-3 font-mono text-xs">{row.warehouse_id}</td>
                 <td className="py-1 pr-3">{row.quantity}</td>

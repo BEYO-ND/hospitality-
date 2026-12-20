@@ -64,7 +64,7 @@ export function Restaurant({ token }: Props) {
   return (
     <section className="grid gap-6">
       <h2 className="text-lg font-semibold">Restaurant</h2>
-      {mutationError && <p className="text-sm text-red-700">{mutationError.message}</p>}
+      {mutationError && <p className="text-sm text-danger">{mutationError.message}</p>}
 
       <DataTable
         columns={[
@@ -114,7 +114,7 @@ export function Restaurant({ token }: Props) {
       {selectedOrder && (
         <div className="grid max-w-xl gap-3">
           <h3 className="text-base font-semibold">
-            Selected <code className="rounded bg-gray-100 px-1">{selectedOrder.order_number}</code> ·{" "}
+            Selected <code className="rounded bg-canvas px-1">{selectedOrder.order_number}</code> ·{" "}
             {selectedOrder.status_code}
           </h3>
           <div className="flex flex-wrap items-end gap-2">

@@ -9,13 +9,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.hr import EmploymentContract, LeaveType, Position, Shift
+from app.models.hr import EmployeeCompensation, EmploymentContract, LeaveType, PayrollComponent, Position, Shift
 from app.schemas.hr import (
     ClockIn,
+    CompensationCreate,
     ContractCreate,
     ExpenseReimburse,
     LeaveDecision,
     LeaveTypeCreate,
+    PayrollComponentCreate,
     PositionCreate,
     ShiftCreate,
 )
@@ -287,3 +289,67 @@ async def create_contract(
     except IntegrityError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate contract number or a second active contract")
     return {"id": str(row.id), "contract_number": row.contract_number, "status": row.status}
+
+
+@router.get("/payroll-components")
+async def list_payroll_components(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.payroll.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(PayrollComponent).order_by(PayrollComponent.code))).scalars().all()
+    return [
+        {"id": str(r.id), "code": r.code, "name": r.name, "component_type": r.component_type, "status": r.status}
+        for r in rows
+    ]
+
+
+@router.post("/payroll-components", status_code=status.HTTP_201_CREATED)
+async def create_payroll_component(
+    payload: PayrollComponentCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.payroll.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_payroll_component(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate component code")
+    return {"id": str(row.id), "code": row.code}
+
+
+@router.get("/employees/{employee_id}/compensation")
+async def list_compensation(
+    employee_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.payroll.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(
+            select(EmployeeCompensation)
+            .where(EmployeeCompensation.employee_id == employee_id)
+            .order_by(EmployeeCompensation.effective_from.desc())
+        )
+    ).scalars().all()
+    return [
+        {"id": str(r.id), "payroll_component_id": str(r.payroll_component_id), "amount": str(r.amount) if r.amount is not None else None, "percentage": str(r.percentage) if r.percentage is not None else None, "effective_from": r.effective_from.isoformat()}
+        for r in rows
+    ]
+
+
+@router.post("/employees/{employee_id}/compensation", status_code=status.HTTP_201_CREATED)
+async def create_compensation(
+    employee_id: uuid.UUID,
+    payload: CompensationCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.payroll.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_compensation(
+            session, tenant_id=principal.tenant_id, employee_id=employee_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except service.HrError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate compensation or invalid reference")
+    return {"id": str(row.id)}

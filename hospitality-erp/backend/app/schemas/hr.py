@@ -60,3 +60,19 @@ class ContractCreate(BaseModel):
     base_salary_amount: Decimal = Field(ge=0)
     pay_frequency: str = "monthly"
     status: str = "draft"
+
+
+class PayrollComponentCreate(BaseModel):
+    code: str
+    name: str
+    component_type: Literal["earning", "deduction", "employer"] = "earning"
+    calculation_type: Literal["fixed", "hourly_rate", "percentage_of_base"] = "fixed"
+    is_taxable: bool = True
+
+
+class CompensationCreate(BaseModel):
+    payroll_component_id: uuid.UUID
+    effective_from: date
+    effective_to: date | None = None
+    amount: Decimal | None = Field(default=None, ge=0)
+    percentage: Decimal | None = Field(default=None, ge=0)

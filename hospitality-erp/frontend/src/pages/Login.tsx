@@ -88,7 +88,7 @@ export function Login({ onLogin }: Props) {
           <ul className="mt-8 grid gap-3 text-sm text-paper/90">
             {HIGHLIGHTS.map((item) => (
               <li key={item} className="flex items-center gap-2.5">
-                <span className="grid h-5 w-5 place-items-center rounded-full bg-white/10 text-[#FFD9A0]">
+                <span className="grid h-5 w-5 place-items-center rounded-full bg-surface/10 text-[#FFD9A0]">
                   <Sparkles size={11} aria-hidden="true" />
                 </span>
                 {item}

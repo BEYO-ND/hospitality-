@@ -104,13 +104,13 @@ export function Finance({ token }: Props) {
   return (
     <section className="grid gap-6">
       <h2 className="text-lg font-semibold">Finance</h2>
-      {error && <p className="text-sm text-red-700">{error.message}</p>}
+      {error && <p className="text-sm text-danger">{error.message}</p>}
 
       <div>
         <h3 className="mb-1 text-base font-semibold">Journal entries</h3>
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-600">
+            <tr className="border-b border-line text-left text-muted">
               <th className="py-2 pr-3">Number</th>
               <th className="py-2 pr-3">Date</th>
               <th className="py-2 pr-3">Status</th>
@@ -119,7 +119,7 @@ export function Finance({ token }: Props) {
           </thead>
           <tbody>
             {(journals.data ?? []).map((row) => (
-              <tr key={row.id} className="border-b border-gray-100">
+              <tr key={row.id} className="border-b border-line/60">
                 <td className="py-2 pr-3 font-mono">{row.journal_number}</td>
                 <td className="py-2 pr-3">{row.posting_date}</td>
                 <td className="py-2 pr-3">
@@ -188,7 +188,7 @@ export function Finance({ token }: Props) {
         <h3 className="mb-1 text-base font-semibold">AP invoices</h3>
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-600">
+            <tr className="border-b border-line text-left text-muted">
               <th className="py-2 pr-3">Number</th>
               <th className="py-2 pr-3">Total</th>
               <th className="py-2 pr-3">Balance</th>
@@ -197,7 +197,7 @@ export function Finance({ token }: Props) {
           </thead>
           <tbody>
             {(aps.data ?? []).map((row) => (
-              <tr key={row.id} className="border-b border-gray-100">
+              <tr key={row.id} className="border-b border-line/60">
                 <td className="py-2 pr-3 font-mono">{row.invoice_number}</td>
                 <td className="py-2 pr-3">{formatMoney(row.total)}</td>
                 <td className="py-2 pr-3">{formatMoney(row.balance)}</td>
@@ -256,7 +256,7 @@ export function Finance({ token }: Props) {
         <h3 className="mb-1 text-base font-semibold">Payments</h3>
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-600">
+            <tr className="border-b border-line text-left text-muted">
               <th className="py-2 pr-3">Type</th>
               <th className="py-2 pr-3">Direction</th>
               <th className="py-2 pr-3">Amount</th>
@@ -265,7 +265,7 @@ export function Finance({ token }: Props) {
           </thead>
           <tbody>
             {(payments.data ?? []).map((row) => (
-              <tr key={row.id} className="border-b border-gray-100">
+              <tr key={row.id} className="border-b border-line/60">
                 <td className="py-2 pr-3">{row.payment_type}</td>
                 <td className="py-2 pr-3">{row.direction}</td>
                 <td className="py-2 pr-3">{formatMoney(row.amount)}</td>

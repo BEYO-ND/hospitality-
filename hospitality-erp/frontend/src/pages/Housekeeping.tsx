@@ -70,7 +70,7 @@ export function Housekeeping({ token }: Props) {
   return (
     <section className="grid gap-6">
       <h2 className="text-lg font-semibold">Housekeeping</h2>
-      {error && <p className="text-sm text-red-700">{error.message}</p>}
+      {error && <p className="text-sm text-danger">{error.message}</p>}
 
       <div className="flex flex-wrap items-end gap-2">
         <Input placeholder="Unit ID for room status" value={unitId} onChange={(e) => setUnitId(e.target.value)} />
@@ -82,12 +82,12 @@ export function Housekeeping({ token }: Props) {
             Status: <strong>{roomStatus.data.status_code}</strong>
           </span>
         )}
-        {roomStatus.error && <span className="text-sm text-red-700">{roomStatus.error.message}</span>}
+        {roomStatus.error && <span className="text-sm text-danger">{roomStatus.error.message}</span>}
       </div>
 
       <table className="w-full border-collapse text-sm">
         <thead>
-          <tr className="border-b border-gray-200 text-left text-gray-600">
+          <tr className="border-b border-line text-left text-muted">
             <th className="py-2 pr-3">Task</th>
             <th className="py-2 pr-3">Status</th>
             <th className="py-2 pr-3">Unit</th>
@@ -97,7 +97,7 @@ export function Housekeeping({ token }: Props) {
         </thead>
         <tbody>
           {(tasks.data ?? []).map((row) => (
-            <tr key={row.id} className={`border-b border-gray-100 ${selected === row.id ? "bg-blue-50" : ""}`}>
+            <tr key={row.id} className={`border-b border-line/60 ${selected === row.id ? "bg-brand-soft/60" : ""}`}>
               <td className="py-2 pr-3 font-mono">{row.task_number}</td>
               <td className="py-2 pr-3">
                 <StatusBadge status={row.status} />
@@ -160,7 +160,7 @@ export function Housekeeping({ token }: Props) {
           <h3 className="text-base font-semibold">Inspection</h3>
           <div className="flex flex-wrap items-end gap-2">
             <select
-              className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm"
+              className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
               value={inspection.result}
               onChange={(e) => setInspection({ ...inspection, result: e.target.value })}
             >
@@ -174,7 +174,7 @@ export function Housekeeping({ token }: Props) {
               onChange={(e) => setInspection({ ...inspection, itemName: e.target.value })}
             />
             <select
-              className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm"
+              className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
               value={inspection.itemResult}
               onChange={(e) => setInspection({ ...inspection, itemResult: e.target.value })}
             >

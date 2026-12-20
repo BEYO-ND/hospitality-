@@ -100,13 +100,13 @@ export function Billing({ token }: Props) {
   return (
     <section className="grid gap-6">
       <h2 className="text-lg font-semibold">SaaS Billing</h2>
-      {error && <p className="text-sm text-red-700">{error.message}</p>}
+      {error && <p className="text-sm text-danger">{error.message}</p>}
 
       <div>
         <h3 className="mb-1 text-base font-semibold">Subscriptions</h3>
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-600">
+            <tr className="border-b border-line text-left text-muted">
               <th className="py-2 pr-3">ID</th>
               <th className="py-2 pr-3">Status</th>
               <th className="py-2 pr-3">Base</th>
@@ -117,7 +117,7 @@ export function Billing({ token }: Props) {
             {(subscriptions.data ?? []).map((row) => (
               <tr
                 key={row.id}
-                className={`border-b border-gray-100 ${selectedSubscription === row.id ? "bg-blue-50" : ""}`}
+                className={`border-b border-line/60 ${selectedSubscription === row.id ? "bg-brand-soft/60" : ""}`}
               >
                 <td className="py-2 pr-3 font-mono text-xs">{row.id}</td>
                 <td className="py-2 pr-3">
@@ -202,7 +202,7 @@ export function Billing({ token }: Props) {
         <h3 className="mb-1 text-base font-semibold">Billing periods</h3>
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-600">
+            <tr className="border-b border-line text-left text-muted">
               <th className="py-2 pr-3">Period</th>
               <th className="py-2 pr-3">Status</th>
               <th className="py-2">Select</th>
@@ -210,7 +210,7 @@ export function Billing({ token }: Props) {
           </thead>
           <tbody>
             {(periods.data ?? []).map((row) => (
-              <tr key={row.id} className={`border-b border-gray-100 ${selectedPeriod === row.id ? "bg-blue-50" : ""}`}>
+              <tr key={row.id} className={`border-b border-line/60 ${selectedPeriod === row.id ? "bg-brand-soft/60" : ""}`}>
                 <td className="py-2 pr-3">
                   {row.year}-{String(row.month).padStart(2, "0")}
                 </td>

@@ -294,7 +294,7 @@ export function Dashboard({ session, onLogout }: Props) {
               </p>
               <Button
                 variant="ghost"
-                className="text-white hover:bg-white/10"
+                className="text-white hover:bg-surface/10"
                 aria-label="Close menu"
                 onClick={() => setDrawerOpen(false)}
               >

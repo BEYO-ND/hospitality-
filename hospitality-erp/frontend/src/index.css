@@ -122,6 +122,43 @@
   ::-webkit-scrollbar-thumb:hover {
     background-color: rgb(var(--color-muted) / 0.5);
   }
+
+  /*
+   * Content typography. Pages compose these elements directly, so the base
+   * layer carries the house style: display-serif headings, quiet table heads,
+   * and code chips that read as metadata.
+   */
+  main h2 {
+    @apply font-display tracking-tight;
+  }
+
+  main h3 {
+    @apply tracking-tight;
+  }
+
+  main table {
+    @apply w-full border-collapse text-sm;
+  }
+
+  main thead th {
+    @apply whitespace-nowrap px-2 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-muted;
+  }
+
+  main tbody td {
+    @apply px-2 py-2.5 align-top;
+  }
+
+  main tbody tr {
+    @apply transition-colors duration-150;
+  }
+
+  main tbody tr:hover {
+    @apply bg-brand-soft/25;
+  }
+
+  main code {
+    @apply rounded bg-canvas px-1.5 py-0.5 font-mono text-[0.85em] text-brand-strong;
+  }
 }
 
 /* Theme switch: a soft cross-fade when the browser supports View Transitions. */
@@ -189,6 +226,17 @@
   from {
     opacity: 0;
     transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
   }
   to {
     opacity: 1;

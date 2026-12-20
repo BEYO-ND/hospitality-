@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Download } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Columns3, Download, Search } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { cn } from "../../lib/utils";
 import { useIsMobile } from "../../lib/use-media-query";
@@ -193,40 +193,63 @@ export function DataTable<T>({
       {(searchable || sorted.length > 0) && (
         <div className="flex flex-wrap items-center gap-2">
           {searchable && (
-            <Input
-              aria-label="Search"
-              placeholder="Search..."
-              className="max-w-xs"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setPage(0);
-              }}
-            />
-          )}
-          {sorted.length > 0 && (
-            <Button variant="secondary" onClick={exportCsv} aria-label="Export CSV">
-              <Download size={14} className="mr-1" /> CSV
-            </Button>
-          )}
-          <details className="relative">
-            <summary className="cursor-pointer rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink">
-              Columns
-            </summary>
-            <div className="absolute z-20 mt-1 grid gap-1 rounded-control border border-line bg-surface p-2 shadow-card">
-              {columns.map((column) => (
-                <label key={column.key} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={!hidden.has(column.key)} onChange={() => toggleColumn(column.key)} />
-                  {column.header}
-                </label>
-              ))}
+            <div className="relative w-full max-w-xs">
+              <Search
+                size={15}
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+              />
+              <Input
+                aria-label="Search"
+                placeholder="Search..."
+                className="pl-9"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setPage(0);
+                }}
+              />
             </div>
-          </details>
-          <span className="text-xs text-muted">{sorted.length} row(s)</span>
+          )}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {sorted.length > 0 && (
+              <Button variant="secondary" onClick={exportCsv} aria-label="Export CSV">
+                <Download size={14} aria-hidden="true" />
+                <span className="hidden sm:inline">CSV</span>
+              </Button>
+            )}
+            <details className="relative">
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-control border border-line bg-surface px-3 py-2 text-sm font-medium text-ink transition-colors hover:border-brand/40 hover:bg-brand-soft/40 [&::-webkit-details-marker]:hidden">
+                <Columns3 size={14} aria-hidden="true" />
+                Columns
+                <ChevronDown size={12} aria-hidden="true" className="text-muted" />
+              </summary>
+              <div className="absolute right-0 z-20 mt-1 grid w-44 animate-fade-in gap-0.5 rounded-control border border-line bg-surface p-1.5 shadow-lift">
+                {columns.map((column) => (
+                  <label
+                    key={column.key}
+                    className="flex cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-sm transition-colors hover:bg-brand-soft/50"
+                  >
+                    <input
+                      type="checkbox"
+                      className="accent-brand"
+                      checked={!hidden.has(column.key)}
+                      onChange={() => toggleColumn(column.key)}
+                    />
+                    {column.header}
+                  </label>
+                ))}
+              </div>
+            </details>
+            <span className="rounded-full bg-canvas px-2.5 py-1 text-xs font-medium text-muted">
+              {sorted.length} rows
+            </span>
+          </div>
         </div>
       )}
+
       {filters && filters.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {filters.flatMap((filter) =>
             filter.options.map((option) => {
               const active = (activeFilters[filter.key] ?? []).includes(option.value);
@@ -237,27 +260,32 @@ export function DataTable<T>({
                   aria-pressed={active}
                   onClick={() =>
                     setActiveFilters((current) => {
-                      const selected = current[filter.key] ?? [];
+                      const selectedValues = current[filter.key] ?? [];
                       const next = active
-                        ? selected.filter((value) => value !== option.value)
-                        : [...selected, option.value];
+                        ? selectedValues.filter((value) => value !== option.value)
+                        : [...selectedValues, option.value];
                       return { ...current, [filter.key]: next };
                     })
                   }
                   className={cn(
-                    "rounded-full border px-3 py-1 text-xs",
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all duration-150",
                     active
-                      ? "border-brand bg-brand-soft text-brand-strong"
-                      : "border-line bg-surface text-muted hover:text-ink",
+                      ? "border-brand/30 bg-brand-soft text-brand-strong shadow-sm"
+                      : "border-line bg-surface text-muted hover:border-brand/30 hover:text-ink",
                   )}
                 >
+                  {active && <Check size={11} aria-hidden="true" />}
                   {filter.label}: {option.label}
                 </button>
               );
             }),
           )}
           {Object.values(activeFilters).some((values) => values.length > 0) && (
-            <button type="button" className="text-xs text-brand hover:underline" onClick={() => setActiveFilters({})}>
+            <button
+              type="button"
+              className="ml-1 text-xs font-medium text-brand-strong hover:underline"
+              onClick={() => setActiveFilters({})}
+            >
               Clear filters
             </button>
           )}
@@ -265,10 +293,10 @@ export function DataTable<T>({
       )}
 
       {selectable && selected.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-control bg-brand-soft px-3 py-2 text-sm text-brand-strong">
-          <span>{selected.size} selected</span>
+        <div className="flex animate-fade-up flex-wrap items-center gap-2 rounded-control border border-brand/25 bg-brand-soft px-3 py-2 text-sm text-brand-strong motion-reduce:animate-none">
+          <span className="font-medium">{selected.size} selected</span>
           {bulkActions?.(selectedRows, () => setSelected(new Set()))}
-          <Button variant="ghost" onClick={() => setSelected(new Set())}>
+          <Button variant="ghost" className="ml-auto" onClick={() => setSelected(new Set())}>
             Clear
           </Button>
         </div>
@@ -285,11 +313,14 @@ export function DataTable<T>({
               {visible.map((row) => {
                 const key = rowKey(row);
                 return (
-                  <li key={key} className="rounded-control border border-line p-3">
-                    <dl className="grid gap-1 text-sm">
+                  <li
+                    key={key}
+                    className="rounded-card border border-line bg-surface p-3 shadow-[0_1px_2px_rgba(38,53,45,0.04)] transition-colors hover:border-brand/30"
+                  >
+                    <dl className="grid gap-1.5 text-sm">
                       {visibleColumns.map((column) => (
-                        <div key={column.key} className="flex justify-between gap-3">
-                          <dt className="text-muted">{column.header}</dt>
+                        <div key={column.key} className="flex items-start justify-between gap-3">
+                          <dt className="text-xs font-medium uppercase tracking-wide text-muted">{column.header}</dt>
                           <dd className="text-right">
                             {column.render ? column.render(row) : String(rawValue(row, column) ?? "—")}
                           </dd>
@@ -305,6 +336,7 @@ export function DataTable<T>({
                       <label className="mt-2 flex items-center gap-2 text-xs text-muted">
                         <input
                           type="checkbox"
+                          className="accent-brand"
                           aria-label={`Select row ${key}`}
                           checked={selected.has(key)}
                           onChange={() => toggleRow(key)}
@@ -317,14 +349,15 @@ export function DataTable<T>({
               })}
             </ul>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-card border border-line/70">
               <table className="w-full border-collapse text-sm">
-                <thead className="sticky top-0 bg-surface">
-                  <tr className="border-b border-line text-left text-muted">
+                <thead className="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur">
+                  <tr className="text-left">
                     {selectable && (
-                      <th scope="col" className="w-8 px-2 py-2">
+                      <th scope="col" className="w-10 px-2 py-2.5">
                         <input
                           type="checkbox"
+                          className="accent-brand"
                           aria-label="Select all rows on this page"
                           checked={allOnPageSelected}
                           onChange={togglePage}
@@ -335,7 +368,7 @@ export function DataTable<T>({
                       <th
                         key={column.key}
                         scope="col"
-                        className="px-2 py-2"
+                        className="px-2 py-2.5"
                         aria-sort={
                           column.sortable
                             ? sort?.key === column.key
@@ -350,11 +383,22 @@ export function DataTable<T>({
                           <button
                             type="button"
                             onClick={() => toggleSort(column.key)}
-                            className="inline-flex items-center gap-1 hover:text-ink"
+                            className="group inline-flex items-center gap-1 transition-colors hover:text-ink"
                           >
                             {column.header}
-                            {sort?.key === column.key &&
-                              (sort.direction === "asc" ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
+                            {sort?.key === column.key ? (
+                              sort.direction === "asc" ? (
+                                <ArrowUp size={12} aria-hidden="true" />
+                              ) : (
+                                <ArrowDown size={12} aria-hidden="true" />
+                              )
+                            ) : (
+                              <ArrowUp
+                                size={12}
+                                aria-hidden="true"
+                                className="opacity-0 transition-opacity group-hover:opacity-40"
+                              />
+                            )}
                           </button>
                         ) : (
                           column.header
@@ -371,12 +415,16 @@ export function DataTable<T>({
                       <Fragment key={key}>
                         <tr
                           onClick={onRowClick ? () => onRowClick(row) : undefined}
-                          className={cn("border-b border-line/60", onRowClick && "cursor-pointer hover:bg-canvas")}
+                          className={cn(
+                            "border-b border-line/60 last:border-0",
+                            onRowClick && "cursor-pointer",
+                          )}
                         >
                           {selectable && (
-                            <td className="w-8 px-2 py-2" onClick={(event) => event.stopPropagation()}>
+                            <td className="w-10 px-2 py-2.5" onClick={(event) => event.stopPropagation()}>
                               <input
                                 type="checkbox"
+                                className="accent-brand"
                                 aria-label={`Select row ${key}`}
                                 checked={selected.has(key)}
                                 onChange={() => toggleRow(key)}
@@ -384,7 +432,7 @@ export function DataTable<T>({
                             </td>
                           )}
                           {visibleColumns.map((column) => (
-                            <td key={column.key} className="px-2 py-2">
+                            <td key={column.key} className="px-2 py-2.5">
                               {column.render ? column.render(row) : String(rawValue(row, column) ?? "—")}
                             </td>
                           ))}
@@ -406,20 +454,30 @@ export function DataTable<T>({
             </div>
           )}
           {pageCount > 1 && (
-            <div className="flex items-center justify-end gap-2 text-sm">
-              <Button variant="secondary" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>
-                Previous
-              </Button>
-              <span className="text-muted">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-muted">
                 Page {currentPage + 1} of {pageCount}
               </span>
-              <Button
-                variant="secondary"
-                disabled={currentPage >= pageCount - 1}
-                onClick={() => setPage(currentPage + 1)}
-              >
-                Next
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  aria-label="Previous page"
+                  disabled={currentPage === 0}
+                  onClick={() => setPage(currentPage - 1)}
+                >
+                  <ChevronLeft size={14} aria-hidden="true" />
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  aria-label="Next page"
+                  disabled={currentPage >= pageCount - 1}
+                  onClick={() => setPage(currentPage + 1)}
+                >
+                  Next
+                  <ChevronRight size={14} aria-hidden="true" />
+                </Button>
+              </div>
             </div>
           )}
         </>

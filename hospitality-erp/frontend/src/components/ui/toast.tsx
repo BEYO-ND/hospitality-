@@ -1,3 +1,4 @@
+import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { create } from "zustand";
 import { cn } from "../../lib/utils";
 
@@ -34,36 +35,43 @@ export function toast(message: string, variant: ToastVariant = "info") {
   useToastStore.getState().push(message, variant);
 }
 
-const variantClasses: Record<ToastVariant, string> = {
-  success: "border-success/40 bg-success/10 text-success",
-  error: "border-danger/40 bg-danger/10 text-danger",
-  info: "border-brand/40 bg-brand-soft text-brand-strong",
+const variantMeta: Record<ToastVariant, { icon: typeof Info; chip: string; accent: string }> = {
+  success: { icon: CheckCircle2, chip: "bg-brand-soft text-brand-strong", accent: "border-l-brand" },
+  error: { icon: AlertCircle, chip: "bg-danger/10 text-danger", accent: "border-l-danger" },
+  info: { icon: Info, chip: "bg-brand-soft text-brand-strong", accent: "border-l-brand" },
 };
 
 export function Toaster() {
   const toasts = useToastStore((state) => state.toasts);
   const dismiss = useToastStore((state) => state.dismiss);
   return (
-    <div aria-live="polite" className="fixed bottom-4 right-4 z-50 grid gap-2">
-      {toasts.map((item) => (
-        <div
-          key={item.id}
-          role="status"
-          className={cn(
-            "flex items-center gap-3 rounded-control border px-4 py-2 text-sm shadow-card",
-            variantClasses[item.variant],
-          )}
-        >
-          <span>{item.message}</span>
-          <button
-            aria-label="Dismiss"
-            className="text-xs opacity-70 hover:opacity-100"
-            onClick={() => dismiss(item.id)}
+    <div aria-live="polite" className="fixed bottom-4 right-4 z-50 grid w-full max-w-sm gap-2">
+      {toasts.map((item) => {
+        const meta = variantMeta[item.variant];
+        const Icon = meta.icon;
+        return (
+          <div
+            key={item.id}
+            role="status"
+            className={cn(
+              "flex animate-fade-up items-start gap-3 rounded-card border border-line border-l-2 bg-surface px-3.5 py-3 text-sm shadow-lift motion-reduce:animate-none",
+              meta.accent,
+            )}
           >
-            ✕
-          </button>
-        </div>
-      ))}
+            <span className={cn("mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full", meta.chip)}>
+              <Icon size={13} aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1 break-words pt-0.5 text-ink">{item.message}</span>
+            <button
+              aria-label="Dismiss"
+              className="rounded p-1 text-muted transition-colors hover:bg-canvas hover:text-ink"
+              onClick={() => dismiss(item.id)}
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }

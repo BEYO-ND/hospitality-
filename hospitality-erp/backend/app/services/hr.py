@@ -8,11 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.hr import (
     AttendanceRecord,
+    EmployeeCompensation,
     EmployeeExpense,
     EmploymentContract,
     LeaveBalance,
     LeaveRequest,
     LeaveTransaction,
+    PayrollComponent,
     Position,
 )
 
@@ -223,6 +225,60 @@ async def create_contract(
         base_salary_amount=base_salary_amount,
         pay_frequency=pay_frequency,
         status=status_value,
+        created_by=created_by,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def create_payroll_component(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    code: str,
+    name: str,
+    component_type: str,
+    calculation_type: str,
+    created_by: uuid.UUID,
+    is_taxable: bool = True,
+) -> PayrollComponent:
+    row = PayrollComponent(
+        tenant_id=tenant_id,
+        code=code,
+        name=name,
+        component_type=component_type,
+        calculation_type=calculation_type,
+        is_taxable=is_taxable,
+        created_by=created_by,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def create_compensation(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    employee_id: uuid.UUID,
+    payroll_component_id: uuid.UUID,
+    effective_from,
+    created_by: uuid.UUID,
+    amount: Decimal | None = None,
+    percentage: Decimal | None = None,
+    effective_to=None,
+) -> EmployeeCompensation:
+    if (amount is None) == (percentage is None):
+        raise HrError("Exactly one of amount or percentage is required")
+    row = EmployeeCompensation(
+        tenant_id=tenant_id,
+        employee_id=employee_id,
+        payroll_component_id=payroll_component_id,
+        amount=amount,
+        percentage=percentage,
+        effective_from=effective_from,
+        effective_to=effective_to,
         created_by=created_by,
     )
     session.add(row)

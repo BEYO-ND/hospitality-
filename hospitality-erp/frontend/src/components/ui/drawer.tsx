@@ -39,17 +39,22 @@ export function Drawer({ open, onClose, title, children, footer }: Props) {
 
   return createPortal(
     <div className="fixed inset-0 z-40 flex justify-end">
-      <button type="button" aria-label="Dismiss panel" className="absolute inset-0 bg-ink/40" onClick={onClose} />
+      <button
+        type="button"
+        aria-label="Dismiss panel"
+        className="absolute inset-0 animate-fade-in bg-ink/40 backdrop-blur-sm"
+        onClick={onClose}
+      />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="drawer-title"
         tabIndex={-1}
-        className="relative z-10 flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto border-l border-line bg-surface p-6 text-ink shadow-card outline-none"
+        className="relative z-10 flex h-full w-full max-w-md animate-[slide-in-right_250ms_ease-out] flex-col gap-4 overflow-y-auto border-l border-line bg-surface p-6 text-ink shadow-lift outline-none motion-reduce:animate-none"
       >
         <div className="flex items-center justify-between gap-4">
-          <h2 id="drawer-title" className="text-lg font-semibold">
+          <h2 id="drawer-title" className="font-display text-xl font-semibold tracking-tight">
             {title}
           </h2>
           <Button variant="ghost" aria-label="Close panel" onClick={onClose}>

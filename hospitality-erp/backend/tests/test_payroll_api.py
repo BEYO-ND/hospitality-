@@ -321,6 +321,36 @@ async def _scenario() -> None:
             )
             assert second_active.status_code == 409
 
+            components = await client.get("/api/v1/payroll-components", headers=headers)
+            assert components.status_code == 200
+            assert len(components.json()) == 1
+            new_component = await client.post(
+                "/api/v1/payroll-components",
+                json={"code": "BONUS", "name": "Bonus", "component_type": "earning"},
+                headers=headers,
+            )
+            assert new_component.status_code == 201
+            duplicate_component = await client.post(
+                "/api/v1/payroll-components",
+                json={"code": "BONUS", "name": "Bonus", "component_type": "earning"},
+                headers=headers,
+            )
+            assert duplicate_component.status_code == 409
+            compensation = await client.post(
+                f"/api/v1/employees/{employee_id}/compensation",
+                json={"payroll_component_id": new_component.json()["id"], "effective_from": "2027-01-01", "amount": "50.0000"},
+                headers=headers,
+            )
+            assert compensation.status_code == 201
+            invalid_compensation = await client.post(
+                f"/api/v1/employees/{employee_id}/compensation",
+                json={"payroll_component_id": new_component.json()["id"], "effective_from": "2027-02-01"},
+                headers=headers,
+            )
+            assert invalid_compensation.status_code == 409
+            compensation_list = await client.get(f"/api/v1/employees/{employee_id}/compensation", headers=headers)
+            assert len(compensation_list.json()) == 2
+
             shifts = await client.get("/api/v1/shifts", headers=headers)
             assert shifts.status_code == 200
             assert shifts.json() == []
@@ -418,7 +448,7 @@ async def _scenario() -> None:
         async with tenant_session(tenant_id) as session:
             await session.execute(text("ALTER TABLE finance.journal_entry DISABLE TRIGGER trg_journal_entry_immutable"))
             await session.execute(text("ALTER TABLE finance.journal_line DISABLE TRIGGER trg_journal_line_immutable"))
-            for model in (AttendanceRecord, Shift, LeaveTransaction, LeaveRequest, LeaveBalance, LeaveType, EmployeeExpense, ExpenseCategory, PayrollLineDetail, PayrollRunLine, PayrollRun, EmployeeCompensation, PayrollComponent, EmploymentContract, Position, Employee):
+            for model in (EmployeeCompensation, AttendanceRecord, Shift, LeaveTransaction, LeaveRequest, LeaveBalance, LeaveType, EmployeeExpense, ExpenseCategory, PayrollLineDetail, PayrollRunLine, PayrollRun, EmployeeCompensation, PayrollComponent, EmploymentContract, Position, Employee):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(delete(JournalLine).where(JournalLine.tenant_id == tenant_id))
             await session.execute(delete(JournalEntry).where(JournalEntry.tenant_id == tenant_id))

@@ -59,13 +59,13 @@ export function Access({ token }: Props) {
   return (
     <section className="grid gap-6">
       <h2 className="text-lg font-semibold">Access</h2>
-      {error && <p className="text-sm text-red-700">{error.message}</p>}
+      {error && <p className="text-sm text-danger">{error.message}</p>}
 
       <div>
         <h3 className="mb-1 text-base font-semibold">Roles</h3>
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-600">
+            <tr className="border-b border-line text-left text-muted">
               <th className="py-2 pr-3">Code</th>
               <th className="py-2 pr-3">Name</th>
               <th className="py-2">Status</th>
@@ -73,7 +73,7 @@ export function Access({ token }: Props) {
           </thead>
           <tbody>
             {(roles.data ?? []).map((row) => (
-              <tr key={row.id} className="border-b border-gray-100">
+              <tr key={row.id} className="border-b border-line/60">
                 <td className="py-2 pr-3 font-mono">{row.code}</td>
                 <td className="py-2 pr-3">{row.name}</td>
                 <td className="py-2">
@@ -106,7 +106,7 @@ export function Access({ token }: Props) {
         <h3 className="mb-1 text-base font-semibold">Memberships</h3>
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-600">
+            <tr className="border-b border-line text-left text-muted">
               <th className="py-2 pr-3">User</th>
               <th className="py-2 pr-3">Status</th>
               <th className="py-2">Select</th>
@@ -116,7 +116,7 @@ export function Access({ token }: Props) {
             {(memberships.data ?? []).map((row) => (
               <tr
                 key={row.id}
-                className={`border-b border-gray-100 ${selectedMembership === row.id ? "bg-blue-50" : ""}`}
+                className={`border-b border-line/60 ${selectedMembership === row.id ? "bg-brand-soft/60" : ""}`}
               >
                 <td className="py-2 pr-3 font-mono text-xs">{row.user_id}</td>
                 <td className="py-2 pr-3">
@@ -169,7 +169,7 @@ export function Access({ token }: Props) {
           onChange={(e) => setInvite({ ...invite, email: e.target.value })}
         />
         <select
-          className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm"
+          className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
           value={invite.initial_role_id}
           onChange={(e) => setInvite({ ...invite, initial_role_id: e.target.value })}
         >
@@ -189,8 +189,8 @@ export function Access({ token }: Props) {
           Send invitation
         </Button>
         {inviteToken && (
-          <p className="text-sm text-gray-600">
-            Invitation token (shown once): <code className="rounded bg-gray-100 px-1">{inviteToken}</code>
+          <p className="text-sm text-muted">
+            Invitation token (shown once): <code className="rounded bg-canvas px-1">{inviteToken}</code>
           </p>
         )}
       </div>

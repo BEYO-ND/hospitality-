@@ -46,10 +46,10 @@ export function Inventory({ token }: Props) {
 
       <div>
         <h3 className="mb-1 text-base font-semibold">Balances</h3>
-        {balances.error && <p className="text-sm text-red-700">{balances.error.message}</p>}
+        {balances.error && <p className="text-sm text-danger">{balances.error.message}</p>}
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-600">
+            <tr className="border-b border-line text-left text-muted">
               <th className="py-2 pr-3">Item</th>
               <th className="py-2 pr-3">Warehouse</th>
               <th className="py-2 pr-3">Quantity</th>
@@ -58,7 +58,7 @@ export function Inventory({ token }: Props) {
           </thead>
           <tbody>
             {(balances.data ?? []).map((row) => (
-              <tr key={`${row.item_id}-${row.warehouse_id}`} className="border-b border-gray-100">
+              <tr key={`${row.item_id}-${row.warehouse_id}`} className="border-b border-line/60">
                 <td className="py-1 pr-3 font-mono text-xs">{row.item_id}</td>
                 <td className="py-1 pr-3 font-mono text-xs">{row.warehouse_id}</td>
                 <td className="py-1 pr-3">{row.quantity}</td>
@@ -73,7 +73,7 @@ export function Inventory({ token }: Props) {
         <h3 className="mb-1 text-base font-semibold">Recent movements</h3>
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-600">
+            <tr className="border-b border-line text-left text-muted">
               <th className="py-2 pr-3">Type</th>
               <th className="py-2 pr-3">Quantity</th>
               <th className="py-2">Unit cost</th>
@@ -81,7 +81,7 @@ export function Inventory({ token }: Props) {
           </thead>
           <tbody>
             {(movements.data ?? []).map((row) => (
-              <tr key={row.id} className="border-b border-gray-100">
+              <tr key={row.id} className="border-b border-line/60">
                 <td className="py-1 pr-3">{row.movement_type}</td>
                 <td className="py-1 pr-3">{row.quantity}</td>
                 <td className="py-1">{formatMoney(row.unit_cost)}</td>
@@ -96,7 +96,7 @@ export function Inventory({ token }: Props) {
         <label className="grid gap-1 text-sm font-medium">
           Type
           <select
-            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm"
+            className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
             value={movement.movement_type}
             onChange={(e) => setMovement({ ...movement, movement_type: e.target.value })}
           >
@@ -141,7 +141,7 @@ export function Inventory({ token }: Props) {
         <Button className="w-40" disabled={post.isPending} onClick={() => post.mutate()}>
           {post.isPending ? "Posting..." : "Post"}
         </Button>
-        {post.error && <p className="text-sm text-red-700">{post.error.message}</p>}
+        {post.error && <p className="text-sm text-danger">{post.error.message}</p>}
       </div>
     </section>
   );

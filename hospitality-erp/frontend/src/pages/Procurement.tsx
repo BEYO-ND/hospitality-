@@ -84,13 +84,13 @@ export function Procurement({ token }: Props) {
   return (
     <section className="grid gap-6">
       <h2 className="text-lg font-semibold">Procurement</h2>
-      {error && <p className="text-sm text-red-700">{error.message}</p>}
+      {error && <p className="text-sm text-danger">{error.message}</p>}
 
       <div>
         <h3 className="mb-1 text-base font-semibold">Purchase requests</h3>
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-600">
+            <tr className="border-b border-line text-left text-muted">
               <th className="py-2 pr-3">Number</th>
               <th className="py-2 pr-3">Status</th>
               <th className="py-2">Select</th>
@@ -98,7 +98,7 @@ export function Procurement({ token }: Props) {
           </thead>
           <tbody>
             {(requests.data ?? []).map((row) => (
-              <tr key={row.id} className={`border-b border-gray-100 ${selectedRequest === row.id ? "bg-blue-50" : ""}`}>
+              <tr key={row.id} className={`border-b border-line/60 ${selectedRequest === row.id ? "bg-brand-soft/60" : ""}`}>
                 <td className="py-2 pr-3 font-mono">{row.request_number}</td>
                 <td className="py-2 pr-3">
                   <StatusBadge status={row.status} />
@@ -118,7 +118,7 @@ export function Procurement({ token }: Props) {
         <h3 className="mb-1 text-base font-semibold">Purchase orders</h3>
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-600">
+            <tr className="border-b border-line text-left text-muted">
               <th className="py-2 pr-3">Number</th>
               <th className="py-2 pr-3">Status</th>
               <th className="py-2">Select</th>
@@ -126,7 +126,7 @@ export function Procurement({ token }: Props) {
           </thead>
           <tbody>
             {(orders.data ?? []).map((row) => (
-              <tr key={row.id} className="border-b border-gray-100">
+              <tr key={row.id} className="border-b border-line/60">
                 <td className="py-2 pr-3 font-mono">{row.order_number}</td>
                 <td className="py-2 pr-3">
                   <StatusBadge status={row.status} />
@@ -182,7 +182,7 @@ export function Procurement({ token }: Props) {
       {selected && (
         <div className="grid max-w-xl gap-3">
           <h3 className="text-base font-semibold">
-            Selected <code className="rounded bg-gray-100 px-1">{selected.request_number}</code> · {selected.status}
+            Selected <code className="rounded bg-canvas px-1">{selected.request_number}</code> · {selected.status}
           </h3>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => submit.mutate()} disabled={submit.isPending}>
