@@ -5,6 +5,7 @@ Needs the local PostgreSQL database with migrations applied.
 import asyncio
 import uuid
 from datetime import datetime, timezone
+from decimal import Decimal
 
 import httpx
 import pytest
@@ -17,10 +18,13 @@ from app.models.integrations import OutboxEvent
 from app.models.operations import (
     HousekeepingTask,
     HousekeepingTaskType,
+    MaintenanceRequest,
     RoomInspection,
     RoomInspectionItem,
     RoomStatus,
     RoomStatusLog,
+    WorkOrder,
+    WorkOrderLine,
 )
 from app.models.organization import Organization, Property
 from app.models.pms import AccommodationCategory, AccommodationUnit
@@ -35,6 +39,12 @@ PERMISSION_CODES = [
     "operations.housekeeping.complete",
     "operations.inspection.create",
     "operations.housekeeping.read",
+    "operations.maintenance.read",
+    "operations.maintenance.request",
+    "operations.work_order.read",
+    "operations.work_order.create",
+    "operations.work_order.update",
+    "operations.work_order.complete",
 ]
 
 
@@ -161,6 +171,35 @@ async def _scenario() -> None:
                 headers=headers,
             )
             assert inspection.status_code == 201
+
+            request_resp = await client.post(
+                "/api/v1/maintenance-requests",
+                json={"property_id": str(property_id), "title": "AC noise", "accommodation_unit_id": str(unit_id)},
+                headers=headers,
+            )
+            assert request_resp.status_code == 201
+            request_id = request_resp.json()["id"]
+            order_resp = await client.post(
+                "/api/v1/work-orders",
+                json={"property_id": str(property_id), "maintenance_request_id": request_id},
+                headers=headers,
+            )
+            assert order_resp.status_code == 201
+            order_id = order_resp.json()["id"]
+            line_resp = await client.post(
+                f"/api/v1/work-orders/{order_id}/lines",
+                json={"description": "Replace filter", "labor_hours": "2", "labor_rate": "25"},
+                headers=headers,
+            )
+            assert line_resp.status_code == 201
+            assert Decimal(line_resp.json()["line_cost"]) == Decimal("50")
+            complete_resp = await client.post(f"/api/v1/work-orders/{order_id}/complete", headers=headers)
+            assert complete_resp.status_code == 200
+            assert Decimal(complete_resp.json()["total_cost"]) == Decimal("50")
+            complete_again = await client.post(f"/api/v1/work-orders/{order_id}/complete", headers=headers)
+            assert complete_again.status_code == 409
+            orders = await client.get("/api/v1/work-orders", headers=headers)
+            assert len(orders.json()) == 1
             status_failed = await client.get(f"/api/v1/room-status/{unit_id}", headers=headers)
             assert status_failed.json()["status_code"] == "dirty"
 
@@ -173,7 +212,7 @@ async def _scenario() -> None:
             assert followups == 1
     finally:
         async with tenant_session(tenant_id) as session:
-            for model in (RoomInspectionItem, RoomInspection, HousekeepingTask, HousekeepingTaskType, RoomStatusLog, RoomStatus):
+            for model in (WorkOrderLine, WorkOrder, MaintenanceRequest, RoomInspectionItem, RoomInspection, HousekeepingTask, HousekeepingTaskType, RoomStatusLog, RoomStatus):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(delete(OutboxEvent).where(OutboxEvent.tenant_id == tenant_id))
             await session.execute(delete(AccommodationUnit).where(AccommodationUnit.tenant_id == tenant_id))

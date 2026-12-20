@@ -8,8 +8,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.operations import HousekeepingTask, RoomStatus
-from app.schemas.operations import InspectionCreate, TaskAssign, TaskComplete, TaskCreate
+from app.models.operations import HousekeepingTask, MaintenanceRequest, RoomStatus, WorkOrder
+from app.schemas.operations import (
+    InspectionCreate,
+    MaintenanceRequestCreate,
+    TaskAssign,
+    TaskComplete,
+    TaskCreate,
+    WorkOrderCreate,
+    WorkOrderLineCreate,
+)
 from app.services import operations as service
 
 router = APIRouter(prefix="/api/v1", tags=["operations"])
@@ -120,3 +128,92 @@ async def record_inspection(
     except (LookupError, service.RoomStatusError) as exc:
         raise _error(exc)
     return {"id": str(inspection.id), "inspection_number": inspection.inspection_number, "result": inspection.result}
+
+
+@router.get("/maintenance-requests")
+async def list_maintenance_requests(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("operations.maintenance.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(select(MaintenanceRequest).order_by(MaintenanceRequest.requested_at.desc()).limit(100))
+    ).scalars().all()
+    return [
+        {"id": str(r.id), "request_number": r.request_number, "title": r.title, "status": r.status, "priority": r.priority}
+        for r in rows
+    ]
+
+
+@router.post("/maintenance-requests", status_code=status.HTTP_201_CREATED)
+async def create_maintenance_request(
+    payload: MaintenanceRequestCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("operations.maintenance.request"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_maintenance_request(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Invalid reference")
+    return {"id": str(row.id), "request_number": row.request_number, "status": row.status}
+
+
+@router.get("/work-orders")
+async def list_work_orders(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("operations.work_order.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(WorkOrder).order_by(WorkOrder.created_at.desc()).limit(100))).scalars().all()
+    return [
+        {"id": str(r.id), "work_order_number": r.work_order_number, "status": r.status, "total_cost": str(r.total_cost)}
+        for r in rows
+    ]
+
+
+@router.post("/work-orders", status_code=status.HTTP_201_CREATED)
+async def create_work_order(
+    payload: WorkOrderCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("operations.work_order.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_work_order(
+            session, tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Invalid reference")
+    return {"id": str(row.id), "work_order_number": row.work_order_number, "status": row.status}
+
+
+@router.post("/work-orders/{work_order_id}/lines", status_code=status.HTTP_201_CREATED)
+async def add_work_order_line(
+    work_order_id: uuid.UUID,
+    payload: WorkOrderLineCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("operations.work_order.update"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.add_work_order_line(session, work_order_id=work_order_id, **payload.model_dump())
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Work order not found")
+    except service.RoomStatusError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Invalid reference")
+    return {"id": str(row.id), "line_no": row.line_no, "line_cost": str(row.line_cost)}
+
+
+@router.post("/work-orders/{work_order_id}/complete")
+async def complete_work_order(
+    work_order_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("operations.work_order.complete"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.complete_work_order(session, work_order_id=work_order_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Work order not found")
+    except service.RoomStatusError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"id": str(row.id), "status": row.status, "total_cost": str(row.total_cost)}
