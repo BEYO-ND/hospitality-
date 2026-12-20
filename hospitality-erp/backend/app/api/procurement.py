@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.procurement import PurchaseOrder, PurchaseRequest, Supplier, SupplierContact
+from app.models.procurement import PurchaseOrder, PurchaseRequest, Supplier, SupplierContact, SupplierInvoice
 from app.schemas.procurement import (
     ApprovalDecision,
     OrderFromRequest,
@@ -210,3 +210,21 @@ async def create_supplier_contact(
     except IntegrityError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A primary contact already exists or channel is missing")
     return {"id": str(row.id), "contact_name": row.contact_name}
+
+
+@router.get("/supplier-invoices")
+async def list_supplier_invoices(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("procurement.invoice.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(SupplierInvoice).order_by(SupplierInvoice.invoice_date.desc()).limit(100))).scalars().all()
+    return [
+        {
+            "id": str(r.id),
+            "invoice_number": r.invoice_number,
+            "invoice_date": r.invoice_date.isoformat(),
+            "total_amount": str(r.total_amount),
+            "status": r.status,
+        }
+        for r in rows
+    ]

@@ -8,8 +8,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.laundry import Job
-from app.schemas.laundry import LaundryJobCreate, LaundryLineCreate, LinenConditionChange
+from app.models.laundry import Job, ProviderPrice
+from app.schemas.laundry import LaundryJobCreate, LaundryLineCreate, LinenConditionChange, ProviderPriceCreate
 from app.services import laundry as service
 
 router = APIRouter(prefix="/api/v1", tags=["laundry"])
@@ -140,3 +140,36 @@ async def change_linen_condition(
     except service.LaundryError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     return {"id": str(log.id), "from_code": log.from_code, "to_code": log.to_code}
+
+
+@router.get("/providers/{provider_id}/prices")
+async def list_provider_prices(
+    provider_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("laundry.provider_price.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(
+            select(ProviderPrice).where(ProviderPrice.provider_id == provider_id).order_by(ProviderPrice.effective_from.desc())
+        )
+    ).scalars().all()
+    return [
+        {"id": str(r.id), "linen_type_id": str(r.linen_type_id), "unit_price": str(r.unit_price), "effective_from": r.effective_from.isoformat()}
+        for r in rows
+    ]
+
+
+@router.post("/providers/{provider_id}/prices", status_code=status.HTTP_201_CREATED)
+async def create_provider_price(
+    provider_id: uuid.UUID,
+    payload: ProviderPriceCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("laundry.provider_price.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = ProviderPrice(tenant_id=principal.tenant_id, provider_id=provider_id, **payload.model_dump())
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate price scope or invalid reference")
+    return {"id": str(row.id), "unit_price": str(row.unit_price)}

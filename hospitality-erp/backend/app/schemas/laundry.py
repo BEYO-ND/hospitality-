@@ -1,5 +1,6 @@
 """Laundry schemas."""
 import uuid
+from datetime import date
 from decimal import Decimal
 
 from pydantic import BaseModel, Field
@@ -25,3 +26,10 @@ class LinenConditionChange(BaseModel):
     quantity: Decimal = Field(gt=0)
     reason: str | None = None
     job_line_id: uuid.UUID | None = None
+
+
+class ProviderPriceCreate(BaseModel):
+    linen_type_id: uuid.UUID
+    unit_price: Decimal = Field(ge=0)
+    effective_from: date
+    effective_to: date | None = None

@@ -43,6 +43,7 @@ PERMISSION_CODES = [
     "procurement.order.read",
     "procurement.supplier.read",
     "procurement.supplier.create",
+    "procurement.invoice.read",
 ]
 
 
@@ -215,6 +216,10 @@ async def _scenario() -> None:
                 headers=headers,
             )
             assert over_receipt.status_code == 409
+
+            invoices = await client.get("/api/v1/supplier-invoices", headers=headers)
+            assert invoices.status_code == 200
+            assert invoices.json() == []
 
             requests = await client.get("/api/v1/purchase-requests", headers=headers)
             assert requests.status_code == 200

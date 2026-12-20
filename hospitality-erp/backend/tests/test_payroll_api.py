@@ -66,6 +66,7 @@ PERMISSION_CODES = [
     "hr.position.create",
     "hr.contract.read",
     "hr.contract.create",
+    "hr.leave.read",
 ]
 
 
@@ -373,6 +374,10 @@ async def _scenario() -> None:
             assert clock_out.json()["status"] == "completed"
             clock_out_again = await client.post(f"/api/v1/attendance/{attendance_id}/clock-out", headers=headers)
             assert clock_out_again.status_code == 409
+
+            leave_balances = await client.get(f"/api/v1/employees/{employee_id}/leave-balances", headers=headers)
+            assert leave_balances.status_code == 200
+            assert len(leave_balances.json()) == 1
 
             leave_types = await client.get("/api/v1/leave-types", headers=headers)
             assert leave_types.status_code == 200

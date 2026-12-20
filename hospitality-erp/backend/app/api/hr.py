@@ -9,7 +9,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.hr import EmployeeCompensation, EmploymentContract, LeaveType, PayrollComponent, Position, Shift
+from app.models.hr import (
+    EmployeeCompensation,
+    EmploymentContract,
+    LeaveBalance,
+    LeaveType,
+    PayrollComponent,
+    Position,
+    Shift,
+)
 from app.schemas.hr import (
     ClockIn,
     CompensationCreate,
@@ -353,3 +361,28 @@ async def create_compensation(
     except IntegrityError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate compensation or invalid reference")
     return {"id": str(row.id)}
+
+
+@router.get("/employees/{employee_id}/leave-balances")
+async def list_leave_balances(
+    employee_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("hr.leave.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(
+            select(LeaveBalance).where(LeaveBalance.employee_id == employee_id).order_by(LeaveBalance.year.desc())
+        )
+    ).scalars().all()
+    return [
+        {
+            "id": str(r.id),
+            "leave_type_id": str(r.leave_type_id),
+            "year": r.year,
+            "opening_days": str(r.opening_days),
+            "accrued_days": str(r.accrued_days),
+            "used_days": str(r.used_days),
+            "closing_days": str(r.closing_days),
+        }
+        for r in rows
+    ]

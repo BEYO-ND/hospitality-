@@ -25,6 +25,7 @@ from app.models.laundry import (
     LinenException,
     LinenType,
     Provider,
+    ProviderPrice,
 )
 from app.models.organization import Organization, Property
 from app.models.tenancy import Tenant
@@ -38,6 +39,8 @@ PERMISSION_CODES = [
     "laundry.job.receive",
     "laundry.job.complete",
     "laundry.condition.change",
+    "laundry.provider_price.read",
+    "laundry.provider_price.create",
 ]
 
 
@@ -160,6 +163,21 @@ async def _scenario() -> None:
             again = await client.post(f"/api/v1/laundry-jobs/{job_id}/complete", headers=headers)
             assert again.status_code == 409
 
+            price = await client.post(
+                f"/api/v1/providers/{provider_id}/prices",
+                json={"linen_type_id": str(linen_type_id), "unit_price": "1.5000", "effective_from": "2026-01-01"},
+                headers=headers,
+            )
+            assert price.status_code == 201
+            duplicate_price = await client.post(
+                f"/api/v1/providers/{provider_id}/prices",
+                json={"linen_type_id": str(linen_type_id), "unit_price": "2.0000", "effective_from": "2026-01-01"},
+                headers=headers,
+            )
+            assert duplicate_price.status_code == 409
+            prices = await client.get(f"/api/v1/providers/{provider_id}/prices", headers=headers)
+            assert len(prices.json()) == 1
+
             allowed = await client.post(
                 f"/api/v1/linen-batches/{batch_id}/condition", json={"to_code": "used", "quantity": "2.0000"}, headers=headers
             )
@@ -185,7 +203,7 @@ async def _scenario() -> None:
             assert job_events == 3
     finally:
         async with tenant_session(tenant_id) as session:
-            for model in (LinenConditionLog, LinenException, LinenBatch, JobEvent, JobLine, Job, Provider, LinenType):
+            for model in (LinenConditionLog, LinenException, LinenBatch, JobEvent, JobLine, Job, ProviderPrice, Provider, LinenType):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(delete(OutboxEvent).where(OutboxEvent.tenant_id == tenant_id))
             for model in (Item, Uom, Category):
