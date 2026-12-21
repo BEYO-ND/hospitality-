@@ -52,3 +52,33 @@ test("prefetches a page on hover and focus", () => {
   fireEvent.focus(button);
   expect(onPrefetch).toHaveBeenCalledWith("reservations");
 });
+
+test("reorders pinned items by drag and Alt+arrows", () => {
+  const onReorderPinned = vi.fn();
+  const onMovePinned = vi.fn();
+  render(
+    <SidebarNav
+      groups={[
+        {
+          label: "Pinned",
+          reorderable: true,
+          items: [
+            { id: "a", label: "Alpha" },
+            { id: "b", label: "Beta" },
+          ],
+        },
+      ]}
+      active=""
+      onSelect={() => {}}
+      onReorderPinned={onReorderPinned}
+      onMovePinned={onMovePinned}
+    />,
+  );
+  const dataTransfer = { setData: vi.fn(), getData: () => "a", effectAllowed: "", dropEffect: "" };
+  fireEvent.dragStart(screen.getByRole("button", { name: "Alpha" }).closest("li")!, { dataTransfer });
+  fireEvent.drop(screen.getByRole("button", { name: "Beta" }).closest("li")!, { dataTransfer });
+  expect(onReorderPinned).toHaveBeenCalledWith("a", "b");
+
+  fireEvent.keyDown(screen.getByRole("button", { name: "Beta" }), { key: "ArrowUp", altKey: true });
+  expect(onMovePinned).toHaveBeenCalledWith("b", -1);
+});

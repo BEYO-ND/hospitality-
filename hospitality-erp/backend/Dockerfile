@@ -2,7 +2,8 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=120
 
 WORKDIR /app
 
@@ -11,7 +12,9 @@ COPY app ./app
 COPY migrations ./migrations
 COPY alembic.ini ./
 
-RUN pip install .
+# Cache downloaded wheels between builds and tolerate slow networks.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --retries 10 --timeout 120 .
 
 EXPOSE 8000
 

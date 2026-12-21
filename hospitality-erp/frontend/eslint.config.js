@@ -26,7 +26,18 @@ export default tseslint.config(
       ...jsxA11y.flatConfigs.recommended.rules,
       "jsx-a11y/label-has-associated-control": [
         "error",
-        { assert: "either", depth: 3, controlComponents: ["Input", "Select", "Textarea", "Combobox"] },
+        { assert: "either", depth: 3, controlComponents: ["Input", "Select", "Textarea", "Combobox", "Checkbox"] },
+      ],
+      // Spacing stays on the 4/8px scale: no arbitrary px values for padding,
+      // margin, gap or space utilities. Arbitrary rem values for layout
+      // dimensions (w-[34rem]) remain allowed.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "Literal[value=/\\b(p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap|space-x|space-y)-\\[\\d+(\\.\\d+)?px\\]/]",
+          message: "Use the 4/8px spacing scale instead of arbitrary px spacing utilities.",
+        },
       ],
     },
   },

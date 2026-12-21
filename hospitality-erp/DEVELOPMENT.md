@@ -64,6 +64,17 @@ cd hospitality-erp/backend
 
 Creates an admin user, an owner role with every API permission, a property with one unit, a rate plan, an accounting book/period and a trial subscription. Login then uses tenant code `demo`.
 
+To bootstrap a platform administrator (the platform API itself requires one, so this is the only way in), set `HOSPITALITY_PLATFORM_ADMIN_EMAIL` / `HOSPITALITY_PLATFORM_ADMIN_PASSWORD` in `.env` and run:
+
+```bash
+cd hospitality-erp/backend
+.venv/bin/python -m app.cli create-platform-admin
+# or pass values explicitly:
+.venv/bin/python -m app.cli create-platform-admin --email admin@example.com --password admin-password
+```
+
+The command is idempotent: it creates the user if the email does not exist yet, then grants (or reports) the platform admin record.
+
 ## 5. Run the API
 
 ```bash

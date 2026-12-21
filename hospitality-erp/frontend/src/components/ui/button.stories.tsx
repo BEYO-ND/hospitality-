@@ -6,7 +6,7 @@ const meta: Meta<typeof Button> = {
   component: Button,
   args: { children: "Button", variant: "default" },
   argTypes: {
-    variant: { control: "radio", options: ["default", "secondary", "ghost"] },
+    variant: { control: "radio", options: ["default", "accent", "danger", "secondary", "ghost"] },
     disabled: { control: "boolean" },
   },
 };

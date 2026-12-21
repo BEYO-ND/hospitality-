@@ -282,6 +282,20 @@ async def _scenario() -> None:
             assert logs.status_code == 200
             deliveries = await client.get("/api/v1/webhook-deliveries", headers=headers)
             assert len(deliveries.json()) == 1
+            inbox = await client.get("/api/v1/notifications", headers=headers)
+            assert inbox.status_code == 200
+            assert any(row["id"] == str(notification_id) for row in inbox.json())
+            capped = await client.get("/api/v1/notifications?limit=1", headers=headers)
+            assert len(capped.json()) == 1
+            marked = await client.post(f"/api/v1/notifications/{notification_id}/read", headers=headers)
+            assert marked.status_code == 200
+            assert marked.json()["read_at"]
+            inbox_after = await client.get("/api/v1/notifications", headers=headers)
+            assert all(row["read_at"] for row in inbox_after.json())
+            missing = await client.post(
+                "/api/v1/notifications/00000000-0000-0000-0000-000000000000/read", headers=headers
+            )
+            assert missing.status_code == 404
 
             template = await client.post(
                 "/api/v1/notification-templates",

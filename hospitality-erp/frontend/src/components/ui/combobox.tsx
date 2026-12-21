@@ -1,5 +1,7 @@
+import { Loader2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "../../lib/utils";
+import { t } from "../../i18n/messages";
 import { Input } from "./input";
 
 export interface ComboboxOption {
@@ -13,10 +15,25 @@ interface Props {
   onChange: (value: string) => void;
   placeholder?: string;
   id?: string;
+  /** When provided, options are filtered remotely: local filtering is skipped. */
+  onSearch?: (query: string) => void;
+  /** Remote results are still loading. */
+  loading?: boolean;
+  /** Remote search failed. */
+  error?: string;
 }
 
-/** Searchable single-select for long id lists. */
-export function Combobox({ options, value, onChange, placeholder = "Search...", id }: Props) {
+/** Searchable single-select for long id lists, local or remote. */
+export function Combobox({
+  options,
+  value,
+  onChange,
+  placeholder = "Search...",
+  id,
+  onSearch,
+  loading = false,
+  error,
+}: Props) {
   const generatedId = useId();
   const controlId = id ?? generatedId;
   const listId = `${controlId}-listbox`;
@@ -26,9 +43,9 @@ export function Combobox({ options, value, onChange, placeholder = "Search...", 
   const containerRef = useRef<HTMLDivElement>(null);
 
   const selected = options.find((option) => option.value === value);
-  const filtered = query
-    ? options.filter((option) => option.label.toLowerCase().includes(query.toLowerCase()))
-    : options;
+  // With onSearch the caller owns filtering, so options are shown as given.
+  const filtered =
+    onSearch || !query ? options : options.filter((option) => option.label.toLowerCase().includes(query.toLowerCase()));
 
   useEffect(() => {
     if (!open) {
@@ -65,6 +82,7 @@ export function Combobox({ options, value, onChange, placeholder = "Search...", 
         onFocus={() => setOpen(true)}
         onChange={(event) => {
           setQuery(event.target.value);
+          onSearch?.(event.target.value);
           setOpen(true);
           setHighlight(0);
         }}
@@ -84,16 +102,33 @@ export function Combobox({ options, value, onChange, placeholder = "Search...", 
           }
         }}
       />
-      {selected && !query && (
-        <span className="pointer-events-none absolute right-3 top-2.5 text-xs text-muted">selected</span>
+      {loading && (
+        <Loader2
+          size={14}
+          aria-hidden="true"
+          className="pointer-events-none absolute right-3 top-2.5 animate-spin text-muted"
+        />
       )}
       {open && (
         <ul
           role="listbox"
           id={listId}
-          className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-control border border-line bg-surface py-1 shadow-card"
+          className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-control border border-line bg-surface py-1 shadow-overlay"
         >
-          {filtered.length === 0 && <li className="px-3 py-2 text-sm text-muted">No matches</li>}
+          {loading && (
+            <li className="flex items-center gap-2 px-3 py-2 text-sm text-muted">
+              <Loader2 size={12} aria-hidden="true" className="animate-spin" />
+              {t("ui.searching")}
+            </li>
+          )}
+          {!loading && error && (
+            <li role="alert" className="px-3 py-2 text-sm text-danger">
+              {error}
+            </li>
+          )}
+          {!loading && !error && filtered.length === 0 && (
+            <li className="px-3 py-2 text-sm text-muted">{t("ui.noMatches")}</li>
+          )}
           {filtered.map((option, index) => (
             <li
               key={option.value}

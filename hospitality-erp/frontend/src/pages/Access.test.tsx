@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
 import { createRole, inviteMember, setMembershipRoles } from "../api";
 import { Access } from "./Access";
@@ -49,4 +50,10 @@ test("invites a member and shows the one-time token", async () => {
     expect(vi.mocked(inviteMember)).toHaveBeenCalledWith("t", { email: "new@example.com", initial_role_id: undefined }),
   );
   expect(await screen.findByText("one-time-token")).toBeInTheDocument();
+});
+
+test("has no detectable accessibility violations", async () => {
+  const { container } = renderWithQuery(<Access token="t" />);
+  await waitFor(() => expect(screen.queryAllByLabelText(/loading/i)).toHaveLength(0));
+  await expectNoA11yViolations(container);
 });

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
 import { postFolioPayment } from "../api";
 import { FolioDetailPage } from "./FolioDetail";
@@ -46,4 +47,10 @@ test("optimistically updates the balance while a payment is pending", async () =
   fireEvent.click(screen.getByRole("button", { name: /^pay$/i }));
   expect(await screen.findByText(/pending/)).toBeInTheDocument();
   expect(screen.getAllByText(/60\.00/).length).toBeGreaterThan(0);
+});
+
+test("has no detectable accessibility violations", async () => {
+  const { container } = renderWithQuery(<FolioDetailPage token="t" />);
+  await waitFor(() => expect(screen.queryAllByLabelText(/loading/i)).toHaveLength(0));
+  await expectNoA11yViolations(container);
 });

@@ -6,6 +6,7 @@ interface Props {
   title: string;
   description?: string;
   confirmLabel?: string;
+  confirmVariant?: "default" | "danger";
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -16,6 +17,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "Confirm",
+  confirmVariant = "default",
   busy = false,
   onConfirm,
   onCancel,
@@ -30,7 +32,7 @@ export function ConfirmDialog({
           <Button variant="secondary" onClick={onCancel} disabled={busy}>
             Cancel
           </Button>
-          <Button onClick={onConfirm} disabled={busy}>
+          <Button variant={confirmVariant} onClick={onConfirm} disabled={busy}>
             {busy ? "Working..." : confirmLabel}
           </Button>
         </>

@@ -29,7 +29,7 @@ export function PageHeader({ title, subtitle, actions }: PageHeaderProps) {
   return (
     <header className="mb-2 flex flex-wrap items-center justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="font-display text-3xl font-semibold leading-tight tracking-tight text-ink">{title}</h1>
+        <h1 className="type-title text-ink">{title}</h1>
         {subtitle && <div className="mt-1.5 text-sm text-muted">{subtitle}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -50,7 +50,7 @@ export function Section({ title, actions, children, className }: SectionProps) {
     <section className={cn("grid gap-3", className)}>
       {(title || actions) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {title && <h2 className="text-lg font-semibold tracking-tight text-ink">{title}</h2>}
+          {title && <h2 className="type-heading text-ink">{title}</h2>}
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}

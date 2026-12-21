@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
 import { getOccupancyReport } from "../api";
 import { Reports } from "./Reports";
@@ -40,4 +41,10 @@ test("a preset re-queries with the new range", async () => {
   const [token, start, end] = vi.mocked(getOccupancyReport).mock.calls[0];
   expect(token).toBe("t");
   expect(new Date(start) <= new Date(end)).toBe(true);
+});
+
+test("has no detectable accessibility violations", async () => {
+  const { container } = renderWithQuery(<Reports token="t" />);
+  await waitFor(() => expect(screen.queryAllByLabelText(/loading/i)).toHaveLength(0));
+  await expectNoA11yViolations(container);
 });

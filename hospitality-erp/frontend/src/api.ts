@@ -30,10 +30,18 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     public readonly detail: string,
+    public readonly requestId?: string,
+    /** Validation errors keyed by field name, when the API returns them. */
+    public readonly fieldErrors?: Record<string, string>,
   ) {
     super(`${status}: ${detail}`);
     this.name = "ApiError";
   }
+}
+
+/** Request id of an API error, for support tickets. */
+export function requestIdOf(error: unknown): string | undefined {
+  return error instanceof ApiError ? error.requestId : undefined;
 }
 
 let unauthorizedHandler: (() => void) | null = null;
@@ -53,15 +61,31 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
     const raw = await response.text();
     let detail = raw;
+    let fieldErrors: Record<string, string> | undefined;
     try {
       const parsed = JSON.parse(raw) as { detail?: unknown };
       if (parsed && typeof parsed.detail === "string") {
         detail = parsed.detail;
+      } else if (parsed && Array.isArray(parsed.detail)) {
+        fieldErrors = {};
+        for (const item of parsed.detail as Array<{ loc?: unknown[]; msg?: string }>) {
+          const field = [...(item.loc ?? [])].reverse().find((part) => typeof part === "string" && part !== "body") as
+            | string
+            | undefined;
+          if (field && item.msg) {
+            fieldErrors[field] = item.msg;
+          }
+        }
+        detail =
+          Object.entries(fieldErrors)
+            .map(([field, message]) => `${field}: ${message}`)
+            .join("; ") || raw;
       }
     } catch {
       // Body is not JSON: keep the raw text.
     }
-    throw new ApiError(response.status, detail);
+    const requestId = response.headers.get("x-request-id") ?? response.headers.get("request-id") ?? undefined;
+    throw new ApiError(response.status, detail, requestId, fieldErrors);
   }
   if (response.status === 204) {
     return undefined as T;
@@ -77,6 +101,13 @@ export function login(email: string, password: string, tenantCode: string): Prom
   return request<LoginResponse>("/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password, tenant_code: tenantCode }),
+  });
+}
+
+export function refreshSession(refreshToken: string, tenantCode: string): Promise<LoginResponse> {
+  return request<LoginResponse>("/auth/refresh", {
+    method: "POST",
+    body: JSON.stringify({ refresh_token: refreshToken, tenant_code: tenantCode }),
   });
 }
 
@@ -796,4 +827,56 @@ export interface ReservationHistoryRow {
 
 export function getReservationHistory(token: string, id: string): Promise<ReservationHistoryRow[]> {
   return request<ReservationHistoryRow[]>(`/reservations/${id}/history`, { headers: auth(token) });
+}
+
+/* ------------------------- Notifications (DB-15) ------------------------- */
+
+export interface NotificationTemplateRow {
+  id: string;
+  code: string;
+  name: string;
+  channel: string;
+  is_active: boolean;
+}
+
+export function listNotificationTemplates(token: string): Promise<NotificationTemplateRow[]> {
+  return request<NotificationTemplateRow[]>("/notification-templates", { headers: auth(token) });
+}
+
+export function createNotificationTemplate(
+  token: string,
+  body: { code: string; name: string; channel: string; subject_template: string; body_template: string },
+): Promise<{ id: string; code: string }> {
+  return request("/notification-templates", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function sendNotification(
+  token: string,
+  body: { template_id: string; recipient_code: string },
+): Promise<{ notification_id: string; delivery_id: string; channel: string }> {
+  return request("/notifications", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export interface NotificationInboxRow {
+  id: string;
+  template_id: string;
+  recipient_code: string;
+  status: string;
+  created_at: string;
+  read_at: string | null;
+}
+
+export function listNotifications(token: string, limit = 50): Promise<NotificationInboxRow[]> {
+  return request<NotificationInboxRow[]>(`/notifications?limit=${limit}`, { headers: auth(token) });
+}
+
+export function markNotificationRead(token: string, notificationId: string): Promise<{ id: string; read_at: string }> {
+  return request(`/notifications/${notificationId}/read`, { method: "POST", headers: auth(token) });
+}
+
+export function deliverNotification(
+  token: string,
+  notificationId: string,
+): Promise<{ id: string; status: string; attempts: number }> {
+  return request(`/notifications/${notificationId}/deliver`, { method: "POST", headers: auth(token) });
 }

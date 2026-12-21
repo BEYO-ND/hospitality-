@@ -4,6 +4,9 @@ const stories = [
   ["button", "ui-button--primary"],
   ["badge", "ui-badge--reservation-statuses"],
   ["feedback", "ui-input--feedback-states"],
+  ["foundations-colors", "foundations-overview--colors"],
+  ["foundations-type", "foundations-overview--type-scale"],
+  ["foundations-controls", "foundations-overview--controls"],
 ] as const;
 
 for (const [name, storyId] of stories) {

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
 import {
   approvePurchaseRequest,
@@ -72,4 +73,10 @@ test("creates a request and runs the approval and ordering chain", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: /^issue$/i }));
   await waitFor(() => expect(vi.mocked(issuePurchaseOrder)).toHaveBeenCalledWith("t", "po-1"));
+});
+
+test("has no detectable accessibility violations", async () => {
+  const { container } = renderWithQuery(<Procurement token="t" />);
+  await waitFor(() => expect(screen.queryAllByLabelText(/loading/i)).toHaveLength(0));
+  await expectNoA11yViolations(container);
 });

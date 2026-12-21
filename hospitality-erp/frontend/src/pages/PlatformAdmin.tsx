@@ -11,6 +11,11 @@ import {
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
+import { DataTable } from "../components/ui/data-table";
+import { PageHeader, Section } from "../components/layout/page";
+import { t } from "../i18n/messages";
+
+type TenantRow = Awaited<ReturnType<typeof listPlatformTenants>>[number];
 
 interface Props {
   token: string;
@@ -35,10 +40,28 @@ export function PlatformAdmin({ token }: Props) {
 
   const createTenant = useMutation({
     mutationFn: () => createPlatformTenant(token, tenantForm),
-    onSuccess: () => {
-      setTenantForm(emptyTenant);
-      invalidate();
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ["platform-tenants"] });
+      const previous = queryClient.getQueryData<TenantRow[]>(["platform-tenants"]);
+      const tempId = `pending-${Date.now()}`;
+      queryClient.setQueryData<TenantRow[]>(["platform-tenants"], (rows = []) => [
+        { id: tempId, code: tenantForm.code || "...", name: tenantForm.name || "New tenant", status: "trial", region_code: tenantForm.region_code } as TenantRow,
+        ...rows,
+      ]);
+      return { previous, tempId };
     },
+    onError: (_error: Error, _variables: void, context: { previous?: TenantRow[] } | undefined) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["platform-tenants"], context.previous);
+      }
+    },
+    onSuccess: (row, _variables, context) => {
+      queryClient.setQueryData<TenantRow[]>(["platform-tenants"], (rows = []) =>
+        rows.map((item) => (item.id === context?.tempId ? ({ ...item, ...row } as TenantRow) : item)),
+      );
+      setTenantForm(emptyTenant);
+    },
+    onSettled: invalidate,
   });
   const updateTenant = useMutation({
     mutationFn: () =>
@@ -65,149 +88,159 @@ export function PlatformAdmin({ token }: Props) {
   const forbidden = tenants.error ?? admins.error;
 
   return (
-    <section className="grid gap-6">
-      <h2 className="text-lg font-semibold">Platform administration</h2>
+    <div className="grid gap-6">
+      <PageHeader title={t("platform.title")} subtitle={t("platform.subtitle")} />
       {(error || forbidden) && <p className="text-sm text-danger">{(error ?? forbidden)!.message}</p>}
 
-      <div>
-        <h3 className="mb-1 text-base font-semibold">Tenants</h3>
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="py-2 pr-3">Code</th>
-              <th className="py-2 pr-3">Name</th>
-              <th className="py-2 pr-3">Status</th>
-              <th className="py-2 pr-3">Region</th>
-              <th className="py-2">Select</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(tenants.data ?? []).map((row) => (
-              <tr key={row.id} className={`border-b border-line/60 ${selectedTenant === row.id ? "bg-brand-soft/60" : ""}`}>
-                <td className="py-2 pr-3 font-mono">{row.code}</td>
-                <td className="py-2 pr-3">{row.name}</td>
-                <td className="py-2 pr-3">
-                  <StatusBadge status={row.status} />
-                </td>
-                <td className="py-2 pr-3">{row.region_code}</td>
-                <td className="py-2">
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setSelectedTenant(row.id);
-                      setTenantName(row.name);
-                      setTenantStatus(row.status);
-                    }}
-                  >
-                    {selectedTenant === row.id ? "Selected" : "Select"}
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Section title={t("platform.tenants")}>
+        <DataTable
+          caption={t("platform.captionTenants")}
+          columns={[
+            {
+              key: "code",
+              header: t("common.code"),
+              sortable: true,
+              render: (row) => <span className="font-mono">{row.code}</span>,
+            },
+            { key: "name", header: t("common.name"), sortable: true },
+            { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+            { key: "region_code", header: t("platform.region"), sortable: true },
+            {
+              key: "select",
+              header: t("common.select"),
+              render: (row) => (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setSelectedTenant(row.id);
+                    setTenantName(row.name);
+                    setTenantStatus(row.status);
+                  }}
+                >
+                  {selectedTenant === row.id ? t("common.selected") : t("common.select")}
+                </Button>
+              ),
+            },
+          ]}
+          rows={tenants.data ?? []}
+          rowKey={(row) => row.id}
+          loading={tenants.isLoading}
+          searchable
+          emptyTitle={t("platform.emptyTenants")}
+          emptyDescription={t("platform.emptyTenantsDesc")}
+        />
+      </Section>
 
-      <div className="grid max-w-xl gap-3">
-        <h3 className="text-base font-semibold">New tenant</h3>
-        <Input
-          placeholder="Code"
-          value={tenantForm.code}
-          onChange={(e) => setTenantForm({ ...tenantForm, code: e.target.value })}
-        />
-        <Input
-          placeholder="Name"
-          value={tenantForm.name}
-          onChange={(e) => setTenantForm({ ...tenantForm, name: e.target.value })}
-        />
-        <Input
-          placeholder="Region"
-          value={tenantForm.region_code}
-          onChange={(e) => setTenantForm({ ...tenantForm, region_code: e.target.value })}
-        />
-        <Input
-          placeholder="Currency"
-          value={tenantForm.currency_code}
-          onChange={(e) => setTenantForm({ ...tenantForm, currency_code: e.target.value })}
-        />
-        <Input
-          placeholder="Timezone"
-          value={tenantForm.timezone}
-          onChange={(e) => setTenantForm({ ...tenantForm, timezone: e.target.value })}
-        />
-        <Button className="w-40" disabled={createTenant.isPending} onClick={() => createTenant.mutate()}>
-          Create tenant
-        </Button>
-      </div>
-
-      {selectedTenant && (
+      <Section title={t("platform.newTenant")}>
         <div className="grid max-w-xl gap-3">
-          <h3 className="text-base font-semibold">Selected tenant</h3>
-          <Input placeholder="Name" value={tenantName} onChange={(e) => setTenantName(e.target.value)} />
-          <select
-            className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
-            value={tenantStatus}
-            onChange={(e) => setTenantStatus(e.target.value)}
-          >
-            <option value="trial">trial</option>
-            <option value="active">active</option>
-            <option value="suspended">suspended</option>
-            <option value="cancelled">cancelled</option>
-          </select>
-          <Button
-            className="w-40"
-            variant="secondary"
-            onClick={() => updateTenant.mutate()}
-            disabled={updateTenant.isPending}
-          >
-            Update tenant
+          <Input
+            placeholder={t("common.code")}
+            value={tenantForm.code}
+            onChange={(e) => setTenantForm({ ...tenantForm, code: e.target.value })}
+          />
+          <Input
+            placeholder={t("common.name")}
+            value={tenantForm.name}
+            onChange={(e) => setTenantForm({ ...tenantForm, name: e.target.value })}
+          />
+          <Input
+            placeholder={t("platform.region")}
+            value={tenantForm.region_code}
+            onChange={(e) => setTenantForm({ ...tenantForm, region_code: e.target.value })}
+          />
+          <Input
+            placeholder={t("platform.currency")}
+            value={tenantForm.currency_code}
+            onChange={(e) => setTenantForm({ ...tenantForm, currency_code: e.target.value })}
+          />
+          <Input
+            placeholder={t("platform.timezone")}
+            value={tenantForm.timezone}
+            onChange={(e) => setTenantForm({ ...tenantForm, timezone: e.target.value })}
+          />
+          <Button className="w-40" disabled={createTenant.isPending} onClick={() => createTenant.mutate()}>
+            {t("platform.createTenant")}
           </Button>
         </div>
+      </Section>
+
+      {selectedTenant && (
+        <Section title={t("platform.selectedTenant")}>
+          <div className="grid max-w-xl gap-3">
+            <Input placeholder={t("common.name")} value={tenantName} onChange={(e) => setTenantName(e.target.value)} />
+            <select
+              aria-label={t("platform.tenantStatus")}
+              className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
+              value={tenantStatus}
+              onChange={(e) => setTenantStatus(e.target.value)}
+            >
+              <option value="trial">trial</option>
+              <option value="active">active</option>
+              <option value="suspended">suspended</option>
+              <option value="cancelled">cancelled</option>
+            </select>
+            <Button
+              className="w-40"
+              variant="secondary"
+              onClick={() => updateTenant.mutate()}
+              disabled={updateTenant.isPending}
+            >
+              {t("platform.updateTenant")}
+            </Button>
+          </div>
+        </Section>
       )}
 
-      <div>
-        <h3 className="mb-1 text-base font-semibold">Platform administrators</h3>
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="py-2 pr-3">User</th>
-              <th className="py-2 pr-3">Status</th>
-              <th className="py-2">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(admins.data ?? []).map((row) => (
-              <tr key={row.id} className="border-b border-line/60">
-                <td className="py-2 pr-3 font-mono text-xs">{row.user_id}</td>
-                <td className="py-2 pr-3">
-                  <StatusBadge status={row.status} />
-                </td>
-                <td className="py-2">
-                  <Button
-                    variant="ghost"
-                    disabled={setAdminStatus.isPending}
-                    onClick={() =>
-                      setAdminStatus.mutate({
-                        userId: row.user_id,
-                        status: row.status === "active" ? "suspended" : "active",
-                      })
-                    }
-                  >
-                    {row.status === "active" ? "Suspend" : "Activate"}
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Section title={t("platform.admins")}>
+        <DataTable
+          caption={t("platform.captionAdmins")}
+          columns={[
+            {
+              key: "user_id",
+              header: t("platform.user"),
+              render: (row) => <span className="font-mono text-xs">{row.user_id}</span>,
+            },
+            { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
+            {
+              key: "actions",
+              header: t("common.actions"),
+              render: (row) => (
+                <Button
+                  variant="ghost"
+                  disabled={setAdminStatus.isPending}
+                  onClick={() =>
+                    setAdminStatus.mutate({
+                      userId: row.user_id,
+                      status: row.status === "active" ? "suspended" : "active",
+                    })
+                  }
+                >
+                  {row.status === "active" ? t("platform.suspend") : t("platform.activate")}
+                </Button>
+              ),
+            },
+          ]}
+          rows={admins.data ?? []}
+          rowKey={(row) => row.id}
+          loading={admins.isLoading}
+          searchable
+          emptyTitle={t("platform.emptyAdmins")}
+          emptyDescription={t("platform.emptyAdminsDesc")}
+        />
+      </Section>
 
-      <div className="flex max-w-xl flex-wrap items-end gap-2">
-        <Input placeholder="User ID to grant" value={adminUserId} onChange={(e) => setAdminUserId(e.target.value)} />
-        <Button variant="secondary" onClick={() => grantAdmin.mutate()} disabled={grantAdmin.isPending}>
-          Grant platform admin
-        </Button>
-      </div>
-    </section>
+      <Section title={t("platform.grant")}>
+        <div className="flex max-w-xl flex-wrap items-end gap-2">
+          <Input
+            placeholder={t("platform.userIdToGrant")}
+            value={adminUserId}
+            onChange={(e) => setAdminUserId(e.target.value)}
+          />
+          <Button variant="secondary" onClick={() => grantAdmin.mutate()} disabled={grantAdmin.isPending}>
+            {t("platform.grant")}
+          </Button>
+        </div>
+      </Section>
+    </div>
   );
 }

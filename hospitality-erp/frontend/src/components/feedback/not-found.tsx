@@ -1,5 +1,6 @@
 import { Compass } from "lucide-react";
 import { Button } from "../ui/button";
+import { t } from "../../i18n/messages";
 
 interface Props {
   onHome: () => void;
@@ -14,13 +15,13 @@ export function NotFound({ onHome }: Props) {
       >
         404
       </p>
-      <p className="font-display text-2xl font-semibold tracking-tight text-ink">Page not found</p>
+      <p className="type-title text-ink">{t("ui.pageNotFound")}</p>
       <p className="flex max-w-md items-center gap-1.5 text-sm text-muted">
         <Compass size={14} aria-hidden="true" />
-        The page you tried to open does not exist in this workspace.
+        {t("ui.pageNotFoundDesc")}
       </p>
       <Button className="mt-1" onClick={onHome}>
-        Go to the dashboard
+        {t("ui.goHome")}
       </Button>
     </div>
   );

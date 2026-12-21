@@ -50,3 +50,23 @@ test("selects with the keyboard and closes on Escape", () => {
   fireEvent.keyDown(input, { key: "Escape" });
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
 });
+
+test("supports remote search with loading, error and empty states", () => {
+  const onSearch = vi.fn();
+  const { rerender } = render(<Combobox options={[]} value="" onChange={() => {}} onSearch={onSearch} />);
+  const input = screen.getByRole("combobox");
+  fireEvent.focus(input);
+  fireEvent.change(input, { target: { value: "har" } });
+  expect(onSearch).toHaveBeenCalledWith("har");
+  expect(screen.getByText("No matches")).toBeInTheDocument();
+
+  rerender(<Combobox options={[]} value="" onChange={() => {}} onSearch={onSearch} loading />);
+  expect(screen.getByText(/searching/i)).toBeInTheDocument();
+
+  rerender(<Combobox options={[]} value="" onChange={() => {}} onSearch={onSearch} error="Search failed" />);
+  expect(screen.getByRole("alert")).toHaveTextContent("Search failed");
+
+  // Remote mode shows the options as given; the caller owns filtering.
+  rerender(<Combobox options={[{ value: "p1", label: "Harbour" }]} value="" onChange={() => {}} onSearch={onSearch} />);
+  expect(screen.getByRole("option", { name: "Harbour" })).toBeInTheDocument();
+});

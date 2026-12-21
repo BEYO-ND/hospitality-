@@ -13,7 +13,14 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { UuidInput } from "../components/ui/uuid-input";
 import { StatusBadge } from "../components/ui/badge";
+import { DataTable } from "../components/ui/data-table";
+import { PageHeader, Section } from "../components/layout/page";
 import { formatMoney } from "../lib/format";
+import { t } from "../i18n/messages";
+
+type JournalRow = Awaited<ReturnType<typeof listJournalEntries>>[number];
+type ApRow = Awaited<ReturnType<typeof listApInvoices>>[number];
+type PaymentRow = Awaited<ReturnType<typeof listFinancePayments>>[number];
 
 interface Props {
   token: string;
@@ -69,18 +76,48 @@ export function Finance({ token }: Props) {
           { account_id: journalForm.credit_account_id, credit_amount: journalForm.credit_amount },
         ],
       }),
-    onSuccess: () => {
-      setJournalForm(emptyJournal);
-      invalidate();
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ["journal-entries"] });
+      const previous = queryClient.getQueryData<JournalRow[]>(["journal-entries"]);
+      const tempId = `pending-${Date.now()}`;
+      queryClient.setQueryData<JournalRow[]>(["journal-entries"], (rows = []) => [{ id: tempId, journal_number: "...", posting_date: journalForm.posting_date, status: "draft" } as JournalRow, ...rows]);
+      return { previous, tempId };
     },
+    onError: (_error: Error, _variables: void, context: { previous?: JournalRow[] } | undefined) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["journal-entries"], context.previous);
+      }
+    },
+    onSuccess: (row, _variables, context) => {
+      queryClient.setQueryData<JournalRow[]>(["journal-entries"], (rows = []) =>
+        rows.map((item) => (item.id === context?.tempId ? ({ ...item, ...row } as JournalRow) : item)),
+      );
+      setJournalForm(emptyJournal);
+    },
+    onSettled: invalidate,
   });
   const postJournal = useMutation({ mutationFn: (id: string) => postJournalEntry(token, id), onSuccess: invalidate });
   const createAp = useMutation({
     mutationFn: () => createApInvoice(token, apForm),
-    onSuccess: () => {
-      setApForm(emptyAp);
-      invalidate();
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ["ap-invoices"] });
+      const previous = queryClient.getQueryData<ApRow[]>(["ap-invoices"]);
+      const tempId = `pending-${Date.now()}`;
+      queryClient.setQueryData<ApRow[]>(["ap-invoices"], (rows = []) => [{ id: tempId, invoice_number: apForm.invoice_number || "...", total: apForm.total_amount, balance: apForm.total_amount, status: "open" } as ApRow, ...rows]);
+      return { previous, tempId };
     },
+    onError: (_error: Error, _variables: void, context: { previous?: ApRow[] } | undefined) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["ap-invoices"], context.previous);
+      }
+    },
+    onSuccess: (row, _variables, context) => {
+      queryClient.setQueryData<ApRow[]>(["ap-invoices"], (rows = []) =>
+        rows.map((item) => (item.id === context?.tempId ? ({ ...item, ...row } as ApRow) : item)),
+      );
+      setApForm(emptyAp);
+    },
+    onSettled: invalidate,
   });
   const createPayment = useMutation({
     mutationFn: () =>
@@ -93,212 +130,223 @@ export function Finance({ token }: Props) {
         idempotency_key: `ui-${Date.now()}`,
         allocations: [{ kind: "ap", invoice_id: paymentForm.invoice_id, amount: paymentForm.amount }],
       }),
-    onSuccess: () => {
-      setPaymentForm(emptyPayment);
-      invalidate();
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ["finance-payments"] });
+      const previous = queryClient.getQueryData<PaymentRow[]>(["finance-payments"]);
+      const tempId = `pending-${Date.now()}`;
+      queryClient.setQueryData<PaymentRow[]>(["finance-payments"], (rows = []) => [{ id: tempId, payment_type: "ap", direction: "outbound", amount: paymentForm.amount, status: "pending" } as PaymentRow, ...rows]);
+      return { previous, tempId };
     },
+    onError: (_error: Error, _variables: void, context: { previous?: PaymentRow[] } | undefined) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["finance-payments"], context.previous);
+      }
+    },
+    onSuccess: (row, _variables, context) => {
+      queryClient.setQueryData<PaymentRow[]>(["finance-payments"], (rows = []) =>
+        rows.map((item) => (item.id === context?.tempId ? ({ ...item, ...row } as PaymentRow) : item)),
+      );
+      setPaymentForm(emptyPayment);
+    },
+    onSettled: invalidate,
   });
 
   const error = createJournal.error ?? postJournal.error ?? createAp.error ?? createPayment.error;
 
   return (
-    <section className="grid gap-6">
-      <h2 className="text-lg font-semibold">Finance</h2>
+    <div className="grid gap-6">
+      <PageHeader title={t("finance.title")} subtitle={t("finance.subtitle")} />
       {error && <p className="text-sm text-danger">{error.message}</p>}
 
-      <div>
-        <h3 className="mb-1 text-base font-semibold">Journal entries</h3>
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="py-2 pr-3">Number</th>
-              <th className="py-2 pr-3">Date</th>
-              <th className="py-2 pr-3">Status</th>
-              <th className="py-2">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(journals.data ?? []).map((row) => (
-              <tr key={row.id} className="border-b border-line/60">
-                <td className="py-2 pr-3 font-mono">{row.journal_number}</td>
-                <td className="py-2 pr-3">{row.posting_date}</td>
-                <td className="py-2 pr-3">
-                  <StatusBadge status={row.status} />
-                </td>
-                <td className="py-2">
-                  {row.status === "draft" && (
-                    <Button variant="ghost" disabled={postJournal.isPending} onClick={() => postJournal.mutate(row.id)}>
-                      Post
-                    </Button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Section title={t("finance.journals")}>
+        <DataTable
+          caption={t("finance.captionJournals")}
+          columns={[
+            {
+              key: "journal_number",
+              header: t("finance.number"),
+              sortable: true,
+              render: (row) => <span className="font-mono">{row.journal_number}</span>,
+            },
+            { key: "posting_date", header: t("finance.date"), sortable: true },
+            { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+            {
+              key: "actions",
+              header: t("finance.action"),
+              render: (row) =>
+                row.status === "draft" ? (
+                  <Button variant="ghost" disabled={postJournal.isPending} onClick={() => postJournal.mutate(row.id)}>
+                    {t("finance.post")}
+                  </Button>
+                ) : null,
+            },
+          ]}
+          rows={journals.data ?? []}
+          rowKey={(row) => row.id}
+          loading={journals.isLoading}
+          searchable
+          emptyTitle={t("finance.emptyJournals")}
+          emptyDescription={t("finance.emptyJournalsDesc")}
+        />
+      </Section>
 
-      <div className="grid max-w-xl gap-3">
-        <h3 className="text-base font-semibold">New balanced journal</h3>
-        <UuidInput
-          placeholder="Accounting book ID"
-          value={journalForm.accounting_book_id}
-          onChange={(e) => setJournalForm({ ...journalForm, accounting_book_id: e.target.value })}
-        />
-        <UuidInput
-          placeholder="Financial period ID"
-          value={journalForm.financial_period_id}
-          onChange={(e) => setJournalForm({ ...journalForm, financial_period_id: e.target.value })}
-        />
-        <Input
-          type="date"
-          value={journalForm.posting_date}
-          onChange={(e) => setJournalForm({ ...journalForm, posting_date: e.target.value })}
-        />
-        <div className="flex flex-wrap items-end gap-2">
+      <Section title={t("finance.newJournal")}>
+        <div className="grid max-w-xl gap-3">
           <UuidInput
-            placeholder="Debit account ID"
-            value={journalForm.debit_account_id}
-            onChange={(e) => setJournalForm({ ...journalForm, debit_account_id: e.target.value })}
+            placeholder={t("finance.accountingBookId")}
+            value={journalForm.accounting_book_id}
+            onChange={(e) => setJournalForm({ ...journalForm, accounting_book_id: e.target.value })}
+          />
+          <UuidInput
+            placeholder={t("finance.financialPeriodId")}
+            value={journalForm.financial_period_id}
+            onChange={(e) => setJournalForm({ ...journalForm, financial_period_id: e.target.value })}
           />
           <Input
-            placeholder="Debit amount"
-            value={journalForm.debit_amount}
-            onChange={(e) => setJournalForm({ ...journalForm, debit_amount: e.target.value })}
+            type="date"
+            aria-label={t("finance.postingDate")}
+            value={journalForm.posting_date}
+            onChange={(e) => setJournalForm({ ...journalForm, posting_date: e.target.value })}
           />
+          <div className="flex flex-wrap items-end gap-2">
+            <UuidInput
+              placeholder={t("finance.debitAccountId")}
+              value={journalForm.debit_account_id}
+              onChange={(e) => setJournalForm({ ...journalForm, debit_account_id: e.target.value })}
+            />
+            <Input
+              className="w-40"
+              placeholder={t("finance.debitAmount")}
+              value={journalForm.debit_amount}
+              onChange={(e) => setJournalForm({ ...journalForm, debit_amount: e.target.value })}
+            />
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <UuidInput
+              placeholder={t("finance.creditAccountId")}
+              value={journalForm.credit_account_id}
+              onChange={(e) => setJournalForm({ ...journalForm, credit_account_id: e.target.value })}
+            />
+            <Input
+              className="w-40"
+              placeholder={t("finance.creditAmount")}
+              value={journalForm.credit_amount}
+              onChange={(e) => setJournalForm({ ...journalForm, credit_amount: e.target.value })}
+            />
+          </div>
+          <Button className="w-44" disabled={createJournal.isPending} onClick={() => createJournal.mutate()}>
+            {t("finance.createJournal")}
+          </Button>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
+      </Section>
+
+      <Section title={t("finance.apInvoices")}>
+        <DataTable
+          caption={t("finance.captionAp")}
+          columns={[
+            {
+              key: "invoice_number",
+              header: "Number",
+              sortable: true,
+              render: (row) => <span className="font-mono">{row.invoice_number}</span>,
+            },
+            { key: "total", header: t("common.total"), sortable: true, render: (row) => formatMoney(row.total) },
+            { key: "balance", header: t("finance.balance"), sortable: true, render: (row) => formatMoney(row.balance) },
+            { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
+          ]}
+          rows={aps.data ?? []}
+          rowKey={(row) => row.id}
+          loading={aps.isLoading}
+          searchable
+          emptyTitle={t("finance.emptyAp")}
+          emptyDescription={t("finance.emptyApDesc")}
+        />
+      </Section>
+
+      <Section title={t("finance.newAp")}>
+        <div className="grid max-w-xl gap-3">
           <UuidInput
-            placeholder="Credit account ID"
-            value={journalForm.credit_account_id}
-            onChange={(e) => setJournalForm({ ...journalForm, credit_account_id: e.target.value })}
+            placeholder={t("common.propertyId")}
+            value={apForm.property_id}
+            onChange={(e) => setApForm({ ...apForm, property_id: e.target.value })}
+          />
+          <UuidInput
+            placeholder={t("finance.legalEntityId")}
+            value={apForm.legal_entity_id}
+            onChange={(e) => setApForm({ ...apForm, legal_entity_id: e.target.value })}
+          />
+          <UuidInput
+            placeholder={t("finance.accountingBookId")}
+            value={apForm.accounting_book_id}
+            onChange={(e) => setApForm({ ...apForm, accounting_book_id: e.target.value })}
+          />
+          <UuidInput
+            placeholder={t("finance.supplierId")}
+            value={apForm.supplier_id}
+            onChange={(e) => setApForm({ ...apForm, supplier_id: e.target.value })}
           />
           <Input
-            placeholder="Credit amount"
-            value={journalForm.credit_amount}
-            onChange={(e) => setJournalForm({ ...journalForm, credit_amount: e.target.value })}
+            placeholder={t("finance.invoiceNumber")}
+            value={apForm.invoice_number}
+            onChange={(e) => setApForm({ ...apForm, invoice_number: e.target.value })}
           />
+          <Input
+            type="date"
+            aria-label={t("finance.invoiceDate")}
+            value={apForm.invoice_date}
+            onChange={(e) => setApForm({ ...apForm, invoice_date: e.target.value })}
+          />
+          <Input
+            placeholder={t("finance.totalAmount")}
+            value={apForm.total_amount}
+            onChange={(e) => setApForm({ ...apForm, total_amount: e.target.value })}
+          />
+          <Button className="w-44" disabled={createAp.isPending} onClick={() => createAp.mutate()}>
+            {t("finance.createAp")}
+          </Button>
         </div>
-        <Button className="w-44" disabled={createJournal.isPending} onClick={() => createJournal.mutate()}>
-          Create journal
-        </Button>
-      </div>
+      </Section>
 
-      <div>
-        <h3 className="mb-1 text-base font-semibold">AP invoices</h3>
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="py-2 pr-3">Number</th>
-              <th className="py-2 pr-3">Total</th>
-              <th className="py-2 pr-3">Balance</th>
-              <th className="py-2">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(aps.data ?? []).map((row) => (
-              <tr key={row.id} className="border-b border-line/60">
-                <td className="py-2 pr-3 font-mono">{row.invoice_number}</td>
-                <td className="py-2 pr-3">{formatMoney(row.total)}</td>
-                <td className="py-2 pr-3">{formatMoney(row.balance)}</td>
-                <td className="py-2">
-                  <StatusBadge status={row.status} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Section title={t("finance.payments")}>
+        <DataTable
+          caption={t("finance.captionPayments")}
+          columns={[
+            { key: "payment_type", header: t("finance.type"), sortable: true },
+            { key: "direction", header: t("finance.direction"), sortable: true },
+            { key: "amount", header: t("finance.amount"), sortable: true, render: (row) => formatMoney(row.amount) },
+            { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
+          ]}
+          rows={payments.data ?? []}
+          rowKey={(row) => row.id}
+          loading={payments.isLoading}
+          searchable
+          emptyTitle={t("finance.emptyPayments")}
+          emptyDescription={t("finance.emptyPaymentsDesc")}
+        />
+      </Section>
 
-      <div className="grid max-w-xl gap-3">
-        <h3 className="text-base font-semibold">New AP invoice</h3>
-        <UuidInput
-          placeholder="Property ID"
-          value={apForm.property_id}
-          onChange={(e) => setApForm({ ...apForm, property_id: e.target.value })}
-        />
-        <UuidInput
-          placeholder="Legal entity ID"
-          value={apForm.legal_entity_id}
-          onChange={(e) => setApForm({ ...apForm, legal_entity_id: e.target.value })}
-        />
-        <UuidInput
-          placeholder="Accounting book ID"
-          value={apForm.accounting_book_id}
-          onChange={(e) => setApForm({ ...apForm, accounting_book_id: e.target.value })}
-        />
-        <UuidInput
-          placeholder="Supplier ID"
-          value={apForm.supplier_id}
-          onChange={(e) => setApForm({ ...apForm, supplier_id: e.target.value })}
-        />
-        <Input
-          placeholder="Invoice number"
-          value={apForm.invoice_number}
-          onChange={(e) => setApForm({ ...apForm, invoice_number: e.target.value })}
-        />
-        <Input
-          type="date"
-          value={apForm.invoice_date}
-          onChange={(e) => setApForm({ ...apForm, invoice_date: e.target.value })}
-        />
-        <Input
-          placeholder="Total amount"
-          value={apForm.total_amount}
-          onChange={(e) => setApForm({ ...apForm, total_amount: e.target.value })}
-        />
-        <Button className="w-44" disabled={createAp.isPending} onClick={() => createAp.mutate()}>
-          Create AP invoice
-        </Button>
-      </div>
-
-      <div>
-        <h3 className="mb-1 text-base font-semibold">Payments</h3>
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="py-2 pr-3">Type</th>
-              <th className="py-2 pr-3">Direction</th>
-              <th className="py-2 pr-3">Amount</th>
-              <th className="py-2">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(payments.data ?? []).map((row) => (
-              <tr key={row.id} className="border-b border-line/60">
-                <td className="py-2 pr-3">{row.payment_type}</td>
-                <td className="py-2 pr-3">{row.direction}</td>
-                <td className="py-2 pr-3">{formatMoney(row.amount)}</td>
-                <td className="py-2">
-                  <StatusBadge status={row.status} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="grid max-w-xl gap-3">
-        <h3 className="text-base font-semibold">New AP payment allocated to an invoice</h3>
-        <UuidInput
-          placeholder="Legal entity ID"
-          value={paymentForm.legal_entity_id}
-          onChange={(e) => setPaymentForm({ ...paymentForm, legal_entity_id: e.target.value })}
-        />
-        <UuidInput
-          placeholder="AP invoice ID"
-          value={paymentForm.invoice_id}
-          onChange={(e) => setPaymentForm({ ...paymentForm, invoice_id: e.target.value })}
-        />
-        <Input
-          placeholder="Amount"
-          value={paymentForm.amount}
-          onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
-        />
-        <Button className="w-44" disabled={createPayment.isPending} onClick={() => createPayment.mutate()}>
-          Record payment
-        </Button>
-      </div>
-    </section>
+      <Section title={t("finance.recordPayment")}>
+        <div className="grid max-w-xl gap-3">
+          <UuidInput
+            placeholder={t("finance.legalEntityId")}
+            value={paymentForm.legal_entity_id}
+            onChange={(e) => setPaymentForm({ ...paymentForm, legal_entity_id: e.target.value })}
+          />
+          <UuidInput
+            placeholder={t("finance.apInvoiceId")}
+            value={paymentForm.invoice_id}
+            onChange={(e) => setPaymentForm({ ...paymentForm, invoice_id: e.target.value })}
+          />
+          <Input
+            placeholder={t("finance.amount")}
+            value={paymentForm.amount}
+            onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
+          />
+          <Button className="w-44" disabled={createPayment.isPending} onClick={() => createPayment.mutate()}>
+            {t("finance.recordPaymentButton")}
+          </Button>
+        </div>
+      </Section>
+    </div>
   );
 }

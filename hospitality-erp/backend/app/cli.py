@@ -11,7 +11,7 @@ import json
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.db import get_session_factory
 from app.models.finance import AccountingBook, FinancialPeriod
@@ -26,11 +26,13 @@ from app.models.identity import (
     UserCredential,
 )
 from app.models.organization import Department, LegalEntity, Organization, Property, PropertyLegalEntity
-from app.models.platform import Plan, UsageMetric
+from app.models.platform import Plan, PlatformAdmin, UsageMetric
 from app.models.pms import AccommodationCategory, AccommodationUnit, Rate, RatePlan, RatePlanVersion
 from app.models.tenancy import Subscription, Tenant
+from app.services import platform_admin as platform_admin_service
 from app.services.auth import hash_password
 from app.services.modules import module_code_for
+from app.settings import get_settings
 from app.tenant_context import tenant_session
 
 # Regenerate with:
@@ -343,6 +345,58 @@ async def seed_demo(*, tenant_code: str, email: str, password: str) -> dict:
     return result
 
 
+async def create_platform_admin(*, email: str, password: str | None = None, display_name: str | None = None) -> dict:
+    """Grant platform admin to a user, creating the user first when needed.
+
+    This is the bootstrap path: the platform API itself requires an existing
+    administrator, so the first one is created here.
+    """
+    email = email.strip().lower()
+    async with get_session_factory()() as session:
+        user = (await session.execute(select(User).where(User.email == email))).scalars().first()
+        created_user = False
+        if user is None:
+            if not password:
+                raise SystemExit(f"User {email!r} does not exist; pass --password to create it")
+            user = User(email=email, display_name=display_name or email.split("@")[0])
+            session.add(user)
+            await session.flush()
+            session.add(
+                UserCredential(
+                    user_id=user.id,
+                    password_hash=hash_password(password),
+                    password_changed_at=datetime.now(timezone.utc),
+                )
+            )
+            created_user = True
+
+        existing = (await session.execute(select(PlatformAdmin).where(PlatformAdmin.user_id == user.id))).scalars().first()
+        if existing is not None:
+            await session.commit()
+            return {
+                "user_id": str(user.id),
+                "email": email,
+                "platform_admin_id": str(existing.id),
+                "status": existing.status,
+                "created_user": created_user,
+                "created_admin": False,
+            }
+
+        # The audit insert policy checks app.user_id against active platform admins.
+        # The row below is inserted in this transaction, so it is visible to the check.
+        await session.execute(text("SELECT set_config('app.user_id', :uid, true)"), {"uid": str(user.id)})
+        row = await platform_admin_service.create_admin(session, user_id=user.id, created_by=user.id)
+        await session.commit()
+        return {
+            "user_id": str(user.id),
+            "email": email,
+            "platform_admin_id": str(row.id),
+            "status": row.status,
+            "created_user": created_user,
+            "created_admin": True,
+        }
+
+
 def export_openapi(output: str) -> None:
     from pathlib import Path as _Path
 
@@ -361,10 +415,29 @@ def main(argv: list[str] | None = None) -> int:
     seed.add_argument("--tenant-code", default="demo")
     seed.add_argument("--email", default="demo@example.com")
     seed.add_argument("--password", default="demo-password")
+    platform_admin = subparsers.add_parser(
+        "create-platform-admin", help="grant platform admin, bootstrapping the user from .env when needed"
+    )
+    platform_admin.add_argument("--email", help="defaults to HOSPITALITY_PLATFORM_ADMIN_EMAIL")
+    platform_admin.add_argument("--password", help="defaults to HOSPITALITY_PLATFORM_ADMIN_PASSWORD (only used to create a user)")
+    platform_admin.add_argument("--display-name", help="defaults to HOSPITALITY_PLATFORM_ADMIN_DISPLAY_NAME")
     args = parser.parse_args(argv)
 
     if args.command == "seed-demo":
         result = asyncio.run(seed_demo(tenant_code=args.tenant_code, email=args.email, password=args.password))
+        print(json.dumps(result, indent=2))
+    elif args.command == "create-platform-admin":
+        settings = get_settings()
+        email = args.email or settings.platform_admin_email
+        if not email:
+            parser.error("--email or HOSPITALITY_PLATFORM_ADMIN_EMAIL is required")
+        result = asyncio.run(
+            create_platform_admin(
+                email=email,
+                password=args.password or settings.platform_admin_password,
+                display_name=args.display_name or settings.platform_admin_display_name,
+            )
+        )
         print(json.dumps(result, indent=2))
     elif args.command == "export-openapi":
         export_openapi(args.output)

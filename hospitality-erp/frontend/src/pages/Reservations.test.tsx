@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
 import { listReservations, reservationAction } from "../api";
 import { Reservations } from "./Reservations";
@@ -73,7 +74,7 @@ test("restores an autosaved draft", async () => {
     JSON.stringify({ property_id: "11111111-1111-1111-1111-111111111111", base_amount: "55" }),
   );
   renderWithQuery(<Reservations token="test-token" />);
-  await waitFor(() => expect(screen.getByLabelText(/base amount/i)).toHaveValue("55"));
+  await waitFor(() => expect(screen.getByLabelText(/base amount/i)).toHaveValue("55.00"));
 });
 
 test("disables creating until the form is valid", () => {
@@ -93,4 +94,98 @@ test("shows the reservation history timeline in the drawer", async () => {
   fireEvent.click(await screen.findByRole("row", { name: /RSV-1/ }));
   expect(await screen.findByText(/status changed/i)).toBeInTheDocument();
   expect(screen.getByText(/confirmed → checked_in/)).toBeInTheDocument();
+});
+
+test("has no detectable accessibility violations", async () => {
+  const { container } = renderWithQuery(<Reservations token="t" />);
+  await waitFor(() => expect(screen.queryAllByLabelText(/loading/i)).toHaveLength(0));
+  await expectNoA11yViolations(container);
+});
+
+test("quick create posts a tentative reservation", async () => {
+  const { createReservation, listAccommodationCategories, listGuestProfiles, listProperties } = await import("../api");
+  vi.mocked(listProperties).mockResolvedValueOnce([
+    { id: "p1", code: "GRD", name: "Grand", property_type: "hotel", status: "active" },
+  ]);
+  vi.mocked(listGuestProfiles).mockResolvedValueOnce([
+    { id: "g1", name: "Ada Guest", guest_type: "individual", status: "active" },
+  ]);
+  vi.mocked(listAccommodationCategories).mockResolvedValueOnce([
+    { id: "c1", code: "DLX", name: "Deluxe", category_type: "room", property_id: "p1" },
+  ]);
+  let resolveCreate: (value: Awaited<ReturnType<typeof createReservation>>) => void = () => {};
+  vi.mocked(createReservation).mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveCreate = resolve;
+    }),
+  );
+
+  renderWithQuery(<Reservations token="t" />);
+  // Wait for the reference data before interacting with the sheet.
+  await screen.findAllByRole("option", { name: /DLX - Deluxe/i });
+  fireEvent.click(screen.getByRole("button", { name: /quick create/i }));
+  const scope = within(screen.getByRole("dialog"));
+
+  const property = scope.getByLabelText("Property");
+  fireEvent.focus(property);
+  fireEvent.change(property, { target: { value: "grand" } });
+  fireEvent.mouseDown(scope.getByRole("option", { name: /GRD - Grand/i }));
+
+  const guest = scope.getByLabelText("Guest profile");
+  fireEvent.focus(guest);
+  fireEvent.change(guest, { target: { value: "ada" } });
+  fireEvent.mouseDown(scope.getByRole("option", { name: /Ada Guest/i }));
+
+  fireEvent.click(scope.getByRole("button", { name: /next/i }));
+
+  fireEvent.change(scope.getByLabelText("Category"), { target: { value: "c1" } });
+  fireEvent.change(scope.getByLabelText("Check-in"), { target: { value: "2027-02-01" } });
+  fireEvent.change(scope.getByLabelText("Check-out"), { target: { value: "2027-02-03" } });
+  fireEvent.click(scope.getByRole("button", { name: /next/i }));
+
+  expect(scope.getByText("Ada Guest")).toBeInTheDocument();
+  fireEvent.click(scope.getByRole("button", { name: /^create$/i }));
+  await waitFor(() =>
+    expect(vi.mocked(createReservation)).toHaveBeenCalledWith("t", {
+      property_id: "p1",
+      guest_profile_id: "g1",
+      accommodation_category_id: "c1",
+      check_in_date: "2027-02-01",
+      check_out_date: "2027-02-03",
+      status_code: "tentative",
+      base_amount: "0",
+    }),
+  );
+
+  // The optimistic row appears immediately, then is reconciled with the server row.
+  expect(await screen.findByText("RSV-...")).toBeInTheDocument();
+  resolveCreate({
+    id: "new-1",
+    code: "RSV-NEW",
+    status_code: "tentative",
+    check_in_date: "2027-02-01",
+    check_out_date: "2027-02-03",
+    accommodation_unit_id: null,
+    total_amount: "0",
+  });
+  await waitFor(() => expect(screen.queryByText("RSV-...")).not.toBeInTheDocument());
+  // The wizard ends on a success screen naming the created reservation.
+  expect(await screen.findByText(/RSV-NEW is booked/i)).toBeInTheDocument();
+});
+
+test("morphs the row into the drawer when view transitions are available", async () => {
+  const startViewTransition = vi.fn((callback: () => void) => {
+    callback();
+    return { finished: Promise.resolve() };
+  });
+  (document as unknown as { startViewTransition: typeof startViewTransition }).startViewTransition =
+    startViewTransition;
+  try {
+    renderWithQuery(<Reservations token="t" />);
+    fireEvent.click(await screen.findByRole("row", { name: /RSV-1/ }));
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("Reservation")).toBeInTheDocument();
+  } finally {
+    delete (document as unknown as Record<string, unknown>).startViewTransition;
+  }
 });

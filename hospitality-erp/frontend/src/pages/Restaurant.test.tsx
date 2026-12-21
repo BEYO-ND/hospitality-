@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
 import { addOrderLine } from "../api";
 import { Restaurant } from "./Restaurant";
@@ -34,4 +35,10 @@ test("collects several lines before posting them", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: /submit 2 line/i }));
   await waitFor(() => expect(vi.mocked(addOrderLine)).toHaveBeenCalledTimes(2), { timeout: 5000 });
+});
+
+test("has no detectable accessibility violations", async () => {
+  const { container } = renderWithQuery(<Restaurant token="t" />);
+  await waitFor(() => expect(screen.queryAllByLabelText(/loading/i)).toHaveLength(0));
+  await expectNoA11yViolations(container);
 });

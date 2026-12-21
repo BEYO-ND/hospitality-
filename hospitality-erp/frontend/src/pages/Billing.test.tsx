@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
 import { applySubscriptionChange, issueSaasInvoice, lockBillingPeriod } from "../api";
 import { Billing } from "./Billing";
@@ -52,4 +53,10 @@ test("applies a module change, locks the period and issues an invoice", async ()
   fireEvent.change(screen.getByPlaceholderText("Tax rate"), { target: { value: "0.1" } });
   fireEvent.click(screen.getByRole("button", { name: /issue invoice/i }));
   await waitFor(() => expect(vi.mocked(issueSaasInvoice)).toHaveBeenCalledWith("t", "period-1", "sub-1", "0.1"));
+});
+
+test("has no detectable accessibility violations", async () => {
+  const { container } = renderWithQuery(<Billing token="t" />);
+  await waitFor(() => expect(screen.queryAllByLabelText(/loading/i)).toHaveLength(0));
+  await expectNoA11yViolations(container);
 });

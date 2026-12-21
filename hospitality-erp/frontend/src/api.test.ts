@@ -1,4 +1,4 @@
-import { getPermissions, setUnauthorizedHandler } from "./api";
+import { ApiError, getPermissions, requestIdOf, setUnauthorizedHandler } from "./api";
 
 test("calls the unauthorized handler on a 401 response", async () => {
   const handler = vi.fn();
@@ -31,5 +31,40 @@ test("exposes the API detail message", async () => {
       .mockResolvedValue(new Response(JSON.stringify({ detail: "Unit is blocked for these dates" }), { status: 409 })),
   );
   await expect(getPermissions("token")).rejects.toThrow(/409: Unit is blocked for these dates/);
+  vi.unstubAllGlobals();
+});
+
+test("maps FastAPI validation details onto field errors", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          detail: [
+            { loc: ["body", "check_in_date"], msg: "must be a valid date", type: "date" },
+            { loc: ["body", "base_amount"], msg: "must be positive", type: "decimal" },
+          ],
+        }),
+        { status: 422 },
+      ),
+    ),
+  );
+  const error = await getPermissions("token").catch((caught: unknown) => caught);
+  expect(error).toBeInstanceOf(ApiError);
+  expect((error as ApiError).fieldErrors).toEqual({
+    check_in_date: "must be a valid date",
+    base_amount: "must be positive",
+  });
+  expect((error as ApiError).message).toContain("check_in_date: must be a valid date");
+  vi.unstubAllGlobals();
+});
+
+test("captures the request id header for support", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(new Response("boom", { status: 500, headers: { "x-request-id": "req-123" } })),
+  );
+  const error = await getPermissions("token").catch((caught: unknown) => caught);
+  expect(requestIdOf(error)).toBe("req-123");
   vi.unstubAllGlobals();
 });

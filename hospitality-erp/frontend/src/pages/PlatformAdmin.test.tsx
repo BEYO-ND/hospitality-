@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
 import { createPlatformTenant, grantPlatformAdmin, setPlatformAdminStatus, updatePlatformTenant } from "../api";
 import { PlatformAdmin } from "./PlatformAdmin";
@@ -69,4 +70,10 @@ test("grants and suspends a platform admin", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: /^suspend$/i }));
   await waitFor(() => expect(vi.mocked(setPlatformAdminStatus)).toHaveBeenCalledWith("t", "user-1", "suspended"));
+});
+
+test("has no detectable accessibility violations", async () => {
+  const { container } = renderWithQuery(<PlatformAdmin token="t" />);
+  await waitFor(() => expect(screen.queryAllByLabelText(/loading/i)).toHaveLength(0));
+  await expectNoA11yViolations(container);
 });

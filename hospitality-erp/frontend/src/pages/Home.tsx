@@ -1,0 +1,607 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BedDouble, LogIn, LogOut, Percent, Rocket, TrendingUp, Users, Wallet } from "lucide-react";
+import { useMemo } from "react";
+import {
+  getOccupancyReport,
+  getRevenueReport,
+  listAccommodationUnits,
+  listProperties,
+  listReservations,
+  reservationAction,
+  requestIdOf,
+  type Reservation,
+} from "../api";
+import { EmptyState } from "../components/feedback/empty-state";
+import { ErrorState } from "../components/feedback/error-state";
+import { PageHeader, Section } from "../components/layout/page";
+import { StatusBadge } from "../components/ui/badge";
+import { Button } from "../components/ui/button";
+import { CountUp } from "../components/ui/count-up";
+import { Skeleton } from "../components/ui/skeleton";
+import { StatCard } from "../components/ui/stat-card";
+import { toast } from "../components/ui/toast";
+import { formatDate, formatMoney } from "../lib/format";
+import { t } from "../i18n/messages";
+
+interface Props {
+  token: string;
+  onNavigate?: (id: string) => void;
+}
+
+const today = new Date().toISOString().slice(0, 10);
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+const lastNDays = (n: number) => Array.from({ length: n }, (_, index) => daysAgo(n - 1 - index));
+
+function sum(values: number[]): number {
+  return values.reduce((total, value) => total + value, 0);
+}
+
+export function Home({ token, onNavigate }: Props) {
+  const queryClient = useQueryClient();
+
+  const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
+  const units = useQuery({ queryKey: ["accommodation-units"], queryFn: () => listAccommodationUnits(token) });
+  const reservations = useQuery({ queryKey: ["home-reservations"], queryFn: () => listReservations(token) });
+  const occupancy = useQuery({
+    queryKey: ["report", "occupancy", "home"],
+    queryFn: () => getOccupancyReport(token, daysAgo(13), today),
+  });
+  const revenue = useQuery({
+    queryKey: ["report", "revenue", "home"],
+    queryFn: () => getRevenueReport(token, daysAgo(29), today),
+  });
+
+  const occupancyRows = occupancy.data ?? [];
+  const revenueRows = revenue.data ?? [];
+  const allReservations = reservations.data ?? [];
+  const unitCount = units.data?.length ?? 0;
+  const totalUnits = Math.max(unitCount, 1);
+
+  /* ------------------------------ KPIs ------------------------------ */
+
+  const week = lastNDays(7);
+  const roomsByDate = new Map<string, number>();
+  for (const row of occupancyRows) {
+    roomsByDate.set(row.stay_date, (roomsByDate.get(row.stay_date) ?? 0) + row.rooms_occupied);
+  }
+  const roomsSeries = week.map((date) => roomsByDate.get(date) ?? 0);
+  const occupiedToday = roomsSeries[roomsSeries.length - 1] ?? 0;
+  // Without known rooms the percentage would be meaningless: show the count instead.
+  const occupancyPct = unitCount > 0 ? Math.min(100, Math.round((occupiedToday / totalUnits) * 100)) : null;
+  const occupancySeries = roomsSeries.map((rooms) =>
+    unitCount > 0 ? Math.min(100, Math.round((rooms / totalUnits) * 100)) : 0,
+  );
+  const roomNights = sum(roomsSeries);
+
+  const revenueByDate = new Map<string, number>();
+  for (const row of revenueRows) {
+    revenueByDate.set(row.business_date, (revenueByDate.get(row.business_date) ?? 0) + Number(row.amount));
+  }
+  const revenueSeries = week.map((date) => revenueByDate.get(date) ?? 0);
+  const revenueWeek = sum(revenueSeries);
+  const adr = roomNights > 0 ? revenueWeek / roomNights : 0;
+  const revpar = revenueWeek / (totalUnits * 7);
+
+  // Week-over-week deltas (the reports cover enough history to compare).
+  const previousWeek = lastNDays(14).slice(0, 7);
+  const previousRooms = sum(previousWeek.map((date) => roomsByDate.get(date) ?? 0));
+  const previousRevenue = sum(previousWeek.map((date) => revenueByDate.get(date) ?? 0));
+  const occupancyChange = previousRooms > 0 ? ((roomNights - previousRooms) / previousRooms) * 100 : undefined;
+  const revenueChange = previousRevenue > 0 ? ((revenueWeek - previousRevenue) / previousRevenue) * 100 : undefined;
+  const previousAdr = previousRooms > 0 ? previousRevenue / previousRooms : 0;
+  const adrChange = previousAdr > 0 ? ((adr - previousAdr) / previousAdr) * 100 : undefined;
+
+  const inHouse = allReservations.filter((row) => row.status_code === "checked_in");
+  const arrivals = allReservations.filter(
+    (row) => row.check_in_date === today && ["tentative", "confirmed"].includes(row.status_code),
+  );
+  const departures = inHouse.filter((row) => row.check_out_date === today);
+  const noData =
+    !properties.isLoading &&
+    !units.isLoading &&
+    !reservations.isLoading &&
+    (properties.data ?? []).length === 0 &&
+    (units.data ?? []).length === 0 &&
+    allReservations.length === 0;
+
+  const kpiLoading = occupancy.isLoading || revenue.isLoading || units.isLoading;
+
+  /* -------------------------- Revenue mix --------------------------- */
+
+  const revenueMix = useMemo(() => {
+    const byType = new Map<string, number>();
+    for (const row of revenue.data ?? []) {
+      byType.set(row.line_type, (byType.get(row.line_type) ?? 0) + Number(row.amount));
+    }
+    const sorted = [...byType.entries()].sort((a, b) => b[1] - a[1]);
+    const top = sorted.slice(0, 4);
+    const rest = sorted.slice(4);
+    if (rest.length > 0) {
+      top.push(["other", sum(rest.map(([, value]) => value))]);
+    }
+    return top;
+  }, [revenue.data]);
+  const mixTotal = sum(revenueMix.map(([, value]) => value));
+  const chartColors = [1, 2, 3, 4, 5].map((series) => `rgb(var(--color-chart-${series}))`);
+  const mixSegments = (() => {
+    let offset = 0;
+    return revenueMix.map(([label, value], index) => {
+      const fraction = mixTotal > 0 ? value / mixTotal : 0;
+      const segment = { label, value, fraction, offset, color: chartColors[index % chartColors.length] };
+      offset += fraction;
+      return segment;
+    });
+  })();
+  const DONUT_CIRCUMFERENCE = 2 * Math.PI * 40;
+
+  /* ---------------------------- Heatmap ----------------------------- */
+
+  const heatDates = lastNDays(14);
+  const heatCells = new Map<string, number>();
+  for (const row of occupancyRows) {
+    const key = `${row.property_id}:${row.stay_date}`;
+    heatCells.set(key, (heatCells.get(key) ?? 0) + row.rooms_occupied);
+  }
+  const heatMax = Math.max(1, ...heatCells.values());
+  const propertyNames = new Map((properties.data ?? []).map((property) => [property.id, property.code]));
+  const heatRows = [...new Set(occupancyRows.map((row) => row.property_id))].map((id) => ({
+    id,
+    label: propertyNames.get(id) ?? id.slice(0, 8),
+  }));
+
+  /* --------------------------- Check-in/out -------------------------- */
+
+  const transition = useMutation({
+    mutationFn: ({ id, action }: { id: string; action: "check-in" | "check-out" }) =>
+      reservationAction(token, id, action),
+    onMutate: async ({ id, action }) => {
+      await queryClient.cancelQueries({ queryKey: ["home-reservations"] });
+      const previous = queryClient.getQueryData<Reservation[]>(["home-reservations"]);
+      queryClient.setQueryData<Reservation[]>(["home-reservations"], (rows) =>
+        rows?.map((row) =>
+          row.id === id ? { ...row, status_code: action === "check-in" ? "checked_in" : "checked_out" } : row,
+        ),
+      );
+      return { previous };
+    },
+    onSuccess: (_data, variables) => {
+      toast(variables.action === "check-in" ? t("home.checkedIn") : t("home.checkedOut"), "success");
+    },
+    onError: (error: Error, _variables, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["home-reservations"], context.previous);
+      }
+      toast(error.message, "error");
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["home-reservations"] });
+      void queryClient.invalidateQueries({ queryKey: ["reservations"] });
+      void queryClient.invalidateQueries({ queryKey: ["report", "occupancy"] });
+    },
+  });
+
+  if (noData) {
+    return (
+      <div className="grid gap-6">
+        <PageHeader title={t("home.title")} subtitle={t("home.subtitle", { date: formatDate(today) })} />
+        <section className="animate-fade-up rounded-card border border-dashed border-line bg-canvas/40 p-6 motion-reduce:animate-none sm:p-10">
+          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-soft text-brand-strong">
+            <Rocket size={22} aria-hidden="true" />
+          </span>
+          <h2 className="type-title mt-4 text-ink">{t("home.welcomeTitle")}</h2>
+          <p className="mt-1 max-w-md text-sm text-muted">
+            Nothing is set up yet. Start with a property, then add rooms and your first reservation - the dashboard
+            fills in as you go.
+          </p>
+          <ol className="mt-6 grid max-w-2xl gap-3">
+            {[
+              {
+                title: t("home.stepProperty"),
+                description: t("home.stepPropertyDesc"),
+                action: t("home.stepPropertyAction"),
+                target: "platform",
+              },
+              {
+                title: t("home.stepReservation"),
+                description: t("home.stepReservationDesc"),
+                action: t("home.stepReservationAction"),
+                target: "reservations",
+              },
+              {
+                title: t("home.stepReports"),
+                description: t("home.stepReportsDesc"),
+                action: t("home.stepReportsAction"),
+                target: "reports",
+              },
+            ].map((step, index) => (
+              <li
+                key={step.title}
+                className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card"
+              >
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-semibold text-brand-strong">
+                  {index + 1}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-ink">{step.title}</span>
+                  <span className="block text-xs text-muted">{step.description}</span>
+                </span>
+                {onNavigate && (
+                  <Button variant="secondary" onClick={() => onNavigate(step.target)}>
+                    {step.action}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-6">
+      <PageHeader title={t("home.title")} subtitle={`Today at a glance · ${formatDate(today)}`} />
+
+      {/* Today at a glance */}
+      <div className="flex flex-wrap items-center gap-2">
+        <GlanceItem icon={LogIn} label={t("home.glanceArrivals")} value={arrivals.length} />
+        <GlanceItem icon={BedDouble} label={t("home.glanceInHouse")} value={inHouse.length} />
+        <GlanceItem icon={LogOut} label={t("home.glanceDepartures")} value={departures.length} />
+        <GlanceItem
+          icon={Percent}
+          label={t("home.glanceOccupied")}
+          value={occupancyPct === null ? "—" : `${occupancyPct}%`}
+        />
+      </div>
+
+      {/* KPI cards with 7-day trends */}
+      <div className="stagger-in grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label={t("home.occupancyToday")}
+          value={
+            kpiLoading ? (
+              <Skeleton className="h-7 w-20" />
+            ) : occupancyPct === null ? (
+              "—"
+            ) : (
+              <CountUp value={occupancyPct} format={(n) => `${Math.round(n)}%`} />
+            )
+          }
+          hint={
+            unitCount > 0
+              ? t("home.hintRoomsOf", { occupied: occupiedToday, total: totalUnits })
+              : t("home.hintRooms", { occupied: occupiedToday })
+          }
+          icon={Percent}
+          trend={occupancySeries}
+          change={
+            occupancyChange !== undefined ? { value: occupancyChange, period: t("home.changePeriod") } : undefined
+          }
+        />
+        <StatCard
+          label={t("home.adr")}
+          value={
+            kpiLoading ? <Skeleton className="h-7 w-24" /> : <CountUp value={adr} format={(n) => formatMoney(n)} />
+          }
+          hint={t("home.hintAdr")}
+          change={adrChange !== undefined ? { value: adrChange } : undefined}
+          icon={TrendingUp}
+          trend={revenueSeries.map((value, index) => (roomsSeries[index] > 0 ? value / roomsSeries[index] : 0))}
+        />
+        <StatCard
+          label={t("home.revpar")}
+          value={
+            kpiLoading ? <Skeleton className="h-7 w-24" /> : <CountUp value={revpar} format={(n) => formatMoney(n)} />
+          }
+          hint={t("home.hintRevpar")}
+          icon={Wallet}
+          tone="accent"
+          trend={revenueSeries}
+          change={revenueChange !== undefined ? { value: revenueChange } : undefined}
+        />
+        <StatCard
+          label={t("home.inHouse")}
+          value={kpiLoading ? <Skeleton className="h-7 w-12" /> : <CountUp value={inHouse.length} />}
+          hint={t("home.hintInHouse")}
+          icon={Users}
+        />
+      </div>
+
+      {/* Arrivals / in-house / departures board */}
+      <Section
+        title={t("home.board")}
+        actions={
+          <span className="type-caption">
+            {arrivals.length + inHouse.length + departures.length === 1
+              ? t("home.movementOne")
+              : t("home.movements", { count: arrivals.length + inHouse.length + departures.length })}
+          </span>
+        }
+      >
+        <div className="stagger-in grid gap-3 lg:grid-cols-3">
+          <BoardColumn
+            title={t("home.glanceArrivals")}
+            icon={LogIn}
+            iconClass="text-brand-strong"
+            count={arrivals.length}
+            loading={reservations.isLoading}
+            rows={arrivals}
+            action={(row) => (
+              <Button
+                variant="secondary"
+                className="min-h-8 px-3 text-xs"
+                aria-label={t("home.checkInRow", { code: row.code })}
+                disabled={transition.isPending}
+                onClick={() => transition.mutate({ id: row.id, action: "check-in" })}
+              >
+                {t("home.checkIn")}
+              </Button>
+            )}
+          />
+          <BoardColumn
+            title={t("home.glanceInHouse")}
+            icon={BedDouble}
+            iconClass="text-warning"
+            count={inHouse.length}
+            loading={reservations.isLoading}
+            rows={inHouse}
+          />
+          <BoardColumn
+            title={t("home.glanceDepartures")}
+            icon={LogOut}
+            iconClass="text-danger"
+            count={departures.length}
+            loading={reservations.isLoading}
+            rows={departures}
+            action={(row) => (
+              <Button
+                variant="secondary"
+                className="min-h-8 px-3 text-xs"
+                aria-label={t("home.checkOutRow", { code: row.code })}
+                disabled={transition.isPending}
+                onClick={() => transition.mutate({ id: row.id, action: "check-out" })}
+              >
+                {t("home.checkOut")}
+              </Button>
+            )}
+          />
+        </div>
+      </Section>
+
+      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+        {/* Occupancy heatmap */}
+        <section className="rounded-card border border-line bg-surface p-4 shadow-card">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="type-heading text-ink">{t("home.heatmap")}</h2>
+            <span className="type-caption">{t("home.last14")}</span>
+          </div>
+          {occupancy.error ? (
+            <ErrorState
+              message={occupancy.error.message}
+              onRetry={() => void occupancy.refetch()}
+              requestId={requestIdOf(occupancy.error)}
+            />
+          ) : occupancy.isLoading ? (
+            <Skeleton className="h-32 w-full" />
+          ) : heatRows.length === 0 ? (
+            <EmptyState title={t("home.noOccupancy")} description={t("home.noOccupancyDesc")} />
+          ) : (
+            <>
+              <table className="w-full border-separate border-spacing-1">
+                <caption className="sr-only">{t("home.heatmapCaption")}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" className="sr-only">
+                      Property
+                    </th>
+                    {heatDates.map((date) => (
+                      <th
+                        key={date}
+                        scope="col"
+                        className="px-0 py-0 text-center text-[10px] font-medium text-muted"
+                        title={date}
+                      >
+                        {date.slice(8)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {heatRows.map((row) => (
+                    <tr key={row.id}>
+                      <th scope="row" className="pr-2 text-left text-xs font-medium text-ink">
+                        {row.label}
+                      </th>
+                      {heatDates.map((date) => {
+                        const value = heatCells.get(`${row.id}:${date}`) ?? 0;
+                        const alpha = value === 0 ? 0 : 0.15 + 0.75 * (value / heatMax);
+                        return (
+                          <td
+                            key={date}
+                            className="p-0"
+                            title={t("home.cellTitle", { property: row.label, date, rooms: value })}
+                          >
+                            <div
+                              tabIndex={value > 0 ? 0 : undefined}
+                              className="h-6 w-full rounded-[4px] border border-line/50 outline-none transition-transform duration-150 hover:scale-110 focus-visible:scale-110 focus-visible:ring-2 focus-visible:ring-brand"
+                              style={{ backgroundColor: `rgb(var(--color-brand) / ${alpha})` }}
+                            >
+                              <span className="sr-only">{t("home.cellSr", { date, rooms: value })}</span>
+                            </div>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="mt-2 flex items-center justify-end gap-2 text-[10px] text-muted">
+                {t("home.fewer")}
+                <span className="flex gap-0.5">
+                  {[0.15, 0.35, 0.55, 0.75, 0.9].map((alpha) => (
+                    <span
+                      key={alpha}
+                      className="h-3 w-4 rounded-[3px]"
+                      style={{ backgroundColor: `rgb(var(--color-brand) / ${alpha})` }}
+                    />
+                  ))}
+                </span>
+                {t("home.more")}
+              </div>
+            </>
+          )}
+        </section>
+
+        {/* Revenue mix donut */}
+        <section className="rounded-card border border-line bg-surface p-4 shadow-card">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="type-heading text-ink">{t("home.revenueMix")}</h2>
+            <span className="type-caption">{t("home.last30")}</span>
+          </div>
+          {revenue.error ? (
+            <ErrorState
+              message={revenue.error.message}
+              onRetry={() => void revenue.refetch()}
+              requestId={requestIdOf(revenue.error)}
+            />
+          ) : revenue.isLoading ? (
+            <Skeleton className="h-32 w-full" />
+          ) : mixSegments.length === 0 ? (
+            <EmptyState title={t("home.noRevenue")} description={t("home.noRevenueDesc")} />
+          ) : (
+            <div className="flex flex-wrap items-center gap-5">
+              <div className="relative">
+                <svg
+                  viewBox="0 0 100 100"
+                  className="h-36 w-36 -rotate-90"
+                  role="img"
+                  aria-label={t("home.donutLabel")}
+                >
+                  <circle cx="50" cy="50" r="40" fill="none" stroke="rgb(var(--color-line))" strokeWidth="12" />
+                  {mixSegments.map((segment) => (
+                    <circle
+                      key={segment.label}
+                      cx="50"
+                      cy="50"
+                      r="40"
+                      fill="none"
+                      stroke={segment.color}
+                      strokeWidth="12"
+                      strokeDasharray={`${segment.fraction * DONUT_CIRCUMFERENCE} ${DONUT_CIRCUMFERENCE}`}
+                      strokeDashoffset={-segment.offset * DONUT_CIRCUMFERENCE}
+                      tabIndex={0}
+                      role="img"
+                      aria-label={`${segment.label.replaceAll("_", " ")}: ${formatMoney(segment.value)}`}
+                      className="outline-none transition-[stroke-width] duration-150 hover:stroke-[14] focus-visible:stroke-[14]"
+                    >
+                      <title>{`${segment.label.replaceAll("_", " ")}: ${formatMoney(segment.value)}`}</title>
+                    </circle>
+                  ))}
+                </svg>
+                <div className="absolute inset-0 grid place-items-center text-center">
+                  <div>
+                    <p className="type-caption uppercase">{t("home.total")}</p>
+                    <p className="font-display text-sm font-semibold text-ink">{formatMoney(mixTotal)}</p>
+                  </div>
+                </div>
+              </div>
+              <ul className="min-w-0 flex-1 grid gap-1.5 text-sm">
+                {mixSegments.map((segment) => (
+                  <li key={segment.label} className="flex items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: segment.color }}
+                    />
+                    <span className="truncate text-ink">{segment.label.replaceAll("_", " ")}</span>
+                    <span className="ml-auto tabular-nums text-muted">{formatMoney(segment.value)}</span>
+                  </li>
+                ))}
+              </ul>
+              {/* Accessible fallback for the chart */}
+              <table className="sr-only">
+                <caption>{t("home.revenueCaption")}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{t("reports.lineType")}</th>
+                    <th scope="col">{t("reports.amount")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {mixSegments.map((segment) => (
+                    <tr key={segment.label}>
+                      <td>{segment.label}</td>
+                      <td>{formatMoney(segment.value)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function GlanceItem({ icon: Icon, label, value }: { icon: typeof Percent; label: string; value: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs shadow-card">
+      <Icon size={13} aria-hidden="true" className="text-brand-strong" />
+      <span className="text-muted">{label}</span>
+      <span className="font-semibold tabular-nums text-ink">{value}</span>
+    </span>
+  );
+}
+
+interface BoardColumnProps {
+  title: string;
+  icon: typeof LogIn;
+  iconClass: string;
+  count: number;
+  loading: boolean;
+  rows: Reservation[];
+  action?: (row: Reservation) => React.ReactNode;
+}
+
+function BoardColumn({ title, icon: Icon, iconClass, count, loading, rows, action }: BoardColumnProps) {
+  return (
+    <div className="rounded-card border border-line bg-surface p-4">
+      <div className="mb-3 flex items-center justify-between">
+        <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+          <Icon size={16} aria-hidden="true" className={iconClass} />
+          {title}
+        </p>
+        <span className="rounded-full bg-canvas px-2 py-0.5 text-xs font-medium text-muted tabular-nums">{count}</span>
+      </div>
+      {loading ? (
+        <div className="grid gap-2">
+          <Skeleton className="h-12" />
+          <Skeleton className="h-12" />
+        </div>
+      ) : rows.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted">{t("home.nothingToday")}</p>
+      ) : (
+        <ul className="grid max-h-64 gap-2 overflow-y-auto pr-0.5">
+          {rows.map((row) => (
+            <li
+              key={row.id}
+              className="flex items-center justify-between gap-2 rounded-control border border-line/70 px-2.5 py-2 text-sm transition-colors hover:border-brand/30"
+            >
+              <div className="min-w-0">
+                <p className="flex items-center gap-2 font-mono text-xs font-medium text-ink">
+                  {row.code}
+                  <StatusBadge status={row.status_code} />
+                </p>
+                <p className="mt-0.5 text-xs text-muted">
+                  {formatDate(row.check_in_date)} → {formatDate(row.check_out_date)}
+                </p>
+              </div>
+              {action?.(row)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

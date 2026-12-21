@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
 import { postStockMovement } from "../api";
 import { Inventory } from "./Inventory";
@@ -40,4 +41,10 @@ test("shows balances and posts a movement", async () => {
   expect(payload.item_id).toBe("item-1");
   expect(payload.quantity).toBe("3");
   expect(payload.unit_cost).toBe("4");
+});
+
+test("has no detectable accessibility violations", async () => {
+  const { container } = renderWithQuery(<Inventory token="t" />);
+  await waitFor(() => expect(screen.queryAllByLabelText(/loading/i)).toHaveLength(0));
+  await expectNoA11yViolations(container);
 });

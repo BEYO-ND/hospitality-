@@ -7,6 +7,7 @@ import { applyTheme, useThemeStore } from "./store/theme";
 import { Dashboard } from "./pages/Dashboard";
 import { Login } from "./pages/Login";
 import { useSessionStore } from "./store/session";
+import { t } from "./i18n/messages";
 
 export default function App() {
   const session = useSessionStore((state) => state.session);
@@ -21,7 +22,7 @@ export default function App() {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       clear();
-      toast("Your session expired. Please sign in again.", "error");
+      toast(t("session.expired"), "error");
     });
     return () => setUnauthorizedHandler(null);
   }, [clear]);
@@ -32,7 +33,13 @@ export default function App() {
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:text-ink focus:shadow-card"
       >
-        Skip to content
+        {t("shell.skip")}
+      </a>
+      <a
+        href="#sidebar-nav"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-16 focus:z-50 focus:rounded-control focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:text-ink focus:shadow-card"
+      >
+        Skip to navigation
       </a>
       {session ? <Dashboard session={session} onLogout={clear} /> : <Login onLogin={setSession} />}
       <OfflineBanner />

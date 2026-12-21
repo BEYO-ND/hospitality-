@@ -4,6 +4,11 @@ import { createRole, inviteMember, listMemberships, listRoles, setMembershipRole
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
+import { DataTable } from "../components/ui/data-table";
+import { PageHeader, Section } from "../components/layout/page";
+import { t } from "../i18n/messages";
+
+type RoleRow = Awaited<ReturnType<typeof listRoles>>[number];
 
 interface Props {
   token: string;
@@ -26,10 +31,28 @@ export function Access({ token }: Props) {
 
   const createRoleMutation = useMutation({
     mutationFn: () => createRole(token, roleForm),
-    onSuccess: () => {
-      setRoleForm({ code: "", name: "" });
-      invalidate();
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ["roles"] });
+      const previous = queryClient.getQueryData<RoleRow[]>(["roles"]);
+      const tempId = `pending-${Date.now()}`;
+      queryClient.setQueryData<RoleRow[]>(["roles"], (rows = []) => [
+        { id: tempId, code: roleForm.code || "...", name: roleForm.name || "New role", status: "active" } as RoleRow,
+        ...rows,
+      ]);
+      return { previous, tempId };
     },
+    onError: (_error: Error, _variables: void, context: { previous?: RoleRow[] } | undefined) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["roles"], context.previous);
+      }
+    },
+    onSuccess: (row, _variables, context) => {
+      queryClient.setQueryData<RoleRow[]>(["roles"], (rows = []) =>
+        rows.map((item) => (item.id === context?.tempId ? ({ ...item, ...row } as RoleRow) : item)),
+      );
+      setRoleForm({ code: "", name: "" });
+    },
+    onSettled: invalidate,
   });
   const assignMutation = useMutation({
     mutationFn: () => setMembershipRoles(token, selectedMembership!, selectedRoles),
@@ -57,143 +80,148 @@ export function Access({ token }: Props) {
   }
 
   return (
-    <section className="grid gap-6">
-      <h2 className="text-lg font-semibold">Access</h2>
+    <div className="grid gap-6">
+      <PageHeader title={t("access.title")} subtitle={t("access.subtitle")} />
       {error && <p className="text-sm text-danger">{error.message}</p>}
 
-      <div>
-        <h3 className="mb-1 text-base font-semibold">Roles</h3>
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="py-2 pr-3">Code</th>
-              <th className="py-2 pr-3">Name</th>
-              <th className="py-2">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(roles.data ?? []).map((row) => (
-              <tr key={row.id} className="border-b border-line/60">
-                <td className="py-2 pr-3 font-mono">{row.code}</td>
-                <td className="py-2 pr-3">{row.name}</td>
-                <td className="py-2">
-                  <StatusBadge status={row.status} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="grid max-w-xl gap-3">
-        <h3 className="text-base font-semibold">New role</h3>
-        <Input
-          placeholder="Code"
-          value={roleForm.code}
-          onChange={(e) => setRoleForm({ ...roleForm, code: e.target.value })}
+      <Section title={t("access.roles")}>
+        <DataTable
+          caption={t("access.roles")}
+          columns={[
+            {
+              key: "code",
+              header: t("common.code"),
+              sortable: true,
+              render: (row) => <span className="font-mono">{row.code}</span>,
+            },
+            { key: "name", header: t("common.name"), sortable: true },
+            { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+          ]}
+          rows={roles.data ?? []}
+          rowKey={(row) => row.id}
+          loading={roles.isLoading}
+          searchable
+          emptyTitle={t("access.emptyRoles")}
+          emptyDescription={t("access.emptyRolesDesc")}
         />
-        <Input
-          placeholder="Name"
-          value={roleForm.name}
-          onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })}
-        />
-        <Button className="w-32" disabled={createRoleMutation.isPending} onClick={() => createRoleMutation.mutate()}>
-          Create role
-        </Button>
-      </div>
+      </Section>
 
-      <div>
-        <h3 className="mb-1 text-base font-semibold">Memberships</h3>
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="py-2 pr-3">User</th>
-              <th className="py-2 pr-3">Status</th>
-              <th className="py-2">Select</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(memberships.data ?? []).map((row) => (
-              <tr
-                key={row.id}
-                className={`border-b border-line/60 ${selectedMembership === row.id ? "bg-brand-soft/60" : ""}`}
-              >
-                <td className="py-2 pr-3 font-mono text-xs">{row.user_id}</td>
-                <td className="py-2 pr-3">
-                  <StatusBadge status={row.status} />
-                </td>
-                <td className="py-2">
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setSelectedMembership(row.id);
-                      setSelectedRoles([]);
-                    }}
-                  >
-                    {selectedMembership === row.id ? "Selected" : "Select"}
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {selectedMembership && (
+      <Section title={t("access.newRole")}>
         <div className="grid max-w-xl gap-3">
-          <h3 className="text-base font-semibold">Assign roles to the selected membership</h3>
-          <div className="grid gap-1 text-sm">
-            {(roles.data ?? []).map((row) => (
-              <label key={row.id} className="flex items-center gap-2">
-                <input type="checkbox" checked={selectedRoles.includes(row.id)} onChange={() => toggleRole(row.id)} />
-                {row.code} - {row.name}
-              </label>
-            ))}
-          </div>
-          <Button
-            className="w-36"
-            variant="secondary"
-            disabled={assignMutation.isPending}
-            onClick={() => assignMutation.mutate()}
-          >
-            Save roles
+          <Input
+            placeholder={t("common.code")}
+            value={roleForm.code}
+            onChange={(e) => setRoleForm({ ...roleForm, code: e.target.value })}
+          />
+          <Input
+            placeholder={t("common.name")}
+            value={roleForm.name}
+            onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })}
+          />
+          <Button className="w-32" disabled={createRoleMutation.isPending} onClick={() => createRoleMutation.mutate()}>
+            {t("access.createRole")}
           </Button>
         </div>
+      </Section>
+
+      <Section title={t("access.memberships")}>
+        <DataTable
+          caption="Memberships"
+          columns={[
+            {
+              key: "user_id",
+              header: t("access.user"),
+              render: (row) => <span className="font-mono text-xs">{row.user_id}</span>,
+            },
+            { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
+            {
+              key: "select",
+              header: t("common.select"),
+              render: (row) => (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setSelectedMembership(row.id);
+                    setSelectedRoles([]);
+                  }}
+                >
+                  {selectedMembership === row.id ? t("common.selected") : t("common.select")}
+                </Button>
+              ),
+            },
+          ]}
+          rows={memberships.data ?? []}
+          rowKey={(row) => row.id}
+          loading={memberships.isLoading}
+          searchable
+          emptyTitle={t("access.emptyMemberships")}
+          emptyDescription={t("access.emptyMembershipsDesc")}
+        />
+      </Section>
+
+      {selectedMembership && (
+        <Section title={t("access.assignRoles")}>
+          <div className="grid max-w-xl gap-3">
+            <div className="grid gap-1 text-sm">
+              {(roles.data ?? []).map((row) => (
+                <label key={row.id} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="accent-brand"
+                    checked={selectedRoles.includes(row.id)}
+                    onChange={() => toggleRole(row.id)}
+                  />
+                  {row.code} - {row.name}
+                </label>
+              ))}
+            </div>
+            <Button
+              className="w-36"
+              variant="secondary"
+              disabled={assignMutation.isPending}
+              onClick={() => assignMutation.mutate()}
+            >
+              {t("access.saveRoles")}
+            </Button>
+          </div>
+        </Section>
       )}
 
-      <div className="grid max-w-xl gap-3">
-        <h3 className="text-base font-semibold">Invite a member</h3>
-        <Input
-          placeholder="Email"
-          value={invite.email}
-          onChange={(e) => setInvite({ ...invite, email: e.target.value })}
-        />
-        <select
-          className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
-          value={invite.initial_role_id}
-          onChange={(e) => setInvite({ ...invite, initial_role_id: e.target.value })}
-        >
-          <option value="">No initial role</option>
-          {(roles.data ?? []).map((row) => (
-            <option key={row.id} value={row.id}>
-              {row.code}
-            </option>
-          ))}
-        </select>
-        <Button
-          className="w-40"
-          variant="secondary"
-          disabled={inviteMutation.isPending}
-          onClick={() => inviteMutation.mutate()}
-        >
-          Send invitation
-        </Button>
-        {inviteToken && (
-          <p className="text-sm text-muted">
-            Invitation token (shown once): <code className="rounded bg-canvas px-1">{inviteToken}</code>
-          </p>
-        )}
-      </div>
-    </section>
+      <Section title={t("access.invite")}>
+        <div className="grid max-w-xl gap-3">
+          <Input
+            placeholder={t("common.email")}
+            value={invite.email}
+            onChange={(e) => setInvite({ ...invite, email: e.target.value })}
+          />
+          <select
+            aria-label={t("access.initialRole")}
+            className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
+            value={invite.initial_role_id}
+            onChange={(e) => setInvite({ ...invite, initial_role_id: e.target.value })}
+          >
+            <option value="">{t("access.noInitialRole")}</option>
+            {(roles.data ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.code}
+              </option>
+            ))}
+          </select>
+          <Button
+            className="w-40"
+            variant="secondary"
+            disabled={inviteMutation.isPending}
+            onClick={() => inviteMutation.mutate()}
+          >
+            {t("access.sendInvitation")}
+          </Button>
+          {inviteToken && (
+            <p className="text-sm text-muted">
+              {t("access.invitationToken")} <code className="rounded bg-canvas px-1">{inviteToken}</code>
+            </p>
+          )}
+        </div>
+      </Section>
+    </div>
   );
 }

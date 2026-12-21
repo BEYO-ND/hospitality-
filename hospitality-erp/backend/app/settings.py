@@ -1,6 +1,7 @@
 """Environment-driven application settings."""
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +19,20 @@ class Settings(BaseSettings):
     # Encryption is pluggable: the owner registers new methods and selects them here.
     encryption_method: str = "none"
     password_hash_method: str = "scrypt"
+    # Bootstrap defaults for `python -m app.cli create-platform-admin`.
+    platform_admin_email: str | None = None
+    platform_admin_password: str | None = None
+    platform_admin_display_name: str | None = None
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_asyncpg(cls, value: str) -> str:
+        """Accept plain libpq URLs (e.g. from hosted Postgres dashboards) for the async engine."""
+        if value.startswith("postgres://"):
+            return value.replace("postgres://", "postgresql+asyncpg://", 1)
+        if value.startswith("postgresql://"):
+            return value.replace("postgresql://", "postgresql+asyncpg://", 1)
+        return value
 
 
 @lru_cache

@@ -7,6 +7,9 @@ import { DataTable } from "../components/ui/data-table";
 import { StatusBadge } from "../components/ui/badge";
 import { formatMoney } from "../lib/format";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
+import { toast } from "../components/ui/toast";
+import { useUnsavedChanges } from "../lib/use-unsaved-changes";
+import { t } from "../i18n/messages";
 
 interface Props {
   token: string;
@@ -29,7 +32,37 @@ export function Restaurant({ token }: Props) {
   const orders = useQuery({ queryKey: ["orders"], queryFn: () => listOrders(token) });
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["orders"] });
 
-  const create = useMutation({ mutationFn: () => createOrder(token, order), onSuccess: invalidate });
+  const create = useMutation({
+    mutationFn: () => createOrder(token, order),
+    // Optimistic insert, reconciled with the server row.
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ["orders"] });
+      const previous = queryClient.getQueryData<Awaited<ReturnType<typeof listOrders>>>(["orders"]);
+      const tempId = `pending-${Date.now()}`;
+      queryClient.setQueryData<Awaited<ReturnType<typeof listOrders>>>(["orders"], (rows = []) => [
+        {
+          id: tempId,
+          order_number: "ORD-...",
+          status_code: "draft",
+          total_amount: "0",
+        } as (typeof rows)[number],
+        ...rows,
+      ]);
+      return { previous, tempId };
+    },
+    onError: (error: Error, _variables: void, context: { previous?: Awaited<ReturnType<typeof listOrders>> } | undefined) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["orders"], context.previous);
+      }
+      toast(error.message, "error");
+    },
+    onSuccess: (created, _variables, context) => {
+      queryClient.setQueryData<Awaited<ReturnType<typeof listOrders>>>(["orders"], (rows = []) =>
+        rows.map((row) => (row.id === context?.tempId ? created : row)),
+      );
+    },
+    onSettled: invalidate,
+  });
   const addLine = useMutation({
     mutationFn: async () => {
       for (const [index, item] of draftLines.entries()) {
@@ -42,46 +75,74 @@ export function Restaurant({ token }: Props) {
     },
   });
   const onActionError = () => setFailedOrder(selected);
+  // Optimistic status change: the row updates immediately and rolls back on failure.
+  const optimisticStatus = (nextStatus: string) => ({
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ["orders"] });
+      const previous = queryClient.getQueryData<Awaited<ReturnType<typeof listOrders>>>(["orders"]);
+      queryClient.setQueryData<Awaited<ReturnType<typeof listOrders>>>(["orders"], (rows) =>
+        rows?.map((row) => (row.id === selected ? { ...row, status_code: nextStatus } : row)),
+      );
+      return { previous };
+    },
+    onError: (
+      _error: Error,
+      _variables: void,
+      context: { previous?: Awaited<ReturnType<typeof listOrders>> } | undefined,
+    ) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["orders"], context.previous);
+      }
+      onActionError();
+    },
+    onSettled: invalidate,
+  });
   const submit = useMutation({
     mutationFn: () => submitOrder(token, selected!),
-    onSuccess: invalidate,
-    onError: onActionError,
+    ...optimisticStatus("submitted"),
   });
   const complete = useMutation({
     mutationFn: () => completeOrder(token, selected!),
-    onSuccess: invalidate,
-    onError: onActionError,
+    ...optimisticStatus("completed"),
   });
   const cancel = useMutation({
     mutationFn: () => cancelOrder(token, selected!),
-    onSuccess: invalidate,
-    onError: onActionError,
+    ...optimisticStatus("cancelled"),
   });
 
+  useUnsavedChanges(
+    draftLines.length > 0 || line.menu_item_id !== "" || order.property_id !== "" || order.outlet_id !== "",
+  );
   const selectedOrder = (orders.data ?? []).find((row) => row.id === selected);
   const mutationError = create.error ?? addLine.error ?? submit.error ?? complete.error ?? cancel.error;
 
   return (
     <section className="grid gap-6">
-      <h2 className="text-lg font-semibold">Restaurant</h2>
+      <h2 className="text-lg font-semibold">{t("restaurant.title")}</h2>
       {mutationError && <p className="text-sm text-danger">{mutationError.message}</p>}
 
       <DataTable
         columns={[
           {
             key: "order_number",
-            header: "Number",
+            header: t("common.number"),
             sortable: true,
             render: (row) => <span className="font-mono">{row.order_number}</span>,
           },
           {
             key: "status_code",
-            header: "Status",
+            header: t("common.status"),
             sortable: true,
             render: (row) => <StatusBadge status={row.status_code} />,
           },
-          { key: "total_amount", header: "Total", sortable: true, render: (row) => formatMoney(row.total_amount) },
+          {
+            key: "total_amount",
+            header: t("common.total"),
+            sortable: true,
+            render: (row) => formatMoney(row.total_amount),
+          },
         ]}
+        caption={t("restaurant.orders")}
         rows={orders.data ?? []}
         rowKey={(row) => row.id}
         loading={orders.isLoading}
@@ -90,24 +151,24 @@ export function Restaurant({ token }: Props) {
         rowError={(row) =>
           failedOrder === row.id ? ((complete.error ?? cancel.error ?? submit.error)?.message ?? null) : null
         }
-        emptyTitle="No orders yet"
-        emptyDescription="Create the first order below."
+        emptyTitle={t("restaurant.emptyTitle")}
+        emptyDescription={t("restaurant.emptyDescription")}
       />
 
       <div className="grid max-w-xl gap-3">
-        <h3 className="text-base font-semibold">New order</h3>
+        <h3 className="text-base font-semibold">{t("restaurant.newOrder")}</h3>
         <Input
-          placeholder="Property ID"
+          placeholder={t("common.propertyId")}
           value={order.property_id}
           onChange={(e) => setOrder({ ...order, property_id: e.target.value })}
         />
         <Input
-          placeholder="Outlet ID"
+          placeholder={t("restaurant.outletId")}
           value={order.outlet_id}
           onChange={(e) => setOrder({ ...order, outlet_id: e.target.value })}
         />
         <Button className="w-40" disabled={create.isPending} onClick={() => create.mutate()}>
-          Create order
+          {t("restaurant.createOrder")}
         </Button>
       </div>
 
@@ -119,12 +180,12 @@ export function Restaurant({ token }: Props) {
           </h3>
           <div className="flex flex-wrap items-end gap-2">
             <Input
-              placeholder="Menu item ID"
+              placeholder={t("restaurant.menuItemId")}
               value={line.menu_item_id}
               onChange={(e) => setLine({ ...line, menu_item_id: e.target.value })}
             />
             <Input
-              placeholder="Quantity"
+              placeholder={t("common.quantity")}
               className="w-28"
               value={line.quantity}
               onChange={(e) => setLine({ ...line, quantity: e.target.value })}
@@ -137,7 +198,7 @@ export function Restaurant({ token }: Props) {
                 setLine({ menu_item_id: "", quantity: "1" });
               }}
             >
-              Add to draft
+              {t("restaurant.addToDraft")}
             </Button>
           </div>
           {draftLines.length > 0 && (
@@ -149,7 +210,7 @@ export function Restaurant({ token }: Props) {
                   </span>
                   <Button
                     variant="ghost"
-                    aria-label={`Remove draft line ${index + 1}`}
+                    aria-label={t("restaurant.removeLine", { line: index + 1 })}
                     onClick={() => setDraftLines(draftLines.filter((_, position) => position !== index))}
                   >
                     ✕
@@ -164,25 +225,26 @@ export function Restaurant({ token }: Props) {
               disabled={addLine.isPending || draftLines.length === 0}
               onClick={() => addLine.mutate()}
             >
-              {addLine.isPending ? "Posting..." : `Submit ${draftLines.length || ""} line(s)`}
+              {addLine.isPending ? t("restaurant.posting") : t("restaurant.submitLines", { count: draftLines.length })}
             </Button>
             <Button variant="secondary" disabled={submit.isPending} onClick={() => submit.mutate()}>
-              Submit to kitchen
+              {t("restaurant.submitToKitchen")}
             </Button>
             <Button variant="secondary" disabled={complete.isPending} onClick={() => complete.mutate()}>
-              Complete
+              {t("common.complete")}
             </Button>
             <Button variant="secondary" disabled={cancel.isPending} onClick={() => setConfirmCancel(true)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
           </div>
         </div>
       )}
       <ConfirmDialog
         open={confirmCancel}
-        title="Cancel this order?"
-        description="A cancelled order cannot be reopened."
-        confirmLabel="Cancel order"
+        title={t("restaurant.cancelConfirmTitle", { number: selectedOrder?.order_number ?? "" })}
+        description={t("restaurant.cancelConfirmDescription")}
+        confirmLabel={t("restaurant.cancelOrder")}
+        confirmVariant="danger"
         busy={cancel.isPending}
         onCancel={() => setConfirmCancel(false)}
         onConfirm={() => {

@@ -1,13 +1,42 @@
 import type { LucideIcon } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { cn } from "../../lib/utils";
 
 type Tone = "brand" | "accent" | "danger";
 
-const tones: Record<Tone, { chip: string; bar: string }> = {
-  brand: { chip: "bg-brand-soft text-brand-strong", bar: "bg-brand" },
-  accent: { chip: "bg-accent-soft text-warning", bar: "bg-accent" },
-  danger: { chip: "bg-danger/10 text-danger", bar: "bg-danger" },
+const tones: Record<Tone, { chip: string; bar: string; spark: string }> = {
+  brand: { chip: "bg-brand-soft text-brand-strong", bar: "bg-brand", spark: "text-brand" },
+  accent: { chip: "bg-accent-soft text-warning", bar: "bg-accent", spark: "text-accent" },
+  danger: { chip: "bg-danger/10 text-danger", bar: "bg-danger", spark: "text-danger" },
 };
+
+/** Tiny inline trend line - no chart library needed for a 7-point series. */
+function Sparkline({ values, className }: { values: number[]; className?: string }) {
+  if (values.length < 2) {
+    return null;
+  }
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  const span = max - min || 1;
+  const points = values
+    .map((value, index) => `${(index / (values.length - 1)) * 100},${26 - ((value - min) / span) * 22}`)
+    .join(" ");
+  const area = `0,30 ${points} 100,30`;
+  return (
+    <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true" className={cn("h-8 w-full", className)}>
+      <polygon points={area} fill="currentColor" opacity="0.1" />
+      <polyline
+        points={points}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
 
 interface Props {
   label: string;
@@ -15,20 +44,44 @@ interface Props {
   hint?: string;
   icon?: LucideIcon;
   tone?: Tone;
+  /** Optional 7-day series rendered as a sparkline. */
+  trend?: number[];
+  /** Percentage change against a comparison period. */
+  change?: { value: number; period?: string };
 }
 
 /** White KPI card with a green / orange / red indicator, per the dashboard spec. */
-export function StatCard({ label, value, hint, icon: Icon, tone = "brand" }: Props) {
+export function StatCard({ label, value, hint, icon: Icon, tone = "brand", trend, change }: Props) {
   return (
     <div className="card-lift relative overflow-hidden rounded-card border border-line bg-surface p-5 shadow-card">
       <span aria-hidden="true" className={cn("absolute inset-x-0 top-0 h-1", tones[tone].bar)} />
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">{label}</p>
-          <p className="mt-2 truncate font-display text-3xl font-semibold leading-none tracking-tight text-ink">
+        <div className="min-w-0 flex-1">
+          <p className="type-caption uppercase tracking-[0.16em]">{label}</p>
+          <p className="mt-2 truncate font-display text-3xl font-semibold leading-none tracking-tight text-ink tabular-nums">
             {value}
           </p>
-          {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            {change && (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
+                  change.value > 0
+                    ? "bg-brand-soft text-brand-strong"
+                    : change.value < 0
+                      ? "bg-danger/10 text-danger"
+                      : "bg-canvas text-muted",
+                )}
+              >
+                {change.value > 0 && <ArrowUpRight size={11} aria-hidden="true" />}
+                {change.value < 0 && <ArrowDownRight size={11} aria-hidden="true" />}
+                {change.value > 0 ? "+" : ""}
+                {change.value.toFixed(1)}%
+              </span>
+            )}
+            {change?.period && <span className="text-[11px] text-muted">{change.period}</span>}
+            {hint && <span className="text-xs text-muted">{hint}</span>}
+          </div>
         </div>
         {Icon && (
           <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full", tones[tone].chip)}>
@@ -36,6 +89,7 @@ export function StatCard({ label, value, hint, icon: Icon, tone = "brand" }: Pro
           </span>
         )}
       </div>
+      {trend && <Sparkline values={trend} className={cn("mt-3", tones[tone].spark)} />}
     </div>
   );
 }

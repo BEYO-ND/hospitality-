@@ -19,3 +19,18 @@ test("pins can be toggled and persist", () => {
   togglePin("finance");
   expect(useNavigationStore.getState().pinned).toEqual([]);
 });
+
+test("pinned items can be reordered and moved", () => {
+  useNavigationStore.setState({ pinned: ["a", "b", "c"] });
+  const { reorderPinned, movePinned } = useNavigationStore.getState();
+  reorderPinned("c", "a");
+  expect(useNavigationStore.getState().pinned).toEqual(["c", "a", "b"]);
+  reorderPinned("c", "missing");
+  expect(useNavigationStore.getState().pinned).toEqual(["c", "a", "b"]);
+  movePinned("c", 1);
+  expect(useNavigationStore.getState().pinned).toEqual(["a", "c", "b"]);
+  movePinned("c", 1);
+  expect(useNavigationStore.getState().pinned).toEqual(["a", "b", "c"]);
+  movePinned("c", 1); // already last: no-op
+  expect(useNavigationStore.getState().pinned).toEqual(["a", "b", "c"]);
+});

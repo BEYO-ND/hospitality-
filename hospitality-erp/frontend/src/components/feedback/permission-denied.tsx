@@ -1,5 +1,6 @@
 import { Lock } from "lucide-react";
 import { Button } from "../ui/button";
+import { t } from "../../i18n/messages";
 
 interface Props {
   onHome: () => void;
@@ -14,15 +15,13 @@ export function PermissionDenied({ onHome }: Props) {
       >
         403
       </p>
-      <p className="font-display text-2xl font-semibold tracking-tight text-ink">
-        You do not have access to this page
-      </p>
+      <p className="type-title text-ink">{t("ui.noAccess")}</p>
       <p className="flex max-w-md items-center gap-1.5 text-sm text-muted">
         <Lock size={14} aria-hidden="true" />
-        Your membership does not include the permission required here. Ask a tenant administrator if you need it.
+        {t("ui.noAccessDesc")}
       </p>
       <Button className="mt-1" onClick={onHome}>
-        Go to the dashboard
+        {t("ui.goHome")}
       </Button>
     </div>
   );

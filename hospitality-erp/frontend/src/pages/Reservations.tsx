@@ -1,9 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { flushSync } from "react-dom";
+import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import {
+  ApiError,
   createReservation,
   getReservation,
   getReservationHistory,
@@ -14,6 +17,8 @@ import {
   listReservations,
   quoteRate,
   reservationAction,
+  requestIdOf,
+  type Reservation,
   type ReservationActionName,
 } from "../api";
 import { Button } from "../components/ui/button";
@@ -23,12 +28,19 @@ import { Combobox } from "../components/ui/combobox";
 import { DataTable } from "../components/ui/data-table";
 import { CopyButton } from "../components/ui/copy-button";
 import { Drawer } from "../components/ui/drawer";
+import { Modal } from "../components/ui/modal";
 import { toast } from "../components/ui/toast";
 import { Skeleton } from "../components/ui/skeleton";
 import { Select } from "../components/ui/select";
 import { StatusBadge } from "../components/ui/badge";
+import { MoneyInput } from "../components/ui/money-input";
+import { SubmitButton } from "../components/ui/submit-button";
+import { FormErrorSummary } from "../components/ui/form-error-summary";
 import { ErrorState } from "../components/feedback/error-state";
 import { formatDateTime, formatMoney, normalizeAmount } from "../lib/format";
+import { useDebouncedValue } from "../lib/use-debounced-value";
+import { t } from "../i18n/messages";
+import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 
 interface Props {
   token: string;
@@ -36,14 +48,14 @@ interface Props {
 }
 
 const schema = z.object({
-  property_id: z.string().uuid("Property ID must be a UUID"),
-  guest_profile_id: z.string().uuid("Guest profile ID must be a UUID"),
-  accommodation_category_id: z.string().uuid("Category ID must be a UUID"),
-  accommodation_unit_id: z.string().uuid("Unit ID must be a UUID").or(z.literal("")),
+  property_id: z.string().uuid(t("reservations.errorUuid")),
+  guest_profile_id: z.string().uuid(t("reservations.errorUuid")),
+  accommodation_category_id: z.string().uuid(t("reservations.errorUuid")),
+  accommodation_unit_id: z.string().uuid(t("reservations.errorUuid")).or(z.literal("")),
   status_code: z.enum(["tentative", "confirmed"]),
-  check_in_date: z.string().min(1, "Required"),
-  check_out_date: z.string().min(1, "Required"),
-  base_amount: z.string().regex(/^\d+(\.\d+)?$/, "Use a non-negative number"),
+  check_in_date: z.string().min(1, t("reservations.errorRequired")),
+  check_out_date: z.string().min(1, t("reservations.errorRequired")),
+  base_amount: z.string().regex(/^\d+(\.\d+)?$/, t("reservations.errorAmount")),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -60,19 +72,20 @@ const defaults: FormValues = {
 };
 
 const DRAFT_KEY = "reservation-draft";
+const LAST_PROPERTY_KEY = "hospitality-last-property";
 
 const ACTIONS: Record<string, { label: string; action: ReservationActionName }[]> = {
   tentative: [
-    { label: "Confirm", action: "confirm" },
-    { label: "Cancel", action: "cancel" },
-    { label: "No-show", action: "no-show" },
+    { label: t("reservations.actionConfirm"), action: "confirm" },
+    { label: t("reservations.actionCancel"), action: "cancel" },
+    { label: t("reservations.actionNoShow"), action: "no-show" },
   ],
   confirmed: [
-    { label: "Check in", action: "check-in" },
-    { label: "Cancel", action: "cancel" },
-    { label: "No-show", action: "no-show" },
+    { label: t("reservations.actionCheckIn"), action: "check-in" },
+    { label: t("reservations.actionCancel"), action: "cancel" },
+    { label: t("reservations.actionNoShow"), action: "no-show" },
   ],
-  checked_in: [{ label: "Check out", action: "check-out" }],
+  checked_in: [{ label: t("reservations.actionCheckOut"), action: "check-out" }],
 };
 
 function readDraft(): Partial<Record<string, string>> | null {
@@ -86,18 +99,74 @@ function readDraft(): Partial<Record<string, string>> | null {
 export function Reservations({ token, defaultPropertyId }: Props) {
   const queryClient = useQueryClient();
   const [draft] = useState(readDraft);
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickStep, setQuickStep] = useState(0);
+  const [transitioningId, setTransitioningId] = useState<string | null>(null);
+  const [createdFlash, setCreatedFlash] = useState(false);
+  const [quick, setQuick] = useState(() => ({
+    property_id: defaultPropertyId ?? localStorage.getItem(LAST_PROPERTY_KEY) ?? "",
+    guest_profile_id: "",
+    accommodation_category_id: "",
+    check_in_date: "",
+    check_out_date: "",
+  }));
+  const quickReady = Object.values(quick).every((value) => value !== "");
+  function createAnother() {
+    setQuickStep(0);
+    setQuick({
+      ...quick,
+      guest_profile_id: "",
+      accommodation_category_id: "",
+      check_in_date: "",
+      check_out_date: "",
+    });
+    quickCreate.reset();
+  }
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const reservations = useQuery({ queryKey: ["reservations"], queryFn: () => listReservations(token) });
   const guests = useQuery({ queryKey: ["guest-profiles"], queryFn: () => listGuestProfiles(token) });
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
   const action = useMutation({
     mutationFn: (name: ReservationActionName) => reservationAction(token, selectedId!, name),
+    onMutate: async (name) => {
+      const nextStatus: Record<ReservationActionName, string> = {
+        confirm: "confirmed",
+        "check-in": "checked_in",
+        "check-out": "checked_out",
+        cancel: "cancelled",
+        "no-show": "no_show",
+      };
+      await queryClient.cancelQueries({ queryKey: ["reservations"] });
+      const previousList = queryClient.getQueryData<Reservation[]>(["reservations"]);
+      const previousDetail = queryClient.getQueryData<Reservation>(["reservation", selectedId]);
+      queryClient.setQueryData<Reservation[]>(["reservations"], (rows) =>
+        rows?.map((row) => (row.id === selectedId ? { ...row, status_code: nextStatus[name] } : row)),
+      );
+      if (previousDetail) {
+        queryClient.setQueryData<Reservation>(["reservation", selectedId], {
+          ...previousDetail,
+          status_code: nextStatus[name],
+        });
+      }
+      return { previousList, previousDetail };
+    },
     onSuccess: () => {
-      toast("Reservation updated", "success");
+      toast(t("reservations.updated"), "success");
+    },
+    onError: (error: Error, _name, context) => {
+      if (context?.previousList) {
+        queryClient.setQueryData(["reservations"], context.previousList);
+      }
+      if (context?.previousDetail) {
+        queryClient.setQueryData(["reservation", selectedId], context.previousDetail);
+      }
+      toast(error.message, "error");
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["reservation", selectedId] });
       void queryClient.invalidateQueries({ queryKey: ["reservations"] });
     },
-    onError: (error: Error) => toast(error.message, "error"),
   });
   const history = useQuery({
     queryKey: ["reservation-history", selectedId],
@@ -119,45 +188,54 @@ export function Reservations({ token, defaultPropertyId }: Props) {
     handleSubmit,
     reset,
     setValue,
+    setError,
+    setFocus,
+    control,
     watch,
-    formState: { errors, isDirty, isValid },
+    formState: { errors, isDirty, isSubmitted, isValid },
   } = useForm<FormValues>({
     mode: "onChange",
     resolver: zodResolver(schema),
     defaultValues: {
       ...defaults,
       ...(draft ?? {}),
-      property_id: draft?.property_id ?? defaultPropertyId ?? "",
+      property_id: draft?.property_id ?? defaultPropertyId ?? localStorage.getItem(LAST_PROPERTY_KEY) ?? "",
     },
   });
   const watched = watch();
   const serialized = JSON.stringify(watched);
 
   useEffect(() => {
-    const timeout = setTimeout(() => localStorage.setItem(DRAFT_KEY, serialized), 400);
+    const timeout = setTimeout(() => {
+      localStorage.setItem(DRAFT_KEY, serialized);
+      setDraftSavedAt(Date.now());
+    }, 400);
     return () => clearTimeout(timeout);
   }, [serialized]);
 
-  useEffect(() => {
-    if (!isDirty) {
-      return;
-    }
-    const handler = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [isDirty]);
-  const quote = useMutation({
-    mutationFn: () =>
-      quoteRate(token, {
-        property_id: watch("property_id"),
-        accommodation_category_id: watch("accommodation_category_id"),
-        check_in: watch("check_in_date"),
-        check_out: watch("check_out_date"),
-      }),
-    onSuccess: (data) => setValue("base_amount", data.total),
+  useUnsavedChanges(isDirty);
+  const quoteKey = [
+    watched.property_id,
+    watched.accommodation_category_id,
+    watched.check_in_date,
+    watched.check_out_date,
+  ].join("|");
+  const debouncedQuoteKey = useDebouncedValue(quoteKey, 500);
+  const quoteReady = debouncedQuoteKey.split("|").every((part) => part.length > 0);
+  const quote = useQuery({
+    queryKey: ["rate-quote", debouncedQuoteKey],
+    enabled: quoteReady,
+    retry: false,
+    queryFn: () => {
+      const [property_id, accommodation_category_id, check_in, check_out] = debouncedQuoteKey.split("|");
+      return quoteRate(token, { property_id, accommodation_category_id, check_in, check_out });
+    },
   });
+  useEffect(() => {
+    if (quote.data) {
+      setValue("base_amount", quote.data.total);
+    }
+  }, [quote.data, setValue]);
   const create = useMutation({
     mutationFn: (values: FormValues) =>
       createReservation(token, {
@@ -165,40 +243,300 @@ export function Reservations({ token, defaultPropertyId }: Props) {
         base_amount: normalizeAmount(values.base_amount),
         accommodation_unit_id: values.accommodation_unit_id || undefined,
       }),
-    onSuccess: () => {
-      localStorage.removeItem(DRAFT_KEY);
-      reset({ ...defaults, property_id: defaultPropertyId ?? "" });
-      toast("Reservation created", "success");
-      void queryClient.invalidateQueries({ queryKey: ["reservations"] });
+    // Optimistic insert, reconciled with the server row (or rolled back on failure).
+    onMutate: async (values) => {
+      await queryClient.cancelQueries({ queryKey: ["reservations"] });
+      const previous = queryClient.getQueryData<Reservation[]>(["reservations"]);
+      const tempId = `pending-${Date.now()}`;
+      queryClient.setQueryData<Reservation[]>(["reservations"], (rows = []) => [
+        {
+          id: tempId,
+          code: "RSV-...",
+          status_code: values.status_code,
+          check_in_date: values.check_in_date,
+          check_out_date: values.check_out_date,
+          accommodation_unit_id: values.accommodation_unit_id || null,
+          total_amount: values.base_amount,
+        },
+        ...rows,
+      ]);
+      return { previous, tempId };
     },
-    onError: (error: Error) => toast(error.message, "error"),
+    onSuccess: (created, values, context) => {
+      queryClient.setQueryData<Reservation[]>(["reservations"], (rows = []) =>
+        rows.map((row) => (row.id === context?.tempId ? created : row)),
+      );
+      localStorage.removeItem(DRAFT_KEY);
+      localStorage.setItem(LAST_PROPERTY_KEY, values.property_id);
+      reset({ ...defaults, property_id: values.property_id });
+      toast(t("reservations.created"), "success");
+      setCreatedFlash(true);
+      setTimeout(() => setCreatedFlash(false), 1500);
+    },
+    onError: (error: Error, _values, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["reservations"], context.previous);
+      }
+      if (error instanceof ApiError && error.fieldErrors) {
+        for (const [field, message] of Object.entries(error.fieldErrors)) {
+          setError(field as keyof FormValues, { type: "server", message });
+        }
+      }
+      toast(error.message, "error");
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["reservations"] }),
   });
+
+  const quickCreate = useMutation({
+    mutationFn: () =>
+      createReservation(token, {
+        ...quick,
+        status_code: "tentative",
+        base_amount: "0",
+      }),
+    // Optimistic insert: the row shows up immediately and is reconciled with
+    // the server response (or removed on failure).
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ["reservations"] });
+      const previous = queryClient.getQueryData<Reservation[]>(["reservations"]);
+      const tempId = `pending-${Date.now()}`;
+      queryClient.setQueryData<Reservation[]>(["reservations"], (rows = []) => [
+        {
+          id: tempId,
+          code: "RSV-...",
+          status_code: "tentative",
+          check_in_date: quick.check_in_date,
+          check_out_date: quick.check_out_date,
+          accommodation_unit_id: null,
+          total_amount: "0",
+        },
+        ...rows,
+      ]);
+      return { previous, tempId };
+    },
+    onError: (error: Error, _variables, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["reservations"], context.previous);
+      }
+      toast(error.message, "error");
+    },
+    onSuccess: (created, _variables, context) => {
+      queryClient.setQueryData<Reservation[]>(["reservations"], (rows = []) =>
+        rows.map((row) => (row.id === context?.tempId ? created : row)),
+      );
+      toast(t("reservations.created"), "success");
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["reservations"] }),
+  });
+
+  /** Opens the detail drawer, morphing the clicked row into it when supported. */
+  function openReservation(row: Reservation) {
+    const doc = document as Document & {
+      startViewTransition?: (callback: () => void) => { finished: Promise<void> };
+    };
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (!doc.startViewTransition || reducedMotion) {
+      setSelectedId(row.id);
+      return;
+    }
+    setTransitioningId(row.id);
+    const transition = doc.startViewTransition(() => {
+      flushSync(() => setSelectedId(row.id));
+    });
+    void transition.finished.finally(() => setTransitioningId(null));
+  }
+
+  const quickSteps = [
+    { title: t("reservations.stepGuest"), valid: quick.property_id !== "" && quick.guest_profile_id !== "" },
+    {
+      title: t("reservations.stepStay"),
+      valid: quick.accommodation_category_id !== "" && quick.check_in_date !== "" && quick.check_out_date !== "",
+    },
+    { title: t("reservations.stepConfirm"), valid: true },
+  ];
+  const quickReview = [
+    [t("reservations.property"), (properties.data ?? []).find((row) => row.id === quick.property_id)?.name ?? quick.property_id],
+    [t("reservations.guestProfile"), (guests.data ?? []).find((row) => row.id === quick.guest_profile_id)?.name ?? quick.guest_profile_id],
+    [
+      t("reservations.category"),
+      (categories.data ?? []).find((row) => row.id === quick.accommodation_category_id)?.name ??
+        quick.accommodation_category_id,
+    ],
+    [t("reservations.checkIn"), quick.check_in_date],
+    [t("reservations.checkOut"), quick.check_out_date],
+  ];
+  function closeQuick() {
+    setQuickOpen(false);
+    setQuickStep(0);
+    quickCreate.reset();
+  }
 
   return (
     <section>
-      <h2 className="mb-2 text-lg font-semibold">Reservations</h2>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">{t("reservations.title")}</h2>
+        <Button variant="secondary" onClick={() => setQuickOpen(true)}>
+          {t("reservations.quickCreate")}
+        </Button>
+      </div>
+
+      {/* Fast path for a new booking: a three-step wizard, bottom sheet on mobile. */}
+      <Modal
+        open={quickOpen}
+        onClose={closeQuick}
+        title={t("reservations.quickTitle")}
+        placement="bottom"
+        footer={
+          quickCreate.isSuccess ? undefined : (
+            <>
+              {quickStep > 0 && (
+                <Button variant="secondary" onClick={() => setQuickStep((step) => step - 1)}>
+                  {t("reservations.back")}
+                </Button>
+              )}
+              {quickStep < quickSteps.length - 1 ? (
+                <Button disabled={!quickSteps[quickStep].valid} onClick={() => setQuickStep((step) => step + 1)}>
+                  {t("reservations.next")}
+                </Button>
+              ) : (
+                <Button disabled={!quickReady || quickCreate.isPending} onClick={() => quickCreate.mutate()}>
+                  {quickCreate.isPending ? t("reservations.creating") : t("reservations.create")}
+                </Button>
+              )}
+            </>
+          )
+        }
+      >
+        {quickCreate.isSuccess ? (
+          <div className="grid justify-items-center gap-3 py-4 text-center">
+            <span className="grid h-12 w-12 place-items-center rounded-full bg-brand-soft text-brand-strong">
+              <Check size={22} aria-hidden="true" />
+            </span>
+            <div className="grid gap-1">
+              <p className="type-heading text-ink">{t("reservations.quickSuccessTitle")}</p>
+              <p className="text-sm text-muted">
+                {t("reservations.quickSuccessBody", { code: quickCreate.data.code })}
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="secondary" onClick={createAnother}>
+                {t("reservations.quickAnother")}
+              </Button>
+              <Button onClick={closeQuick}>{t("reservations.quickDone")}</Button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid gap-3">
+            <div className="flex items-center justify-between text-xs text-muted">
+              <span className="font-medium text-ink">{quickSteps[quickStep].title}</span>
+              <span>{t("reservations.stepOf", { step: quickStep + 1, total: quickSteps.length })}</span>
+            </div>
+            <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-canvas">
+              <div
+                className="h-full rounded-full bg-brand transition-all duration-300"
+                style={{ width: `${((quickStep + 1) / quickSteps.length) * 100}%` }}
+              />
+            </div>
+            {quickStep === 0 && (
+              <>
+                <Field label={t("reservations.property")}>
+                  <Combobox
+                    id="quick-property"
+                    placeholder={t("reservations.searchProperties")}
+                    options={(properties.data ?? []).map((row) => ({
+                      value: row.id,
+                      label: `${row.code} - ${row.name}`,
+                    }))}
+                    value={quick.property_id}
+                    onChange={(value) => setQuick({ ...quick, property_id: value })}
+                  />
+                </Field>
+                <Field label={t("reservations.guestProfile")}>
+                  <Combobox
+                    id="quick-guest"
+                    placeholder={t("reservations.searchGuests")}
+                    options={(guests.data ?? []).map((row) => ({ value: row.id, label: row.name }))}
+                    value={quick.guest_profile_id}
+                    onChange={(value) => setQuick({ ...quick, guest_profile_id: value })}
+                  />
+                </Field>
+              </>
+            )}
+            {quickStep === 1 && (
+              <>
+                <Field label={t("reservations.category")}>
+                  <Select
+                    value={quick.accommodation_category_id}
+                    onChange={(e) => setQuick({ ...quick, accommodation_category_id: e.target.value })}
+                  >
+                    <option value="">{t("reservations.selectCategory")}</option>
+                    {(categories.data ?? []).map((row) => (
+                      <option key={row.id} value={row.id}>
+                        {row.code} - {row.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label={t("reservations.checkIn")}>
+                    <Input
+                      type="date"
+                      value={quick.check_in_date}
+                      onChange={(e) => setQuick({ ...quick, check_in_date: e.target.value })}
+                    />
+                  </Field>
+                  <Field label={t("reservations.checkOut")}>
+                    <Input
+                      type="date"
+                      value={quick.check_out_date}
+                      onChange={(e) => setQuick({ ...quick, check_out_date: e.target.value })}
+                    />
+                  </Field>
+                </div>
+              </>
+            )}
+            {quickStep === 2 && (
+              <dl className="grid gap-2 rounded-card border border-line bg-canvas/40 p-3 text-sm">
+                {quickReview.map(([label, value]) => (
+                  <div key={label} className="flex items-start justify-between gap-3">
+                    <dt className="text-muted">{label}</dt>
+                    <dd className="text-right font-medium text-ink">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
+        )}
+      </Modal>
       {reservations.error ? (
-        <ErrorState message={reservations.error.message} onRetry={() => void reservations.refetch()} />
+        <ErrorState
+          message={reservations.error.message}
+          onRetry={() => void reservations.refetch()}
+          requestId={requestIdOf(reservations.error)}
+        />
       ) : (
         <DataTable
+          storageKey="reservations-table"
+          stickyFirstColumn
+          caption={t("reservations.caption")}
           columns={[
             {
               key: "code",
-              header: "Code",
+              header: t("reservations.code"),
               sortable: true,
               render: (row) => <span className="font-mono">{row.code}</span>,
             },
             {
               key: "status_code",
-              header: "Status",
+              header: t("common.status"),
               sortable: true,
               render: (row) => <StatusBadge status={row.status_code} />,
             },
-            { key: "check_in_date", header: "Check-in", sortable: true },
-            { key: "check_out_date", header: "Check-out", sortable: true },
+            { key: "check_in_date", header: t("reservations.checkIn"), sortable: true },
+            { key: "check_out_date", header: t("reservations.checkOut"), sortable: true },
             {
               key: "total_amount",
-              header: "Total",
+              header: t("common.total"),
               sortable: true,
               render: (row) => formatMoney(row.total_amount),
               csv: (row) => row.total_amount,
@@ -212,47 +550,67 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           filters={[
             {
               key: "status_code",
-              label: "Status",
+              label: t("common.status"),
               options: [
-                { value: "tentative", label: "Tentative" },
-                { value: "confirmed", label: "Confirmed" },
-                { value: "checked_in", label: "Checked in" },
-                { value: "checked_out", label: "Checked out" },
-                { value: "cancelled", label: "Cancelled" },
-                { value: "no_show", label: "No show" },
+                { value: "tentative", label: t("reservations.statusTentative") },
+                { value: "confirmed", label: t("reservations.statusConfirmed") },
+                { value: "checked_in", label: t("reservations.statusCheckedIn") },
+                { value: "checked_out", label: t("reservations.statusCheckedOut") },
+                { value: "cancelled", label: t("reservations.statusCancelled") },
+                { value: "no_show", label: t("reservations.statusNoShow") },
               ],
             },
           ]}
-          emptyTitle="No reservations yet"
-          emptyDescription="Create the first reservation with the form below."
-          onRowClick={(row) => setSelectedId(row.id)}
+          emptyTitle={t("reservations.emptyTitle")}
+          emptyDescription={t("reservations.emptyDescription")}
+          emptyAction={
+            <Button
+              variant="secondary"
+              onClick={() =>
+                document.getElementById("new-reservation")?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }
+            >
+              {t("reservations.newReservation")}
+            </Button>
+          }
+          onRowClick={openReservation}
+          rowStyle={(row) =>
+            transitioningId === row.id && selectedId !== row.id ? { viewTransitionName: "reservation-detail" } : undefined
+          }
         />
       )}
-      <Drawer open={selectedId !== null} onClose={() => setSelectedId(null)} title="Reservation">
+      <Drawer open={selectedId !== null} onClose={() => setSelectedId(null)} title={t("reservations.drawerTitle")}>
+        <div style={{ viewTransitionName: transitioningId ? "reservation-detail" : undefined }}>
         {detail.isLoading && <Skeleton className="h-24 w-full" />}
-        {detail.error && <ErrorState message={detail.error.message} onRetry={() => void detail.refetch()} />}
+        {detail.error && (
+          <ErrorState
+            message={detail.error.message}
+            onRetry={() => void detail.refetch()}
+            requestId={requestIdOf(detail.error)}
+          />
+        )}
         {detail.data && (
           <dl className="grid gap-2">
             <div className="flex justify-between gap-4">
-              <dt className="text-muted">Code</dt>
+              <dt className="text-muted">{t("reservations.code")}</dt>
               <dd className="font-mono">{detail.data.code}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-muted">Status</dt>
+              <dt className="text-muted">{t("common.status")}</dt>
               <dd>
                 <StatusBadge status={detail.data.status_code} />
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-muted">Check-in</dt>
+              <dt className="text-muted">{t("reservations.checkIn")}</dt>
               <dd>{detail.data.check_in_date}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-muted">Check-out</dt>
+              <dt className="text-muted">{t("reservations.checkOut")}</dt>
               <dd>{detail.data.check_out_date}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-muted">Unit</dt>
+              <dt className="text-muted">{t("reservations.detailUnit")}</dt>
               <dd className="flex items-center gap-1 font-mono text-xs">
                 {detail.data.accommodation_unit_id ?? "unassigned"}{" "}
                 {detail.data.accommodation_unit_id && (
@@ -261,7 +619,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-muted">Total</dt>
+              <dt className="text-muted">{t("common.total")}</dt>
               <dd>{formatMoney(detail.data.total_amount)}</dd>
             </div>
           </dl>
@@ -284,7 +642,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           </div>
         )}
         <div className="mt-6">
-          <h3 className="mb-2 text-base font-semibold">History</h3>
+          <h3 className="mb-2 text-base font-semibold">{t("reservations.history")}</h3>
           {history.error && <p className="text-sm text-danger">{history.error.message}</p>}
           <ol className="relative grid gap-3 border-l border-line pl-4">
             {(history.data ?? []).map((row) => (
@@ -299,88 +657,173 @@ export function Reservations({ token, defaultPropertyId }: Props) {
             ))}
           </ol>
         </div>
+        </div>
       </Drawer>
 
-      <h3 className="mb-2 text-base font-semibold">New reservation</h3>
+      <h3 id="new-reservation" className="mb-2 mt-8 text-base font-semibold">
+        New reservation
+      </h3>
       <form onSubmit={handleSubmit((values) => create.mutate(values))} className="grid max-w-xl gap-3">
-        <Field label="Property" error={errors.property_id?.message}>
-          <Combobox
-            id="property"
-            placeholder="Search properties..."
-            options={(properties.data ?? []).map((row) => ({ value: row.id, label: `${row.code} - ${row.name}` }))}
-            value={watch("property_id")}
-            onChange={(value) => setValue("property_id", value, { shouldValidate: true })}
-          />
-        </Field>
-        <Field label="Guest profile" error={errors.guest_profile_id?.message}>
-          <Combobox
-            id="guest"
-            placeholder="Search guests..."
-            options={(guests.data ?? []).map((row) => ({ value: row.id, label: row.name }))}
-            value={watch("guest_profile_id")}
-            onChange={(value) => setValue("guest_profile_id", value, { shouldValidate: true })}
-          />
-        </Field>
-        <Field label="Category" error={errors.accommodation_category_id?.message}>
-          <Select {...register("accommodation_category_id")}>
-            <option value="">Select a category</option>
-            {(categories.data ?? []).map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.code} - {row.name}
-              </option>
+        <div className="flex flex-wrap items-center gap-2">
+          <nav aria-label={t("reservations.formSections")} className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                ["details", t("reservations.sectionDetails")],
+                ["stay", t("reservations.sectionStay")],
+                ["pricing", t("reservations.sectionPricing")],
+              ] as const
+            ).map(([sectionId, label]) => (
+              <button
+                key={sectionId}
+                type="button"
+                onClick={() =>
+                  document
+                    .getElementById(`reservation-${sectionId}`)
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }
+                className="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-muted transition-colors hover:border-brand/40 hover:text-ink"
+              >
+                {label}
+              </button>
             ))}
-          </Select>
-        </Field>
-        <Field label="Unit (optional)" error={errors.accommodation_unit_id?.message}>
-          <Select {...register("accommodation_unit_id")}>
-            <option value="">No unit assigned</option>
-            {(units.data ?? [])
-              .filter(
-                (row) =>
-                  !watch("accommodation_category_id") ||
-                  row.accommodation_category_id === watch("accommodation_category_id"),
-              )
-              .map((row) => (
+          </nav>
+          {isDirty && <SavedAgo at={draftSavedAt} />}
+        </div>
+        {isSubmitted && (
+          <FormErrorSummary
+            errors={errors as Record<string, { message?: string } | undefined>}
+            labels={{
+              property_id: "Property",
+              guest_profile_id: "Guest profile",
+              accommodation_category_id: "Category",
+              accommodation_unit_id: "Unit",
+              status_code: "Status",
+              check_in_date: "Check-in",
+              check_out_date: "Check-out",
+              base_amount: "Base amount",
+            }}
+            onJump={(name) => setFocus(name as keyof FormValues)}
+          />
+        )}
+        <div id="reservation-details" className="grid scroll-mt-24 gap-3">
+          <Field label={t("reservations.property")} error={errors.property_id?.message}>
+            <Combobox
+              id="property"
+              placeholder={t("reservations.searchProperties")}
+              options={(properties.data ?? []).map((row) => ({ value: row.id, label: `${row.code} - ${row.name}` }))}
+              value={watch("property_id")}
+              onChange={(value) => setValue("property_id", value, { shouldValidate: true })}
+            />
+          </Field>
+          <Field label={t("reservations.guestProfile")} error={errors.guest_profile_id?.message}>
+            <Combobox
+              id="guest"
+              placeholder={t("reservations.searchGuests")}
+              options={(guests.data ?? []).map((row) => ({ value: row.id, label: row.name }))}
+              value={watch("guest_profile_id")}
+              onChange={(value) => setValue("guest_profile_id", value, { shouldValidate: true })}
+            />
+          </Field>
+          <Field label={t("reservations.category")} error={errors.accommodation_category_id?.message}>
+            <Select {...register("accommodation_category_id")}>
+              <option value="">{t("reservations.selectCategory")}</option>
+              {(categories.data ?? []).map((row) => (
                 <option key={row.id} value={row.id}>
-                  {row.code}
-                  {row.name ? ` - ${row.name}` : ""}
+                  {row.code} - {row.name}
                 </option>
               ))}
-          </Select>
-        </Field>
-        <Field label="Status" error={errors.status_code?.message}>
-          <Select {...register("status_code")}>
-            <option value="tentative">tentative</option>
-            <option value="confirmed">confirmed</option>
-          </Select>
-        </Field>
-        <Field label="Check-in" error={errors.check_in_date?.message}>
-          <Input type="date" {...register("check_in_date")} />
-        </Field>
-        <Field label="Check-out" error={errors.check_out_date?.message}>
-          <Input type="date" {...register("check_out_date")} />
-        </Field>
-        <Field label="Base amount" error={errors.base_amount?.message}>
-          <Input inputMode="decimal" {...register("base_amount")} />
-        </Field>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="secondary" onClick={() => quote.mutate()} disabled={quote.isPending}>
-            {quote.isPending ? "Quoting..." : "Get quote"}
-          </Button>
-          {quote.data && (
-            <span className="text-sm text-muted">
-              {quote.data.nights} nights × {quote.data.nightly_amount} = {quote.data.total}
-            </span>
-          )}
-          {quote.error && <span className="text-sm text-danger">{quote.error.message}</span>}
+            </Select>
+          </Field>
+          <Field label={t("reservations.unitOptional")} error={errors.accommodation_unit_id?.message}>
+            <Select {...register("accommodation_unit_id")}>
+              <option value="">{t("reservations.noUnit")}</option>
+              {(units.data ?? [])
+                .filter(
+                  (row) =>
+                    !watch("accommodation_category_id") ||
+                    row.accommodation_category_id === watch("accommodation_category_id"),
+                )
+                .map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.code}
+                    {row.name ? ` - ${row.name}` : ""}
+                  </option>
+                ))}
+            </Select>
+          </Field>
         </div>
-        <div className="sticky bottom-0 z-10 -mx-1 flex bg-surface/95 py-2 backdrop-blur sm:static sm:bg-transparent sm:backdrop-blur-none">
-          <Button type="submit" disabled={create.isPending || !isValid} className="w-40">
-            {create.isPending ? "Creating..." : "Create"}
-          </Button>
+        <div id="reservation-stay" className="grid scroll-mt-24 gap-3">
+          <Field label={t("common.status")} error={errors.status_code?.message}>
+            <Select {...register("status_code")}>
+              <option value="tentative">tentative</option>
+              <option value="confirmed">confirmed</option>
+            </Select>
+          </Field>
+          <Field label={t("reservations.checkIn")} error={errors.check_in_date?.message}>
+            <Input type="date" {...register("check_in_date")} />
+          </Field>
+          <Field label={t("reservations.checkOut")} error={errors.check_out_date?.message}>
+            <Input type="date" {...register("check_out_date")} />
+          </Field>
+        </div>
+        <div id="reservation-pricing" className="grid scroll-mt-24 gap-3">
+          <Field label={t("reservations.baseAmount")} error={errors.base_amount?.message}>
+            <Controller
+              control={control}
+              name="base_amount"
+              render={({ field }) => <MoneyInput value={field.value} onChange={field.onChange} />}
+            />
+            <span className="flex min-h-5 items-center gap-1.5 text-sm">
+              {quote.isFetching && (
+                <>
+                  <Loader2 size={14} className="animate-spin text-muted" aria-hidden="true" />
+                  <span className="text-muted">{t("reservations.checkingRate")}</span>
+                </>
+              )}
+              {quote.data && !quote.isFetching && (
+                <span className="text-muted">
+                  {quote.data.nights} nights × {quote.data.nightly_amount} ={" "}
+                  <span className="font-medium text-ink">{quote.data.total}</span>
+                </span>
+              )}
+              {quote.error && <span className="text-danger">{quote.error.message}</span>}
+            </span>
+          </Field>
+        </div>
+        <div className="sticky bottom-16 z-10 -mx-1 flex bg-surface/95 py-2 backdrop-blur sm:static sm:bg-transparent sm:backdrop-blur-none">
+          <SubmitButton
+            type="submit"
+            pending={create.isPending}
+            success={createdFlash}
+            disabled={!isValid}
+            className="w-40"
+          >
+            {createdFlash
+              ? t("reservations.createdShort", { fallback: "Created" })
+              : create.isPending
+                ? t("reservations.creating")
+                : t("reservations.create")}
+          </SubmitButton>
         </div>
         {create.error && <p className="text-sm text-danger">{create.error.message}</p>}
       </form>
     </section>
+  );
+}
+
+function SavedAgo({ at }: { at: number | null }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const interval = setInterval(() => tick((value) => value + 1), 10_000);
+    return () => clearInterval(interval);
+  }, []);
+  if (!at) {
+    return null;
+  }
+  const seconds = Math.max(0, Math.round((Date.now() - at) / 1000));
+  return (
+    <span aria-live="polite" className="ml-auto text-xs text-muted">
+      {seconds < 5 ? t("reservations.savedJustNow") : t("reservations.savedAgo", { seconds })}
+    </span>
   );
 }

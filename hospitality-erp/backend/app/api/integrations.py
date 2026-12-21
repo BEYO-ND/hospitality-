@@ -1,5 +1,6 @@
 """Outbox inspection and retry endpoints."""
 import uuid
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -9,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.models.integrations import IntegrationConnection, IntegrationLog, WebhookDelivery
-from app.models.notifications import NotificationTemplate
+from app.models.notifications import Notification, NotificationTemplate
 from app.schemas.integrations import (
     IntegrationConnectionCreate,
     NotificationCreate,
@@ -133,6 +134,40 @@ async def create_webhook_endpoint(
 async def _console_sender(subject: str, body: str, channel: str, recipient: str) -> None:
     """Development sender: no external provider is configured."""
     print(f"[notification:{channel}] to={recipient} subject={subject!r} body={body!r}")
+
+
+@router.get("/notifications")
+async def list_notifications(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("notifications.send"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    limit: int = 50,
+) -> list[dict]:
+    rows = await notification_service.list_notifications(session, limit=min(max(limit, 1), 200))
+    return [
+        {
+            "id": str(row.id),
+            "template_id": str(row.template_id),
+            "recipient_code": row.recipient_code,
+            "status": row.status,
+            "created_at": row.created_at.isoformat(),
+            "read_at": row.read_at.isoformat() if row.read_at else None,
+        }
+        for row in rows
+    ]
+
+
+@router.post("/notifications/{notification_id}/read")
+async def mark_notification_read(
+    notification_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("notifications.send"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    notification = await session.get(Notification, notification_id)
+    if notification is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notification not found")
+    notification.read_at = datetime.now(timezone.utc)
+    await session.flush()
+    return {"id": str(notification.id), "read_at": notification.read_at.isoformat()}
 
 
 @router.post("/notifications", status_code=status.HTTP_201_CREATED)

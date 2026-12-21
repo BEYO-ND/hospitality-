@@ -1,11 +1,16 @@
 #!/usr/bin/env node
-// Bundle budget: fails when the built JS exceeds the agreed limits.
-import { readdirSync, statSync } from "node:fs";
+// Per-route bundle budgets: fails when any chunk exceeds its budget and writes
+// a markdown report to the CI job summary when running in GitHub Actions.
+import { appendFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const ASSETS = join(process.cwd(), "dist", "assets");
-const MAX_ENTRY_BYTES = 270 * 1024;
-const MAX_TOTAL_BYTES = 700 * 1024;
+
+// Budgets in bytes. The entry carries React, React Query, Zustand and the shell;
+// every lazy route chunk gets the same cap so one page cannot balloon silently.
+const ENTRY_BUDGET = 300 * 1024;
+const ROUTE_BUDGET = 120 * 1024;
+const TOTAL_BUDGET = 560 * 1024;
 
 let files;
 try {
@@ -17,23 +22,50 @@ try {
 
 const sizes = files.map((name) => ({ name, size: statSync(join(ASSETS, name)).size }));
 const total = sizes.reduce((sum, file) => sum + file.size, 0);
-const entry = sizes.filter((file) => file.name.startsWith("index-")).sort((a, b) => b.size - a.size)[0];
 
-for (const file of sizes.sort((a, b) => b.size - a.size).slice(0, 5)) {
-  console.log(`${(file.size / 1024).toFixed(1)} kB  ${file.name}`);
-}
-console.log(`total JS: ${(total / 1024).toFixed(1)} kB across ${sizes.length} chunk(s)`);
+const results = sizes
+  .map((file) => {
+    const isEntry = file.name.startsWith("index-");
+    const budget = isEntry ? ENTRY_BUDGET : ROUTE_BUDGET;
+    return { ...file, kind: isEntry ? "entry" : "route", budget, ok: file.size <= budget };
+  })
+  .sort((a, b) => b.size - a.size);
 
-let failed = false;
-if (!entry) {
-  console.error("no entry chunk (index-*.js) found");
-  failed = true;
-} else if (entry.size > MAX_ENTRY_BYTES) {
-  console.error(`entry chunk ${(entry.size / 1024).toFixed(1)} kB exceeds the ${MAX_ENTRY_BYTES / 1024} kB budget`);
-  failed = true;
+const totalOk = total <= TOTAL_BUDGET;
+const failed = results.filter((file) => !file.ok);
+
+const kB = (bytes) => `${(bytes / 1024).toFixed(1)} kB`;
+
+console.log(`${"chunk".padEnd(34)} ${"size".padStart(10)} ${"budget".padStart(10)}`);
+for (const file of results) {
+  console.log(
+    `${file.name.padEnd(34)} ${kB(file.size).padStart(10)} ${kB(file.budget).padStart(10)} ${file.ok ? "" : "OVER"}`,
+  );
 }
-if (total > MAX_TOTAL_BYTES) {
-  console.error(`total JS ${(total / 1024).toFixed(1)} kB exceeds the ${MAX_TOTAL_BYTES / 1024} kB budget`);
-  failed = true;
+console.log(`total JS: ${kB(total)} across ${sizes.length} chunk(s) (budget ${kB(TOTAL_BUDGET)})`);
+
+for (const file of failed) {
+  console.error(`${file.kind} chunk ${file.name} ${kB(file.size)} exceeds its ${kB(file.budget)} budget`);
 }
-process.exit(failed ? 1 : 0);
+if (!totalOk) {
+  console.error(`total JS ${kB(total)} exceeds the ${kB(TOTAL_BUDGET)} budget`);
+}
+
+// Markdown report for the CI job summary.
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const lines = [
+    "### Frontend bundle report",
+    "",
+    "| Chunk | Kind | Size | Budget | Status |",
+    "|---|---|---:|---:|---|",
+    ...results.map(
+      (file) =>
+        `| \`${file.name}\` | ${file.kind} | ${kB(file.size)} | ${kB(file.budget)} | ${file.ok ? "ok" : "**over**"} |`,
+    ),
+    `| **Total** | | **${kB(total)}** | ${kB(TOTAL_BUDGET)} | ${totalOk ? "ok" : "**over**"} |`,
+    "",
+  ];
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n"));
+}
+
+process.exit(failed.length > 0 || !totalOk ? 1 : 0);

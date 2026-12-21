@@ -4,7 +4,12 @@ import { approvePayrollRun, calculatePayrollRun, createPayrollRun, listPayrollRu
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
+import { DataTable } from "../components/ui/data-table";
+import { PageHeader, Section } from "../components/layout/page";
 import { formatMoney } from "../lib/format";
+import { t } from "../i18n/messages";
+
+type PayrollRun = Awaited<ReturnType<typeof listPayrollRuns>>[number];
 
 interface Props {
   token: string;
@@ -29,11 +34,29 @@ export function Hr({ token }: Props) {
 
   const create = useMutation({
     mutationFn: () => createPayrollRun(token, run),
-    onSuccess: (row) => {
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ["payroll-runs"] });
+      const previous = queryClient.getQueryData<PayrollRun[]>(["payroll-runs"]);
+      const tempId = `pending-${Date.now()}`;
+      queryClient.setQueryData<PayrollRun[]>(["payroll-runs"], (rows = []) => [
+        { id: tempId, run_number: "PAY-...", status: "draft", total_net: "0" } as PayrollRun,
+        ...rows,
+      ]);
+      return { previous, tempId };
+    },
+    onError: (_error: Error, _variables: void, context: { previous?: PayrollRun[] } | undefined) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["payroll-runs"], context.previous);
+      }
+    },
+    onSuccess: (row, _variables, context) => {
+      queryClient.setQueryData<PayrollRun[]>(["payroll-runs"], (rows = []) =>
+        rows.map((item) => (item.id === context?.tempId ? row : item)),
+      );
       setSelected(row.id);
       setRun(emptyRun);
-      invalidate();
     },
+    onSettled: invalidate,
   });
   const calculate = useMutation({ mutationFn: () => calculatePayrollRun(token, selected!), onSuccess: invalidate });
   const approve = useMutation({ mutationFn: () => approvePayrollRun(token, selected!), onSuccess: invalidate });
@@ -43,88 +66,100 @@ export function Hr({ token }: Props) {
   const error = create.error ?? calculate.error ?? approve.error ?? post.error;
 
   return (
-    <section className="grid gap-6">
-      <h2 className="text-lg font-semibold">HR · Payroll</h2>
+    <div className="grid gap-6">
+      <PageHeader title={t("hr.title")} subtitle={t("hr.subtitle")} />
       {error && <p className="text-sm text-danger">{error.message}</p>}
 
-      <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-line text-left text-muted">
-            <th className="py-2 pr-3">Run</th>
-            <th className="py-2 pr-3">Status</th>
-            <th className="py-2 pr-3">Net</th>
-            <th className="py-2">Select</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(runs.data ?? []).map((row) => (
-            <tr key={row.id} className={`border-b border-line/60 ${selected === row.id ? "bg-brand-soft/60" : ""}`}>
-              <td className="py-2 pr-3 font-mono">{row.run_number}</td>
-              <td className="py-2 pr-3">
-                <StatusBadge status={row.status} />
-              </td>
-              <td className="py-2 pr-3">{formatMoney(row.total_net)}</td>
-              <td className="py-2">
+      <Section title={t("hr.runs")}>
+        <DataTable
+          caption={t("hr.captionRuns")}
+          columns={[
+            {
+              key: "run_number",
+              header: t("hr.run"),
+              sortable: true,
+              render: (row) => <span className="font-mono">{row.run_number}</span>,
+            },
+            { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+            { key: "total_net", header: t("hr.net"), sortable: true, render: (row) => formatMoney(row.total_net) },
+            {
+              key: "select",
+              header: t("common.select"),
+              render: (row) => (
                 <Button variant="ghost" onClick={() => setSelected(row.id)}>
-                  {selected === row.id ? "Selected" : "Select"}
+                  {selected === row.id ? t("common.selected") : t("common.select")}
                 </Button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              ),
+            },
+          ]}
+          rows={runs.data ?? []}
+          rowKey={(row) => row.id}
+          loading={runs.isLoading}
+          searchable
+          emptyTitle={t("hr.emptyRuns")}
+          emptyDescription={t("hr.emptyRunsDesc")}
+        />
+      </Section>
 
-      <div className="grid max-w-xl gap-3">
-        <h3 className="text-base font-semibold">New payroll run</h3>
-        <Input
-          placeholder="Legal entity ID"
-          value={run.legal_entity_id}
-          onChange={(e) => setRun({ ...run, legal_entity_id: e.target.value })}
-        />
-        <Input
-          placeholder="Accounting book ID"
-          value={run.accounting_book_id}
-          onChange={(e) => setRun({ ...run, accounting_book_id: e.target.value })}
-        />
-        <Input
-          placeholder="Financial period ID"
-          value={run.financial_period_id}
-          onChange={(e) => setRun({ ...run, financial_period_id: e.target.value })}
-        />
-        <Input
-          type="date"
-          value={run.period_start}
-          onChange={(e) => setRun({ ...run, period_start: e.target.value })}
-        />
-        <Input type="date" value={run.period_end} onChange={(e) => setRun({ ...run, period_end: e.target.value })} />
-        <Button className="w-40" disabled={create.isPending} onClick={() => create.mutate()}>
-          Create run
-        </Button>
-      </div>
-
-      {selectedRun && (
+      <Section title={t("hr.newRun")}>
         <div className="grid max-w-xl gap-3">
-          <h3 className="text-base font-semibold">
-            Selected <code className="rounded bg-canvas px-1">{selectedRun.run_number}</code> · {selectedRun.status}
-          </h3>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => calculate.mutate()} disabled={calculate.isPending}>
-              Calculate
-            </Button>
-            <Button variant="secondary" onClick={() => approve.mutate()} disabled={approve.isPending}>
-              Approve
-            </Button>
-          </div>
           <Input
-            placeholder="Posted journal entry ID"
-            value={journalId}
-            onChange={(e) => setJournalId(e.target.value)}
+            placeholder={t("hr.legalEntityId")}
+            value={run.legal_entity_id}
+            onChange={(e) => setRun({ ...run, legal_entity_id: e.target.value })}
           />
-          <Button className="w-40" onClick={() => post.mutate()} disabled={post.isPending}>
-            Post
+          <Input
+            placeholder={t("hr.accountingBookId")}
+            value={run.accounting_book_id}
+            onChange={(e) => setRun({ ...run, accounting_book_id: e.target.value })}
+          />
+          <Input
+            placeholder={t("hr.financialPeriodId")}
+            value={run.financial_period_id}
+            onChange={(e) => setRun({ ...run, financial_period_id: e.target.value })}
+          />
+          <Input
+            type="date"
+            aria-label={t("hr.periodStart")}
+            value={run.period_start}
+            onChange={(e) => setRun({ ...run, period_start: e.target.value })}
+          />
+          <Input
+            type="date"
+            aria-label={t("hr.periodEnd")}
+            value={run.period_end}
+            onChange={(e) => setRun({ ...run, period_end: e.target.value })}
+          />
+          <Button className="w-40" disabled={create.isPending} onClick={() => create.mutate()}>
+            {t("hr.createRun")}
           </Button>
         </div>
+      </Section>
+
+      {selectedRun && (
+        <Section
+          title={
+            <span className="flex flex-wrap items-center gap-2">
+              {t("common.selected")} <code>{selectedRun.run_number}</code> · {selectedRun.status}
+            </span>
+          }
+        >
+          <div className="grid max-w-xl gap-3">
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => calculate.mutate()} disabled={calculate.isPending}>
+                {t("hr.calculate")}
+              </Button>
+              <Button variant="secondary" onClick={() => approve.mutate()} disabled={approve.isPending}>
+                {t("hr.approve")}
+              </Button>
+            </div>
+            <Input placeholder={t("hr.journalId")} value={journalId} onChange={(e) => setJournalId(e.target.value)} />
+            <Button className="w-40" onClick={() => post.mutate()} disabled={post.isPending}>
+              {t("hr.post")}
+            </Button>
+          </div>
+        </Section>
       )}
-    </section>
+    </div>
   );
 }

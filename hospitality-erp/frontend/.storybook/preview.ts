@@ -1,4 +1,6 @@
 import type { Preview } from "@storybook/react";
+import "@fontsource-variable/fraunces";
+import "@fontsource-variable/inter";
 import "../src/index.css";
 
 const preview: Preview = {

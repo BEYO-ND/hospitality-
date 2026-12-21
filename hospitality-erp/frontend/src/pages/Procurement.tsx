@@ -12,6 +12,11 @@ import {
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
+import { DataTable } from "../components/ui/data-table";
+import { PageHeader, Section } from "../components/layout/page";
+import { t } from "../i18n/messages";
+
+type PurchaseRequest = Awaited<ReturnType<typeof listPurchaseRequests>>[number];
 
 interface Props {
   token: string;
@@ -55,11 +60,29 @@ export function Procurement({ token }: Props) {
           },
         ],
       }),
-    onSuccess: (row) => {
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ["purchase-requests"] });
+      const previous = queryClient.getQueryData<PurchaseRequest[]>(["purchase-requests"]);
+      const tempId = `pending-${Date.now()}`;
+      queryClient.setQueryData<PurchaseRequest[]>(["purchase-requests"], (rows = []) => [
+        { id: tempId, request_number: "PR-...", status: "draft" } as PurchaseRequest,
+        ...rows,
+      ]);
+      return { previous, tempId };
+    },
+    onError: (_error: Error, _variables: void, context: { previous?: PurchaseRequest[] } | undefined) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["purchase-requests"], context.previous);
+      }
+    },
+    onSuccess: (row, _variables, context) => {
+      queryClient.setQueryData<PurchaseRequest[]>(["purchase-requests"], (rows = []) =>
+        rows.map((item) => (item.id === context?.tempId ? row : item)),
+      );
       setRequest(emptyRequest);
       setSelectedRequest(row.id);
-      invalidate();
     },
+    onSettled: invalidate,
   });
   const submit = useMutation({
     mutationFn: () => submitPurchaseRequest(token, selectedRequest!),
@@ -82,134 +105,144 @@ export function Procurement({ token }: Props) {
   const error = create.error ?? submit.error ?? approve.error ?? toOrder.error ?? issue.error;
 
   return (
-    <section className="grid gap-6">
-      <h2 className="text-lg font-semibold">Procurement</h2>
+    <div className="grid gap-6">
+      <PageHeader title={t("procurement.title")} subtitle={t("procurement.subtitle")} />
       {error && <p className="text-sm text-danger">{error.message}</p>}
 
-      <div>
-        <h3 className="mb-1 text-base font-semibold">Purchase requests</h3>
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="py-2 pr-3">Number</th>
-              <th className="py-2 pr-3">Status</th>
-              <th className="py-2">Select</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(requests.data ?? []).map((row) => (
-              <tr key={row.id} className={`border-b border-line/60 ${selectedRequest === row.id ? "bg-brand-soft/60" : ""}`}>
-                <td className="py-2 pr-3 font-mono">{row.request_number}</td>
-                <td className="py-2 pr-3">
-                  <StatusBadge status={row.status} />
-                </td>
-                <td className="py-2">
-                  <Button variant="ghost" onClick={() => setSelectedRequest(row.id)}>
-                    {selectedRequest === row.id ? "Selected" : "Select"}
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Section title={t("procurement.requests")}>
+        <DataTable
+          caption={t("procurement.requests")}
+          columns={[
+            {
+              key: "request_number",
+              header: t("common.number"),
+              sortable: true,
+              render: (row) => <span className="font-mono">{row.request_number}</span>,
+            },
+            { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+            {
+              key: "select",
+              header: t("common.select"),
+              render: (row) => (
+                <Button variant="ghost" onClick={() => setSelectedRequest(row.id)}>
+                  {selectedRequest === row.id ? t("common.selected") : t("common.select")}
+                </Button>
+              ),
+            },
+          ]}
+          rows={requests.data ?? []}
+          rowKey={(row) => row.id}
+          loading={requests.isLoading}
+          searchable
+          emptyTitle={t("procurement.emptyRequests")}
+          emptyDescription={t("procurement.emptyRequestsDescription")}
+        />
+      </Section>
 
-      <div>
-        <h3 className="mb-1 text-base font-semibold">Purchase orders</h3>
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="py-2 pr-3">Number</th>
-              <th className="py-2 pr-3">Status</th>
-              <th className="py-2">Select</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(orders.data ?? []).map((row) => (
-              <tr key={row.id} className="border-b border-line/60">
-                <td className="py-2 pr-3 font-mono">{row.order_number}</td>
-                <td className="py-2 pr-3">
-                  <StatusBadge status={row.status} />
-                </td>
-                <td className="py-2">
-                  <Button variant="ghost" onClick={() => issue.mutate(row.id)} disabled={row.status === "issued"}>
-                    Issue
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Section title={t("procurement.orders")}>
+        <DataTable
+          caption={t("procurement.orders")}
+          columns={[
+            {
+              key: "order_number",
+              header: t("common.number"),
+              sortable: true,
+              render: (row) => <span className="font-mono">{row.order_number}</span>,
+            },
+            { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+            {
+              key: "issue",
+              header: t("common.select"),
+              render: (row) => (
+                <Button variant="ghost" onClick={() => issue.mutate(row.id)} disabled={row.status === "issued"}>
+                  {t("procurement.issue")}
+                </Button>
+              ),
+            },
+          ]}
+          rows={orders.data ?? []}
+          rowKey={(row) => row.id}
+          loading={orders.isLoading}
+          searchable
+          emptyTitle={t("procurement.emptyOrders")}
+          emptyDescription={t("procurement.emptyOrdersDescription")}
+        />
+      </Section>
 
-      <div className="grid max-w-xl gap-3">
-        <h3 className="text-base font-semibold">New purchase request</h3>
-        <Input
-          placeholder="Property ID"
-          value={request.property_id}
-          onChange={(e) => setRequest({ ...request, property_id: e.target.value })}
-        />
-        <Input
-          placeholder="Line description"
-          value={request.description}
-          onChange={(e) => setRequest({ ...request, description: e.target.value })}
-        />
-        <Input
-          placeholder="Quantity"
-          value={request.quantity}
-          onChange={(e) => setRequest({ ...request, quantity: e.target.value })}
-        />
-        <Input
-          placeholder="Estimated unit cost"
-          value={request.estimated_unit_cost}
-          onChange={(e) => setRequest({ ...request, estimated_unit_cost: e.target.value })}
-        />
-        <Input
-          placeholder="Inventory item ID (optional)"
-          value={request.inventory_item_id}
-          onChange={(e) => setRequest({ ...request, inventory_item_id: e.target.value })}
-        />
-        <Input
-          placeholder="UoM ID (optional)"
-          value={request.uom_id}
-          onChange={(e) => setRequest({ ...request, uom_id: e.target.value })}
-        />
-        <Button className="w-40" disabled={create.isPending} onClick={() => create.mutate()}>
-          Create request
-        </Button>
-      </div>
-
-      {selected && (
+      <Section title={t("procurement.newRequest")}>
         <div className="grid max-w-xl gap-3">
-          <h3 className="text-base font-semibold">
-            Selected <code className="rounded bg-canvas px-1">{selected.request_number}</code> · {selected.status}
-          </h3>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => submit.mutate()} disabled={submit.isPending}>
-              Submit
-            </Button>
-            <Button variant="secondary" onClick={() => approve.mutate("approved")} disabled={approve.isPending}>
-              Approve
-            </Button>
-            <Button variant="secondary" onClick={() => approve.mutate("rejected")} disabled={approve.isPending}>
-              Reject
-            </Button>
-          </div>
           <Input
-            placeholder="Supplier ID"
-            value={order.supplier_id}
-            onChange={(e) => setOrder({ ...order, supplier_id: e.target.value })}
+            placeholder={t("common.propertyId")}
+            value={request.property_id}
+            onChange={(e) => setRequest({ ...request, property_id: e.target.value })}
           />
           <Input
-            placeholder="Legal entity ID"
-            value={order.legal_entity_id}
-            onChange={(e) => setOrder({ ...order, legal_entity_id: e.target.value })}
+            placeholder={t("procurement.lineDescription")}
+            value={request.description}
+            onChange={(e) => setRequest({ ...request, description: e.target.value })}
           />
-          <Button className="w-52" onClick={() => toOrder.mutate()} disabled={toOrder.isPending}>
-            Create order from request
+          <Input
+            placeholder={t("common.quantity")}
+            value={request.quantity}
+            onChange={(e) => setRequest({ ...request, quantity: e.target.value })}
+          />
+          <Input
+            placeholder={t("procurement.estimatedUnitCost")}
+            value={request.estimated_unit_cost}
+            onChange={(e) => setRequest({ ...request, estimated_unit_cost: e.target.value })}
+          />
+          <Input
+            placeholder={t("procurement.inventoryItemId")}
+            value={request.inventory_item_id}
+            onChange={(e) => setRequest({ ...request, inventory_item_id: e.target.value })}
+          />
+          <Input
+            placeholder={t("procurement.uomId")}
+            value={request.uom_id}
+            onChange={(e) => setRequest({ ...request, uom_id: e.target.value })}
+          />
+          <Button className="w-40" disabled={create.isPending} onClick={() => create.mutate()}>
+            {t("procurement.createRequest")}
           </Button>
         </div>
+      </Section>
+
+      {selected && (
+        <Section
+          title={
+            <span className="flex flex-wrap items-center gap-2">
+              {t("common.selected")} <code>{selected.request_number}</code> · {selected.status}
+            </span>
+          }
+        >
+          <div className="grid max-w-xl gap-3">
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => submit.mutate()} disabled={submit.isPending}>
+                {t("procurement.submit")}
+              </Button>
+              <Button variant="secondary" onClick={() => approve.mutate("approved")} disabled={approve.isPending}>
+                {t("procurement.approve")}
+              </Button>
+              <Button variant="secondary" onClick={() => approve.mutate("rejected")} disabled={approve.isPending}>
+                {t("procurement.reject")}
+              </Button>
+            </div>
+            <Input
+              placeholder={t("procurement.supplierId")}
+              value={order.supplier_id}
+              onChange={(e) => setOrder({ ...order, supplier_id: e.target.value })}
+            />
+            <Input
+              placeholder={t("procurement.legalEntityId")}
+              value={order.legal_entity_id}
+              onChange={(e) => setOrder({ ...order, legal_entity_id: e.target.value })}
+            />
+            <Button className="w-52" onClick={() => toOrder.mutate()} disabled={toOrder.isPending}>
+              {t("procurement.createOrder")}
+            </Button>
+          </div>
+        </Section>
       )}
-    </section>
+    </div>
   );
 }

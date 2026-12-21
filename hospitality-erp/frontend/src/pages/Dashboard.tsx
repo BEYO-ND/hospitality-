@@ -1,14 +1,21 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
+  BellRing,
   Building2,
   CalendarDays,
   CreditCard,
   KeyRound,
+  Keyboard,
   Landmark,
+  LayoutDashboard,
   Menu,
   Moon,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  RefreshCw,
   ShieldCheck,
   Shirt,
   ShoppingCart,
@@ -18,27 +25,36 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { listProperties, type LoginResponse } from "../api";
 import { api } from "../api/client";
-import { CommandPalette } from "../components/layout/command-palette";
+import { CommandPalette, type PaletteAction } from "../components/layout/command-palette";
 import { NotFound } from "../components/feedback/not-found";
 import { PermissionDenied } from "../components/feedback/permission-denied";
 import { AccountMenu } from "../components/layout/account-menu";
+import { NotificationInbox } from "../components/layout/notification-inbox";
+import { SessionExpiryDialog } from "../components/layout/session-expiry-dialog";
+import { RetryStatusBar } from "../components/feedback/retry-status-bar";
 import { Breadcrumbs } from "../components/layout/breadcrumbs";
 import { ErrorBoundary } from "../components/feedback/error-boundary";
 import { ShortcutsHelp } from "../components/layout/shortcuts-help";
 import { filterNavGroups, SidebarNav, type NavGroup } from "../components/layout/sidebar";
-import { Skeleton } from "../components/ui/skeleton";
+import { PageSkeleton } from "../components/feedback/page-skeleton";
 import { Button } from "../components/ui/button";
 import { Tooltip } from "../components/ui/tooltip";
 import { useThemeStore } from "../store/theme";
 import { usePropertyStore } from "../store/property";
 import { useNavigationStore } from "../store/navigation";
+import { useSessionStore } from "../store/session";
+import { ICON } from "../lib/icons";
 import { decodeExp } from "../lib/jwt";
-import { toast } from "../components/ui/toast";
 import { useHashRoute } from "../lib/use-hash-route";
-import { Select } from "../components/ui/select";
+import { usePullToRefresh } from "../lib/use-pull-to-refresh";
+import { cn } from "../lib/utils";
+import { t } from "../i18n/messages";
+import { Combobox } from "../components/ui/combobox";
+import { Badge } from "../components/ui/badge";
+import { EmptyState } from "../components/feedback/empty-state";
 
 interface Props {
   session: LoginResponse;
@@ -47,6 +63,8 @@ interface Props {
 
 const pageLoaders = {
   access: () => import("./Access"),
+  home: () => import("./Home"),
+  notifications: () => import("./Notifications"),
   billing: () => import("./Billing"),
   finance: () => import("./Finance"),
   folio: () => import("./FolioDetail"),
@@ -64,6 +82,8 @@ const pageLoaders = {
 type LoaderId = keyof typeof pageLoaders;
 
 const Access = lazy(() => pageLoaders.access().then((module) => ({ default: module.Access })));
+const Home = lazy(() => pageLoaders.home().then((module) => ({ default: module.Home })));
+const Notifications = lazy(() => pageLoaders.notifications().then((module) => ({ default: module.Notifications })));
 const Billing = lazy(() => pageLoaders.billing().then((module) => ({ default: module.Billing })));
 const Finance = lazy(() => pageLoaders.finance().then((module) => ({ default: module.Finance })));
 const FolioDetailPage = lazy(() => pageLoaders.folio().then((module) => ({ default: module.FolioDetailPage })));
@@ -77,7 +97,28 @@ const Reports = lazy(() => pageLoaders.reports().then((module) => ({ default: mo
 const Reservations = lazy(() => pageLoaders.reservations().then((module) => ({ default: module.Reservations })));
 const Restaurant = lazy(() => pageLoaders.restaurant().then((module) => ({ default: module.Restaurant })));
 
+const mobileTabs = [
+  { id: "home", label: "Home", icon: LayoutDashboard },
+  { id: "reservations", label: "Bookings", icon: CalendarDays },
+  { id: "housekeeping", label: "Rooms", icon: Building2 },
+  { id: "restaurant", label: "Dining", icon: Utensils },
+] as const;
+
+/** Groups permission codes by their module prefix ("pms.reservation.read" -> "pms"). */
+function permissionGroups(codes: string[]): [string, string[]][] {
+  const byPrefix = new Map<string, string[]>();
+  for (const code of [...codes].sort()) {
+    const prefix = code.split(".")[0] ?? "other";
+    byPrefix.set(prefix, [...(byPrefix.get(prefix) ?? []), code]);
+  }
+  return [...byPrefix.entries()];
+}
+
 const groups: NavGroup[] = [
+  {
+    label: "Overview",
+    items: [{ id: "home", label: "Home", icon: LayoutDashboard }],
+  },
   {
     label: "Front office",
     items: [
@@ -143,6 +184,12 @@ const groups: NavGroup[] = [
         icon: ShieldCheck,
         permissions: ["identity.role.read", "identity.membership.read"],
       },
+      {
+        id: "notifications",
+        label: "Notifications",
+        icon: BellRing,
+        permissions: ["notifications.template.read", "notifications.send"],
+      },
       { id: "platform", label: "Platform Admin", icon: Building2 },
       { id: "reports", label: "Reports", icon: BarChart3, permissions: ["reporting.read"] },
       { id: "permissions", label: "Permissions", icon: KeyRound },
@@ -151,7 +198,7 @@ const groups: NavGroup[] = [
 ];
 
 export function Dashboard({ session, onLogout }: Props) {
-  const [view, navigate] = useHashRoute("reservations");
+  const [view, navigate] = useHashRoute("home");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const theme = useThemeStore((state) => state.theme);
   const toggleTheme = useThemeStore((state) => state.toggle);
@@ -159,6 +206,8 @@ export function Dashboard({ session, onLogout }: Props) {
   const pinned = useNavigationStore((state) => state.pinned);
   const visit = useNavigationStore((state) => state.visit);
   const togglePin = useNavigationStore((state) => state.togglePin);
+  const reorderPinned = useNavigationStore((state) => state.reorderPinned);
+  const movePinned = useNavigationStore((state) => state.movePinned);
   const propertyId = usePropertyStore((state) => state.propertyId);
   const setPropertyId = usePropertyStore((state) => state.setPropertyId);
   const properties = useQuery({
@@ -207,6 +256,7 @@ export function Dashboard({ session, onLogout }: Props) {
   const shortcutGroups: NavGroup[] = [
     {
       label: "Pinned",
+      reorderable: true,
       items: pinned
         .map((id) => itemsById.get(id))
         .filter((item): item is NonNullable<typeof item> => !!item && visibleIds.has(item.id)),
@@ -222,60 +272,196 @@ export function Dashboard({ session, onLogout }: Props) {
   const displayGroups = [...shortcutGroups, ...visibleGroups];
   const activeGroup = groups.find((group) => group.items.some((item) => item.id === view));
   const activeLabel = activeGroup?.items.find((item) => item.id === view)?.label ?? "Page";
+  const [announcement, setAnnouncement] = useState("");
+
+  useEffect(() => {
+    setAnnouncement(`${activeLabel} page loaded`);
+  }, [activeLabel]);
+
+  const queryClient = useQueryClient();
+  const pull = usePullToRefresh(() => void queryClient.invalidateQueries());
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+
+  // Prefetch lazy routes while the browser is idle, after hover/focus prefetch.
+  const visibleKey = useMemo(() => [...visibleIds].sort().join(","), [visibleIds]);
+  useEffect(() => {
+    if (typeof window.requestIdleCallback !== "function") {
+      return;
+    }
+    const handle = window.requestIdleCallback(() => {
+      for (const id of visibleKey.split(",")) {
+        void pageLoaders[id as LoaderId]?.();
+      }
+    });
+    return () => window.cancelIdleCallback(handle);
+  }, [visibleKey]);
+
+  function onTouchStart(event: React.TouchEvent) {
+    const touch = event.touches[0];
+    if (touch) {
+      swipeStart.current = { x: touch.clientX, y: touch.clientY };
+    }
+  }
+
+  function onTouchEnd(event: React.TouchEvent) {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    const touch = event.changedTouches[0];
+    if (!start || !touch) {
+      return;
+    }
+    const dx = touch.clientX - start.x;
+    const dy = Math.abs(touch.clientY - start.y);
+    if (dy > 60) {
+      return;
+    }
+    if (!drawerOpen && start.x < 30 && dx > 60) {
+      setDrawerOpen(true);
+    } else if (drawerOpen && dx < -60) {
+      setDrawerOpen(false);
+    }
+  }
 
   useEffect(() => {
     document.title = `${activeLabel} · Hospitality ERP`;
   }, [activeLabel]);
 
+  // Countdown prompt a minute before the access token expires.
+  const expiresAt = useMemo(() => decodeExp(session.access_token), [session.access_token]);
+  const setSession = useSessionStore((state) => state.setSession);
+
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem("sidebar-collapsed") === "1");
   useEffect(() => {
-    const expiresAt = decodeExp(session.access_token);
-    if (!expiresAt) {
-      return;
+    localStorage.setItem("sidebar-collapsed", collapsed ? "1" : "0");
+  }, [collapsed]);
+  const [recentPropertyIds, setRecentPropertyIds] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("hospitality-recent-properties") ?? "[]") as string[];
+    } catch {
+      return [];
     }
-    const delay = expiresAt * 1000 - Date.now() - 60_000;
-    if (delay <= 0) {
-      return;
+  });
+  const propertyOptions = useMemo(() => {
+    const all = properties.data ?? [];
+    const byId = new Map(all.map((property) => [property.id, property]));
+    const recent = recentPropertyIds
+      .map((id) => byId.get(id))
+      .filter((property): property is NonNullable<typeof property> => !!property);
+    const rest = all.filter((property) => !recentPropertyIds.includes(property.id));
+    return [
+      { value: "", label: "All properties" },
+      ...[...recent, ...rest].map((property) => ({ value: property.id, label: `${property.code} - ${property.name}` })),
+    ];
+  }, [properties.data, recentPropertyIds]);
+  function chooseProperty(id: string) {
+    setPropertyId(id || null);
+    if (id) {
+      const next = [id, ...recentPropertyIds.filter((recent) => recent !== id)].slice(0, 5);
+      setRecentPropertyIds(next);
+      localStorage.setItem("hospitality-recent-properties", JSON.stringify(next));
     }
-    const timeout = setTimeout(() => toast("Your session expires in a minute.", "info"), delay);
-    return () => clearTimeout(timeout);
-  }, [session.access_token]);
+  }
+  const quickCreate = [
+    { id: "new-reservation", label: "New reservation", icon: CalendarDays, run: () => select("reservations") },
+    { id: "new-order", label: "New restaurant order", icon: Utensils, run: () => select("restaurant") },
+    { id: "new-invoice", label: "New AP invoice", icon: Landmark, run: () => select("finance") },
+  ];
+  const paletteActions: PaletteAction[] = [
+    ...quickCreate,
+    { id: "toggle-theme", label: "Toggle theme", icon: Moon, run: toggleTheme },
+    {
+      id: "shortcuts",
+      label: "Keyboard shortcuts",
+      icon: Keyboard,
+      run: () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "?" })),
+    },
+  ];
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      {/* Route changes are announced to screen readers. */}
+      <div aria-live="polite" role="status" className="sr-only">
+        {announcement}
+      </div>
       <div
         key={view}
         aria-hidden="true"
         className="fixed left-0 top-0 z-50 h-0.5 w-full origin-left bg-brand animate-[route-progress_400ms_ease-out] motion-reduce:hidden"
       />
+      {pull > 0 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-x-0 top-2 z-50 flex justify-center lg:hidden"
+          style={{ opacity: Math.min(1, pull / 70) }}
+        >
+          <span className="grid h-8 w-8 place-items-center rounded-full bg-surface shadow-card ring-1 ring-line">
+            <RefreshCw
+              size={14}
+              className={pull >= 70 ? "text-brand-strong" : "text-muted"}
+              style={{ transform: `rotate(${pull * 4}deg)` }}
+            />
+          </span>
+        </div>
+      )}
 
       {/* Desktop sidebar: full height, flush left */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto bg-deep px-3 py-5 text-paper lg:flex">
-        <div className="mb-6 flex items-center gap-2.5 px-2">
+      <aside
+        aria-label="Modules"
+        className={cn(
+          "on-deep sticky top-0 hidden h-screen shrink-0 flex-col overflow-hidden bg-deep py-5 text-paper transition-[width] duration-500 ease-spring lg:flex",
+          collapsed ? "w-[4.5rem] px-2" : "w-64 px-3",
+        )}
+      >
+        <div
+          className={cn("mb-6 flex items-center gap-2.5", collapsed ? "flex-col justify-center gap-2 px-0" : "px-1")}
+        >
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-soft font-display text-lg font-semibold text-brand-strong shadow-[0_4px_14px_-4px_rgba(0,0,0,0.4)]">
             H
           </span>
-          <span className="min-w-0">
-            <span className="block truncate font-display text-[15px] font-semibold leading-tight text-white">
-              Hospitality <span className="text-brand-soft dark:text-brand">Plus</span>
+          {!collapsed && (
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-display text-[15px] font-semibold leading-tight text-white">
+                Hospitality <span className="text-brand-soft dark:text-brand">Plus</span>
+              </span>
+              <span className="block text-[10px] uppercase tracking-[0.18em] text-white/60">ERP Suite</span>
             </span>
-            <span className="block text-[10px] uppercase tracking-[0.18em] text-white/60">ERP Suite</span>
-          </span>
+          )}
+          <button
+            type="button"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed((value) => !value)}
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            {collapsed ? (
+              <PanelLeftOpen size={ICON.sm} aria-hidden="true" />
+            ) : (
+              <PanelLeftClose size={ICON.sm} aria-hidden="true" />
+            )}
+          </button>
         </div>
-        <SidebarNav
-          groups={displayGroups}
-          active={view}
-          onSelect={select}
-          pinnedIds={pinned}
-          onTogglePin={togglePin}
-          onPrefetch={(id) => void pageLoaders[id as LoaderId]?.()}
-        />
-        <div className="mt-auto space-y-1 px-2.5 pt-6 text-[11px] leading-relaxed text-white/70">
-          <p className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
-            tenant {session.tenant_id.slice(0, 8)}
-          </p>
-          <p className="pl-3">membership {session.membership_id.slice(0, 8)}</p>
+        <div id="sidebar-nav" className="min-h-0 flex-1 overflow-y-auto">
+          <SidebarNav
+            collapsed={collapsed}
+            groups={displayGroups}
+            active={view}
+            onSelect={select}
+            pinnedIds={pinned}
+            onTogglePin={togglePin}
+            onPrefetch={(id) => void pageLoaders[id as LoaderId]?.()}
+            onReorderPinned={(from, to) => reorderPinned(from, to)}
+            onMovePinned={(id, direction) => movePinned(id, direction)}
+          />
         </div>
+        {!collapsed && (
+          <div className="mt-4 shrink-0 space-y-1 px-2.5 text-[11px] leading-relaxed text-white/70">
+            <p className="flex items-center gap-1.5">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
+              tenant {session.tenant_id.slice(0, 8)}
+            </p>
+            <p className="pl-3">membership {session.membership_id.slice(0, 8)}</p>
+          </div>
+        )}
       </aside>
 
       {/* Mobile drawer */}
@@ -287,7 +473,10 @@ export function Dashboard({ session, onLogout }: Props) {
             className="absolute inset-0 bg-ink/40 backdrop-blur-sm animate-fade-in"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative z-10 h-full w-72 animate-[slide-in-left_250ms_ease-out] overflow-y-auto bg-deep p-4 text-paper shadow-lift">
+          <aside
+            aria-label="Menu"
+            className="on-deep relative z-10 h-full w-72 animate-[slide-in-left_250ms_ease-out] overflow-y-auto bg-deep p-4 text-paper shadow-overlay"
+          >
             <div className="mb-4 flex items-center justify-between">
               <p className="font-display text-lg font-semibold text-white">
                 Hospitality <span className="text-brand-soft dark:text-brand">Plus</span>
@@ -298,7 +487,7 @@ export function Dashboard({ session, onLogout }: Props) {
                 aria-label="Close menu"
                 onClick={() => setDrawerOpen(false)}
               >
-                <X size={16} />
+                <X size={ICON.md} />
               </Button>
             </div>
             <SidebarNav
@@ -308,6 +497,8 @@ export function Dashboard({ session, onLogout }: Props) {
               pinnedIds={pinned}
               onTogglePin={togglePin}
               onPrefetch={(id) => void pageLoaders[id as LoaderId]?.()}
+              onReorderPinned={(from, to) => reorderPinned(from, to)}
+              onMovePinned={(id, direction) => movePinned(id, direction)}
             />
           </aside>
         </div>
@@ -316,49 +507,73 @@ export function Dashboard({ session, onLogout }: Props) {
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-surface/90 px-4 py-2.5 backdrop-blur sm:px-6">
-          <Button
-            variant="ghost"
-            className="lg:hidden"
-            aria-label="Open menu"
-            onClick={() => setDrawerOpen(true)}
-          >
-            <Menu size={18} />
+          <Button variant="ghost" className="lg:hidden" aria-label="Open menu" onClick={() => setDrawerOpen(true)}>
+            <Menu size={ICON.lg} />
           </Button>
           <div className="min-w-0 flex-1">
-            <Breadcrumbs group={activeGroup?.label} label={activeLabel} onHome={() => select("reservations")} />
+            <Breadcrumbs group={activeGroup?.label} label={activeLabel} onHome={() => select("home")} />
           </div>
           <div className="flex items-center gap-2">
-            <Select
-              aria-label="Active property"
-              className="hidden w-52 md:block"
-              value={propertyId ?? ""}
-              onChange={(event) => setPropertyId(event.target.value || null)}
-            >
-              <option value="">All properties</option>
-              {(properties.data ?? []).map((property) => (
-                <option key={property.id} value={property.id}>
-                  {property.code} - {property.name}
-                </option>
-              ))}
-            </Select>
-            <Tooltip label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
+            <div className="hidden w-56 md:block">
+              <label htmlFor="property-switcher" className="sr-only">
+                Active property
+              </label>
+              <Combobox
+                id="property-switcher"
+                options={propertyOptions}
+                value={propertyId ?? ""}
+                onChange={chooseProperty}
+                placeholder={t("shell.dashboard")}
+              />
+            </div>
+            <details className="relative hidden sm:block">
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-full bg-brand-strong px-4 py-2 text-sm font-semibold text-white transition-all hover:brightness-90 [&::-webkit-details-marker]:hidden">
+                <Plus size={ICON.sm} aria-hidden="true" />
+                New
+              </summary>
+              <div className="absolute right-0 z-20 mt-2 w-56 animate-fade-in rounded-card border border-line bg-surface p-1.5 shadow-overlay">
+                {quickCreate.map((action) => {
+                  const Icon = action.icon;
+                  return (
+                    <button
+                      key={action.id}
+                      type="button"
+                      onClick={(event) => {
+                        action.run();
+                        event.currentTarget.closest("details")?.removeAttribute("open");
+                      }}
+                      className="flex w-full items-center gap-2 rounded-control px-2.5 py-2 text-left text-sm transition-colors hover:bg-brand-soft/50"
+                    >
+                      <Icon size={ICON.sm} aria-hidden="true" className="text-muted" />
+                      {action.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </details>
+            {visibleIds.has("notifications") && (
+              <NotificationInbox token={session.access_token} onViewAll={() => select("notifications")} />
+            )}
+            <Tooltip label={theme === "dark" ? t("shell.theme.light") : t("shell.theme.dark")}>
               <Button variant="secondary" aria-label="Toggle theme" onClick={toggleTheme}>
-                {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+                {theme === "dark" ? <Sun size={ICON.md} /> : <Moon size={ICON.md} />}
               </Button>
             </Tooltip>
             <AccountMenu tenantId={session.tenant_id} membershipId={session.membership_id} onLogout={onLogout} />
           </div>
         </header>
 
-        <main id="main-content" className="min-w-0 flex-1 px-4 py-5 text-ink sm:px-6 lg:px-8">
+        <main id="main-content" className="min-w-0 flex-1 px-4 pb-24 pt-5 text-ink sm:px-6 lg:px-8 lg:pb-5">
           <div className="min-h-full rounded-card border border-line bg-surface p-5 shadow-card sm:p-7">
-            <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+            <Suspense fallback={<PageSkeleton />}>
               <ErrorBoundary key={view}>
                 <div className="animate-fade-up motion-reduce:animate-none">
-                  {!isKnown && <NotFound onHome={() => select("reservations")} />}
-                  {isKnown && !isAllowed && <PermissionDenied onHome={() => select("reservations")} />}
+                  {!isKnown && <NotFound onHome={() => select("home")} />}
+                  {isKnown && !isAllowed && <PermissionDenied onHome={() => select("home")} />}
                   {isKnown && isAllowed && (
                     <>
+                      {view === "home" && <Home token={session.access_token} onNavigate={select} />}
+                      {view === "notifications" && <Notifications token={session.access_token} />}
                       {view === "reservations" && (
                         <Reservations token={session.access_token} defaultPropertyId={propertyId ?? undefined} />
                       )}
@@ -375,17 +590,31 @@ export function Dashboard({ session, onLogout }: Props) {
                       {view === "access" && <Access token={session.access_token} />}
                       {view === "reports" && <Reports token={session.access_token} />}
                       {view === "permissions" && (
-                        <section>
-                          <h2 className="mb-2 text-lg font-semibold">Permissions</h2>
+                        <section className="grid gap-4">
+                          <h2 className="text-lg font-semibold">{t("permissions.title")}</h2>
                           {permissions.error && <p className="text-sm text-danger">{permissions.error.message}</p>}
                           {(permissions.data ?? []).length === 0 ? (
-                            <p className="text-sm text-muted">No permissions granted.</p>
+                            <EmptyState title={t("permissions.empty")} description={t("permissions.emptyDesc")} />
                           ) : (
-                            <ul className="list-disc pl-5 text-sm">
-                              {(permissions.data ?? []).map((code) => (
-                                <li key={code}>{code}</li>
+                            <div className="grid gap-3">
+                              {permissionGroups(permissions.data ?? []).map(([prefix, codes]) => (
+                                <div key={prefix} className="rounded-card border border-line p-4">
+                                  <p className="mb-2.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                                    {prefix}
+                                    <span className="rounded-full bg-canvas px-1.5 py-0.5 text-[10px] tabular-nums">
+                                      {codes.length}
+                                    </span>
+                                  </p>
+                                  <ul className="flex flex-wrap gap-1.5">
+                                    {codes.map((code) => (
+                                      <li key={code}>
+                                        <Badge className="font-mono font-normal">{code}</Badge>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
                               ))}
-                            </ul>
+                            </div>
                           )}
                         </section>
                       )}
@@ -398,7 +627,40 @@ export function Dashboard({ session, onLogout }: Props) {
         </main>
       </div>
 
-      <CommandPalette groups={visibleGroups} onSelect={select} />
+      {/* Mobile bottom tab bar */}
+      <nav
+        aria-label="Primary"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+      >
+        <ul className="grid grid-cols-4">
+          {mobileTabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = view === tab.id;
+            return (
+              <li key={tab.id}>
+                <a
+                  href={`#${tab.id}`}
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={() => visit(tab.id)}
+                  className={cn(
+                    "relative flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium transition-colors",
+                    isActive ? "text-brand-strong" : "text-muted hover:text-ink",
+                  )}
+                >
+                  {isActive && <span aria-hidden="true" className="absolute top-0 h-0.5 w-8 rounded-full bg-brand" />}
+                  <Icon size={20} aria-hidden="true" />
+                  {tab.label}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <RetryStatusBar />
+      <SessionExpiryDialog expiresAt={expiresAt} session={session} onRefreshed={setSession} onSignOut={onLogout} />
+
+      <CommandPalette groups={visibleGroups} onSelect={select} actions={paletteActions} />
       <ShortcutsHelp />
     </div>
   );

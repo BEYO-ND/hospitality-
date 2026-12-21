@@ -1,4 +1,5 @@
 import { cn } from "../../lib/utils";
+import { t } from "../../i18n/messages";
 
 export function Skeleton({ className }: { className?: string }) {
   return (
@@ -10,7 +11,7 @@ export function Skeleton({ className }: { className?: string }) {
 
 export function TableSkeleton({ rows = 5, columns = 4 }: { rows?: number; columns?: number }) {
   return (
-    <div role="status" aria-label="Loading" className="grid gap-2 py-2">
+    <div role="status" aria-label={t("ui.loading")} className="grid gap-2 py-2">
       {Array.from({ length: rows }).map((_, rowIndex) => (
         <div
           key={rowIndex}

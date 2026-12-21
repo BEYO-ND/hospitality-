@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
 import { completeHousekeepingTask, getRoomStatus, recordRoomInspection } from "../api";
 import { Housekeeping } from "./Housekeeping";
@@ -38,7 +39,7 @@ test("lists tasks and looks up the room status", async () => {
 
 test("completes the selected task and records an inspection", async () => {
   renderWithQuery(<Housekeeping token="t" />);
-  fireEvent.click(await screen.findByRole("button", { name: /select/i }));
+  fireEvent.click(await screen.findByRole("button", { name: /^select$/i }));
   fireEvent.click(screen.getByRole("button", { name: /^complete$/i }));
   await waitFor(() => expect(vi.mocked(completeHousekeepingTask)).toHaveBeenCalledWith("t", "task-1", false));
 
@@ -49,4 +50,19 @@ test("completes the selected task and records an inspection", async () => {
       expect.objectContaining({ task_id: "task-1", result: "pass" }),
     ),
   );
+});
+
+test("has no detectable accessibility violations", async () => {
+  const { container } = renderWithQuery(<Housekeeping token="t" />);
+  await waitFor(() => expect(screen.queryAllByLabelText(/loading/i)).toHaveLength(0));
+  await expectNoA11yViolations(container);
+});
+
+test("switches to the board view and selects a task card", async () => {
+  renderWithQuery(<Housekeeping token="t" />);
+  await screen.findByText("HK-1");
+  fireEvent.click(screen.getByRole("button", { name: "Board" }));
+  const card = screen.getByRole("button", { name: /HK-1/ });
+  fireEvent.click(card);
+  expect(screen.getByText("Selected task actions")).toBeInTheDocument();
 });

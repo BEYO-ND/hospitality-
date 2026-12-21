@@ -3,7 +3,13 @@ import { useState } from "react";
 import { listStockBalances, listStockMovements, postStockMovement } from "../api";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { DataTable } from "../components/ui/data-table";
+import { ErrorState } from "../components/feedback/error-state";
+import { PageHeader, Section } from "../components/layout/page";
 import { formatMoney } from "../lib/format";
+import { t } from "../i18n/messages";
+
+type MovementRow = Awaited<ReturnType<typeof listStockMovements>>[number];
 
 interface Props {
   token: string;
@@ -33,116 +39,141 @@ export function Inventory({ token }: Props) {
         source_module: "ui",
         idempotency_key: `ui-${Date.now()}`,
       }),
-    onSuccess: () => {
-      setMovement(emptyMovement);
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ["stock-movements"] });
+      const previous = queryClient.getQueryData<MovementRow[]>(["stock-movements"]);
+      const tempId = `pending-${Date.now()}`;
+      queryClient.setQueryData<MovementRow[]>(["stock-movements"], (rows = []) => [
+        { id: tempId, movement_type: movement.movement_type, quantity: movement.quantity, unit_cost: movement.unit_cost } as MovementRow,
+        ...rows,
+      ]);
+      return { previous };
+    },
+    onError: (_error: Error, _variables: void, context: { previous?: MovementRow[] } | undefined) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["stock-movements"], context.previous);
+      }
+    },
+    onSuccess: () => setMovement(emptyMovement),
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["stock-balances"] });
       void queryClient.invalidateQueries({ queryKey: ["stock-movements"] });
     },
   });
 
   return (
-    <section className="grid gap-6">
-      <h2 className="text-lg font-semibold">Inventory</h2>
+    <div className="grid gap-6">
+      <PageHeader title={t("inventory.title")} subtitle={t("inventory.subtitle")} />
 
-      <div>
-        <h3 className="mb-1 text-base font-semibold">Balances</h3>
-        {balances.error && <p className="text-sm text-danger">{balances.error.message}</p>}
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="py-2 pr-3">Item</th>
-              <th className="py-2 pr-3">Warehouse</th>
-              <th className="py-2 pr-3">Quantity</th>
-              <th className="py-2">Average cost</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(balances.data ?? []).map((row) => (
-              <tr key={`${row.item_id}-${row.warehouse_id}`} className="border-b border-line/60">
-                <td className="py-1 pr-3 font-mono text-xs">{row.item_id}</td>
-                <td className="py-1 pr-3 font-mono text-xs">{row.warehouse_id}</td>
-                <td className="py-1 pr-3">{row.quantity}</td>
-                <td className="py-1">{row.average_cost}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div>
-        <h3 className="mb-1 text-base font-semibold">Recent movements</h3>
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-muted">
-              <th className="py-2 pr-3">Type</th>
-              <th className="py-2 pr-3">Quantity</th>
-              <th className="py-2">Unit cost</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(movements.data ?? []).map((row) => (
-              <tr key={row.id} className="border-b border-line/60">
-                <td className="py-1 pr-3">{row.movement_type}</td>
-                <td className="py-1 pr-3">{row.quantity}</td>
-                <td className="py-1">{formatMoney(row.unit_cost)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="grid max-w-xl gap-3">
-        <h3 className="text-base font-semibold">Post movement</h3>
-        <label className="grid gap-1 text-sm font-medium">
-          Type
-          <select
-            className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
-            value={movement.movement_type}
-            onChange={(e) => setMovement({ ...movement, movement_type: e.target.value })}
-          >
-            <option value="receipt">receipt</option>
-            <option value="issue">issue</option>
-            <option value="consumption">consumption</option>
-            <option value="adjustment">adjustment</option>
-          </select>
-        </label>
-        <Input
-          placeholder="Property ID"
-          value={movement.property_id}
-          onChange={(e) => setMovement({ ...movement, property_id: e.target.value })}
-        />
-        <Input
-          placeholder="Item ID"
-          value={movement.item_id}
-          onChange={(e) => setMovement({ ...movement, item_id: e.target.value })}
-        />
-        <Input
-          placeholder="Warehouse ID"
-          value={movement.warehouse_id}
-          onChange={(e) => setMovement({ ...movement, warehouse_id: e.target.value })}
-        />
-        <Input
-          placeholder="UoM ID"
-          value={movement.uom_id}
-          onChange={(e) => setMovement({ ...movement, uom_id: e.target.value })}
-        />
-        <Input
-          placeholder="Quantity"
-          value={movement.quantity}
-          onChange={(e) => setMovement({ ...movement, quantity: e.target.value })}
-        />
-        {movement.movement_type === "receipt" && (
-          <Input
-            placeholder="Unit cost"
-            value={movement.unit_cost}
-            onChange={(e) => setMovement({ ...movement, unit_cost: e.target.value })}
+      <Section title={t("inventory.balances")}>
+        {balances.error ? (
+          <ErrorState message={balances.error.message} onRetry={() => void balances.refetch()} />
+        ) : (
+          <DataTable
+            caption={t("inventory.balancesCaption")}
+            columns={[
+              {
+                key: "item_id",
+                header: t("inventory.item"),
+                render: (row) => <span className="font-mono text-xs">{row.item_id}</span>,
+              },
+              {
+                key: "warehouse_id",
+                header: t("inventory.warehouse"),
+                render: (row) => <span className="font-mono text-xs">{row.warehouse_id}</span>,
+              },
+              { key: "quantity", header: t("inventory.quantity"), sortable: true },
+              { key: "average_cost", header: t("inventory.averageCost"), sortable: true },
+            ]}
+            rows={balances.data ?? []}
+            rowKey={(row) => `${row.item_id}-${row.warehouse_id}`}
+            loading={balances.isLoading}
+            searchable
+            emptyTitle={t("inventory.emptyBalances")}
+            emptyDescription={t("inventory.emptyBalancesDesc")}
           />
         )}
-        <Button className="w-40" disabled={post.isPending} onClick={() => post.mutate()}>
-          {post.isPending ? "Posting..." : "Post"}
-        </Button>
-        {post.error && <p className="text-sm text-danger">{post.error.message}</p>}
-      </div>
-    </section>
+      </Section>
+
+      <Section title={t("inventory.movements")}>
+        {movements.error ? (
+          <ErrorState message={movements.error.message} onRetry={() => void movements.refetch()} />
+        ) : (
+          <DataTable
+            caption={t("inventory.movementsCaption")}
+            columns={[
+              { key: "movement_type", header: t("inventory.type"), sortable: true },
+              { key: "quantity", header: "Quantity", sortable: true },
+              {
+                key: "unit_cost",
+                header: t("inventory.unitCost"),
+                sortable: true,
+                render: (row) => formatMoney(row.unit_cost),
+              },
+            ]}
+            rows={movements.data ?? []}
+            rowKey={(row) => row.id}
+            loading={movements.isLoading}
+            searchable
+            emptyTitle={t("inventory.emptyMovements")}
+            emptyDescription={t("inventory.emptyMovementsDesc")}
+          />
+        )}
+      </Section>
+
+      <Section title={t("inventory.postMovement")}>
+        <div className="grid max-w-xl gap-3">
+          <label className="grid gap-1 text-sm font-medium">
+            {t("inventory.type")}
+            <select
+              className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
+              value={movement.movement_type}
+              onChange={(e) => setMovement({ ...movement, movement_type: e.target.value })}
+            >
+              <option value="receipt">receipt</option>
+              <option value="issue">issue</option>
+              <option value="consumption">consumption</option>
+              <option value="adjustment">adjustment</option>
+            </select>
+          </label>
+          <Input
+            placeholder={t("common.propertyId")}
+            value={movement.property_id}
+            onChange={(e) => setMovement({ ...movement, property_id: e.target.value })}
+          />
+          <Input
+            placeholder={t("inventory.itemId")}
+            value={movement.item_id}
+            onChange={(e) => setMovement({ ...movement, item_id: e.target.value })}
+          />
+          <Input
+            placeholder={t("inventory.warehouseId")}
+            value={movement.warehouse_id}
+            onChange={(e) => setMovement({ ...movement, warehouse_id: e.target.value })}
+          />
+          <Input
+            placeholder={t("inventory.uomId")}
+            value={movement.uom_id}
+            onChange={(e) => setMovement({ ...movement, uom_id: e.target.value })}
+          />
+          <Input
+            placeholder={t("common.quantity")}
+            value={movement.quantity}
+            onChange={(e) => setMovement({ ...movement, quantity: e.target.value })}
+          />
+          {movement.movement_type === "receipt" && (
+            <Input
+              placeholder={t("common.unitCost")}
+              value={movement.unit_cost}
+              onChange={(e) => setMovement({ ...movement, unit_cost: e.target.value })}
+            />
+          )}
+          <Button className="w-40" disabled={post.isPending} onClick={() => post.mutate()}>
+            {post.isPending ? t("inventory.posting") : t("inventory.post")}
+          </Button>
+          {post.error && <p className="text-sm text-danger">{post.error.message}</p>}
+        </div>
+      </Section>
+    </div>
   );
 }

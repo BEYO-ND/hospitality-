@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
 import { addLaundryLine, createLaundryJob, laundryAction } from "../api";
 import { Laundry } from "./Laundry";
@@ -63,4 +64,10 @@ test("adds a line and dispatches the selected job", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: /dispatch/i }));
   await waitFor(() => expect(vi.mocked(laundryAction)).toHaveBeenCalledWith("t", "job-1", "dispatch"));
+});
+
+test("has no detectable accessibility violations", async () => {
+  const { container } = renderWithQuery(<Laundry token="t" />);
+  await waitFor(() => expect(screen.queryAllByLabelText(/loading/i)).toHaveLength(0));
+  await expectNoA11yViolations(container);
 });

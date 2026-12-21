@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
+import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
 import { Dashboard } from "./Dashboard";
 
@@ -14,6 +15,8 @@ vi.mock("../api", () => ({
   listGuestProfiles: vi.fn().mockResolvedValue([]),
   listAccommodationCategories: vi.fn().mockResolvedValue([]),
   listAccommodationUnits: vi.fn().mockResolvedValue([]),
+  getOccupancyReport: vi.fn().mockResolvedValue([]),
+  getRevenueReport: vi.fn().mockResolvedValue([]),
   quoteRate: vi.fn(),
   createReservation: vi.fn(),
   getReservation: vi.fn(),
@@ -44,4 +47,10 @@ test("renders the default page and hides modules without permission", async () =
   expect(screen.queryByRole("button", { name: "Billing" })).not.toBeInTheDocument();
   expect(screen.getByText(/tenant 11111111/i)).toBeInTheDocument();
   expect(screen.getByText(/membership aaaaaaaa/i)).toBeInTheDocument();
+});
+
+test("has no detectable accessibility violations", async () => {
+  const { container } = renderWithQuery(<Dashboard session={session} onLogout={() => {}} />);
+  await waitFor(() => expect(screen.queryAllByLabelText(/loading/i)).toHaveLength(0));
+  await expectNoA11yViolations(container);
 });

@@ -1,8 +1,18 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import { OfflineBanner } from "./offline-banner";
 
+function renderBanner() {
+  const client = new QueryClient();
+  return render(
+    <QueryClientProvider client={client}>
+      <OfflineBanner />
+    </QueryClientProvider>,
+  );
+}
+
 test("shows and hides with connectivity events", () => {
-  render(<OfflineBanner />);
+  renderBanner();
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
 
   act(() => {

@@ -1,9 +1,10 @@
-import { Eye, EyeOff, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../components/ui/button";
 import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { ApiError, login, type LoginResponse } from "../api";
+import { ICON } from "../lib/icons";
 import { t } from "../i18n/messages";
 
 interface Props {
@@ -29,7 +30,7 @@ function friendlyError(error: unknown): string {
   return error instanceof Error ? error.message : t("login.error.generic");
 }
 
-const HIGHLIGHTS = ["Reservations & front desk", "Housekeeping in real time", "Finance, stock & people"];
+const HIGHLIGHTS = [t("login.highlight.frontDesk"), t("login.highlight.housekeeping"), t("login.highlight.finance")];
 
 export function Login({ onLogin }: Props) {
   const [email, setEmail] = useState("");
@@ -56,7 +57,7 @@ export function Login({ onLogin }: Props) {
   return (
     <main id="main-content" className="relative grid min-h-screen overflow-hidden bg-canvas md:grid-cols-[1.1fr_1fr]">
       {/* Brand panel: full-bleed half of the screen */}
-      <section className="grain relative hidden flex-col justify-between overflow-hidden bg-deep p-12 text-paper md:flex lg:p-16">
+      <section className="on-deep hero-sunrise grain relative hidden flex-col justify-between overflow-hidden bg-deep p-12 text-paper md:flex lg:p-16">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-brand/30 blur-3xl motion-safe:animate-[aurora-drift_24s_ease-in-out_infinite]" />
           <div className="absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-accent/20 blur-3xl motion-safe:animate-[aurora-drift_30s_ease-in-out_infinite_reverse]" />
@@ -72,24 +73,25 @@ export function Login({ onLogin }: Props) {
             <span className="block font-display text-lg font-semibold leading-tight text-white">
               Hospitality <span className="text-brand-soft dark:text-brand">Plus</span>
             </span>
-            <span className="block text-[10px] uppercase tracking-[0.22em] text-white/60">ERP Suite</span>
+            <span className="block text-[10px] uppercase tracking-[0.22em] text-white/60">{t("app.suite")}</span>
           </span>
         </div>
 
-        <div className="relative max-w-md">
-          <h1 className="font-display text-4xl font-medium leading-[1.12] tracking-tight text-white lg:text-5xl">
-            Where every stay
-            <br />
-            feels <span className="text-[#FFD9A0]">effortless.</span>
-          </h1>
-          <p className="mt-5 max-w-sm text-sm leading-relaxed text-paper/75">
-            One suite for reservations, housekeeping, finance and the people behind them.
+        <div className="relative max-w-lg">
+          <p className="mb-4 text-[10px] font-semibold uppercase tracking-[0.3em] text-brand-soft/90">
+            {t("login.eyebrow")}
           </p>
+          <h1 className="type-display text-white">
+            {t("login.hero.line1")}
+            <br />
+            {t("login.hero.line2")} <span className="text-[#FFD9A0]">{t("login.hero.accent")}</span>
+          </h1>
+          <p className="mt-5 max-w-sm text-sm leading-relaxed text-paper/75">{t("login.hero.subtitle")}</p>
           <ul className="mt-8 grid gap-3 text-sm text-paper/90">
             {HIGHLIGHTS.map((item) => (
               <li key={item} className="flex items-center gap-2.5">
-                <span className="grid h-5 w-5 place-items-center rounded-full bg-surface/10 text-[#FFD9A0]">
-                  <Sparkles size={11} aria-hidden="true" />
+                <span className="grid h-5 w-5 place-items-center rounded-full bg-white/10 text-[#FFD9A0]">
+                  <Sparkles size={ICON.xs} aria-hidden="true" />
                 </span>
                 {item}
               </li>
@@ -97,7 +99,9 @@ export function Login({ onLogin }: Props) {
           </ul>
         </div>
 
-        <p className="relative text-xs text-paper/50">© {new Date().getFullYear()} Hospitality Plus</p>
+        <p className="relative text-[10px] uppercase tracking-[0.22em] text-paper/50">
+          {t("login.footer", { year: new Date().getFullYear() })}
+        </p>
       </section>
 
       {/* Form panel: fills the other half, form centered at a comfortable measure */}
@@ -119,11 +123,11 @@ export function Login({ onLogin }: Props) {
 
           <div className="mb-7">
             <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
-              <ShieldCheck size={12} className="text-brand" aria-hidden="true" />
-              Secure sign in
+              <ShieldCheck size={ICON.xs} className="text-brand" aria-hidden="true" />
+              {t("login.secure")}
             </p>
-            <h2 className="font-display text-3xl font-semibold tracking-tight">{t("app.name")}</h2>
-            <p className="mt-1.5 text-sm text-muted">Welcome back - sign in to your property workspace.</p>
+            <h2 className="type-title">{t("app.name")}</h2>
+            <p className="mt-1.5 text-sm text-muted">{t("login.welcome")}</p>
           </div>
 
           <form onSubmit={submit} className="grid gap-4">
@@ -149,15 +153,15 @@ export function Login({ onLogin }: Props) {
                 />
                 <button
                   type="button"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? t("login.hidePassword") : t("login.showPassword")}
                   onClick={() => setShowPassword((value) => !value)}
                   className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-control text-muted transition-colors hover:bg-brand-soft/60 hover:text-brand-strong"
                 >
-                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  {showPassword ? <EyeOff size={ICON.md} /> : <Eye size={ICON.md} />}
                 </button>
               </div>
             </Field>
-            <Field label={t("login.tenantCode")} hint={t("login.tenantHint")}>
+            <Field label={t("login.tenantCode")} help={t("login.tenantHint")}>
               <Input
                 autoComplete="organization"
                 placeholder="e.g. grand-hotel"
@@ -166,9 +170,15 @@ export function Login({ onLogin }: Props) {
                 required
               />
             </Field>
-            <Button type="submit" disabled={busy} className="mt-1 w-full">
-              {busy && <Loader2 size={15} className="animate-spin" aria-hidden="true" />}
-              {busy ? t("login.busy") : t("login.submit")}
+            <Button
+              type="submit"
+              disabled={busy}
+              className="mt-1 h-12 w-full justify-between rounded-full pl-6 pr-2 text-[13px] font-semibold uppercase tracking-[0.08em]"
+            >
+              <span>{busy ? t("login.busy") : t("login.submit")}</span>
+              <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-white/15">
+                {busy ? <Loader2 size={ICON.md} className="animate-spin" /> : <ArrowRight size={ICON.md} />}
+              </span>
             </Button>
           </form>
 

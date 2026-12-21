@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { DataTable, toCsv } from "./data-table";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { DataTable, toCsv, toExcelHtml } from "./data-table";
 
 interface Row {
   id: string;
@@ -136,4 +136,127 @@ test("filters rows with chips", () => {
 test("shows a row-level error", () => {
   renderTable({ rowError: (row) => (row.code === "RSV-A" ? "Unit is blocked" : null) });
   expect(screen.getByRole("alert")).toHaveTextContent("Unit is blocked");
+});
+
+test("exposes sortable headers as keyboard buttons with aria-sort", () => {
+  renderTable();
+  const header = screen.getByRole("columnheader", { name: /code/i });
+  expect(header).toHaveAttribute("aria-sort", "none");
+  const button = screen.getByRole("button", { name: "Code" });
+  button.focus();
+  expect(button).toHaveFocus();
+  fireEvent.click(button);
+  expect(header).toHaveAttribute("aria-sort", "ascending");
+});
+
+test("delegates pagination to the server when provided", () => {
+  const onPageChange = vi.fn();
+  renderTable({ serverPagination: { page: 0, pageSize: 2, total: 10, onPageChange } });
+  expect(screen.getByText("10 rows")).toBeInTheDocument();
+  expect(screen.getByText(/1 of 5/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(onPageChange).toHaveBeenCalledWith(1);
+});
+
+test("reorders columns through the column menu", () => {
+  renderTable();
+  const headers = () => screen.getAllByRole("columnheader").map((header) => header.textContent?.trim());
+  expect(headers()[0]).toContain("Code");
+  fireEvent.click(screen.getByText("Columns"));
+  fireEvent.click(screen.getByRole("button", { name: "Move Amount left" }));
+  expect(headers()[0]).toContain("Amount");
+});
+
+test("toggles row density", () => {
+  renderTable();
+  fireEvent.click(screen.getByRole("button", { name: "Compact rows" }));
+  expect(screen.getByRole("button", { name: "Comfortable rows" })).toBeInTheDocument();
+});
+
+test("sticks the first column when requested", () => {
+  renderTable({ stickyFirstColumn: true });
+  const firstHeader = screen.getAllByRole("columnheader")[0];
+  expect(firstHeader.className).toContain("sticky");
+});
+
+test("saves and reapplies a named view", () => {
+  localStorage.clear();
+  renderTable({ searchable: true, storageKey: "views-table" });
+  fireEvent.change(screen.getByLabelText("Search"), { target: { value: "RSV-A" } });
+  fireEvent.click(screen.getByText("Views"));
+  fireEvent.change(screen.getByLabelText("View name"), { target: { value: "Only A" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save view" }));
+  fireEvent.change(screen.getByLabelText("Search"), { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: "Only A" }));
+  expect(screen.getByLabelText("Search")).toHaveValue("RSV-A");
+  localStorage.clear();
+});
+
+test("groups rows by a column and collapses a group", () => {
+  render(
+    <DataTable<Row>
+      columns={columns}
+      rows={[
+        { id: "1", code: "A", amount: "10" },
+        { id: "2", code: "A", amount: "20" },
+        { id: "3", code: "B", amount: "30" },
+      ]}
+      rowKey={(row) => row.id}
+      groupBy="code"
+      pageSize={10}
+    />,
+  );
+  const groupA = screen.getByRole("button", { name: /^A/ });
+  expect(groupA).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(groupA);
+  expect(screen.getByRole("button", { name: /^A/ })).toHaveAttribute("aria-expanded", "false");
+});
+
+test("expands a row preview", () => {
+  renderTable({ renderExpanded: (row) => <p>Preview {row.code}</p> });
+  fireEvent.click(screen.getAllByRole("button", { name: "Expand row" })[0]);
+  expect(screen.getByText(/preview rsv-b/i)).toBeInTheDocument();
+});
+
+test("opens the active row with the keyboard", () => {
+  const onRowClick = vi.fn();
+  renderTable({ onRowClick });
+  fireEvent.keyDown(window, { key: "j" });
+  fireEvent.keyDown(window, { key: "Enter" });
+  expect(onRowClick).toHaveBeenCalledWith(expect.objectContaining({ id: "1" }));
+});
+
+test("edits a cell in place", async () => {
+  const onCellEdit = vi.fn().mockResolvedValue(undefined);
+  renderTable({ editableColumns: ["code"], onCellEdit });
+  fireEvent.doubleClick(screen.getByRole("cell", { name: "RSV-B" }));
+  const input = screen.getByRole("textbox", { name: "Edit Code" });
+  fireEvent.change(input, { target: { value: "RSV-Z" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() =>
+    expect(onCellEdit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ key: "code" }), "RSV-Z"),
+  );
+});
+
+test("renders a muted dash for empty values", () => {
+  render(<DataTable<Row> columns={columns} rows={[{ id: "1", code: "", amount: "10" }]} rowKey={(row) => row.id} />);
+  expect(screen.getByText("—")).toHaveClass("text-muted/60");
+});
+
+test("builds an Excel-compatible export", () => {
+  const html = toExcelHtml([{ key: "code", header: "Code" }], [{ id: "1", code: "A & <B>" }]);
+  expect(html).toContain("<th>Code</th>");
+  expect(html).toContain("A &amp; &lt;B&gt;");
+});
+
+test("prints the full table", async () => {
+  const print = vi.spyOn(window, "print").mockImplementation(() => {});
+  try {
+    renderTable({ caption: "Reservations" });
+    fireEvent.click(screen.getByRole("button", { name: "Print table" }));
+    await waitFor(() => expect(print).toHaveBeenCalled());
+    expect(document.getElementById("print-section")).toHaveTextContent("Reservations");
+  } finally {
+    print.mockRestore();
+  }
 });

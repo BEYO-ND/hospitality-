@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Button } from "../ui/button";
+import { t } from "../../i18n/messages";
 
 interface Props {
   children: ReactNode;
@@ -27,13 +28,19 @@ export class ErrorBoundary extends Component<Props, State> {
           role="alert"
           className="mx-auto mt-24 grid max-w-lg justify-items-center gap-3 rounded-card border border-danger/30 bg-surface p-8 text-center shadow-card"
         >
-          <p className="text-lg font-semibold text-danger">The page hit an unexpected error</p>
-          <p className="text-sm text-muted">Your session is still active. Reload to continue.</p>
+          <p className="text-lg font-semibold text-danger">{t("ui.unexpectedError")}</p>
+          <p className="text-sm text-muted">{t("ui.errorKeepsPlace")}</p>
           <details className="max-w-full text-left text-xs text-muted">
-            <summary className="cursor-pointer">Technical details</summary>
+            <summary className="cursor-pointer">{t("ui.technicalDetails")}</summary>
             <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words">{this.state.error.message}</pre>
           </details>
-          <Button onClick={() => window.location.reload()}>Reload</Button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {/* Retrying resets this boundary only: the route in the URL is untouched. */}
+            <Button onClick={() => this.setState({ error: null })}>{t("ui.tryAgain")}</Button>
+            <Button variant="secondary" onClick={() => window.location.reload()}>
+              {t("ui.reload")}
+            </Button>
+          </div>
         </div>
       );
     }

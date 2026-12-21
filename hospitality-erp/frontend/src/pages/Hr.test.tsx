@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
 import { approvePayrollRun, calculatePayrollRun, postPayrollRun } from "../api";
 import { Hr } from "./Hr";
@@ -47,4 +48,10 @@ test("lists payroll runs and drives calculate, approve and post", async () => {
   fireEvent.change(screen.getByPlaceholderText("Posted journal entry ID"), { target: { value: "journal-1" } });
   fireEvent.click(screen.getByRole("button", { name: /^post$/i }));
   await waitFor(() => expect(vi.mocked(postPayrollRun)).toHaveBeenCalledWith("t", "run-1", "journal-1"));
+});
+
+test("has no detectable accessibility violations", async () => {
+  const { container } = renderWithQuery(<Hr token="t" />);
+  await waitFor(() => expect(screen.queryAllByLabelText(/loading/i)).toHaveLength(0));
+  await expectNoA11yViolations(container);
 });

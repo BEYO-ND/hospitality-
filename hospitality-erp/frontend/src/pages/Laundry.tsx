@@ -4,7 +4,12 @@ import { addLaundryLine, createLaundryJob, laundryAction, listLaundryJobs } from
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
+import { DataTable } from "../components/ui/data-table";
+import { PageHeader, Section } from "../components/layout/page";
 import { formatMoney } from "../lib/format";
+import { t } from "../i18n/messages";
+
+type LaundryJob = Awaited<ReturnType<typeof listLaundryJobs>>[number];
 
 interface Props {
   token: string;
@@ -30,11 +35,29 @@ export function Laundry({ token }: Props) {
         job_type: jobForm.job_type,
         provider_id: jobForm.service_mode === "outsourced" && jobForm.provider_id ? jobForm.provider_id : undefined,
       }),
-    onSuccess: (row) => {
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ["laundry-jobs"] });
+      const previous = queryClient.getQueryData<LaundryJob[]>(["laundry-jobs"]);
+      const tempId = `pending-${Date.now()}`;
+      queryClient.setQueryData<LaundryJob[]>(["laundry-jobs"], (rows = []) => [
+        { id: tempId, job_number: "LJ-...", service_mode: jobForm.service_mode, status: "draft", total_cost: "0" } as LaundryJob,
+        ...rows,
+      ]);
+      return { previous, tempId };
+    },
+    onError: (_error: Error, _variables: void, context: { previous?: LaundryJob[] } | undefined) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["laundry-jobs"], context.previous);
+      }
+    },
+    onSuccess: (row, _variables, context) => {
+      queryClient.setQueryData<LaundryJob[]>(["laundry-jobs"], (rows = []) =>
+        rows.map((item) => (item.id === context?.tempId ? { ...item, ...row } : item)),
+      );
       setSelected(row.id);
       setJobForm(emptyJob);
-      invalidate();
     },
+    onSettled: invalidate,
   });
   const addLine = useMutation({ mutationFn: () => addLaundryLine(token, selected!, lineForm), onSuccess: invalidate });
   const action = useMutation({
@@ -46,111 +69,125 @@ export function Laundry({ token }: Props) {
   const error = create.error ?? addLine.error ?? action.error;
 
   return (
-    <section className="grid gap-6">
-      <h2 className="text-lg font-semibold">Laundry</h2>
+    <div className="grid gap-6">
+      <PageHeader title={t("laundry.title")} subtitle={t("laundry.subtitle")} />
       {error && <p className="text-sm text-danger">{error.message}</p>}
 
-      <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-line text-left text-muted">
-            <th className="py-2 pr-3">Job</th>
-            <th className="py-2 pr-3">Mode</th>
-            <th className="py-2 pr-3">Status</th>
-            <th className="py-2 pr-3">Cost</th>
-            <th className="py-2">Select</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(jobs.data ?? []).map((row) => (
-            <tr key={row.id} className={`border-b border-line/60 ${selected === row.id ? "bg-brand-soft/60" : ""}`}>
-              <td className="py-2 pr-3 font-mono">{row.job_number}</td>
-              <td className="py-2 pr-3">{row.service_mode}</td>
-              <td className="py-2 pr-3">
-                <StatusBadge status={row.status} />
-              </td>
-              <td className="py-2 pr-3">{formatMoney(row.total_cost)}</td>
-              <td className="py-2">
+      <Section title={t("laundry.jobs")}>
+        <DataTable
+          caption={t("laundry.jobs")}
+          columns={[
+            {
+              key: "job_number",
+              header: t("laundry.job"),
+              sortable: true,
+              render: (row) => <span className="font-mono">{row.job_number}</span>,
+            },
+            { key: "service_mode", header: t("laundry.mode"), sortable: true },
+            { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+            {
+              key: "total_cost",
+              header: t("laundry.cost"),
+              sortable: true,
+              render: (row) => formatMoney(row.total_cost),
+            },
+            {
+              key: "select",
+              header: t("common.select"),
+              render: (row) => (
                 <Button variant="ghost" onClick={() => setSelected(row.id)}>
-                  {selected === row.id ? "Selected" : "Select"}
+                  {selected === row.id ? t("common.selected") : t("common.select")}
                 </Button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <div className="grid max-w-xl gap-3">
-        <h3 className="text-base font-semibold">New laundry job</h3>
-        <Input
-          placeholder="Property ID"
-          value={jobForm.property_id}
-          onChange={(e) => setJobForm({ ...jobForm, property_id: e.target.value })}
+              ),
+            },
+          ]}
+          rows={jobs.data ?? []}
+          rowKey={(row) => row.id}
+          loading={jobs.isLoading}
+          searchable
+          emptyTitle={t("laundry.emptyTitle")}
+          emptyDescription={t("laundry.emptyDescription")}
         />
-        <label className="grid gap-1 text-sm font-medium">
-          Service mode
-          <select
-            className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
-            value={jobForm.service_mode}
-            onChange={(e) => setJobForm({ ...jobForm, service_mode: e.target.value })}
-          >
-            <option value="internal">internal</option>
-            <option value="outsourced">outsourced</option>
-          </select>
-        </label>
-        {jobForm.service_mode === "outsourced" && (
-          <Input
-            placeholder="Provider ID"
-            value={jobForm.provider_id}
-            onChange={(e) => setJobForm({ ...jobForm, provider_id: e.target.value })}
-          />
-        )}
-        <Button className="w-40" disabled={create.isPending} onClick={() => create.mutate()}>
-          Create job
-        </Button>
-      </div>
+      </Section>
 
-      {selectedJob && (
+      <Section title={t("laundry.newJob")}>
         <div className="grid max-w-xl gap-3">
-          <h3 className="text-base font-semibold">
-            Selected <code className="rounded bg-canvas px-1">{selectedJob.job_number}</code> · {selectedJob.status}
-          </h3>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => action.mutate("dispatch")} disabled={action.isPending}>
-              Dispatch
-            </Button>
-            <Button variant="secondary" onClick={() => action.mutate("receive")} disabled={action.isPending}>
-              Receive
-            </Button>
-            <Button variant="secondary" onClick={() => action.mutate("complete")} disabled={action.isPending}>
-              Complete
-            </Button>
-          </div>
-          <h3 className="text-base font-semibold">Add line</h3>
           <Input
-            placeholder="Linen type ID"
-            value={lineForm.linen_type_id}
-            onChange={(e) => setLineForm({ ...lineForm, linen_type_id: e.target.value })}
+            placeholder={t("common.propertyId")}
+            value={jobForm.property_id}
+            onChange={(e) => setJobForm({ ...jobForm, property_id: e.target.value })}
           />
-          <Input
-            placeholder="Condition code"
-            value={lineForm.condition_code}
-            onChange={(e) => setLineForm({ ...lineForm, condition_code: e.target.value })}
-          />
-          <Input
-            placeholder="Quantity"
-            value={lineForm.quantity}
-            onChange={(e) => setLineForm({ ...lineForm, quantity: e.target.value })}
-          />
-          <Input
-            placeholder="Unit cost"
-            value={lineForm.unit_cost}
-            onChange={(e) => setLineForm({ ...lineForm, unit_cost: e.target.value })}
-          />
-          <Button className="w-32" variant="secondary" disabled={addLine.isPending} onClick={() => addLine.mutate()}>
-            Add line
+          <label className="grid gap-1 text-sm font-medium">
+            {t("laundry.serviceMode")}
+            <select
+              className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
+              value={jobForm.service_mode}
+              onChange={(e) => setJobForm({ ...jobForm, service_mode: e.target.value })}
+            >
+              <option value="internal">internal</option>
+              <option value="outsourced">outsourced</option>
+            </select>
+          </label>
+          {jobForm.service_mode === "outsourced" && (
+            <Input
+              placeholder={t("laundry.providerId")}
+              value={jobForm.provider_id}
+              onChange={(e) => setJobForm({ ...jobForm, provider_id: e.target.value })}
+            />
+          )}
+          <Button className="w-40" disabled={create.isPending} onClick={() => create.mutate()}>
+            {t("laundry.createJob")}
           </Button>
         </div>
+      </Section>
+
+      {selectedJob && (
+        <Section
+          title={
+            <span className="flex flex-wrap items-center gap-2">
+              {t("common.selected")} <code>{selectedJob.job_number}</code> · {selectedJob.status}
+            </span>
+          }
+        >
+          <div className="grid max-w-xl gap-3">
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => action.mutate("dispatch")} disabled={action.isPending}>
+                {t("laundry.dispatch")}
+              </Button>
+              <Button variant="secondary" onClick={() => action.mutate("receive")} disabled={action.isPending}>
+                {t("laundry.receive")}
+              </Button>
+              <Button variant="secondary" onClick={() => action.mutate("complete")} disabled={action.isPending}>
+                {t("common.complete")}
+              </Button>
+            </div>
+            <h3 className="mt-2">{t("laundry.addLine")}</h3>
+            <Input
+              placeholder={t("laundry.linenTypeId")}
+              value={lineForm.linen_type_id}
+              onChange={(e) => setLineForm({ ...lineForm, linen_type_id: e.target.value })}
+            />
+            <Input
+              placeholder={t("laundry.conditionCode")}
+              value={lineForm.condition_code}
+              onChange={(e) => setLineForm({ ...lineForm, condition_code: e.target.value })}
+            />
+            <Input
+              placeholder={t("common.quantity")}
+              value={lineForm.quantity}
+              onChange={(e) => setLineForm({ ...lineForm, quantity: e.target.value })}
+            />
+            <Input
+              placeholder={t("common.unitCost")}
+              value={lineForm.unit_cost}
+              onChange={(e) => setLineForm({ ...lineForm, unit_cost: e.target.value })}
+            />
+            <Button className="w-32" variant="secondary" disabled={addLine.isPending} onClick={() => addLine.mutate()}>
+              {t("laundry.addLine")}
+            </Button>
+          </div>
+        </Section>
       )}
-    </section>
+    </div>
   );
 }

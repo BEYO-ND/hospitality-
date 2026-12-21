@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Modal } from "../ui/modal";
+import { t } from "../../i18n/messages";
 
 const SHORTCUTS: [string, string][] = [
-  ["Ctrl / Cmd + K", "Open the command palette"],
-  ["?", "Show this help"],
-  ["Esc", "Close dialogs and menus"],
+  ["Ctrl / Cmd + K", t("ui.shortcutPalette")],
+  ["?", t("ui.shortcutHelp")],
+  ["Esc", t("ui.shortcutEscape")],
 ];
 
 function isTyping(target: EventTarget | null): boolean {
@@ -30,7 +31,7 @@ export function ShortcutsHelp() {
   }, []);
 
   return (
-    <Modal open={open} onClose={() => setOpen(false)} title="Keyboard shortcuts">
+    <Modal open={open} onClose={() => setOpen(false)} title={t("ui.keyboardShortcuts")}>
       <dl className="grid gap-1">
         {SHORTCUTS.map(([keys, description]) => (
           <div

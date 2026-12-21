@@ -11,12 +11,25 @@ import {
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
+import { DataTable } from "../components/ui/data-table";
+import { PageHeader, Section } from "../components/layout/page";
+import { useUnsavedChanges } from "../lib/use-unsaved-changes";
+import { t } from "../i18n/messages";
+import { cn } from "../lib/utils";
 
 interface Props {
   token: string;
 }
 
 const emptyTask = { property_id: "", accommodation_unit_id: "", task_type_id: "" };
+
+/** Task statuses from the backend enum (operations.housekeeping_task). */
+const BOARD_COLUMNS = [
+  { status: "pending", label: "Pending", dot: "bg-muted" },
+  { status: "assigned", label: "Assigned", dot: "bg-accent" },
+  { status: "in_progress", label: "In progress", dot: "bg-brand" },
+  { status: "completed", label: "Completed", dot: "bg-brand-strong" },
+] as const;
 
 export function Housekeeping({ token }: Props) {
   const queryClient = useQueryClient();
@@ -27,6 +40,14 @@ export function Housekeeping({ token }: Props) {
   const [employeeId, setEmployeeId] = useState("");
   const [inspectionRequired, setInspectionRequired] = useState(false);
   const [inspection, setInspection] = useState({ result: "pass", itemName: "Bathroom", itemResult: "pass" });
+  const [taskView, setTaskView] = useState<"table" | "board">("table");
+
+  useUnsavedChanges(
+    taskForm.property_id !== "" ||
+      taskForm.accommodation_unit_id !== "" ||
+      taskForm.task_type_id !== "" ||
+      employeeId !== "",
+  );
 
   const tasks = useQuery({ queryKey: ["housekeeping-tasks"], queryFn: () => listHousekeepingTasks(token) });
   const roomStatus = useQuery({
@@ -68,126 +89,228 @@ export function Housekeeping({ token }: Props) {
   const error = create.error ?? assign.error ?? complete.error ?? inspect.error;
 
   return (
-    <section className="grid gap-6">
-      <h2 className="text-lg font-semibold">Housekeeping</h2>
+    <div className="grid gap-6">
+      <PageHeader title={t("housekeeping.title")} subtitle={t("housekeeping.subtitle")} />
       {error && <p className="text-sm text-danger">{error.message}</p>}
 
-      <div className="flex flex-wrap items-end gap-2">
-        <Input placeholder="Unit ID for room status" value={unitId} onChange={(e) => setUnitId(e.target.value)} />
-        <Button variant="secondary" onClick={() => setLookedUpUnit(unitId)}>
-          Look up
-        </Button>
-        {roomStatus.data && (
-          <span className="text-sm">
-            Status: <strong>{roomStatus.data.status_code}</strong>
-          </span>
+      <Section title={t("housekeeping.roomLookup")}>
+        <div className="flex flex-wrap items-end gap-2">
+          <Input
+            placeholder={t("housekeeping.unitForStatus")}
+            value={unitId}
+            onChange={(e) => setUnitId(e.target.value)}
+          />
+          <Button variant="secondary" onClick={() => setLookedUpUnit(unitId)}>
+            {t("housekeeping.lookUp")}
+          </Button>
+          {roomStatus.data && (
+            <span className="text-sm">
+              {t("housekeeping.statusLabel")} <strong>{roomStatus.data.status_code}</strong>
+            </span>
+          )}
+          {roomStatus.error && <span className="text-sm text-danger">{roomStatus.error.message}</span>}
+        </div>
+      </Section>
+
+      <Section
+        title={t("housekeeping.tasks")}
+        actions={
+          <div role="group" aria-label="Task view" className="flex gap-1">
+            <Button
+              variant={taskView === "table" ? "default" : "secondary"}
+              className="min-h-11 px-3 text-xs sm:min-h-8"
+              onClick={() => setTaskView("table")}
+            >
+              {t("housekeeping.viewTable")}
+            </Button>
+            <Button
+              variant={taskView === "board" ? "default" : "secondary"}
+              className="min-h-11 px-3 text-xs sm:min-h-8"
+              onClick={() => setTaskView("board")}
+            >
+              {t("housekeeping.viewBoard")}
+            </Button>
+          </div>
+        }
+      >
+        {taskView === "board" ? (
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {BOARD_COLUMNS.map((column) => {
+              const columnTasks = (tasks.data ?? []).filter((task) => task.status === column.status);
+              return (
+                <div key={column.status} className="rounded-card border border-line bg-canvas/40 p-2.5">
+                  <p className="mb-2 flex items-center gap-2 px-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
+                    <span className={cn("h-1.5 w-1.5 rounded-full", column.dot)} aria-hidden="true" />
+                    {column.label}
+                    <span className="ml-auto rounded-full bg-surface px-1.5 py-0.5 text-[10px] tabular-nums text-muted ring-1 ring-inset ring-line">
+                      {columnTasks.length}
+                    </span>
+                  </p>
+                  <ul className="grid gap-2">
+                    {columnTasks.length === 0 && (
+                      <li className="rounded-control border border-dashed border-line px-2 py-5 text-center text-xs text-muted">
+                        {t("housekeeping.noTasks")}
+                      </li>
+                    )}
+                    {columnTasks.map((task) => (
+                      <li key={task.id}>
+                        <button
+                          type="button"
+                          onClick={() => setSelected(task.id)}
+                          className={cn(
+                            "w-full rounded-control border bg-surface p-2.5 text-left shadow-[0_1px_2px_rgba(38,53,45,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card",
+                            selected === task.id ? "border-brand/60 ring-1 ring-brand/30" : "border-line",
+                          )}
+                        >
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="truncate font-mono text-xs font-medium text-ink">{task.task_number}</span>
+                            <StatusBadge status={task.status} />
+                          </span>
+                          <span className="mt-1 block truncate text-xs text-muted">
+                            {t("housekeeping.unit", { id: task.accommodation_unit_id })}
+                          </span>
+                          <span className="mt-0.5 block truncate text-xs text-muted">
+                            {task.assigned_to_employee_id
+                              ? t("housekeeping.assignee", { id: task.assigned_to_employee_id })
+                              : t("housekeeping.unassigned")}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <DataTable
+            caption={t("housekeeping.tasks")}
+            columns={[
+              {
+                key: "task_number",
+                header: t("housekeeping.task"),
+                sortable: true,
+                render: (row) => <span className="font-mono">{row.task_number}</span>,
+              },
+              { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+              {
+                key: "accommodation_unit_id",
+                header: "Unit",
+                render: (row) => <span className="font-mono text-xs">{row.accommodation_unit_id}</span>,
+              },
+              {
+                key: "assigned_to_employee_id",
+                header: t("housekeeping.assigneeColumn"),
+                render: (row) => <span className="font-mono text-xs">{row.assigned_to_employee_id ?? "—"}</span>,
+              },
+              {
+                key: "select",
+                header: t("common.select"),
+                render: (row) => (
+                  <Button variant="ghost" onClick={() => setSelected(row.id)}>
+                    {selected === row.id ? t("common.selected") : t("common.select")}
+                  </Button>
+                ),
+              },
+            ]}
+            rows={tasks.data ?? []}
+            rowKey={(row) => row.id}
+            loading={tasks.isLoading}
+            searchable
+            emptyTitle={t("housekeeping.emptyTitle")}
+            emptyDescription={t("housekeeping.emptyDescription")}
+          />
         )}
-        {roomStatus.error && <span className="text-sm text-danger">{roomStatus.error.message}</span>}
-      </div>
+      </Section>
 
-      <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-line text-left text-muted">
-            <th className="py-2 pr-3">Task</th>
-            <th className="py-2 pr-3">Status</th>
-            <th className="py-2 pr-3">Unit</th>
-            <th className="py-2 pr-3">Assignee</th>
-            <th className="py-2">Select</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(tasks.data ?? []).map((row) => (
-            <tr key={row.id} className={`border-b border-line/60 ${selected === row.id ? "bg-brand-soft/60" : ""}`}>
-              <td className="py-2 pr-3 font-mono">{row.task_number}</td>
-              <td className="py-2 pr-3">
-                <StatusBadge status={row.status} />
-              </td>
-              <td className="py-2 pr-3 font-mono text-xs">{row.accommodation_unit_id}</td>
-              <td className="py-2 pr-3 font-mono text-xs">{row.assigned_to_employee_id ?? "—"}</td>
-              <td className="py-2">
-                <Button variant="ghost" onClick={() => setSelected(row.id)}>
-                  {selected === row.id ? "Selected" : "Select"}
-                </Button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <div className="grid max-w-xl gap-3">
-        <h3 className="text-base font-semibold">New cleaning task</h3>
-        <Input
-          placeholder="Property ID"
-          value={taskForm.property_id}
-          onChange={(e) => setTaskForm({ ...taskForm, property_id: e.target.value })}
-        />
-        <Input
-          placeholder="Unit ID"
-          value={taskForm.accommodation_unit_id}
-          onChange={(e) => setTaskForm({ ...taskForm, accommodation_unit_id: e.target.value })}
-        />
-        <Input
-          placeholder="Task type ID"
-          value={taskForm.task_type_id}
-          onChange={(e) => setTaskForm({ ...taskForm, task_type_id: e.target.value })}
-        />
-        <Button className="w-40" disabled={create.isPending} onClick={() => create.mutate()}>
-          Create task
-        </Button>
-      </div>
+      <Section title={t("housekeeping.newTask")}>
+        <div className="grid max-w-xl gap-3">
+          <Input
+            placeholder={t("common.propertyId")}
+            value={taskForm.property_id}
+            onChange={(e) => setTaskForm({ ...taskForm, property_id: e.target.value })}
+          />
+          <Input
+            placeholder={t("housekeeping.unitId")}
+            value={taskForm.accommodation_unit_id}
+            onChange={(e) => setTaskForm({ ...taskForm, accommodation_unit_id: e.target.value })}
+          />
+          <Input
+            placeholder={t("housekeeping.taskTypeId")}
+            value={taskForm.task_type_id}
+            onChange={(e) => setTaskForm({ ...taskForm, task_type_id: e.target.value })}
+          />
+          <Button className="w-40" disabled={create.isPending} onClick={() => create.mutate()}>
+            {t("housekeeping.createTask")}
+          </Button>
+        </div>
+      </Section>
 
       {selected && (
-        <div className="grid max-w-xl gap-3">
-          <h3 className="text-base font-semibold">Selected task actions</h3>
-          <div className="flex flex-wrap items-end gap-2">
-            <Input placeholder="Employee ID" value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} />
-            <Button variant="secondary" onClick={() => assign.mutate()} disabled={assign.isPending}>
-              Assign
+        <Section title={t("housekeeping.selectedActions")}>
+          <div className="grid max-w-xl gap-3">
+            <div className="flex flex-wrap items-end gap-2">
+              <Input
+                placeholder={t("housekeeping.employeeId")}
+                value={employeeId}
+                onChange={(e) => setEmployeeId(e.target.value)}
+              />
+              <Button variant="secondary" onClick={() => assign.mutate()} disabled={assign.isPending}>
+                {t("housekeeping.assign")}
+              </Button>
+            </div>
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                className="accent-brand"
+                checked={inspectionRequired}
+                onChange={(e) => setInspectionRequired(e.target.checked)}
+              />
+              {t("housekeeping.inspectionRequired")}
+            </label>
+            <Button
+              variant="secondary"
+              className="w-40"
+              onClick={() => complete.mutate()}
+              disabled={complete.isPending}
+            >
+              {t("common.complete")}
             </Button>
-          </div>
-          <label className="flex items-center gap-2 text-sm font-medium">
-            <input
-              type="checkbox"
-              checked={inspectionRequired}
-              onChange={(e) => setInspectionRequired(e.target.checked)}
-            />
-            Inspection required on completion
-          </label>
-          <Button variant="secondary" className="w-40" onClick={() => complete.mutate()} disabled={complete.isPending}>
-            Complete
-          </Button>
 
-          <h3 className="text-base font-semibold">Inspection</h3>
-          <div className="flex flex-wrap items-end gap-2">
-            <select
-              className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
-              value={inspection.result}
-              onChange={(e) => setInspection({ ...inspection, result: e.target.value })}
-            >
-              <option value="pass">pass</option>
-              <option value="fail">fail</option>
-              <option value="conditional">conditional</option>
-            </select>
-            <Input
-              placeholder="Item name"
-              value={inspection.itemName}
-              onChange={(e) => setInspection({ ...inspection, itemName: e.target.value })}
-            />
-            <select
-              className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
-              value={inspection.itemResult}
-              onChange={(e) => setInspection({ ...inspection, itemResult: e.target.value })}
-            >
-              <option value="pass">pass</option>
-              <option value="fail">fail</option>
-              <option value="not_applicable">not_applicable</option>
-            </select>
-            <Button variant="secondary" onClick={() => inspect.mutate()} disabled={inspect.isPending}>
-              Record inspection
-            </Button>
+            <h3 className="mt-2">{t("housekeeping.inspection")}</h3>
+            <div className="flex flex-wrap items-end gap-2">
+              <select
+                aria-label="Inspection result"
+                className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
+                value={inspection.result}
+                onChange={(e) => setInspection({ ...inspection, result: e.target.value })}
+              >
+                <option value="pass">pass</option>
+                <option value="fail">fail</option>
+                <option value="conditional">conditional</option>
+              </select>
+              <Input
+                placeholder={t("housekeeping.itemName")}
+                value={inspection.itemName}
+                onChange={(e) => setInspection({ ...inspection, itemName: e.target.value })}
+              />
+              <select
+                aria-label="Item result"
+                className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
+                value={inspection.itemResult}
+                onChange={(e) => setInspection({ ...inspection, itemResult: e.target.value })}
+              >
+                <option value="pass">pass</option>
+                <option value="fail">fail</option>
+                <option value="not_applicable">not_applicable</option>
+              </select>
+              <Button variant="secondary" onClick={() => inspect.mutate()} disabled={inspect.isPending}>
+                {t("housekeeping.recordInspection")}
+              </Button>
+            </div>
           </div>
-        </div>
+        </Section>
       )}
-    </section>
+    </div>
   );
 }

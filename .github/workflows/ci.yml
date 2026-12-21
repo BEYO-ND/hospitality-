@@ -50,11 +50,12 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
-      - run: npm test
+      - run: npm run test:coverage
       - run: npm run generate:api
       - run: git diff --exit-code -- .
       - run: npm run build
       - run: npm run check:bundle
+      - run: npm run check:icons
 
   documentation:
     runs-on: ubuntu-latest

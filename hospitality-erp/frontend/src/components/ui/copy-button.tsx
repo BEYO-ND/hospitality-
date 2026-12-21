@@ -1,5 +1,6 @@
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
+import { t } from "../../i18n/messages";
 
 interface Props {
   value: string;
@@ -26,7 +27,7 @@ export function CopyButton({ value, label = "value" }: Props) {
   return (
     <button
       type="button"
-      aria-label={copied ? "Copied" : `Copy ${label}`}
+      aria-label={copied ? t("ui.copied") : t("ui.copy", { label })}
       onClick={copy}
       className="rounded p-1 text-muted hover:bg-canvas hover:text-ink"
     >

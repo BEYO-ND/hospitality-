@@ -1,15 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Banknote, BedDouble, Boxes } from "lucide-react";
 import { useState } from "react";
-import { getOccupancyReport, getRevenueReport, getStockReport } from "../api";
-import { Button } from "../components/ui/button";
+import { getOccupancyReport, getRevenueReport, getStockReport, requestIdOf } from "../api";
 import { DataTable } from "../components/ui/data-table";
+import { DateRangeField } from "../components/ui/date-range-field";
 import { StatCard } from "../components/ui/stat-card";
-import { dateRangePreset, type DateRangePreset } from "../lib/dates";
-import { Input } from "../components/ui/input";
 import { PageHeader, Section } from "../components/layout/page";
 import { ErrorState } from "../components/feedback/error-state";
 import { formatMoney } from "../lib/format";
+import { t } from "../i18n/messages";
 
 interface Props {
   token: string;
@@ -17,13 +16,6 @@ interface Props {
 
 const today = new Date().toISOString().slice(0, 10);
 const monthAgo = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
-
-const PRESET_LABELS: Record<DateRangePreset, string> = {
-  today: "Today",
-  "7d": "Last 7 days",
-  "30d": "Last 30 days",
-  month: "This month",
-};
 
 export function Reports({ token }: Props) {
   const [range, setRange] = useState({ start: monthAgo, end: today });
@@ -48,115 +40,123 @@ export function Reports({ token }: Props) {
 
   return (
     <div className="grid gap-6">
-      <PageHeader
-        title="Reports"
-        subtitle="Occupancy, revenue and stock value for the selected period."
-        actions={
-          <div className="flex flex-wrap gap-2">
-            {(["today", "7d", "30d", "month"] as DateRangePreset[]).map((preset) => (
-              <Button
-                key={preset}
-                variant="secondary"
-                onClick={() => {
-                  const next = dateRangePreset(preset);
-                  setRange(next);
-                  setApplied(next);
-                }}
-              >
-                {PRESET_LABELS[preset]}
-              </Button>
-            ))}
-          </div>
-        }
+      <PageHeader title={t("reports.title")} subtitle={t("reports.subtitle")} />
+
+      <DateRangeField
+        value={range}
+        onChange={setRange}
+        onSubmit={(next) => {
+          setRange(next);
+          setApplied(next);
+        }}
       />
 
-      <form
-        className="flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface p-4 shadow-card"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setApplied(range);
-        }}
-      >
-        <label className="grid gap-1 text-sm font-medium">
-          Start
-          <Input type="date" value={range.start} onChange={(e) => setRange({ ...range, start: e.target.value })} />
-        </label>
-        <label className="grid gap-1 text-sm font-medium">
-          End
-          <Input type="date" value={range.end} onChange={(e) => setRange({ ...range, end: e.target.value })} />
-        </label>
-        <Button type="submit">Apply</Button>
-      </form>
-
       <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="Rooms occupied" value={roomsOccupied} hint="For the selected period" icon={BedDouble} />
         <StatCard
-          label="Revenue"
+          label={t("reports.roomsOccupied")}
+          value={roomsOccupied}
+          hint={t("reports.hintPeriod")}
+          icon={BedDouble}
+        />
+        <StatCard
+          label={t("reports.revenue")}
           value={formatMoney(revenueTotal)}
-          hint="All revenue lines"
+          hint={t("reports.hintRevenue")}
           icon={Banknote}
           tone="accent"
         />
-        <StatCard label="Stock value" value={formatMoney(stockValue)} hint="On hand, all warehouses" icon={Boxes} />
+        <StatCard
+          label={t("reports.stock")}
+          value={formatMoney(stockValue)}
+          hint={t("reports.hintStock")}
+          icon={Boxes}
+        />
       </div>
 
-      <Section title="Occupancy">
+      <Section title={t("reports.occupancy")}>
         {occupancy.error ? (
-          <ErrorState message={occupancy.error.message} onRetry={() => void occupancy.refetch()} />
+          <ErrorState
+            message={occupancy.error.message}
+            onRetry={() => void occupancy.refetch()}
+            requestId={requestIdOf(occupancy.error)}
+          />
         ) : (
           <DataTable
             columns={[
-              { key: "property_id", header: "Property", render: (row) => <span className="font-mono text-xs">{row.property_id}</span> },
-              { key: "stay_date", header: "Date", sortable: true },
-              { key: "rooms_occupied", header: "Rooms occupied", sortable: true },
+              {
+                key: "property_id",
+                header: t("reports.property"),
+                render: (row) => <span className="font-mono text-xs">{row.property_id}</span>,
+              },
+              { key: "stay_date", header: t("reports.date"), sortable: true },
+              { key: "rooms_occupied", header: t("reports.roomsOccupied"), sortable: true },
             ]}
+            caption={t("reports.occupancyCaption")}
             rows={occupancy.data ?? []}
             rowKey={(row) => `${row.property_id}-${row.stay_date}`}
             loading={occupancy.isLoading}
             searchable
-            emptyTitle="No occupancy data"
-            emptyDescription="There are no room nights recorded for this period."
+            emptyTitle={t("reports.emptyOccupancy")}
+            emptyDescription={t("reports.emptyOccupancyDesc")}
           />
         )}
       </Section>
 
-      <Section title="Revenue">
+      <Section title={t("reports.revenue")}>
         {revenue.error ? (
-          <ErrorState message={revenue.error.message} onRetry={() => void revenue.refetch()} />
+          <ErrorState
+            message={revenue.error.message}
+            onRetry={() => void revenue.refetch()}
+            requestId={requestIdOf(revenue.error)}
+          />
         ) : (
           <DataTable
             columns={[
               { key: "business_date", header: "Date", sortable: true },
-              { key: "line_type", header: "Line type", sortable: true },
-              { key: "amount", header: "Amount", sortable: true },
+              { key: "line_type", header: t("reports.lineType"), sortable: true },
+              { key: "amount", header: t("reports.amount"), sortable: true },
             ]}
+            caption={t("reports.revenueCaption")}
             rows={revenue.data ?? []}
             rowKey={(row) => `${row.business_date}-${row.line_type}`}
             loading={revenue.isLoading}
             searchable
-            emptyTitle="No revenue yet"
-            emptyDescription="No revenue lines were posted in this period."
+            emptyTitle={t("reports.emptyRevenue")}
+            emptyDescription={t("reports.emptyRevenueDesc")}
           />
         )}
       </Section>
 
-      <Section title="Stock value">
+      <Section title={t("reports.stock")}>
         {stock.error ? (
-          <ErrorState message={stock.error.message} onRetry={() => void stock.refetch()} />
+          <ErrorState
+            message={stock.error.message}
+            onRetry={() => void stock.refetch()}
+            requestId={requestIdOf(stock.error)}
+          />
         ) : (
           <DataTable
             columns={[
-              { key: "item_id", header: "Item", render: (row) => <span className="font-mono text-xs">{row.item_id}</span> },
-              { key: "warehouse_id", header: "Warehouse", render: (row) => <span className="font-mono text-xs">{row.warehouse_id}</span> },
-              { key: "quantity", header: "Quantity", sortable: true },
-              { key: "value_amount", header: "Value", sortable: true },
+              {
+                key: "item_id",
+                header: t("reports.item"),
+                render: (row) => <span className="font-mono text-xs">{row.item_id}</span>,
+              },
+              {
+                key: "warehouse_id",
+                header: t("reports.warehouse"),
+                render: (row) => <span className="font-mono text-xs">{row.warehouse_id}</span>,
+              },
+              { key: "quantity", header: t("reports.quantity"), sortable: true },
+              { key: "value_amount", header: t("reports.value"), sortable: true },
             ]}
+            caption={t("reports.stockCaption")}
             rows={stock.data ?? []}
             rowKey={(row) => `${row.item_id}-${row.warehouse_id}`}
             loading={stock.isLoading}
             searchable
-            emptyTitle="No stock on hand"
-            emptyDescription="No stock balances have been posted yet."
+            emptyTitle={t("reports.emptyStock")}
+            emptyDescription={t("reports.emptyStockDesc")}
           />
         )}
       </Section>

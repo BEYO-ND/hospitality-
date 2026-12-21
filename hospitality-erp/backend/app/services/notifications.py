@@ -201,6 +201,15 @@ async def list_templates(session: AsyncSession) -> list[NotificationTemplate]:
     return list((await session.execute(select(NotificationTemplate).order_by(NotificationTemplate.code))).scalars().all())
 
 
+async def list_notifications(session: AsyncSession, *, limit: int = 50) -> list[Notification]:
+    """Most recent notifications for the current tenant, newest first."""
+    return list(
+        (await session.execute(select(Notification).order_by(Notification.created_at.desc()).limit(limit)))
+        .scalars()
+        .all()
+    )
+
+
 async def create_webhook_endpoint(
     session: AsyncSession,
     *,
