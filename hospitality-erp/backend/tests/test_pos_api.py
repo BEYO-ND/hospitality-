@@ -13,7 +13,16 @@ from sqlalchemy import delete, text
 from app.db import get_engine, get_session_factory
 from app.main import app
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
-from app.models.pos import PosCashMovement, PosPayment, PosRefund, PosSale, PosSaleLine, PosShift, PosTerminal
+from app.models.pos import (
+    PosCashMovement,
+    PosPayment,
+    PosReceipt,
+    PosRefund,
+    PosSale,
+    PosSaleLine,
+    PosShift,
+    PosTerminal,
+)
 from app.models.tenancy import Tenant
 from app.services.modules import module_code_for
 from app.tenant_context import tenant_session
@@ -164,6 +173,18 @@ async def _scenario() -> None:
             )
             assert payment.status_code == 201, payment.text
 
+            history = await client.get("/api/v1/pos/sales", headers=headers)
+            assert history.status_code == 200
+            assert any(row["id"] == sale_id for row in history.json())
+            receipt = await client.get(f"/api/v1/pos/sales/{sale_id}/receipt", headers=headers)
+            assert receipt.status_code == 200
+            assert receipt.json()["lines"]
+            reprint = await client.post(
+                f"/api/v1/pos/receipts/{receipt.json()['receipt_id']}/reprint", headers=headers
+            )
+            assert reprint.status_code == 200, reprint.text
+            assert reprint.json()["printed_count"] == 1
+
             detail = await client.get(f"/api/v1/pos/sales/{sale_id}", headers=headers)
             assert detail.status_code == 200
             assert detail.json()["status"] == "completed"
@@ -208,7 +229,7 @@ async def _scenario() -> None:
             assert invalid_report.status_code == 422
     finally:
         async with tenant_session(tenant_id) as session:
-            for model in (PosCashMovement, PosRefund, PosPayment, PosSaleLine, PosSale, PosShift, PosTerminal):
+            for model in (PosCashMovement, PosRefund, PosReceipt, PosPayment, PosSaleLine, PosSale, PosShift, PosTerminal):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
         async with tenant_session(tenant_id) as session:
             for model in (TenantMembershipRole, RolePermission, TenantMembership, Role):

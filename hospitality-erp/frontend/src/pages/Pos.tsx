@@ -9,13 +9,16 @@ import {
   getPosShift,
   getPosShiftReport,
   listPosProducts,
+  listPosSales,
   listPosTerminals,
   listProperties,
   openPosSale,
   openPosShift,
   recordPosCashMovement,
+  reprintPosReceipt,
   takePosPayment,
   type PosProductRow,
+  type PosSaleHistoryRow,
   type PosShiftReport,
 } from "../api";
 import { PageHeader } from "../components/layout/page";
@@ -106,6 +109,12 @@ export function Pos({ token }: Props) {
     queryKey: ["pos-shift", shiftId],
     queryFn: () => getPosShift(token, shiftId!),
     enabled: Boolean(shiftId),
+  });
+
+  const recentSales = useQuery({
+    queryKey: ["pos-sales", terminal?.id],
+    queryFn: () => listPosSales(token, terminal?.id, 8),
+    enabled: Boolean(terminal),
   });
 
   const subtotal = useMemo(() => cart.reduce((sum, line) => sum + Number(line.unitPrice) * line.quantity, 0), [cart]);
@@ -214,6 +223,30 @@ export function Pos({ token }: Props) {
     },
     onError: (error: Error) => toast(error.message, "error"),
   });
+
+  async function reprintSale(row: PosSaleHistoryRow) {
+    if (!row.receipt_id) {
+      return;
+    }
+    try {
+      const payload = await reprintPosReceipt(token, row.receipt_id);
+      setLastSale({
+        number: payload.sale_number,
+        total: payload.total,
+        method: payload.payments.map((payment) => payment.method).join(" + "),
+        lines: payload.lines.map((line) => ({
+          key: line.id,
+          productId: "",
+          description: line.description,
+          quantity: Number(line.quantity),
+          unitPrice: line.unit_price,
+        })),
+      });
+      print();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : t("ui.somethingWrong"), "error");
+    }
+  }
 
   async function loadReport(kind: "x" | "z") {
     try {
@@ -677,12 +710,32 @@ export function Pos({ token }: Props) {
               </Button>
             </div>
           )}
+
+          <div className="grid gap-1 border-t border-line pt-2">
+            <p className="text-xs font-medium text-muted">{t("pos.recentSales")}</p>
+            {(recentSales.data ?? []).length === 0 ? (
+              <p className="px-2 text-xs text-muted">{t("pos.noSales")}</p>
+            ) : (
+              (recentSales.data ?? []).map((row) => (
+                <button
+                  key={row.id}
+                  type="button"
+                  disabled={!row.receipt_id}
+                  onClick={() => void reprintSale(row)}
+                  className="flex items-center justify-between rounded-control px-2 py-1.5 text-left text-xs transition-colors hover:bg-canvas disabled:opacity-50"
+                >
+                  <span className="font-mono">{row.sale_number}</span>
+                  <span className="tabular-nums text-muted">{formatMoney(row.total_amount)}</span>
+                </button>
+              ))
+            )}
+          </div>
         </aside>
       </div>
 
       {printing && lastSale && (
         <PrintSection title={t("pos.receiptTitle", { number: lastSale.number })}>
-          <dl className="grid gap-1 text-sm">
+          <dl className="mx-auto grid w-[80mm] max-w-full gap-1 font-mono text-xs">
             {lastSale.lines.map((line) => (
               <div key={line.key} className="flex justify-between gap-4 border-b border-line/60 py-1">
                 <dt>

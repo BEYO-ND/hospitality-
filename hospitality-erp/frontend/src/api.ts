@@ -1158,3 +1158,47 @@ export function getPosShiftReport(token: string, shiftId: string, kind: "x" | "z
 export function ensurePosRoles(token: string): Promise<{ id: string; code: string; permissions: string[] }[]> {
   return request("/pos/roles", { method: "POST", headers: auth(token) });
 }
+
+export interface PosSaleHistoryRow {
+  id: string;
+  sale_number: string;
+  status: string;
+  total_amount: string;
+  created_at: string;
+  receipt_id: string | null;
+}
+
+export interface PosReceiptPayload {
+  receipt_id: string | null;
+  receipt_number: string | null;
+  printed_count: number;
+  sale_id: string;
+  sale_number: string;
+  terminal_code: string | null;
+  status: string;
+  completed_at: string | null;
+  currency_code: string;
+  subtotal: string;
+  discount: string;
+  tax: string;
+  service_charge: string;
+  tip: string;
+  total: string;
+  lines: { id: string; description: string; quantity: string; unit_price: string; line_total: string }[];
+  payments: { method: string; amount: string; paid_at: string }[];
+}
+
+export function listPosSales(token: string, terminalId?: string, limit = 10): Promise<PosSaleHistoryRow[]> {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (terminalId) {
+    query.set("terminal_id", terminalId);
+  }
+  return request<PosSaleHistoryRow[]>(`/pos/sales?${query.toString()}`, { headers: auth(token) });
+}
+
+export function reprintPosReceipt(token: string, receiptId: string): Promise<PosReceiptPayload> {
+  return request<PosReceiptPayload>(`/pos/receipts/${receiptId}/reprint`, {
+    method: "POST",
+    headers: auth(token),
+  });
+}

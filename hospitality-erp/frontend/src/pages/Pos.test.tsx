@@ -8,6 +8,7 @@ import {
   getPermissions,
   openPosSale,
   recordPosCashMovement,
+  reprintPosReceipt,
   takePosPayment,
 } from "../api";
 import { Pos } from "./Pos";
@@ -91,6 +92,35 @@ vi.mock("../api", () => ({
       "pos.terminal.manage",
     ]),
   ensurePosRoles: vi.fn().mockResolvedValue([{ id: "role-1", code: "pos-cashier", permissions: [] }]),
+  listPosSales: vi.fn().mockResolvedValue([
+    {
+      id: "sale-9",
+      sale_number: "S-9",
+      status: "completed",
+      total_amount: "4.0000",
+      created_at: "2026-12-22T10:00:00Z",
+      receipt_id: "receipt-9",
+    },
+  ]),
+  reprintPosReceipt: vi.fn().mockResolvedValue({
+    receipt_id: "receipt-9",
+    receipt_number: "R-S-9",
+    printed_count: 1,
+    sale_id: "sale-9",
+    sale_number: "S-9",
+    terminal_code: "T1",
+    status: "completed",
+    completed_at: "2026-12-22T10:00:00Z",
+    currency_code: "EUR",
+    subtotal: "4.0000",
+    discount: "0.0000",
+    tax: "0.0000",
+    service_charge: "0.0000",
+    tip: "0.0000",
+    total: "4.0000",
+    lines: [{ id: "l1", description: "Tea", quantity: "1.0000", unit_price: "4.0000", line_total: "4.0000" }],
+    payments: [{ method: "cash", amount: "4.0000", paid_at: "2026-12-22T10:00:00Z" }],
+  }),
   openPosSale: vi.fn().mockResolvedValue({ id: "sale-1", sale_number: "S-1", status: "held" }),
   addPosSaleLine: vi.fn().mockResolvedValue({ id: "line-1", line_total: "7.0000" }),
   takePosPayment: vi.fn().mockResolvedValue({ id: "pay-1", amount: "7.0000", status: "captured" }),
@@ -264,4 +294,16 @@ test("hides drawer administration without permission", async () => {
   await screen.findByText(/expected/i);
   expect(screen.queryByRole("button", { name: "Close shift" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Set up POS roles" })).not.toBeInTheDocument();
+});
+
+test("reprints a receipt from sale history", async () => {
+  const print = vi.spyOn(window, "print").mockImplementation(() => {});
+  try {
+    renderWithQuery(<Pos token="t" />);
+    fireEvent.click(await screen.findByRole("button", { name: /S-9/ }));
+    await waitFor(() => expect(vi.mocked(reprintPosReceipt)).toHaveBeenCalledWith("t", "receipt-9"));
+    await waitFor(() => expect(print).toHaveBeenCalled());
+  } finally {
+    print.mockRestore();
+  }
 });

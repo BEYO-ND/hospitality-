@@ -722,6 +722,8 @@ export const messages = {
   "pos.paymentMix": "Payment mix",
   "pos.setupRoles": "Set up POS roles",
   "pos.rolesReady": "{count} POS roles ready",
+  "pos.recentSales": "Recent sales",
+  "pos.noSales": "No sales yet",
   "ui.noSavedViews": "No saved views yet.",
   "ui.rowCountOne": "1 row",
   "ui.rowCount": "{count} rows",

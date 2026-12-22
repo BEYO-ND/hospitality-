@@ -16,6 +16,7 @@ from app.models.pos import (
     HeldSale,
     PosCashMovement,
     PosPayment,
+    PosReceipt,
     PosRefund,
     PosSale,
     PosSaleLine,
@@ -405,6 +406,19 @@ async def take_payment(
         ).scalars().first()
         if held is not None and held.resumed_at is None:
             held.resumed_at = datetime.now(timezone.utc)
+        # One receipt per completed sale, created with the sale.
+        receipt = (
+            await session.execute(select(PosReceipt).where(PosReceipt.sale_id == sale.id))
+        ).scalars().first()
+        if receipt is None:
+            session.add(
+                PosReceipt(
+                    tenant_id=sale.tenant_id,
+                    sale_id=sale.id,
+                    receipt_number=f"R-{sale.sale_number}",
+                    issued_at=datetime.now(timezone.utc),
+                )
+            )
         await session.flush()
     return payment
 
@@ -615,3 +629,77 @@ async def ensure_standard_roles(session: AsyncSession, *, tenant_id: uuid.UUID, 
         results.append({"id": str(role.id), "code": role.code, "permissions": permission_codes})
     await session.flush()
     return results
+
+
+async def list_sales(
+    session: AsyncSession, *, terminal_id: uuid.UUID | None = None, limit: int = 20
+) -> list[PosSale]:
+    """Recent sales for the history/reprint panel (tenant-scoped)."""
+    query = select(PosSale).order_by(PosSale.created_at.desc()).limit(min(max(limit, 1), 100))
+    if terminal_id is not None:
+        query = query.where(PosSale.terminal_id == terminal_id)
+    return list((await session.execute(query)).scalars().all())
+
+
+async def receipt_payload(session: AsyncSession, sale_id: uuid.UUID) -> dict:
+    """Everything a receipt needs, ready for a PDF or thermal print."""
+    sale = await session.get(PosSale, sale_id)
+    if sale is None:
+        raise LookupError("Sale not found")
+    terminal = await session.get(PosTerminal, sale.terminal_id)
+    receipt = (
+        await session.execute(select(PosReceipt).where(PosReceipt.sale_id == sale_id))
+    ).scalars().first()
+    lines = (
+        await session.execute(
+            select(PosSaleLine).where(PosSaleLine.sale_id == sale_id).order_by(PosSaleLine.line_no)
+        )
+    ).scalars().all()
+    payments = (
+        await session.execute(
+            select(PosPayment).where(PosPayment.sale_id == sale_id).order_by(PosPayment.payment_seq)
+        )
+    ).scalars().all()
+    return {
+        "receipt_id": str(receipt.id) if receipt else None,
+        "receipt_number": receipt.receipt_number if receipt else None,
+        "printed_count": receipt.printed_count if receipt else 0,
+        "sale_id": str(sale.id),
+        "sale_number": sale.sale_number,
+        "terminal_code": terminal.code if terminal else None,
+        "status": sale.status,
+        "completed_at": sale.completed_at.isoformat() if sale.completed_at else None,
+        "currency_code": sale.currency_code,
+        "subtotal": str(sale.subtotal_amount),
+        "discount": str(sale.discount_amount),
+        "tax": str(sale.tax_amount),
+        "service_charge": str(sale.service_charge_amount),
+        "tip": str(sale.tip_amount),
+        "total": str(sale.total_amount),
+        "lines": [
+            {
+                "id": str(row.id),
+                "description": row.description,
+                "quantity": str(row.quantity),
+                "unit_price": str(row.unit_price),
+                "line_total": str(row.line_total),
+            }
+            for row in lines
+        ],
+        "payments": [
+            {"method": row.method, "amount": str(row.amount), "paid_at": row.paid_at.isoformat()}
+            for row in payments
+        ],
+    }
+
+
+async def reprint_receipt(session: AsyncSession, receipt_id: uuid.UUID) -> dict:
+    """Count a reprint and return the receipt payload."""
+    receipt = (
+        await session.execute(select(PosReceipt).where(PosReceipt.id == receipt_id).with_for_update())
+    ).scalars().first()
+    if receipt is None:
+        raise LookupError("Receipt not found")
+    receipt.printed_count += 1
+    await session.flush()
+    return await receipt_payload(session, receipt.sale_id)

@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.idempotency import IdempotentRoute
-from app.models.pos import PosPayment, PosSale, PosSaleLine, PosShift, PosTerminal
+from app.models.pos import PosPayment, PosReceipt, PosSale, PosSaleLine, PosShift, PosTerminal
 from app.models.restaurant import MenuItem, MenuItemPrice
 from app.schemas.pos import (
     CashMovementCreate,
@@ -276,6 +276,47 @@ async def get_sale(
         )
     ).scalars().all()
     return {**_sale(sale), "lines": [_line(row) for row in lines], "payments": [_payment(row) for row in payments]}
+
+
+@router.get("/sales")
+async def list_sales(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    terminal_id: uuid.UUID | None = None,
+    limit: int = 20,
+) -> list[dict]:
+    rows = await service.list_sales(session, terminal_id=terminal_id, limit=limit)
+    receipts = dict((await session.execute(select(PosReceipt.sale_id, PosReceipt.id))).all())
+    return [
+        {
+            "id": str(row.id),
+            "sale_number": row.sale_number,
+            "status": row.status,
+            "total_amount": str(row.total_amount),
+            "created_at": row.created_at.isoformat(),
+            "receipt_id": str(receipts[row.id]) if row.id in receipts else None,
+        }
+        for row in rows
+    ]
+
+
+@router.get("/sales/{sale_id}/receipt")
+async def get_receipt(
+    sale_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    return await _run(service.receipt_payload(session, sale_id))
+
+
+@router.post("/receipts/{receipt_id}/reprint")
+async def reprint_receipt(
+    receipt_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    """Count a reprint and return the receipt payload."""
+    return await _run(service.reprint_receipt(session, receipt_id))
 
 
 @router.post("/sales/{sale_id}/lines", status_code=status.HTTP_201_CREATED)

@@ -71,7 +71,7 @@ Each item is small enough to become one issue or pull request.
 58. **P1** Support multiple payment methods and split payments (cash, card, room charge, wallet). **done**
 59. **P1** Implement open/close shift with opening float, cash movements and expected vs counted cash. **done**
 60. **P1** Generate X and Z reports (sales, tax, payment mix, cash variance) with a printable summary. **done**
-61. **P1** Add receipt generation (PDF/thermal-friendly) and reprint from sale history.
+61. **P1** Add receipt generation (PDF/thermal-friendly) and reprint from sale history. **done**
 62. **P0** Add offline mode: queue sales locally, show sync state, and replay idempotently when back online.
 63. **P0** Implement discounts, voids and refunds with manager approval and full audit trail.
 64. **P1** Handle taxes per line item with tax-inclusive/exclusive display options.

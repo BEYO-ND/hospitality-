@@ -126,6 +126,13 @@ async def _scenario() -> None:
             assert sale.status == "completed"
             assert sale.completed_at is not None
 
+        async with tenant_session(tenant_id) as session:
+            receipt_id = (await session.execute(text("SELECT id FROM pos.receipt"))).scalar_one()
+            payload = await pos.reprint_receipt(session, receipt_id)
+            assert payload["printed_count"] == 1
+            assert len(payload["lines"]) == 1
+            assert payload["payments"]
+
         with pytest.raises(pos.PosError, match="exceeds the outstanding"):
             async with tenant_session(tenant_id) as session:
                 other = await pos.open_sale(
