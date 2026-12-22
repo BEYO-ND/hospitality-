@@ -109,7 +109,18 @@ restored is not a backup.
 
 | Date | Dump | Restore time | Verified by |
 |---|---|---|---|
-| _pending_ | | | |
+| 2026-12-23 | configured Supabase database, 1.7 MB, revision 0048 | backup 2m50s + restore 12s | restored into a disposable `postgres:17` container: `alembic_version = 0048_hot_path_indexes`, 3 tenants / 3 users / 1 platform admin, all 9 core schemas present |
+
+Notes from the drill:
+
+- The dump contains Supabase-managed roles (`anon`, `service_role`,
+  `supabase_admin`, …) and the `supabase_vault` extension. A vanilla
+  PostgreSQL target reports those as errors; they are unrelated to application
+  data. A full restore should target a Supabase-compatible instance, or use
+  the provider's own restore tooling.
+- The application schemas and rows restore cleanly; `pg_restore` should run
+  without `--single-transaction` when the target is not Supabase-compatible,
+  so one infrastructure error does not roll back the data.
 
 ## 7. Troubleshooting
 
