@@ -65,7 +65,7 @@ Each item is small enough to become one issue or pull request.
 52. **P0** Add migrations with tenant RLS, composite tenant-aware FKs and constraints (one open shift per terminal, etc.). **done**
 53. **P0** Implement the POS service layer (open/close shift, add line, apply discount, take payment, void, refund). **done**
 54. **P0** Expose POS API endpoints and generate the typed frontend client. **done**
-55. **P1** Build the POS screen: product/menu grid, cart, totals, payment panel, big touch targets.
+55. **P1** Build the POS screen: product/menu grid, cart, totals, payment panel, big touch targets. **done**
 56. **P1** Add barcode/QR scanning and search-as-you-type product lookup.
 57. **P1** Make checkout keyboard-first (scan, quantity, pay, print) for speed at the counter.
 58. **P1** Support multiple payment methods and split payments (cash, card, room charge, wallet).

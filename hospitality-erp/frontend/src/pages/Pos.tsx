@@ -1,0 +1,306 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  addPosSaleLine,
+  listPosProducts,
+  listPosTerminals,
+  listProperties,
+  openPosSale,
+  openPosShift,
+  takePosPayment,
+  type PosProductRow,
+} from "../api";
+import { PageHeader } from "../components/layout/page";
+import { Button } from "../components/ui/button";
+import { InlineError } from "../components/feedback/inline-error";
+import { EmptyState } from "../components/feedback/empty-state";
+import { Input } from "../components/ui/input";
+import { Select } from "../components/ui/select";
+import { Skeleton } from "../components/ui/skeleton";
+import { toast } from "../components/ui/toast";
+import { t } from "../i18n/messages";
+import { formatMoney } from "../lib/format";
+import { usePropertyStore } from "../store/property";
+
+interface Props {
+  token: string;
+}
+
+interface CartLine {
+  key: string;
+  productId: string;
+  description: string;
+  quantity: number;
+  unitPrice: string;
+}
+
+let lineCounter = 0;
+
+function toCartLine(product: PosProductRow): CartLine {
+  lineCounter += 1;
+  return {
+    key: `line-${lineCounter}`,
+    productId: product.id,
+    description: product.name,
+    quantity: 1,
+    unitPrice: product.price,
+  };
+}
+
+export function Pos({ token }: Props) {
+  const queryClient = useQueryClient();
+  const storedPropertyId = usePropertyStore((state) => state.propertyId);
+  const [terminalId, setTerminalId] = useState("");
+  const [openingFloat, setOpeningFloat] = useState("0");
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [paymentMethod, setPaymentMethod] = useState("cash");
+  const [lastSale, setLastSale] = useState<{ number: string; total: string } | null>(null);
+
+  const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
+  const terminals = useQuery({ queryKey: ["pos-terminals"], queryFn: () => listPosTerminals(token) });
+  const products = useQuery({ queryKey: ["pos-products"], queryFn: () => listPosProducts(token) });
+
+  const propertyId = storedPropertyId ?? properties.data?.[0]?.id ?? null;
+  const terminal = (terminals.data ?? []).find((row) => row.id === terminalId) ?? terminals.data?.[0] ?? null;
+  const shiftId = terminal?.open_shift_id ?? null;
+
+  const subtotal = useMemo(() => cart.reduce((sum, line) => sum + Number(line.unitPrice) * line.quantity, 0), [cart]);
+
+  const openShift = useMutation({
+    mutationFn: () => openPosShift(token, terminal!.id, openingFloat || "0"),
+    onSuccess: () => {
+      toast(t("pos.shiftOpened"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["pos-terminals"] });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+
+  const checkout = useMutation({
+    mutationFn: async () => {
+      if (!terminal) {
+        throw new Error(t("pos.needTerminal"));
+      }
+      if (!shiftId) {
+        throw new Error(t("pos.needShift"));
+      }
+      if (!propertyId) {
+        throw new Error(t("pos.needProperty"));
+      }
+      const sale = await openPosSale(token, {
+        terminal_id: terminal.id,
+        shift_id: shiftId,
+        property_id: propertyId,
+      });
+      for (const line of cart) {
+        await addPosSaleLine(token, sale.id, {
+          description: line.description,
+          quantity: String(line.quantity),
+          unit_price: line.unitPrice,
+          idempotency_key: `${sale.id}-${line.key}`,
+        });
+      }
+      await takePosPayment(token, sale.id, {
+        method: paymentMethod,
+        amount: subtotal.toFixed(2),
+        idempotency_key: `${sale.id}-pay`,
+      });
+      return { number: sale.sale_number, total: subtotal.toFixed(2) };
+    },
+    onSuccess: (result) => {
+      setCart([]);
+      setLastSale(result);
+      toast(t("pos.saleComplete", { number: result.number }), "success");
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+
+  function addToCart(product: PosProductRow) {
+    setCart((current) => {
+      const existing = current.find((line) => line.productId === product.id);
+      if (existing) {
+        return current.map((line) => (line.productId === product.id ? { ...line, quantity: line.quantity + 1 } : line));
+      }
+      return [...current, toCartLine(product)];
+    });
+  }
+
+  function changeQuantity(key: string, delta: number) {
+    setCart((current) =>
+      current
+        .map((line) => (line.key === key ? { ...line, quantity: line.quantity + delta } : line))
+        .filter((line) => line.quantity > 0),
+    );
+  }
+
+  const terminalError = terminals.error;
+  const productError = products.error;
+
+  return (
+    <div className="grid gap-4">
+      <PageHeader title={t("pos.title")} subtitle={t("pos.subtitle")} />
+
+      <div className="flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface p-3 shadow-card">
+        <label className="grid gap-1 text-sm font-medium">
+          {t("pos.terminal")}
+          <Select
+            className="min-h-11 min-w-52"
+            value={terminal?.id ?? ""}
+            onChange={(event) => setTerminalId(event.target.value)}
+          >
+            {(terminals.data ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name} ({row.code})
+              </option>
+            ))}
+          </Select>
+        </label>
+        {terminal && !shiftId && (
+          <>
+            <label className="grid gap-1 text-sm font-medium">
+              {t("pos.openingFloat")}
+              <Input
+                className="min-h-11 w-32"
+                inputMode="decimal"
+                value={openingFloat}
+                onChange={(event) => setOpeningFloat(event.target.value)}
+              />
+            </label>
+            <Button
+              className="min-h-11"
+              variant="secondary"
+              disabled={openShift.isPending}
+              onClick={() => openShift.mutate()}
+            >
+              {t("pos.openShift")}
+            </Button>
+          </>
+        )}
+        {terminal && shiftId && (
+          <span className="rounded-full bg-brand-soft px-3 py-1.5 text-xs font-medium text-brand-strong">
+            {t("pos.shiftOpen")}
+          </span>
+        )}
+        {terminalError && <InlineError error={terminalError} onRetry={() => void terminals.refetch()} />}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+        <section className="grid content-start gap-2" aria-label={t("pos.products")}>
+          {products.isLoading ? (
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <Skeleton key={index} className="h-20" />
+              ))}
+            </div>
+          ) : productError ? (
+            <InlineError error={productError} onRetry={() => void products.refetch()} />
+          ) : (products.data ?? []).length === 0 ? (
+            <EmptyState title={t("pos.emptyProducts")} description={t("pos.emptyProductsDesc")} />
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {(products.data ?? []).map((product) => (
+                <button
+                  key={product.id}
+                  type="button"
+                  onClick={() => addToCart(product)}
+                  className="grid min-h-20 content-between gap-2 rounded-card border border-line bg-surface p-3 text-left shadow-card transition-all hover:border-brand/40 hover:bg-brand-soft/30 active:scale-[0.99]"
+                >
+                  <span className="font-medium text-ink">{product.name}</span>
+                  <span className="text-sm font-semibold tabular-nums text-brand-strong">
+                    {formatMoney(product.price)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <aside className="grid content-start gap-3 rounded-card border border-line bg-surface p-3 shadow-card">
+          <header className="flex items-center gap-2">
+            <ShoppingBag size={16} aria-hidden="true" className="text-brand-strong" />
+            <h2 className="font-display text-lg font-semibold text-ink">{t("pos.cart")}</h2>
+            <span className="ml-auto rounded-full bg-canvas px-2 py-0.5 text-xs font-medium text-muted">
+              {cart.length}
+            </span>
+          </header>
+
+          {cart.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted">{t("pos.emptyCart")}</p>
+          ) : (
+            <ul className="grid gap-5 border-b border-line pb-2">
+              {cart.map((line) => (
+                <li key={line.key} className="grid grid-cols-[1fr_auto] gap-2">
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium text-ink">{line.description}</span>
+                    <span className="text-xs text-muted">
+                      {line.quantity} × {formatMoney(line.unitPrice)}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Button
+                      variant="secondary"
+                      className="h-11 w-11 p-0"
+                      aria-label={t("pos.decrease", { name: line.description })}
+                      onClick={() => changeQuantity(line.key, -1)}
+                    >
+                      <Minus size={16} aria-hidden="true" />
+                    </Button>
+                    <span className="w-6 text-center text-sm tabular-nums">{line.quantity}</span>
+                    <Button
+                      variant="secondary"
+                      className="h-11 w-11 p-0"
+                      aria-label={t("pos.increase", { name: line.description })}
+                      onClick={() => changeQuantity(line.key, 1)}
+                    >
+                      <Plus size={16} aria-hidden="true" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className="h-11 w-11 p-0 text-danger"
+                      aria-label={t("pos.remove", { name: line.description })}
+                      onClick={() => setCart((current) => current.filter((item) => item.key !== line.key))}
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                    </Button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-muted">{t("pos.total")}</span>
+            <strong className="font-display text-xl tabular-nums text-ink">{formatMoney(subtotal)}</strong>
+          </div>
+
+          <label className="grid gap-1 text-sm font-medium">
+            {t("pos.paymentMethod")}
+            <Select
+              className="min-h-11"
+              value={paymentMethod}
+              onChange={(event) => setPaymentMethod(event.target.value)}
+            >
+              <option value="cash">{t("pos.cash")}</option>
+              <option value="card">{t("pos.card")}</option>
+              <option value="room_charge">{t("pos.roomCharge")}</option>
+            </Select>
+          </label>
+
+          <Button
+            className="min-h-12 text-base"
+            disabled={cart.length === 0 || checkout.isPending}
+            onClick={() => checkout.mutate()}
+          >
+            {checkout.isPending ? t("pos.charging") : t("pos.charge", { amount: formatMoney(subtotal) })}
+          </Button>
+
+          {lastSale && (
+            <p role="status" className="rounded-control bg-brand-soft px-3 py-2 text-xs text-brand-strong">
+              {t("pos.lastSale", { number: lastSale.number, total: formatMoney(lastSale.total) })}
+            </p>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

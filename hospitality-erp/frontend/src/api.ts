@@ -958,3 +958,138 @@ export function updateRole(
     body: JSON.stringify(body),
   });
 }
+
+export interface PosTerminalRow {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+  open_shift_id: string | null;
+}
+
+export interface PosProductRow {
+  id: string;
+  code: string;
+  name: string;
+  item_type: string;
+  price: string;
+}
+
+export interface PosSaleRow {
+  id: string;
+  sale_number: string;
+  status: string;
+  subtotal_amount: string;
+  discount_amount: string;
+  tax_amount: string;
+  total_amount: string;
+  held_at: string | null;
+  completed_at: string | null;
+  voided_at: string | null;
+}
+
+export interface PosShiftRow {
+  id: string;
+  terminal_id: string;
+  status: string;
+  opening_float: string;
+  expected_cash: string;
+  counted_cash: string | null;
+  cash_variance: string | null;
+  opened_at: string;
+  closed_at: string | null;
+}
+
+export function listPosTerminals(token: string): Promise<PosTerminalRow[]> {
+  return request<PosTerminalRow[]>("/pos/terminals", { headers: auth(token) });
+}
+
+export function createPosTerminal(
+  token: string,
+  body: { property_id: string; code: string; name: string },
+): Promise<PosTerminalRow> {
+  return request("/pos/terminals", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function listPosProducts(token: string): Promise<PosProductRow[]> {
+  return request<PosProductRow[]>("/pos/products", { headers: auth(token) });
+}
+
+export function openPosShift(token: string, terminalId: string, openingFloat: string): Promise<PosShiftRow> {
+  return request(`/pos/terminals/${terminalId}/shifts`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ opening_float: openingFloat }),
+  });
+}
+
+export function closePosShift(token: string, shiftId: string, countedCash: string): Promise<PosShiftRow> {
+  return request(`/pos/shifts/${shiftId}/close`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ counted_cash: countedCash }),
+  });
+}
+
+export function openPosSale(
+  token: string,
+  body: { terminal_id: string; shift_id: string; property_id: string },
+): Promise<PosSaleRow> {
+  return request<PosSaleRow>("/pos/sales", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function addPosSaleLine(
+  token: string,
+  saleId: string,
+  body: { description: string; quantity: string; unit_price: string; idempotency_key: string },
+): Promise<{ id: string; line_total: string }> {
+  return request(`/pos/sales/${saleId}/lines`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
+}
+
+export function takePosPayment(
+  token: string,
+  saleId: string,
+  body: { method: string; amount: string; idempotency_key: string },
+): Promise<{ id: string; amount: string; status: string }> {
+  return request(`/pos/sales/${saleId}/payments`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
+}
+
+export interface TenantUserStats {
+  total: number;
+  active: number;
+  invited: number;
+  suspended: number;
+  removed: number;
+  with_roles: number;
+}
+
+export function createTenantUser(
+  token: string,
+  body: { email: string; password: string; display_name?: string; role_ids?: string[] },
+): Promise<{ user_id: string; email: string; membership_id: string; roles: string[] }> {
+  return request("/users", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function getTenantUserStats(token: string): Promise<TenantUserStats> {
+  return request<TenantUserStats>("/users/stats", { headers: auth(token) });
+}
+
+export function resetTenantUserPassword(
+  token: string,
+  membershipId: string,
+  newPassword: string,
+): Promise<{ revoked_sessions: number; must_change_password: boolean }> {
+  return request(`/users/${membershipId}/reset-password`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ new_password: newPassword }),
+  });
+}

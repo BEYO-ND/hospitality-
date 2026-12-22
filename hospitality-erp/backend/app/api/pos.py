@@ -1,15 +1,17 @@
 """Point of Sale endpoints: terminals, shifts, sales, payments, refunds."""
 import uuid
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.idempotency import IdempotentRoute
 from app.models.pos import PosPayment, PosSale, PosSaleLine, PosShift, PosTerminal
+from app.models.restaurant import MenuItem, MenuItemPrice
 from app.schemas.pos import (
     DiscountApply,
     PaymentCreate,
@@ -123,7 +125,46 @@ async def list_terminals(
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
 ) -> list[dict]:
     rows = (await session.execute(select(PosTerminal).order_by(PosTerminal.code))).scalars().all()
-    return [_terminal(row) for row in rows]
+    open_shifts = dict(
+        (await session.execute(select(PosShift.terminal_id, PosShift.id).where(PosShift.status == "open"))).all()
+    )
+    return [
+        {**_terminal(row), "open_shift_id": str(open_shifts[row.id]) if row.id in open_shifts else None}
+        for row in rows
+    ]
+
+
+@router.get("/products")
+async def list_products(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    """Sellable menu items with their current price (for the product grid)."""
+    items = (
+        await session.execute(select(MenuItem).where(MenuItem.status == "active").order_by(MenuItem.name))
+    ).scalars().all()
+    today = date.today()
+    prices = (
+        await session.execute(
+            select(MenuItemPrice.menu_item_id, MenuItemPrice.amount)
+            .where(
+                MenuItemPrice.effective_from <= today,
+                or_(MenuItemPrice.effective_to.is_(None), MenuItemPrice.effective_to >= today),
+            )
+            .order_by(MenuItemPrice.menu_item_id, MenuItemPrice.effective_from)
+        )
+    ).all()
+    price_map = {row[0]: row[1] for row in prices}
+    return [
+        {
+            "id": str(item.id),
+            "code": item.code,
+            "name": item.name,
+            "item_type": item.item_type,
+            "price": str(price_map.get(item.id, "0")),
+        }
+        for item in items
+    ]
 
 
 @router.post("/terminals/{terminal_id}/shifts", status_code=status.HTTP_201_CREATED)

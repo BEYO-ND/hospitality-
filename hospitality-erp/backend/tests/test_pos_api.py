@@ -96,12 +96,18 @@ async def _scenario() -> None:
             terminal_id = terminal.json()["id"]
             listed = await client.get("/api/v1/pos/terminals", headers=headers)
             assert [row["code"] for row in listed.json()] == ["T1"]
+            assert listed.json()[0]["open_shift_id"] is None
+            products = await client.get("/api/v1/pos/products", headers=headers)
+            assert products.status_code == 200
+            assert products.json() == []
 
             shift = await client.post(
                 f"/api/v1/pos/terminals/{terminal_id}/shifts", json={"opening_float": "50"}, headers=headers
             )
             assert shift.status_code == 201, shift.text
             shift_id = shift.json()["id"]
+            with_shift = await client.get("/api/v1/pos/terminals", headers=headers)
+            assert with_shift.json()[0]["open_shift_id"] == shift_id
             duplicate_shift = await client.post(
                 f"/api/v1/pos/terminals/{terminal_id}/shifts", json={}, headers=headers
             )

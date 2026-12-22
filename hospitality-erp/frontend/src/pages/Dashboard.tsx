@@ -75,6 +75,7 @@ const pageLoaders = {
   inventory: () => import("./Inventory"),
   laundry: () => import("./Laundry"),
   platform: () => import("./PlatformAdmin"),
+  pos: () => import("./Pos"),
   procurement: () => import("./Procurement"),
   reports: () => import("./Reports"),
   reservations: () => import("./Reservations"),
@@ -94,6 +95,7 @@ const Hr = lazy(() => pageLoaders.hr().then((module) => ({ default: module.Hr })
 const Inventory = lazy(() => pageLoaders.inventory().then((module) => ({ default: module.Inventory })));
 const Laundry = lazy(() => pageLoaders.laundry().then((module) => ({ default: module.Laundry })));
 const PlatformAdmin = lazy(() => pageLoaders.platform().then((module) => ({ default: module.PlatformAdmin })));
+const Pos = lazy(() => pageLoaders.pos().then((module) => ({ default: module.Pos })));
 const Procurement = lazy(() => pageLoaders.procurement().then((module) => ({ default: module.Procurement })));
 const Reports = lazy(() => pageLoaders.reports().then((module) => ({ default: module.Reports })));
 const Reservations = lazy(() => pageLoaders.reservations().then((module) => ({ default: module.Reservations })));
@@ -136,7 +138,10 @@ const groups: NavGroup[] = [
   },
   {
     label: "Sales",
-    items: [{ id: "restaurant", label: "Restaurant", icon: Utensils }],
+    items: [
+      { id: "pos", label: "POS", icon: ShoppingCart, permissions: ["pos.sale.create"] },
+      { id: "restaurant", label: "Restaurant", icon: Utensils },
+    ],
   },
   {
     label: "Stock",
@@ -582,6 +587,7 @@ export function Dashboard({ session, onLogout }: Props) {
                       )}
                       {view === "folio" && <FolioDetailPage token={session.access_token} />}
                       {view === "restaurant" && <Restaurant token={session.access_token} />}
+                      {view === "pos" && <Pos token={session.access_token} />}
                       {view === "inventory" && <Inventory token={session.access_token} />}
                       {view === "procurement" && <Procurement token={session.access_token} />}
                       {view === "hr" && <Hr token={session.access_token} />}

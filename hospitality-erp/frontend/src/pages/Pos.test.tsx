@@ -1,0 +1,66 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { vi } from "vitest";
+import { addPosSaleLine, openPosSale, takePosPayment } from "../api";
+import { Pos } from "./Pos";
+
+vi.mock("../api", () => ({
+  listProperties: vi
+    .fn()
+    .mockResolvedValue([{ id: "prop-1", code: "P1", name: "Hotel", property_type: "hotel", status: "active" }]),
+  listPosTerminals: vi
+    .fn()
+    .mockResolvedValue([{ id: "term-1", code: "T1", name: "Front till", status: "active", open_shift_id: "shift-1" }]),
+  listPosProducts: vi.fn().mockResolvedValue([
+    { id: "prod-1", code: "ESP", name: "Espresso", item_type: "beverage", price: "3.5000" },
+    { id: "prod-2", code: "TEA", name: "Tea", item_type: "beverage", price: "2.0000" },
+  ]),
+  openPosShift: vi.fn().mockResolvedValue({ id: "shift-1", status: "open" }),
+  openPosSale: vi.fn().mockResolvedValue({ id: "sale-1", sale_number: "S-1", status: "held" }),
+  addPosSaleLine: vi.fn().mockResolvedValue({ id: "line-1", line_total: "7.0000" }),
+  takePosPayment: vi.fn().mockResolvedValue({ id: "pay-1", amount: "7.0000", status: "captured" }),
+}));
+
+function renderWithQuery(ui: React.ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+
+test("rings up products and charges the cart", async () => {
+  renderWithQuery(<Pos token="t" />);
+  const grid = await screen.findByRole("region", { name: "Products" });
+  fireEvent.click(within(grid).getByRole("button", { name: /espresso/i }));
+  fireEvent.click(within(grid).getByRole("button", { name: /espresso/i }));
+  fireEvent.click(within(grid).getByRole("button", { name: /tea/i }));
+
+  // 2 espresso + 1 tea = 9.00
+  expect(screen.getByText(/charge.*9\.00/i)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /charge/i }));
+
+  await waitFor(() =>
+    expect(vi.mocked(openPosSale)).toHaveBeenCalledWith("t", {
+      terminal_id: "term-1",
+      shift_id: "shift-1",
+      property_id: "prop-1",
+    }),
+  );
+  await waitFor(() => expect(vi.mocked(addPosSaleLine)).toHaveBeenCalledTimes(2));
+  await waitFor(() =>
+    expect(vi.mocked(takePosPayment)).toHaveBeenCalledWith("t", "sale-1", {
+      method: "cash",
+      amount: "9.00",
+      idempotency_key: "sale-1-pay",
+    }),
+  );
+  expect(await screen.findByText(/last sale: S-1/i)).toBeInTheDocument();
+});
+
+test("changes quantities in the cart", async () => {
+  renderWithQuery(<Pos token="t" />);
+  fireEvent.click(await screen.findByRole("button", { name: /tea/i }));
+  fireEvent.click(screen.getByRole("button", { name: /increase tea/i }));
+  expect(screen.getByText(/2 ×/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /decrease tea/i }));
+  fireEvent.click(screen.getByRole("button", { name: /decrease tea/i }));
+  expect(screen.getByText(/tap a product/i)).toBeInTheDocument();
+});
