@@ -342,3 +342,20 @@ test("queues a sale offline and replays it when back online", async () => {
     localStorage.clear();
   }
 });
+
+test("charges a sale to a guest folio", async () => {
+  vi.mocked(openPosSale).mockClear();
+  renderWithQuery(<Pos token="t" />);
+  const grid = await screen.findByRole("region", { name: "Products" });
+  fireEvent.click(within(grid).getByRole("button", { name: /tea/i }));
+  fireEvent.change(screen.getByLabelText("Guest folio"), { target: { value: "folio-1" } });
+  fireEvent.click(screen.getByRole("button", { name: /charge/i }));
+
+  await waitFor(() =>
+    expect(vi.mocked(openPosSale)).toHaveBeenCalledWith(
+      "t",
+      expect.objectContaining({ guest_folio_id: "folio-1" }),
+      expect.any(String),
+    ),
+  );
+});

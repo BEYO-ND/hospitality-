@@ -108,6 +108,7 @@ export function Pos({ token }: Props) {
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
   const [syncing, setSyncing] = useState(false);
   const [taxInclusive, setTaxInclusive] = useState(false);
+  const [folioId, setFolioId] = useState("");
   const scanRef = useRef<HTMLInputElement>(null);
   const debouncedSearch = useDebouncedValue(search, 200);
 
@@ -165,6 +166,7 @@ export function Pos({ token }: Props) {
         shift_id: sale.shiftId,
         property_id: sale.propertyId,
         tax_inclusive: sale.taxInclusive,
+        ...(sale.guestFolioId ? { guest_folio_id: sale.guestFolioId } : {}),
       },
       sale.clientKey,
     );
@@ -220,6 +222,7 @@ export function Pos({ token }: Props) {
             ? tenders.map((tender) => ({ method: tender.method, amount: tender.amount }))
             : [{ method: paymentMethod, amount: subtotal }],
         taxInclusive,
+        guestFolioId: folioId || null,
       };
       const method = sale.tenders.map((tender) => tender.method).join(" + ");
       const queuedResult = {
@@ -807,6 +810,16 @@ export function Pos({ token }: Props) {
               <option value="wallet">{t("pos.wallet")}</option>
             </Select>
           </div>
+          <label className="grid gap-1 text-sm font-medium">
+            {t("pos.guestFolio")}
+            <Input
+              aria-label={t("pos.guestFolio")}
+              placeholder={t("pos.guestFolioHint")}
+              className="min-h-11"
+              value={folioId}
+              onChange={(event) => setFolioId(event.target.value)}
+            />
+          </label>
           <Button
             variant="secondary"
             className="min-h-11"

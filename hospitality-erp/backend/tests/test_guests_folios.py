@@ -19,6 +19,7 @@ from app.models.organization import LegalEntity, Organization, Property
 from app.models.pms import AccommodationCategory
 from app.models.pms_reservation import Reservation
 from app.models.tenancy import Tenant
+from app.services.guests import post_pos_charge
 from app.tenant_context import tenant_session
 
 
@@ -162,6 +163,28 @@ async def _scenario() -> None:
                 )
             )
             deposit_id = deposit.id
+
+            # POS room charge lands on the folio once per key.
+            pos_charge = await post_pos_charge(
+                session,
+                folio=folio,
+                sale_id=uuid.uuid4(),
+                amount=Decimal("7.0000"),
+                description="POS S-1",
+                idempotency_key="pos:test-1",
+                created_by=u1,
+            )
+            replayed = await post_pos_charge(
+                session,
+                folio=folio,
+                sale_id=uuid.uuid4(),
+                amount=Decimal("7.0000"),
+                description="POS S-1",
+                idempotency_key="pos:test-1",
+                created_by=u1,
+            )
+            assert replayed.id == pos_charge.id
+            assert pos_charge.source_module == "pos"
 
         with pytest.raises(IntegrityError):
             async with tenant_session(t1) as session:

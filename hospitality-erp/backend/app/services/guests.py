@@ -112,6 +112,43 @@ async def post_room_charge(
     return line
 
 
+async def post_pos_charge(
+    session: AsyncSession,
+    *,
+    folio: Folio,
+    sale_id: uuid.UUID,
+    amount: Decimal,
+    description: str,
+    idempotency_key: str,
+    created_by: uuid.UUID,
+) -> FolioLine:
+    """Post a POS room charge to a folio once per key."""
+    existing = (
+        await session.execute(
+            select(FolioLine).where(FolioLine.folio_id == folio.id, FolioLine.idempotency_key == idempotency_key)
+        )
+    ).scalars().first()
+    if existing is not None:
+        return existing
+    line = FolioLine(
+        tenant_id=folio.tenant_id,
+        property_id=folio.property_id,
+        folio_id=folio.id,
+        idempotency_key=idempotency_key,
+        line_type="pos_charge",
+        source_module="pos",
+        source_id=sale_id,
+        description=description,
+        quantity=Decimal("1.0000"),
+        unit_amount=amount,
+        amount=amount,
+        created_by=created_by,
+    )
+    session.add(line)
+    await session.flush()
+    return line
+
+
 async def get_folio(session: AsyncSession, folio_id: uuid.UUID) -> Folio | None:
     return await session.get(Folio, folio_id)
 

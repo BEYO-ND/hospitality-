@@ -11,6 +11,7 @@ from decimal import Decimal
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.guests import Folio
 from app.models.identity import Permission, Role, RolePermission
 from app.models.pos import (
     HeldSale,
@@ -25,6 +26,7 @@ from app.models.pos import (
 )
 from app.permissions import POS_ROLE_TEMPLATES
 from app.services.audit import record_audit
+from app.services.guests import post_pos_charge
 from app.services.modules import module_code_for
 
 MONEY = Decimal("0.0001")
@@ -416,6 +418,23 @@ async def take_payment(
     )
     session.add(payment)
     await session.flush()
+
+    if method == "room_charge":
+        # A room charge must land on the guest's folio, not just the POS ledger.
+        if sale.guest_folio_id is None:
+            raise PosError("Room charge requires a guest folio on the sale")
+        folio = await session.get(Folio, sale.guest_folio_id)
+        if folio is None or folio.status != "open":
+            raise PosError("Guest folio is not open")
+        await post_pos_charge(
+            session,
+            folio=folio,
+            sale_id=sale.id,
+            amount=value,
+            description=f"POS {sale.sale_number}",
+            idempotency_key=f"pos:{payment.id}",
+            created_by=created_by,
+        )
 
     if _money(paid + value) >= sale.total_amount:
         sale.status = "completed"

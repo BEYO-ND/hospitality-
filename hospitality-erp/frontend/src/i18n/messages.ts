@@ -733,6 +733,8 @@ export const messages = {
   "pos.queuedLocal": "Queued offline",
   "pos.queuedOffline": "Sale queued - it will sync when you are back online",
   "pos.taxInclusive": "Prices include tax",
+  "pos.guestFolio": "Guest folio",
+  "pos.guestFolioHint": "Folio ID (required for room charges)",
   "ui.noSavedViews": "No saved views yet.",
   "ui.rowCountOne": "1 row",
   "ui.rowCount": "{count} rows",

@@ -9,6 +9,7 @@ export interface QueuedSale {
   lines: { description: string; quantity: number; unitPrice: string }[];
   tenders: { method: string; amount: number }[];
   taxInclusive: boolean;
+  guestFolioId?: string | null;
 }
 
 function storageKey(scope: string): string {

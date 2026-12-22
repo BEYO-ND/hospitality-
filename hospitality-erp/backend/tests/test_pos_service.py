@@ -236,6 +236,7 @@ async def _scenario() -> None:
 
         async with tenant_session(tenant_id) as session:
             shift2 = await pos.open_shift(session, terminal_id=terminal_id, opened_by=user_id)
+            shift2_id = shift2.id
             sale2 = await pos.open_sale(
                 session, terminal_id=terminal_id, shift_id=shift2.id, property_id=uuid.uuid4(), created_by=user_id
             )
@@ -319,6 +320,28 @@ async def _scenario() -> None:
             async with tenant_session(tenant_id) as session:
                 await pos.create_refund(
                     session, sale_id=sale_id, amount=Decimal("99"), reason="Too much", created_by=user_id
+                )
+
+        with pytest.raises(pos.PosError, match="guest folio"):
+            async with tenant_session(tenant_id) as session:
+                room_sale = await pos.open_sale(
+                    session, terminal_id=terminal_id, shift_id=shift2_id, property_id=uuid.uuid4(), created_by=user_id
+                )
+                await pos.add_line(
+                    session,
+                    sale_id=room_sale.id,
+                    description="Room service",
+                    quantity=1,
+                    unit_price=Decimal("5"),
+                    idempotency_key="room-line",
+                )
+                await pos.take_payment(
+                    session,
+                    sale_id=room_sale.id,
+                    method="room_charge",
+                    amount=Decimal("5"),
+                    idempotency_key="room-pay",
+                    created_by=user_id,
                 )
     finally:
         async with tenant_session(tenant_id) as session:
