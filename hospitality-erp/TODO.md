@@ -61,8 +61,8 @@ Each item is small enough to become one issue or pull request.
 
 ## C. Point of Sale (POS) (51-75)
 
-51. **P0** Design the POS data model: terminal, shift, sale, sale line, payment, refund, receipt, held sale.
-52. **P0** Add migrations with tenant RLS, composite tenant-aware FKs and constraints (one open shift per terminal, etc.).
+51. **P0** Design the POS data model: terminal, shift, sale, sale line, payment, refund, receipt, held sale. **done**
+52. **P0** Add migrations with tenant RLS, composite tenant-aware FKs and constraints (one open shift per terminal, etc.). **done**
 53. **P0** Implement the POS service layer (open/close shift, add line, apply discount, take payment, void, refund).
 54. **P0** Expose POS API endpoints and generate the typed frontend client.
 55. **P1** Build the POS screen: product/menu grid, cart, totals, payment panel, big touch targets.
