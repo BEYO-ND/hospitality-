@@ -4,8 +4,9 @@ import { Button } from "../components/ui/button";
 import { Field } from "../components/ui/field";
 import { FormErrorSummary } from "../components/ui/form-error-summary";
 import { Input } from "../components/ui/input";
-import { ApiError, login, type LoginResponse } from "../api";
+import { acceptInvitation, ApiError, login, type LoginResponse } from "../api";
 import { ICON } from "../lib/icons";
+import { toast } from "../components/ui/toast";
 import { t } from "../i18n/messages";
 
 interface Props {
@@ -41,6 +42,8 @@ export function Login({ onLogin }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<"login" | "invite">("login");
+  const [inviteToken, setInviteToken] = useState("");
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const tenantRef = useRef<HTMLInputElement>(null);
@@ -57,6 +60,9 @@ export function Login({ onLogin }: Props) {
     }
     if (!tenantCode.trim()) {
       next.tenantCode = t("login.error.tenantRequired");
+    }
+    if (mode === "invite" && !inviteToken.trim()) {
+      next.token = t("login.error.tokenRequired");
     }
     setFieldErrors(next);
     return next;
@@ -96,8 +102,15 @@ export function Login({ onLogin }: Props) {
     }
     setBusy(true);
     try {
-      localStorage.setItem("hospitality-last-tenant", tenantCode);
-      onLogin(await login(email, password, tenantCode));
+      if (mode === "invite") {
+        await acceptInvitation({ email, password, tenant_code: tenantCode, token: inviteToken.trim() });
+        setMode("login");
+        setInviteToken("");
+        toast(t("login.accepted"), "success");
+      } else {
+        localStorage.setItem("hospitality-last-tenant", tenantCode);
+        onLogin(await login(email, password, tenantCode));
+      }
     } catch (err) {
       setError(friendlyError(err));
     } finally {
@@ -242,17 +255,42 @@ export function Login({ onLogin }: Props) {
                 }}
               />
             </Field>
+            {mode === "invite" && (
+              <Field label={t("login.invitationToken")} error={fieldErrors.token}>
+                <Input
+                  aria-label={t("login.invitationToken")}
+                  aria-invalid={fieldErrors.token ? true : undefined}
+                  value={inviteToken}
+                  onChange={(e) => {
+                    setInviteToken(e.target.value);
+                    clearField("token");
+                  }}
+                />
+              </Field>
+            )}
             <Button
               type="submit"
               disabled={busy}
               className="mt-1 h-12 w-full justify-between rounded-full pl-6 pr-2 text-[13px] font-semibold uppercase tracking-[0.08em]"
             >
-              <span>{busy ? t("login.busy") : t("login.submit")}</span>
+              <span>{busy ? t("login.busy") : mode === "invite" ? t("login.acceptSubmit") : t("login.submit")}</span>
               <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-white/15">
                 {busy ? <Loader2 size={ICON.md} className="animate-spin" /> : <ArrowRight size={ICON.md} />}
               </span>
             </Button>
           </form>
+
+          <button
+            type="button"
+            className="mt-3 text-sm font-medium text-brand-strong underline-offset-2 hover:underline"
+            onClick={() => {
+              setMode((current) => (current === "login" ? "invite" : "login"));
+              setError(null);
+              setFieldErrors({});
+            }}
+          >
+            {mode === "login" ? t("login.acceptInvitation") : t("login.backToSignIn")}
+          </button>
 
           {error && (
             <p

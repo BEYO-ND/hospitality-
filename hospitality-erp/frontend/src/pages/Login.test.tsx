@@ -1,5 +1,19 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { acceptInvitation } from "../api";
 import { Login } from "./Login";
+
+vi.mock("../api", () => ({
+  ApiError: class ApiError extends Error {
+    constructor(
+      public status: number,
+      public detail: string,
+    ) {
+      super(`${status}: ${detail}`);
+    }
+  },
+  login: vi.fn(),
+  acceptInvitation: vi.fn().mockResolvedValue({ tenant_id: "t", membership_id: "m", email: "invitee@example.com" }),
+}));
 
 test("renders the login fields", () => {
   render(<Login onLogin={() => {}} />);
@@ -46,4 +60,26 @@ test("rejects a malformed email and clears the message when edited", () => {
   expect(screen.getAllByText(/does not look like an email/i).length).toBeGreaterThan(0);
   fireEvent.change(email, { target: { value: "me@example.com" } });
   expect(screen.queryAllByText(/does not look like an email/i)).toHaveLength(0);
+});
+
+test("accepts an invitation and returns to sign in", async () => {
+  render(<Login onLogin={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: /have an invitation/i }));
+  fireEvent.change(screen.getByLabelText(/email/i), { target: { value: "invitee@example.com" } });
+  fireEvent.change(screen.getByLabelText(/password/i, { selector: "input" }), {
+    target: { value: "secret-password" },
+  });
+  fireEvent.change(screen.getByLabelText(/tenant code/i), { target: { value: "demo" } });
+  fireEvent.change(screen.getByLabelText(/invitation token/i), { target: { value: "inv-token" } });
+  fireEvent.click(screen.getByRole("button", { name: /accept invitation/i }));
+
+  await waitFor(() =>
+    expect(vi.mocked(acceptInvitation)).toHaveBeenCalledWith({
+      email: "invitee@example.com",
+      password: "secret-password",
+      tenant_code: "demo",
+      token: "inv-token",
+    }),
+  );
+  await waitFor(() => expect(screen.getByRole("button", { name: /sign in/i })).toBeInTheDocument());
 });

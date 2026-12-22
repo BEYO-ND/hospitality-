@@ -1429,3 +1429,12 @@ export interface DepartmentRow {
 export function listDepartments(token: string): Promise<DepartmentRow[]> {
   return request<DepartmentRow[]>("/departments", { headers: auth(token) });
 }
+
+export function acceptInvitation(body: {
+  email: string;
+  password: string;
+  tenant_code: string;
+  token: string;
+}): Promise<{ tenant_id: string; membership_id: string; email: string }> {
+  return request("/auth/accept-invitation", { method: "POST", body: JSON.stringify(body) });
+}
