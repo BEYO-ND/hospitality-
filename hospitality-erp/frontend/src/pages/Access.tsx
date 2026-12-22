@@ -2,9 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   createRole,
+  createTenantUser,
+  getTenantUserStats,
   inviteMember,
   listMemberships,
   listRoles,
+  resetTenantUserPassword,
   setMembershipRoles,
   setMembershipStatus,
   updateRole,
@@ -33,9 +36,13 @@ export function Access({ token }: Props) {
   const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
   const [invite, setInvite] = useState({ email: "", initial_role_id: "" });
   const [inviteToken, setInviteToken] = useState<string | null>(null);
+  const [userForm, setUserForm] = useState({ email: "", display_name: "", password: "" });
+  const [userRoles, setUserRoles] = useState<string[]>([]);
+  const [resetPassword, setResetPassword] = useState("");
 
   const roles = useQuery({ queryKey: ["roles"], queryFn: () => listRoles(token) });
   const memberships = useQuery({ queryKey: ["memberships"], queryFn: () => listMemberships(token) });
+  const stats = useQuery({ queryKey: ["user-stats"], queryFn: () => getTenantUserStats(token) });
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["roles"] });
     void queryClient.invalidateQueries({ queryKey: ["memberships"] });
@@ -107,6 +114,25 @@ export function Access({ token }: Props) {
     onError: (error: Error) => toast(error.message, "error"),
   });
   const [memberToRemove, setMemberToRemove] = useState<{ id: string; email: string } | null>(null);
+  const createUser = useMutation({
+    mutationFn: () => createTenantUser(token, { ...userForm, role_ids: userRoles }),
+    onSuccess: () => {
+      setUserForm({ email: "", display_name: "", password: "" });
+      setUserRoles([]);
+      toast(t("access.userCreated"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["memberships"] });
+      void queryClient.invalidateQueries({ queryKey: ["user-stats"] });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+  const resetUserPassword = useMutation({
+    mutationFn: () => resetTenantUserPassword(token, selectedMembership!, resetPassword),
+    onSuccess: (data) => {
+      setResetPassword("");
+      toast(t("access.passwordReset", { count: data.revoked_sessions }), "success");
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
 
   const error = createRoleMutation.error ?? assignMutation.error ?? inviteMutation.error;
 
@@ -119,6 +145,22 @@ export function Access({ token }: Props) {
   return (
     <div className="grid gap-6">
       <PageHeader title={t("access.title")} subtitle={t("access.subtitle")} />
+      {stats.data && (
+        <div className="flex flex-wrap gap-2 text-sm">
+          {(
+            [
+              [t("access.statTotal"), stats.data.total],
+              [t("access.statActive"), stats.data.active],
+              [t("access.statSuspended"), stats.data.suspended],
+              [t("access.statWithRoles"), stats.data.with_roles],
+            ] as [string, number][]
+          ).map(([label, value]) => (
+            <span key={label} className="rounded-full border border-line bg-surface px-3 py-1">
+              <span className="text-muted">{label}</span> <strong className="tabular-nums">{value}</strong>
+            </span>
+          ))}
+        </div>
+      )}
       {error && <InlineError error={error} />}
 
       <Section title={t("access.roles")}>
@@ -167,11 +209,13 @@ export function Access({ token }: Props) {
       <Section title={t("access.newRole")}>
         <div id="new-role" className="grid max-w-xl gap-3">
           <Input
+            aria-label={t("access.roleCode")}
             placeholder={t("common.code")}
             value={roleForm.code}
             onChange={(e) => setRoleForm({ ...roleForm, code: e.target.value })}
           />
           <Input
+            aria-label={t("access.roleName")}
             placeholder={t("common.name")}
             value={roleForm.name}
             onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })}
@@ -246,6 +290,13 @@ export function Access({ token }: Props) {
           rowKey={(row) => row.id}
           loading={memberships.isLoading}
           searchable
+          filters={[
+            {
+              key: "status",
+              label: t("common.status"),
+              options: ["active", "invited", "suspended", "removed"].map((value) => ({ value, label: value })),
+            },
+          ]}
           emptyTitle={t("access.emptyMemberships")}
           emptyDescription={t("access.emptyMembershipsDesc")}
           emptyAction={
@@ -280,13 +331,84 @@ export function Access({ token }: Props) {
             >
               {t("access.saveRoles")}
             </Button>
+            <div className="grid gap-2 border-t border-line pt-3">
+              <p className="text-sm font-medium">{t("access.resetPassword")}</p>
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  aria-label={t("access.newPassword")}
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder={t("access.tempPassword")}
+                  className="max-w-xs"
+                  value={resetPassword}
+                  onChange={(e) => setResetPassword(e.target.value)}
+                />
+                <Button
+                  variant="secondary"
+                  disabled={resetPassword.length < 8 || resetUserPassword.isPending}
+                  onClick={() => resetUserPassword.mutate()}
+                >
+                  {t("access.reset")}
+                </Button>
+              </div>
+            </div>
           </div>
         </Section>
       )}
 
+      <Section title={t("access.newUser")}>
+        <div id="new-user" className="grid max-w-xl gap-3">
+          <Input
+            aria-label={t("access.userEmail")}
+            placeholder={t("common.email")}
+            value={userForm.email}
+            onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
+          />
+          <Input
+            aria-label={t("access.userName")}
+            placeholder={t("common.name")}
+            value={userForm.display_name}
+            onChange={(e) => setUserForm({ ...userForm, display_name: e.target.value })}
+          />
+          <Input
+            aria-label={t("access.initialPassword")}
+            type="password"
+            autoComplete="new-password"
+            placeholder={t("access.tempPassword")}
+            value={userForm.password}
+            onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
+          />
+          <div className="grid gap-1 text-sm">
+            {(roles.data ?? []).map((row) => (
+              <label key={row.id} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  className="accent-brand"
+                  checked={userRoles.includes(row.id)}
+                  onChange={() =>
+                    setUserRoles((current) =>
+                      current.includes(row.id) ? current.filter((id) => id !== row.id) : [...current, row.id],
+                    )
+                  }
+                />
+                {row.code} - {row.name}
+              </label>
+            ))}
+          </div>
+          <Button
+            className="w-40"
+            disabled={!userForm.email || userForm.password.length < 8 || createUser.isPending}
+            onClick={() => createUser.mutate()}
+          >
+            {t("access.createUser")}
+          </Button>
+        </div>
+      </Section>
+
       <Section title={t("access.invite")}>
         <div id="invite-member" className="grid max-w-xl gap-3">
           <Input
+            aria-label={t("access.inviteEmail")}
             placeholder={t("common.email")}
             value={invite.email}
             onChange={(e) => setInvite({ ...invite, email: e.target.value })}

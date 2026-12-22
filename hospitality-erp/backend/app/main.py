@@ -45,7 +45,7 @@ from app.errors import (
 from app.health import check_database, check_redis
 from app.logging_config import configure_logging
 from app.middleware import body_size_limit_middleware, request_id_middleware
-from app.models.identity import Role, TenantMembership, User
+from app.models.identity import Permission, Role, RolePermission, TenantMembership, User
 from app.models.tenancy import TenantSetting
 from app.monitoring import collect_metrics, evaluate_alerts
 from app.rate_limit import rate_limit
@@ -56,18 +56,26 @@ from app.schemas.access import (
     InvitationCreated,
     MembershipRoleUpdate,
     MembershipStatusUpdate,
+    PasswordReset,
     RoleCreate,
     RoleUpdate,
     SettingValue,
+    UserCreate,
+    UserUpdate,
 )
 from app.schemas.auth import ChangePasswordRequest, LoginRequest, LoginResponse, RefreshRequest
 from app.services.access_admin import (
     assign_membership_roles,
     create_role,
+    create_tenant_user,
+    get_tenant_user,
     list_memberships,
     list_permissions,
+    reset_user_password,
     set_membership_status,
+    tenant_user_stats,
     update_role,
+    update_tenant_user,
 )
 from app.services.audit import record_audit
 from app.services.auth import (
@@ -540,6 +548,22 @@ def create_app() -> FastAPI:
         if membership is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Membership not found")
         ensure_version(membership, payload.version)
+        # Never grant a role carrying permissions the assigner does not hold.
+        requested = set(
+            (
+                await session.execute(
+                    select(Permission.code)
+                    .join(RolePermission, RolePermission.permission_id == Permission.id)
+                    .where(RolePermission.role_id.in_(payload.role_ids))
+                )
+            ).scalars().all()
+        )
+        mine = set(await effective_permissions(session, principal.membership_id))
+        if not requested <= mine:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You cannot assign a role with permissions you do not have",
+            )
         try:
             rows = await assign_membership_roles(
                 session,
@@ -574,6 +598,79 @@ def create_app() -> FastAPI:
         except ValueError as exc:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
         return {"id": str(membership.id), "status": membership.status, "revoked_sessions": revoked}
+
+    @app.post("/api/v1/users", status_code=status.HTTP_201_CREATED, tags=["identity"])
+    async def create_user_endpoint(
+        payload: UserCreate,
+        principal: Annotated[TenantPrincipal, Depends(require_permission("identity.user.create"))],
+        session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    ) -> dict:
+        try:
+            return await create_tenant_user(
+                session,
+                tenant_id=principal.tenant_id,
+                actor_id=principal.user_id,
+                **payload.model_dump(),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+        except IntegrityError:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A user with this email already exists")
+
+    @app.get("/api/v1/users/stats", tags=["identity"])
+    async def user_stats_endpoint(
+        principal: Annotated[TenantPrincipal, Depends(require_permission("identity.user.read"))],
+        session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    ) -> dict:
+        return await tenant_user_stats(session)
+
+    @app.get("/api/v1/users/{membership_id}", tags=["identity"])
+    async def get_user_endpoint(
+        membership_id: uuid.UUID,
+        principal: Annotated[TenantPrincipal, Depends(require_permission("identity.user.read"))],
+        session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    ) -> dict:
+        try:
+            return await get_tenant_user(session, tenant_id=principal.tenant_id, membership_id=membership_id)
+        except LookupError as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+    @app.put("/api/v1/users/{membership_id}", tags=["identity"])
+    async def update_user_endpoint(
+        membership_id: uuid.UUID,
+        payload: UserUpdate,
+        principal: Annotated[TenantPrincipal, Depends(require_permission("identity.user.update"))],
+        session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    ) -> dict:
+        try:
+            return await update_tenant_user(
+                session,
+                tenant_id=principal.tenant_id,
+                membership_id=membership_id,
+                display_name=payload.display_name,
+                actor_id=principal.user_id,
+            )
+        except LookupError as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+    @app.post("/api/v1/users/{membership_id}/reset-password", tags=["identity"])
+    async def reset_password_endpoint(
+        membership_id: uuid.UUID,
+        payload: PasswordReset,
+        principal: Annotated[TenantPrincipal, Depends(require_permission("identity.user.reset_password"))],
+        session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    ) -> dict:
+        try:
+            revoked = await reset_user_password(
+                session,
+                tenant_id=principal.tenant_id,
+                membership_id=membership_id,
+                new_password=payload.new_password,
+                actor_id=principal.user_id,
+            )
+        except LookupError as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+        return {"revoked_sessions": revoked, "must_change_password": True}
 
     @app.post("/api/v1/memberships/invitations", status_code=status.HTTP_201_CREATED, tags=["identity"])
     async def invite_member(

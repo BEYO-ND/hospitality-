@@ -13,6 +13,7 @@ from app.db import get_engine, get_session_factory
 from app.main import app
 from app.models.audit import PlatformAuditLog
 from app.models.identity import (
+    Permission,
     Role,
     RolePermission,
     TenantMembership,
@@ -22,6 +23,7 @@ from app.models.identity import (
 )
 from app.models.platform import PlatformAdmin
 from app.models.tenancy import Tenant
+from app.services.modules import module_code_for
 from app.services.tokens import create_access_token
 from app.tenant_context import tenant_session
 
@@ -40,6 +42,7 @@ async def _scenario() -> None:
     platform_user = uuid.uuid4()
     tenant_id = uuid.uuid4()
     tenant_admin_user_id = None
+    staff_user_id = None
 
     async with get_session_factory()() as session:
         session.add(User(id=platform_user, email=f"plat-{suffix}@example.com", display_name="Platform"))
@@ -99,6 +102,96 @@ async def _scenario() -> None:
                 headers={"X-Tenant-Id": str(tenant_id)},
             )
             assert no_membership.status_code == 401
+
+            staff_email = f"staff-{suffix}@example.com"
+            created_user = await client.post(
+                "/api/v1/users",
+                json={
+                    "email": staff_email,
+                    "password": "staff-password",
+                    "display_name": "Staff One",
+                    "role_ids": [admin_role_id],
+                },
+                headers=tenant_headers,
+            )
+            assert created_user.status_code == 201, created_user.text
+            staff_user_id = created_user.json()["user_id"]
+            staff_membership = created_user.json()["membership_id"]
+            assert created_user.json()["roles"] == [admin_role_id]
+
+            duplicate_user = await client.post(
+                "/api/v1/users",
+                json={"email": staff_email, "password": "another-password"},
+                headers=tenant_headers,
+            )
+            assert duplicate_user.status_code == 409
+
+            detail = await client.get(f"/api/v1/users/{staff_membership}", headers=tenant_headers)
+            assert detail.status_code == 200
+            assert detail.json()["email"] == staff_email
+
+            renamed_user = await client.put(
+                f"/api/v1/users/{staff_membership}",
+                json={"display_name": "Staff Renamed"},
+                headers=tenant_headers,
+            )
+            assert renamed_user.status_code == 200
+            assert renamed_user.json()["display_name"] == "Staff Renamed"
+
+            reset = await client.post(
+                f"/api/v1/users/{staff_membership}/reset-password",
+                json={"new_password": "temporary-password"},
+                headers=tenant_headers,
+            )
+            assert reset.status_code == 200
+            assert reset.json()["must_change_password"] is True
+
+            stats = await client.get("/api/v1/users/stats", headers=tenant_headers)
+            assert stats.status_code == 200
+            assert stats.json()["total"] >= 2
+            assert stats.json()["active"] >= 2
+
+            # Nobody can grant a role that carries permissions they lack.
+            async with tenant_session(tenant_id) as session:
+                privileged = Role(tenant_id=tenant_id, code="super", name="Super", created_by=uuid.UUID(tenant_admin_user_id))
+                session.add(privileged)
+                await session.flush()
+                secret = Permission(code=f"secret.perm.{suffix}", module_code=module_code_for("identity"))
+                session.add(secret)
+                await session.flush()
+                session.add(
+                    RolePermission(
+                        tenant_id=tenant_id,
+                        role_id=privileged.id,
+                        permission_id=secret.id,
+                        created_by=uuid.UUID(tenant_admin_user_id),
+                    )
+                )
+                privileged_id = privileged.id
+            escalation = await client.put(
+                f"/api/v1/memberships/{staff_membership}/roles",
+                json={"role_ids": [str(privileged_id)]},
+                headers=tenant_headers,
+            )
+            assert escalation.status_code == 403
+
+            # Tenant isolation: a membership of tenant A cannot act on tenant B.
+            other_tenant = uuid.uuid4()
+            async with get_session_factory()() as session:
+                session.add(
+                    Tenant(id=other_tenant, code=f"other-{suffix}", name="Other", region_code="eu-west", currency_code="EUR")
+                )
+                await session.commit()
+            try:
+                cross = await client.get(
+                    f"/api/v1/users/{staff_membership}",
+                    headers={"X-Tenant-Id": str(other_tenant), "X-Membership-Id": body["membership_id"]},
+                )
+                assert cross.status_code == 401
+            finally:
+                async with get_session_factory()() as session:
+                    await session.execute(delete(Tenant).where(Tenant.id == other_tenant))
+                    await session.commit()
     finally:
         async with get_session_factory()() as session:
             await session.execute(text("ALTER TABLE audit.platform_audit_log NO FORCE ROW LEVEL SECURITY"))
@@ -115,6 +208,8 @@ async def _scenario() -> None:
             user_ids = [platform_user]
             if tenant_admin_user_id:
                 user_ids.append(uuid.UUID(tenant_admin_user_id))
+            if staff_user_id:
+                user_ids.append(uuid.UUID(staff_user_id))
             await session.execute(delete(UserCredential).where(UserCredential.user_id.in_(user_ids)))
             await session.execute(delete(User).where(User.id.in_(user_ids)))
             await session.execute(delete(Tenant).where(Tenant.id == tenant_id))

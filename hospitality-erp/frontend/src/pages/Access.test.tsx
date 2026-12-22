@@ -2,7 +2,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
-import { createRole, inviteMember, setMembershipRoles, setMembershipStatus, updateRole } from "../api";
+import {
+  createRole,
+  createTenantUser,
+  inviteMember,
+  setMembershipRoles,
+  setMembershipStatus,
+  updateRole,
+} from "../api";
 import { useToastStore } from "../components/ui/toast";
 import { Access } from "./Access";
 
@@ -19,6 +26,13 @@ vi.mock("../api", () => ({
   updateRole: vi
     .fn()
     .mockResolvedValue({ id: "r1", code: "owner", name: "Owner", description: null, status: "inactive" }),
+  getTenantUserStats: vi
+    .fn()
+    .mockResolvedValue({ total: 1, active: 1, invited: 0, suspended: 0, removed: 0, with_roles: 1 }),
+  createTenantUser: vi
+    .fn()
+    .mockResolvedValue({ user_id: "u2", email: "new@example.com", membership_id: "m2", roles: ["r1"] }),
+  resetTenantUserPassword: vi.fn().mockResolvedValue({ revoked_sessions: 1, must_change_password: true }),
   inviteMember: vi
     .fn()
     .mockResolvedValue({ invitation_id: "i1", token: "one-time-token", expires_at: "2026-12-25T00:00:00Z" }),
@@ -37,8 +51,8 @@ test("renders roles and memberships", async () => {
 
 test("creates a role", async () => {
   renderWithQuery(<Access token="t" />);
-  fireEvent.change(await screen.findByPlaceholderText("Code"), { target: { value: "auditor" } });
-  fireEvent.change(screen.getByPlaceholderText("Name"), { target: { value: "Auditor" } });
+  fireEvent.change(await screen.findByLabelText("Role code"), { target: { value: "auditor" } });
+  fireEvent.change(screen.getByLabelText("Role name"), { target: { value: "Auditor" } });
   fireEvent.click(screen.getByRole("button", { name: /create role/i }));
   await waitFor(() => expect(vi.mocked(createRole)).toHaveBeenCalledWith("t", { code: "auditor", name: "Auditor" }));
 });
@@ -46,14 +60,14 @@ test("creates a role", async () => {
 test("assigns roles to the selected membership", async () => {
   renderWithQuery(<Access token="t" />);
   fireEvent.click(await screen.findByRole("button", { name: /^select$/i }));
-  fireEvent.click(await screen.findByRole("checkbox", { name: /owner - owner/i }));
+  fireEvent.click((await screen.findAllByRole("checkbox", { name: /owner - owner/i }))[0]);
   fireEvent.click(screen.getByRole("button", { name: /save roles/i }));
   await waitFor(() => expect(vi.mocked(setMembershipRoles)).toHaveBeenCalledWith("t", "m1", ["r1"]));
 });
 
 test("invites a member and shows the one-time token", async () => {
   renderWithQuery(<Access token="t" />);
-  fireEvent.change(await screen.findByPlaceholderText("Email"), { target: { value: "new@example.com" } });
+  fireEvent.change(await screen.findByLabelText("Invite email"), { target: { value: "new@example.com" } });
   fireEvent.click(screen.getByRole("button", { name: /send invitation/i }));
   await waitFor(() =>
     expect(vi.mocked(inviteMember)).toHaveBeenCalledWith("t", { email: "new@example.com", initial_role_id: undefined }),
@@ -67,6 +81,24 @@ test("shows member emails and deactivates a role", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: /^deactivate$/i }));
   await waitFor(() => expect(vi.mocked(updateRole)).toHaveBeenCalledWith("t", "r1", { status: "inactive" }));
+});
+
+test("creates a tenant user with roles", async () => {
+  renderWithQuery(<Access token="t" />);
+  fireEvent.change(await screen.findByLabelText("User email"), { target: { value: "new@example.com" } });
+  fireEvent.change(screen.getByLabelText("User name"), { target: { value: "New User" } });
+  fireEvent.change(screen.getByLabelText("Initial password"), { target: { value: "secret-password" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: /owner - owner/i }));
+  fireEvent.click(screen.getByRole("button", { name: /create user/i }));
+
+  await waitFor(() =>
+    expect(vi.mocked(createTenantUser)).toHaveBeenCalledWith("t", {
+      email: "new@example.com",
+      display_name: "New User",
+      password: "secret-password",
+      role_ids: ["r1"],
+    }),
+  );
 });
 
 test("suspends a membership and can undo it", async () => {

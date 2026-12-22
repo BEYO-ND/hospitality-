@@ -2,7 +2,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.identity import (
@@ -290,4 +290,181 @@ async def ensure_tenant_admin(
         "membership_id": str(membership.id),
         "created_user": created_user,
         "roles": active_roles,
+    }
+
+
+async def create_tenant_user(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    email: str,
+    password: str,
+    display_name: str | None = None,
+    role_ids: list[uuid.UUID] | None = None,
+    actor_id: uuid.UUID,
+) -> dict:
+    """Create a global user (with credential) and an active membership here.
+
+    Unlike an invitation this creates the account itself; an existing email is
+    rejected so an administrator can never reset someone's password by accident.
+    """
+    email = email.strip().lower()
+    now = datetime.now(timezone.utc)
+    existing = (await session.execute(select(User).where(User.email == email))).scalars().first()
+    if existing is not None:
+        raise ValueError("A user with this email already exists")
+
+    user = User(email=email, display_name=display_name or email.split("@")[0])
+    session.add(user)
+    await session.flush()
+    session.add(UserCredential(user_id=user.id, password_hash=hash_password(password), password_changed_at=now))
+    membership = TenantMembership(
+        tenant_id=tenant_id, user_id=user.id, status="active", joined_at=now, created_by=actor_id
+    )
+    session.add(membership)
+    await session.flush()
+
+    rows = []
+    if role_ids:
+        valid = set(
+            (
+                await session.execute(select(Role.id).where(Role.tenant_id == tenant_id, Role.id.in_(role_ids)))
+            ).scalars().all()
+        )
+        if valid != set(role_ids):
+            raise ValueError("Unknown role for tenant")
+        rows = await assign_membership_roles(
+            session,
+            tenant_id=tenant_id,
+            membership_id=membership.id,
+            role_ids=role_ids,
+            assigned_by=actor_id,
+        )
+
+    active_roles = [str(row.role_id) for row in rows if row.status == "active"]
+    await record_audit(
+        session,
+        tenant_id=tenant_id,
+        action_code="identity.user.created",
+        actor_id=actor_id,
+        resource_type="tenant_membership",
+        resource_id=membership.id,
+        details={"email": email, "role_ids": active_roles},
+    )
+    return {
+        "user_id": str(user.id),
+        "email": email,
+        "membership_id": str(membership.id),
+        "roles": active_roles,
+    }
+
+
+async def get_tenant_user(
+    session: AsyncSession, *, tenant_id: uuid.UUID, membership_id: uuid.UUID
+) -> dict:
+    """One member of this tenant with profile and active roles (RLS-scoped)."""
+    membership = await session.get(TenantMembership, membership_id)
+    if membership is None or membership.tenant_id != tenant_id:
+        raise LookupError("Membership not found in tenant")
+    user = await session.get(User, membership.user_id)
+    roles = (
+        await session.execute(
+            select(TenantMembershipRole).where(
+                TenantMembershipRole.membership_id == membership_id,
+                TenantMembershipRole.status == "active",
+            )
+        )
+    ).scalars().all()
+    return {
+        "membership_id": str(membership.id),
+        "user_id": str(membership.user_id),
+        "email": user.email if user else None,
+        "display_name": user.display_name if user else None,
+        "status": membership.status,
+        "roles": [str(row.role_id) for row in roles],
+    }
+
+
+async def update_tenant_user(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    membership_id: uuid.UUID,
+    display_name: str,
+    actor_id: uuid.UUID,
+) -> dict:
+    """Rename a member's profile (email/password changes have their own flows)."""
+    membership = await session.get(TenantMembership, membership_id)
+    if membership is None or membership.tenant_id != tenant_id:
+        raise LookupError("Membership not found in tenant")
+    user = await session.get(User, membership.user_id)
+    if user is None:
+        raise LookupError("User not found")
+    user.display_name = display_name
+    await session.flush()
+    await record_audit(
+        session,
+        tenant_id=tenant_id,
+        action_code="identity.user.updated",
+        actor_id=actor_id,
+        resource_type="user",
+        resource_id=user.id,
+        details={"display_name": display_name},
+    )
+    return {"user_id": str(user.id), "display_name": user.display_name}
+
+
+async def reset_user_password(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    membership_id: uuid.UUID,
+    new_password: str,
+    actor_id: uuid.UUID,
+) -> int:
+    """Administrator-approved reset: set a temporary password and revoke sessions."""
+    membership = await session.get(TenantMembership, membership_id)
+    if membership is None or membership.tenant_id != tenant_id:
+        raise LookupError("Membership not found in tenant")
+    credential = (
+        await session.execute(select(UserCredential).where(UserCredential.user_id == membership.user_id))
+    ).scalars().first()
+    if credential is None:
+        raise LookupError("Credential not found")
+    credential.password_hash = hash_password(new_password)
+    credential.password_changed_at = datetime.now(timezone.utc)
+    credential.must_change_password = True
+    revoked = await revoke_all_for_membership(session, membership_id)
+    await record_audit(
+        session,
+        tenant_id=tenant_id,
+        action_code="identity.user.password_reset",
+        actor_id=actor_id,
+        resource_type="user",
+        resource_id=membership.user_id,
+        details={"revoked_sessions": revoked},
+    )
+    return revoked
+
+
+async def tenant_user_stats(session: AsyncSession) -> dict:
+    """Tenant-scoped user statistics (counts only, never cross-tenant)."""
+    statuses = dict(
+        (await session.execute(select(TenantMembership.status, func.count()).group_by(TenantMembership.status))).all()
+    )
+    with_roles = (
+        await session.execute(
+            select(func.count(func.distinct(TenantMembershipRole.membership_id))).where(
+                TenantMembershipRole.status == "active"
+            )
+        )
+    ).scalar_one()
+    total = sum(statuses.values())
+    return {
+        "total": total,
+        "active": statuses.get("active", 0),
+        "invited": statuses.get("invited", 0),
+        "suspended": statuses.get("suspended", 0),
+        "removed": statuses.get("removed", 0),
+        "with_roles": with_roles,
     }

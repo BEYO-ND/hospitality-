@@ -40,6 +40,21 @@ class InvitationCreate(ApiModel):
     initial_role_id: uuid.UUID | None = None
 
 
+class UserCreate(ApiModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    display_name: str | None = Field(default=None, max_length=120)
+    role_ids: list[uuid.UUID] = []
+
+
+class UserUpdate(ApiModel):
+    display_name: str = Field(min_length=1, max_length=120)
+
+
+class PasswordReset(ApiModel):
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 class InvitationCreated(ApiModel):
     invitation_id: uuid.UUID
     token: str
