@@ -26,6 +26,7 @@ async def read_audit_log(
             "actor_id": str(row.actor_id) if row.actor_id else None,
             "performed_at": row.performed_at.isoformat(),
             "result": row.result,
+            "details": row.details,
         }
         for row in rows
     ]

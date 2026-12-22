@@ -146,6 +146,12 @@ async def _scenario() -> None:
             assert reset.status_code == 200
             assert reset.json()["must_change_password"] is True
 
+            audit_log = await client.get("/api/v1/audit-log", headers=tenant_headers)
+            assert audit_log.status_code == 200
+            entries = audit_log.json()
+            assert any(row["action_code"] == "identity.user.created" for row in entries)
+            assert all("details" in row for row in entries)
+
             stats = await client.get("/api/v1/users/stats", headers=tenant_headers)
             assert stats.status_code == 200
             assert stats.json()["total"] >= 2

@@ -1359,3 +1359,18 @@ export function switchTenant(token: string, tenantId: string): Promise<LoginResp
     body: JSON.stringify({ tenant_id: tenantId }),
   });
 }
+
+export interface AuditLogRow {
+  id: string;
+  action_code: string;
+  resource_type: string | null;
+  resource_id: string | null;
+  actor_id: string | null;
+  performed_at: string;
+  result: string;
+  details: Record<string, unknown> | null;
+}
+
+export function listAuditLog(token: string, limit = 100): Promise<AuditLogRow[]> {
+  return request<AuditLogRow[]>(`/audit-log?limit=${limit}`, { headers: auth(token) });
+}

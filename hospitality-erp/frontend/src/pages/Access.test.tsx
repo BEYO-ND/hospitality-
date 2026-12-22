@@ -20,6 +20,19 @@ vi.mock("../api", () => ({
     .mockResolvedValue([
       { id: "m1", user_id: "u1", email: "u1@example.com", display_name: "User One", status: "active" },
     ]),
+  getPermissions: vi.fn().mockResolvedValue(["audit.read"]),
+  listAuditLog: vi.fn().mockResolvedValue([
+    {
+      id: "a1",
+      action_code: "identity.user.created",
+      resource_type: "user",
+      resource_id: null,
+      actor_id: "u1",
+      performed_at: "2026-12-22T10:00:00Z",
+      result: "success",
+      details: null,
+    },
+  ]),
   createRole: vi.fn().mockResolvedValue({ id: "r2", code: "auditor", name: "Auditor", status: "active" }),
   setMembershipRoles: vi.fn().mockResolvedValue([{ role_id: "r1", status: "active" }]),
   setMembershipStatus: vi.fn().mockResolvedValue({ id: "m1", status: "suspended", revoked_sessions: 1 }),
@@ -47,6 +60,11 @@ test("renders roles and memberships", async () => {
   renderWithQuery(<Access token="t" />);
   expect((await screen.findAllByText("owner")).length).toBeGreaterThan(0);
   expect(await screen.findByText("u1@example.com")).toBeInTheDocument();
+});
+
+test("shows the tenant activity history", async () => {
+  renderWithQuery(<Access token="t" />);
+  expect(await screen.findByText("identity.user.created")).toBeInTheDocument();
 });
 
 test("creates a role", async () => {

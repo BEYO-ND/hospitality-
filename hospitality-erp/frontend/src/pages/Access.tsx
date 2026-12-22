@@ -4,7 +4,9 @@ import {
   createRole,
   createTenantUser,
   getTenantUserStats,
+  getPermissions,
   inviteMember,
+  listAuditLog,
   listMemberships,
   listRoles,
   resetTenantUserPassword,
@@ -21,6 +23,7 @@ import { DataTable } from "../components/ui/data-table";
 import { toast } from "../components/ui/toast";
 import { PageHeader, Section } from "../components/layout/page";
 import { t } from "../i18n/messages";
+import { formatDateTime } from "../lib/format";
 import { scrollToSection } from "../lib/scroll-to-section";
 
 type RoleRow = Awaited<ReturnType<typeof listRoles>>[number];
@@ -42,6 +45,13 @@ export function Access({ token }: Props) {
 
   const roles = useQuery({ queryKey: ["roles"], queryFn: () => listRoles(token) });
   const memberships = useQuery({ queryKey: ["memberships"], queryFn: () => listMemberships(token) });
+  const permissions = useQuery({ queryKey: ["permissions"], queryFn: () => getPermissions(token) });
+  const canReadAudit = (permissions.data ?? []).includes("audit.read");
+  const auditLog = useQuery({
+    queryKey: ["audit-log"],
+    queryFn: () => listAuditLog(token),
+    enabled: canReadAudit,
+  });
   const stats = useQuery({ queryKey: ["user-stats"], queryFn: () => getTenantUserStats(token) });
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["roles"] });
@@ -441,6 +451,40 @@ export function Access({ token }: Props) {
           )}
         </div>
       </Section>
+
+      {canReadAudit && (
+        <Section title={t("access.activity")}>
+          <DataTable
+            storageKey="access-activity"
+            caption={t("access.activity")}
+            columns={[
+              {
+                key: "performed_at",
+                header: t("access.when"),
+                sortable: true,
+                render: (row) => formatDateTime(row.performed_at),
+              },
+              { key: "action_code", header: t("access.action"), sortable: true },
+              {
+                key: "result",
+                header: t("common.status"),
+                render: (row) => <StatusBadge status={row.result} />,
+              },
+              {
+                key: "actor_id",
+                header: t("access.actor"),
+                render: (row) => <span className="font-mono text-xs">{row.actor_id ?? "—"}</span>,
+              },
+            ]}
+            rows={auditLog.data ?? []}
+            rowKey={(row) => row.id}
+            loading={auditLog.isLoading}
+            searchable
+            emptyTitle={t("access.emptyActivity")}
+            emptyDescription={t("access.emptyActivityDesc")}
+          />
+        </Section>
+      )}
 
       <ConfirmDialog
         open={memberToRemove !== null}
