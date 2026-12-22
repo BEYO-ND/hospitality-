@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => {
       globals: true,
       setupFiles: "./src/test-setup.ts",
       testTimeout: 30000,
-      exclude: ["node_modules", "dist", "storybook-static", "visual/**"],
+      exclude: ["node_modules", "dist", "storybook-static", "visual/**", "e2e/**"],
       coverage: {
         provider: "v8",
         include: ["src/**/*.{ts,tsx}"],

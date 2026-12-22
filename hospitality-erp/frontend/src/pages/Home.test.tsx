@@ -6,7 +6,9 @@ import { reservationAction } from "../api";
 import { Home } from "./Home";
 
 vi.mock("../api", () => {
-  const todayIso = new Date().toISOString().slice(0, 10);
+  // The app uses the local calendar day; compute it inside the hoisted factory.
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   return {
     listProperties: vi
       .fn()
@@ -18,7 +20,7 @@ vi.mock("../api", () => {
         code: "RSV-1",
         status_code: "checked_in",
         check_in_date: "2026-01-02",
-        check_out_date: todayIso,
+        check_out_date: today,
         accommodation_unit_id: "u1",
         total_amount: "100.0000",
       },
@@ -26,18 +28,16 @@ vi.mock("../api", () => {
         id: "r2",
         code: "RSV-2",
         status_code: "confirmed",
-        check_in_date: todayIso,
+        check_in_date: today,
         check_out_date: "2026-01-09",
         accommodation_unit_id: null,
         total_amount: "200.0000",
       },
     ]),
-    getOccupancyReport: vi.fn().mockResolvedValue([{ property_id: "p1", stay_date: todayIso, rooms_occupied: 1 }]),
+    getOccupancyReport: vi.fn().mockResolvedValue([{ property_id: "p1", stay_date: today, rooms_occupied: 1 }]),
     getRevenueReport: vi
       .fn()
-      .mockResolvedValue([
-        { property_id: "p1", business_date: todayIso, line_type: "room_charge", amount: "100.0000" },
-      ]),
+      .mockResolvedValue([{ property_id: "p1", business_date: today, line_type: "room_charge", amount: "100.0000" }]),
     reservationAction: vi.fn().mockResolvedValue({}),
   };
 });
