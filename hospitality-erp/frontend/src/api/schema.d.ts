@@ -2046,6 +2046,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Refunds */
+        get: operations["list_refunds_api_v1_pos_refunds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/refunds/{refund_id}/decide": {
         parameters: {
             query?: never;
@@ -5105,6 +5122,16 @@ export interface components {
             /** Approve */
             approve: boolean;
         };
+        /** RefundLineCreate */
+        RefundLineCreate: {
+            /** Quantity */
+            quantity: number | string;
+            /**
+             * Sale Line Id
+             * Format: uuid
+             */
+            sale_line_id: string;
+        };
         /** RefundProcess */
         RefundProcess: {
             /** Finance Reference */
@@ -5892,11 +5919,18 @@ export interface components {
         /** RefundCreate */
         app__schemas__pos__RefundCreate: {
             /** Amount */
-            amount: number | string;
+            amount?: number | string | null;
+            /**
+             * Lines
+             * @default []
+             */
+            lines: components["schemas"]["RefundLineCreate"][];
             /** Payment Id */
             payment_id?: string | null;
             /** Reason */
             reason: string;
+            /** Receipt Id */
+            receipt_id?: string | null;
         };
     };
     responses: never;
@@ -11447,6 +11481,41 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_refunds_api_v1_pos_refunds_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
                 };
             };
             /** @description Validation Error */

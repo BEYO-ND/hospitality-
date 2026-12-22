@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     idempotency_lock_seconds: int = Field(default=60, gt=0)
     # How POS tips and service charges are shared out (shown on the POS screen).
     pos_tip_distribution: str = "pooled"
+    # Shared-tablet cashier sessions are intentionally short.
+    pos_session_ttl_minutes: int = Field(default=240, gt=0)
     pos_service_charge_distribution: str = "house"
     # Timeouts and circuit breakers for outbound calls (webhooks, notifications).
     outbound_timeout_seconds: float = Field(default=10.0, gt=0)

@@ -1,23 +1,29 @@
 """Point of Sale endpoints: terminals, shifts, sales, payments, refunds."""
 import uuid
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db import get_session_factory
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.idempotency import IdempotentRoute
+from app.models.identity import TenantMembership
 from app.models.pos import PosPayment, PosReceipt, PosSale, PosSaleLine, PosShift, PosTerminal
 from app.models.restaurant import MenuItem, MenuItemPrice
+from app.models.tenancy import Tenant
+from app.rate_limit import rate_limit
+from app.schemas.auth import LoginResponse
 from app.schemas.pos import (
     AdjustmentsApply,
     CashMovementCreate,
     DiscountApply,
     HoldSaleCreate,
     PaymentCreate,
+    PosSessionCreate,
     RefundCreate,
     RefundDecision,
     ResumeSale,
@@ -29,7 +35,15 @@ from app.schemas.pos import (
     VoidRequest,
 )
 from app.services import pos as service
+from app.services.auth import authenticate, create_session
+from app.services.tokens import (
+    InvalidToken,
+    create_access_token,
+    create_pos_pairing_token,
+    decode_pos_pairing_token,
+)
 from app.settings import get_settings
+from app.tenant_context import tenant_session
 
 router = APIRouter(prefix="/api/v1/pos", tags=["pos"], route_class=IdempotentRoute)
 
@@ -147,6 +161,87 @@ async def ensure_pos_roles(
     """Create or refresh the standard cashier/supervisor/manager roles."""
     return await service.ensure_standard_roles(
         session, tenant_id=principal.tenant_id, actor_id=principal.user_id
+    )
+
+
+@router.post("/terminals/{terminal_id}/pairing-token")
+async def create_pairing_token(
+    terminal_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.terminal.manage"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    """Short-lived token that pairs a shared tablet with one terminal."""
+    terminal = await session.get(PosTerminal, terminal_id)
+    if terminal is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Terminal not found")
+    return {
+        "pairing_token": create_pos_pairing_token(tenant_id=principal.tenant_id, terminal_id=terminal.id),
+        "expires_in_minutes": 15,
+    }
+
+
+@router.post(
+    "/sessions",
+    response_model=LoginResponse,
+    dependencies=[Depends(rate_limit("pos-session", 20))],
+)
+async def create_pos_session(payload: PosSessionCreate, request: Request) -> LoginResponse:
+    """Cashier sign-in on a paired tablet: a short-lived session per seller."""
+    try:
+        claims = decode_pos_pairing_token(payload.pairing_token)
+    except InvalidToken:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired pairing token")
+    tenant_id = uuid.UUID(claims["tid"])
+    terminal_id = uuid.UUID(claims["term"])
+
+    async with get_session_factory()() as session:
+        user = await authenticate(session, email=payload.email, password=payload.password)
+        if user is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+        tenant = await session.get(Tenant, tenant_id)
+        if tenant is None or tenant.status in ("suspended", "cancelled"):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tenant is not active")
+        await session.commit()
+
+    ip_address = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+    async with tenant_session(tenant_id) as session:
+        terminal = await session.get(PosTerminal, terminal_id)
+        if terminal is None or terminal.status != "active":
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Terminal is not active")
+        membership_id = (
+            await session.execute(
+                select(TenantMembership.id).where(
+                    TenantMembership.user_id == user.id,
+                    TenantMembership.tenant_id == tenant_id,
+                    TenantMembership.status == "active",
+                )
+            )
+        ).scalar_one_or_none()
+        if membership_id is None:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No active membership in this tenant")
+        row, refresh_token = await create_session(
+            session,
+            tenant_id=tenant_id,
+            membership_id=membership_id,
+            user_id=user.id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+        )
+        # Shared tablets get a short session, not the long default one.
+        row.expires_at = datetime.now(timezone.utc) + timedelta(minutes=get_settings().pos_session_ttl_minutes)
+        access_token, jti = create_access_token(
+            user_id=user.id, tenant_id=tenant_id, membership_id=membership_id, session_id=row.id
+        )
+        row.access_token_jti = jti
+        await session.flush()
+
+    return LoginResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        expires_in=get_settings().access_token_minutes * 60,
+        tenant_id=tenant_id,
+        membership_id=membership_id,
     )
 
 

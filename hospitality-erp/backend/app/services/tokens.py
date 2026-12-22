@@ -11,6 +11,7 @@ import jwt
 from app.settings import get_settings
 
 ALGORITHM = "HS256"
+PAIRING_TOKEN_TYPE = "pos_pair"
 
 
 class InvalidToken(Exception):
@@ -56,3 +57,32 @@ def decode_access_token(token: str) -> dict:
         except jwt.PyJWTError as exc:
             last_error = exc
     raise InvalidToken("Invalid or expired access token") from last_error
+
+
+def create_pos_pairing_token(*, tenant_id: uuid.UUID, terminal_id: uuid.UUID, minutes: int = 15) -> str:
+    """Short-lived token that binds a shared tablet to one terminal."""
+    settings = get_settings()
+    now = datetime.now(timezone.utc)
+    payload = {
+        "typ": PAIRING_TOKEN_TYPE,
+        "tid": str(tenant_id),
+        "term": str(terminal_id),
+        "iat": now,
+        "exp": now + timedelta(minutes=minutes),
+    }
+    return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
+
+
+def decode_pos_pairing_token(token: str) -> dict:
+    """Verify a pairing token (same key-rotation support as access tokens)."""
+    last_error: Exception | None = None
+    for key in _verification_keys():
+        try:
+            claims = jwt.decode(token, key, algorithms=[ALGORITHM])
+        except jwt.PyJWTError as exc:
+            last_error = exc
+            continue
+        if claims.get("typ") != PAIRING_TOKEN_TYPE or not claims.get("tid") or not claims.get("term"):
+            raise InvalidToken("Invalid pairing token")
+        return claims
+    raise InvalidToken("Invalid or expired pairing token") from last_error

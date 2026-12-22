@@ -4,9 +4,15 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import Field
+from pydantic import EmailStr, Field
 
 from app.schemas.base import ApiModel
+
+
+class PosSessionCreate(ApiModel):
+    pairing_token: str = Field(min_length=1)
+    email: EmailStr
+    password: str = Field(min_length=1)
 
 
 class TerminalCreate(ApiModel):

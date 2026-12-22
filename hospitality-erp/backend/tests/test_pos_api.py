@@ -12,7 +12,16 @@ from sqlalchemy import delete, text
 
 from app.db import get_engine, get_session_factory
 from app.main import app
-from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
+from app.models.identity import (
+    Permission,
+    Role,
+    RolePermission,
+    TenantMembership,
+    TenantMembershipRole,
+    User,
+    UserCredential,
+    UserSession,
+)
 from app.models.pos import (
     PosCashMovement,
     PosPayment,
@@ -25,6 +34,7 @@ from app.models.pos import (
     PosTerminal,
 )
 from app.models.tenancy import Tenant
+from app.services.auth import hash_password
 from app.services.modules import module_code_for
 from app.tenant_context import tenant_session
 
@@ -54,11 +64,21 @@ async def _scenario() -> None:
     suffix = uuid.uuid4().hex[:8]
     tenant_id = uuid.uuid4()
     user_id = uuid.uuid4()
+    outsider_id = uuid.uuid4()
     approver_id = uuid.uuid4()
 
     async with get_session_factory()() as session:
         session.add(Tenant(id=tenant_id, code=f"posapi-{suffix}", name="POS API", region_code="eu-west", currency_code="EUR"))
         session.add(User(id=user_id, email=f"posapi-{suffix}@example.com", display_name="POS API User"))
+        session.add(User(id=outsider_id, email=f"posapi-out-{suffix}@example.com", display_name="Outsider"))
+        for account in (user_id, outsider_id):
+            session.add(
+                UserCredential(
+                    user_id=account,
+                    password_hash=hash_password("secret-password"),
+                    password_changed_at=datetime.now(timezone.utc),
+                )
+            )
         session.add(User(id=approver_id, email=f"posapi-approver-{suffix}@example.com", display_name="POS Approver"))
         permission_ids = []
         for code in POS_PERMISSIONS:
@@ -128,6 +148,42 @@ async def _scenario() -> None:
             assert {row["code"] for row in roles.json()} == {"pos-cashier", "pos-supervisor", "pos-manager"}
             again_roles = await client.post("/api/v1/pos/roles", headers=headers)
             assert [row["id"] for row in again_roles.json()] == [row["id"] for row in roles.json()]
+            pairing = await client.post(f"/api/v1/pos/terminals/{terminal_id}/pairing-token", headers=headers)
+            assert pairing.status_code == 200, pairing.text
+            pairing_token = pairing.json()["pairing_token"]
+
+            bad_pairing = await client.post(
+                "/api/v1/pos/sessions",
+                json={"pairing_token": "not-a-token", "email": f"posapi-{suffix}@example.com", "password": "secret-password"},
+            )
+            assert bad_pairing.status_code == 401
+
+            bad_password = await client.post(
+                "/api/v1/pos/sessions",
+                json={"pairing_token": pairing_token, "email": f"posapi-{suffix}@example.com", "password": "wrong"},
+            )
+            assert bad_password.status_code == 401
+
+            no_membership = await client.post(
+                "/api/v1/pos/sessions",
+                json={"pairing_token": pairing_token, "email": f"posapi-out-{suffix}@example.com", "password": "secret-password"},
+            )
+            assert no_membership.status_code == 403
+
+            cashier = await client.post(
+                "/api/v1/pos/sessions",
+                json={"pairing_token": pairing_token, "email": f"posapi-{suffix}@example.com", "password": "secret-password"},
+            )
+            assert cashier.status_code == 200, cashier.text
+            assert cashier.json()["tenant_id"] == str(tenant_id)
+            assert cashier.json()["membership_id"] == str(membership_id)
+
+            async with tenant_session(tenant_id) as session:
+                lifetime = (
+                    await session.execute(text("SELECT max(expires_at - created_at) FROM identity.user_session"))
+                ).scalar_one()
+                assert lifetime.total_seconds() <= 4 * 3600 + 5
+
             listed = await client.get("/api/v1/pos/terminals", headers=headers)
             assert [row["code"] for row in listed.json()] == ["T1"]
             assert listed.json()[0]["open_shift_id"] is None
@@ -264,10 +320,14 @@ async def _scenario() -> None:
             for model in (PosCashMovement, PosRefundLine, PosRefund, PosReceipt, PosPayment, PosSaleLine, PosSale, PosShift, PosTerminal):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
         async with tenant_session(tenant_id) as session:
+            await session.execute(delete(UserSession).where(UserSession.tenant_id == tenant_id))
             for model in (TenantMembershipRole, RolePermission, TenantMembership, Role):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
         async with get_session_factory()() as session:
-            await session.execute(delete(User).where(User.id.in_([user_id, approver_id])))
+            await session.execute(
+                delete(UserCredential).where(UserCredential.user_id.in_([user_id, approver_id, outsider_id]))
+            )
+            await session.execute(delete(User).where(User.id.in_([user_id, approver_id, outsider_id])))
             await session.execute(delete(Tenant).where(Tenant.id == tenant_id))
             await session.commit()
 

@@ -3440,6 +3440,35 @@
         "title": "PlatformTenantUpdate",
         "type": "object"
       },
+      "PosSessionCreate": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "maxLength": 10000,
+            "title": "Email",
+            "type": "string"
+          },
+          "pairing_token": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Pairing Token",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pairing_token",
+          "email",
+          "password"
+        ],
+        "title": "PosSessionCreate",
+        "type": "object"
+      },
       "PositionCreate": {
         "properties": {
           "code": {
@@ -16483,6 +16512,48 @@
         ]
       }
     },
+    "/api/v1/pos/sessions": {
+      "post": {
+        "description": "Cashier sign-in on a paired tablet: a short-lived session per seller.",
+        "operationId": "create_pos_session_api_v1_pos_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosSessionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Pos Session",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
     "/api/v1/pos/shifts/{shift_id}": {
       "get": {
         "operationId": "get_shift_api_v1_pos_shifts__shift_id__get",
@@ -16867,6 +16938,68 @@
           }
         },
         "summary": "Create Terminal",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
+    "/api/v1/pos/terminals/{terminal_id}/pairing-token": {
+      "post": {
+        "description": "Short-lived token that pairs a shared tablet with one terminal.",
+        "operationId": "create_pairing_token_api_v1_pos_terminals__terminal_id__pairing_token_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "terminal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Terminal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Pairing Token Api V1 Pos Terminals  Terminal Id  Pairing Token Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Pairing Token",
         "tags": [
           "pos"
         ]
