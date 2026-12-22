@@ -3,10 +3,12 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from app.schemas.base import ApiModel
 
 
-class ReservationCreate(BaseModel):
+class ReservationCreate(ApiModel):
     property_id: uuid.UUID
     guest_profile_id: uuid.UUID
     accommodation_category_id: uuid.UUID
@@ -26,7 +28,7 @@ class ReservationCreate(BaseModel):
     tentative_expires_at: datetime | None = None
 
 
-class ReservationOut(BaseModel):
+class ReservationOut(ApiModel):
     id: uuid.UUID
     code: str
     status_code: str
@@ -34,35 +36,38 @@ class ReservationOut(BaseModel):
     check_out_date: date
     accommodation_unit_id: uuid.UUID | None
     total_amount: Decimal
+    version: int
 
 
-class ReservationAction(BaseModel):
+class ReservationAction(ApiModel):
     reason: str | None = None
 
 
-class ReservationUpdate(BaseModel):
+class ReservationUpdate(ApiModel):
     check_in_date: date | None = None
     check_out_date: date | None = None
     accommodation_unit_id: uuid.UUID | None = None
     adults: int | None = Field(default=None, ge=1)
     children: int | None = Field(default=None, ge=0)
+    # Optimistic lock: omit to keep last-write-wins behavior.
+    version: int | None = Field(default=None, ge=1)
 
 
-class RatePlanCreate(BaseModel):
+class RatePlanCreate(ApiModel):
     property_id: uuid.UUID
     code: str = Field(min_length=1, max_length=40)
     name: str = Field(min_length=1, max_length=120)
     description: str | None = None
 
 
-class RatePlanVersionCreate(BaseModel):
+class RatePlanVersionCreate(ApiModel):
     effective_from: date
     effective_to: date | None = None
     status: str = "draft"
     cancellation_policy: dict | None = None
 
 
-class RateCreate(BaseModel):
+class RateCreate(ApiModel):
     accommodation_category_id: uuid.UUID
     amount: Decimal = Field(ge=0)
     min_stay_nights: int = Field(default=1, ge=1)
@@ -71,7 +76,7 @@ class RateCreate(BaseModel):
     status: str = "active"
 
 
-class AvailabilityBlockCreate(BaseModel):
+class AvailabilityBlockCreate(ApiModel):
     property_id: uuid.UUID
     accommodation_unit_id: uuid.UUID
     start_date: date
@@ -80,7 +85,7 @@ class AvailabilityBlockCreate(BaseModel):
     notes: str | None = None
 
 
-class AccommodationCategoryCreate(BaseModel):
+class AccommodationCategoryCreate(ApiModel):
     property_id: uuid.UUID
     code: str = Field(min_length=1, max_length=40)
     name: str = Field(min_length=1, max_length=120)
@@ -89,7 +94,7 @@ class AccommodationCategoryCreate(BaseModel):
     capacity_children: int = Field(default=0, ge=0)
 
 
-class AccommodationUnitCreate(BaseModel):
+class AccommodationUnitCreate(ApiModel):
     property_id: uuid.UUID
     accommodation_category_id: uuid.UUID
     code: str = Field(min_length=1, max_length=40)

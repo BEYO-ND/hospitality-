@@ -3,10 +3,12 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from app.schemas.base import ApiModel
 
 
-class ApInvoiceCreate(BaseModel):
+class ApInvoiceCreate(ApiModel):
     property_id: uuid.UUID
     legal_entity_id: uuid.UUID
     accounting_book_id: uuid.UUID
@@ -18,7 +20,7 @@ class ApInvoiceCreate(BaseModel):
     journal_entry_id: uuid.UUID | None = None
 
 
-class ArInvoiceCreate(BaseModel):
+class ArInvoiceCreate(ApiModel):
     property_id: uuid.UUID
     legal_entity_id: uuid.UUID
     accounting_book_id: uuid.UUID
@@ -31,13 +33,13 @@ class ArInvoiceCreate(BaseModel):
     journal_entry_id: uuid.UUID | None = None
 
 
-class AllocationCreate(BaseModel):
+class AllocationCreate(ApiModel):
     kind: str
     invoice_id: uuid.UUID
     amount: Decimal = Field(gt=0)
 
 
-class PaymentCreate(BaseModel):
+class PaymentCreate(ApiModel):
     legal_entity_id: uuid.UUID
     payment_type: str
     amount: Decimal = Field(gt=0)
@@ -51,7 +53,7 @@ class PaymentCreate(BaseModel):
     allocations: list[AllocationCreate] = []
 
 
-class JournalLineCreate(BaseModel):
+class JournalLineCreate(ApiModel):
     account_id: uuid.UUID
     debit_amount: Decimal = Field(default=Decimal("0"), ge=0)
     credit_amount: Decimal = Field(default=Decimal("0"), ge=0)
@@ -61,7 +63,7 @@ class JournalLineCreate(BaseModel):
     description: str | None = None
 
 
-class JournalEntryCreate(BaseModel):
+class JournalEntryCreate(ApiModel):
     accounting_book_id: uuid.UUID
     financial_period_id: uuid.UUID
     posting_date: date
@@ -71,14 +73,14 @@ class JournalEntryCreate(BaseModel):
     lines: list[JournalLineCreate] = Field(min_length=2)
 
 
-class BankAccountCreate(BaseModel):
+class BankAccountCreate(ApiModel):
     legal_entity_id: uuid.UUID
     bank_name: str = Field(min_length=1, max_length=160)
     account_number_masked: str = Field(min_length=1, max_length=40)
     account_type: str = "checking"
 
 
-class BankReconciliationCreate(BaseModel):
+class BankReconciliationCreate(ApiModel):
     bank_account_id: uuid.UUID
     financial_period_id: uuid.UUID
     statement_date: date
@@ -87,20 +89,20 @@ class BankReconciliationCreate(BaseModel):
     notes: str | None = None
 
 
-class FinancialPeriodCreate(BaseModel):
+class FinancialPeriodCreate(ApiModel):
     accounting_book_id: uuid.UUID
     year: int
     month: int
 
 
-class AssetCategoryCreate(BaseModel):
+class AssetCategoryCreate(ApiModel):
     code: str
     name: str
     useful_life_months: int = Field(ge=1)
     depreciation_method: str = "straight_line"
 
 
-class AssetCreate(BaseModel):
+class AssetCreate(ApiModel):
     asset_number: str
     category_id: uuid.UUID
     legal_entity_id: uuid.UUID
@@ -110,16 +112,16 @@ class AssetCreate(BaseModel):
     property_id: uuid.UUID | None = None
 
 
-class DepreciationRun(BaseModel):
+class DepreciationRun(ApiModel):
     accounting_book_id: uuid.UUID
     financial_period_id: uuid.UUID
 
 
-class DepreciationPost(BaseModel):
+class DepreciationPost(ApiModel):
     journal_entry_id: uuid.UUID
 
 
-class BudgetCreate(BaseModel):
+class BudgetCreate(ApiModel):
     accounting_book_id: uuid.UUID
     financial_period_id: uuid.UUID
     amount: Decimal = Field(ge=0)
@@ -127,18 +129,18 @@ class BudgetCreate(BaseModel):
     account_id: uuid.UUID | None = None
 
 
-class ConsolidationGroupCreate(BaseModel):
+class ConsolidationGroupCreate(ApiModel):
     organization_id: uuid.UUID
     code: str
     name: str
 
 
-class ConsolidationMemberCreate(BaseModel):
+class ConsolidationMemberCreate(ApiModel):
     legal_entity_id: uuid.UUID
     effective_from: date
 
 
-class IntercompanyCreate(BaseModel):
+class IntercompanyCreate(ApiModel):
     from_legal_entity_id: uuid.UUID
     to_legal_entity_id: uuid.UUID
     transaction_date: date
@@ -147,31 +149,31 @@ class IntercompanyCreate(BaseModel):
     description: str | None = None
 
 
-class EliminateRequest(BaseModel):
+class EliminateRequest(ApiModel):
     consolidation_group_id: uuid.UUID
     financial_period_id: uuid.UUID
 
 
-class TaxCodeCreate(BaseModel):
+class TaxCodeCreate(ApiModel):
     code: str
     name: str
     description: str | None = None
 
 
-class TaxRuleCreate(BaseModel):
+class TaxRuleCreate(ApiModel):
     rate: Decimal = Field(ge=0)
     calculation_order: int = Field(default=1, ge=1)
     effective_from: date
     effective_to: date | None = None
 
 
-class TaxComponentCreate(BaseModel):
+class TaxComponentCreate(ApiModel):
     component_tax_code_id: uuid.UUID
     calculation_order: int = Field(default=1, ge=1)
     base_includes_prior_components: bool = False
 
 
-class AccountCreate(BaseModel):
+class AccountCreate(ApiModel):
     code: str
     name: str
     account_type: str
@@ -179,7 +181,7 @@ class AccountCreate(BaseModel):
     is_control: bool = False
 
 
-class CostCenterCreate(BaseModel):
+class CostCenterCreate(ApiModel):
     code: str
     name: str
     property_id: uuid.UUID | None = None

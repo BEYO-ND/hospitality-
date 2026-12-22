@@ -2,10 +2,12 @@
 import uuid
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from app.schemas.base import ApiModel
 
 
-class OrderCreate(BaseModel):
+class OrderCreate(ApiModel):
     property_id: uuid.UUID
     outlet_id: uuid.UUID
     order_type: str = "dine_in"
@@ -15,25 +17,25 @@ class OrderCreate(BaseModel):
     folio_id: uuid.UUID | None = None
 
 
-class OrderLineCreate(BaseModel):
+class OrderLineCreate(ApiModel):
     menu_item_id: uuid.UUID
     quantity: Decimal = Field(gt=0)
     idempotency_key: str
     description: str | None = None
 
 
-class PreparedUpdate(BaseModel):
+class PreparedUpdate(ApiModel):
     prepared_quantity: Decimal = Field(ge=0)
 
 
-class DiscountCreate(BaseModel):
+class DiscountCreate(ApiModel):
     code: str
     discount_type: str = "manual"
     amount: Decimal = Field(gt=0)
     order_line_id: uuid.UUID | None = None
 
 
-class WasteCreate(BaseModel):
+class WasteCreate(ApiModel):
     inventory_item_id: uuid.UUID | None = None
     menu_item_id: uuid.UUID | None = None
     uom_id: uuid.UUID | None = None

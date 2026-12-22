@@ -2,17 +2,19 @@
 import uuid
 from datetime import date
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from app.schemas.base import ApiModel
 
 
-class OrganizationCreate(BaseModel):
+class OrganizationCreate(ApiModel):
     code: str = Field(min_length=1, max_length=40)
     name: str = Field(min_length=1, max_length=160)
     organization_type: str
     parent_organization_id: uuid.UUID | None = None
 
 
-class LegalEntityCreate(BaseModel):
+class LegalEntityCreate(ApiModel):
     organization_id: uuid.UUID
     code: str = Field(min_length=1, max_length=40)
     legal_name: str = Field(min_length=1, max_length=200)
@@ -21,7 +23,7 @@ class LegalEntityCreate(BaseModel):
     address: dict | None = None
 
 
-class PropertyCreate(BaseModel):
+class PropertyCreate(ApiModel):
     organization_id: uuid.UUID
     code: str = Field(min_length=1, max_length=40)
     name: str = Field(min_length=1, max_length=160)
@@ -30,14 +32,14 @@ class PropertyCreate(BaseModel):
     address: dict | None = None
 
 
-class DepartmentCreate(BaseModel):
+class DepartmentCreate(ApiModel):
     code: str = Field(min_length=1, max_length=40)
     name: str = Field(min_length=1, max_length=120)
     department_type: str
     parent_department_id: uuid.UUID | None = None
 
 
-class PropertyLegalEntityCreate(BaseModel):
+class PropertyLegalEntityCreate(ApiModel):
     legal_entity_id: uuid.UUID
     relationship_type: str
     is_primary: bool = False

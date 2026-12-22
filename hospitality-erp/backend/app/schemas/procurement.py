@@ -4,10 +4,12 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from app.schemas.base import ApiModel
 
 
-class RequestLineCreate(BaseModel):
+class RequestLineCreate(ApiModel):
     description: str
     quantity: Decimal = Field(gt=0)
     estimated_unit_cost: Decimal = Field(ge=0)
@@ -16,23 +18,23 @@ class RequestLineCreate(BaseModel):
     tax_code_id: uuid.UUID | None = None
 
 
-class RequestCreate(BaseModel):
+class RequestCreate(ApiModel):
     property_id: uuid.UUID
     department_id: uuid.UUID | None = None
     needed_by: date | None = None
     lines: list[RequestLineCreate] = Field(min_length=1)
 
 
-class ApprovalDecision(BaseModel):
+class ApprovalDecision(ApiModel):
     decision: Literal["approved", "rejected"]
 
 
-class OrderFromRequest(BaseModel):
+class OrderFromRequest(ApiModel):
     supplier_id: uuid.UUID
     legal_entity_id: uuid.UUID
 
 
-class ReceiptLineCreate(BaseModel):
+class ReceiptLineCreate(ApiModel):
     purchase_order_line_id: uuid.UUID
     quantity: Decimal = Field(gt=0)
     unit_cost: Decimal | None = Field(default=None, ge=0)
@@ -40,13 +42,13 @@ class ReceiptLineCreate(BaseModel):
     batch_id: uuid.UUID | None = None
 
 
-class ReceiptCreate(BaseModel):
+class ReceiptCreate(ApiModel):
     warehouse_id: uuid.UUID
     receipt_number: str
     lines: list[ReceiptLineCreate] = Field(min_length=1)
 
 
-class SupplierCreate(BaseModel):
+class SupplierCreate(ApiModel):
     code: str = Field(min_length=1, max_length=40)
     name: str = Field(min_length=1, max_length=200)
     legal_name: str | None = None
@@ -56,7 +58,7 @@ class SupplierCreate(BaseModel):
     address: dict | None = None
 
 
-class SupplierContactCreate(BaseModel):
+class SupplierContactCreate(ApiModel):
     contact_name: str = Field(min_length=1, max_length=160)
     role: str | None = None
     email: str | None = None

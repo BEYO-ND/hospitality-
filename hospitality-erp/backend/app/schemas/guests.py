@@ -2,15 +2,17 @@
 import uuid
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from app.schemas.base import ApiModel
 
 
-class AllocationCreate(BaseModel):
+class AllocationCreate(ApiModel):
     folio_line_id: uuid.UUID
     amount: Decimal = Field(gt=0)
 
 
-class FolioPaymentCreate(BaseModel):
+class FolioPaymentCreate(ApiModel):
     method: str
     amount: Decimal = Field(gt=0)
     idempotency_key: str
@@ -18,7 +20,7 @@ class FolioPaymentCreate(BaseModel):
     allocations: list[AllocationCreate] | None = None
 
 
-class GuestProfileCreate(BaseModel):
+class GuestProfileCreate(ApiModel):
     guest_type: str = "individual"
     first_name: str | None = None
     last_name: str | None = None
@@ -30,17 +32,17 @@ class GuestProfileCreate(BaseModel):
     user_id: uuid.UUID | None = None
 
 
-class RefundCreate(BaseModel):
+class RefundCreate(ApiModel):
     payment_id: uuid.UUID | None = None
     deposit_id: uuid.UUID | None = None
     amount: Decimal = Field(gt=0)
     reason: str = Field(min_length=1, max_length=160)
 
 
-class RefundDecision(BaseModel):
+class RefundDecision(ApiModel):
     approve: bool
 
 
-class RefundProcess(BaseModel):
+class RefundProcess(ApiModel):
     finance_reference: str
 

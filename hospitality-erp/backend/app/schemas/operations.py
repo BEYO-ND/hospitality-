@@ -3,10 +3,12 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from app.schemas.base import ApiModel
 
 
-class TaskCreate(BaseModel):
+class TaskCreate(ApiModel):
     property_id: uuid.UUID
     accommodation_unit_id: uuid.UUID
     task_type_id: uuid.UUID
@@ -15,28 +17,28 @@ class TaskCreate(BaseModel):
     assigned_to_employee_id: uuid.UUID | None = None
 
 
-class TaskAssign(BaseModel):
+class TaskAssign(ApiModel):
     employee_id: uuid.UUID
 
 
-class TaskComplete(BaseModel):
+class TaskComplete(ApiModel):
     inspection_required: bool = False
 
 
-class InspectionItem(BaseModel):
+class InspectionItem(ApiModel):
     item_name: str
     result: str
     notes: str | None = None
 
 
-class InspectionCreate(BaseModel):
+class InspectionCreate(ApiModel):
     task_id: uuid.UUID
     inspector_employee_id: uuid.UUID | None = None
     result: str
     items: list[InspectionItem] = Field(min_length=1)
 
 
-class MaintenanceRequestCreate(BaseModel):
+class MaintenanceRequestCreate(ApiModel):
     property_id: uuid.UUID
     title: str = Field(min_length=1, max_length=200)
     description: str | None = None
@@ -45,7 +47,7 @@ class MaintenanceRequestCreate(BaseModel):
     priority: str = "normal"
 
 
-class WorkOrderCreate(BaseModel):
+class WorkOrderCreate(ApiModel):
     property_id: uuid.UUID
     work_order_type: str = "corrective"
     maintenance_request_id: uuid.UUID | None = None
@@ -54,7 +56,7 @@ class WorkOrderCreate(BaseModel):
     priority: str = "normal"
 
 
-class WorkOrderLineCreate(BaseModel):
+class WorkOrderLineCreate(ApiModel):
     description: str = Field(min_length=1, max_length=255)
     labor_hours: Decimal | None = Field(default=None, ge=0)
     labor_rate: Decimal | None = Field(default=None, ge=0)

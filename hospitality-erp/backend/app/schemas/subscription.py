@@ -3,10 +3,12 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from app.schemas.base import ApiModel
 
 
-class SubscriptionCreate(BaseModel):
+class SubscriptionCreate(ApiModel):
     plan_id: uuid.UUID
     billing_interval: str = "monthly"
     base_amount: Decimal = Field(ge=0)
@@ -14,24 +16,24 @@ class SubscriptionCreate(BaseModel):
     start_date: date
 
 
-class SubscriptionChangeCreate(BaseModel):
+class SubscriptionChangeCreate(ApiModel):
     change_type: str
     to_value: dict
     effective_at: datetime | None = None
 
 
-class InvoiceIssue(BaseModel):
+class InvoiceIssue(ApiModel):
     subscription_id: uuid.UUID
     tax_rate: Decimal = Field(default=Decimal("0"), ge=0)
     tax_rule_id: uuid.UUID | None = None
 
 
-class BillingPeriodCreate(BaseModel):
+class BillingPeriodCreate(ApiModel):
     year: int
     month: int
 
 
-class UsageRateCreate(BaseModel):
+class UsageRateCreate(ApiModel):
     metric_id: uuid.UUID
     unit_price_amount: Decimal = Field(ge=0)
     effective_from: date

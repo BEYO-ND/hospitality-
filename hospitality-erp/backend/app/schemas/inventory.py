@@ -3,10 +3,12 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from app.schemas.base import ApiModel
 
 
-class MovementCreate(BaseModel):
+class MovementCreate(ApiModel):
     property_id: uuid.UUID
     item_id: uuid.UUID
     warehouse_id: uuid.UUID
@@ -21,14 +23,14 @@ class MovementCreate(BaseModel):
     movement_date: date | None = None
 
 
-class StockCountCreate(BaseModel):
+class StockCountCreate(ApiModel):
     property_id: uuid.UUID
     warehouse_id: uuid.UUID
     count_number: str
     counted_at: datetime
 
 
-class CountLineCreate(BaseModel):
+class CountLineCreate(ApiModel):
     item_id: uuid.UUID
     location_id: uuid.UUID | None = None
     batch_id: uuid.UUID | None = None
@@ -36,17 +38,17 @@ class CountLineCreate(BaseModel):
     unit_cost: Decimal | None = Field(default=None, ge=0)
 
 
-class StockCountLines(BaseModel):
+class StockCountLines(ApiModel):
     lines: list[CountLineCreate] = Field(min_length=1)
 
 
-class UomCreate(BaseModel):
+class UomCreate(ApiModel):
     code: str = Field(min_length=1, max_length=20)
     name: str = Field(min_length=1, max_length=120)
     dimension: str = "quantity"
 
 
-class ItemCreate(BaseModel):
+class ItemCreate(ApiModel):
     category_id: uuid.UUID
     base_uom_id: uuid.UUID
     code: str = Field(min_length=1, max_length=60)
@@ -56,19 +58,19 @@ class ItemCreate(BaseModel):
     is_expiry_tracked: bool = False
 
 
-class WarehouseCreate(BaseModel):
+class WarehouseCreate(ApiModel):
     property_id: uuid.UUID
     code: str = Field(min_length=1, max_length=40)
     name: str = Field(min_length=1, max_length=120)
     warehouse_type: str = "main_store"
 
 
-class LocationCreate(BaseModel):
+class LocationCreate(ApiModel):
     code: str = Field(min_length=1, max_length=40)
     name: str | None = None
 
 
-class ReorderRuleCreate(BaseModel):
+class ReorderRuleCreate(ApiModel):
     item_id: uuid.UUID
     property_id: uuid.UUID | None = None
     warehouse_id: uuid.UUID | None = None
@@ -76,7 +78,7 @@ class ReorderRuleCreate(BaseModel):
     reorder_quantity: Decimal = Field(gt=0)
 
 
-class BatchCreate(BaseModel):
+class BatchCreate(ApiModel):
     property_id: uuid.UUID
     item_id: uuid.UUID
     batch_number: str
@@ -84,7 +86,7 @@ class BatchCreate(BaseModel):
     supplier_id: uuid.UUID | None = None
 
 
-class UomConversionCreate(BaseModel):
+class UomConversionCreate(ApiModel):
     from_uom_id: uuid.UUID
     to_uom_id: uuid.UUID
     factor: Decimal = Field(gt=0)

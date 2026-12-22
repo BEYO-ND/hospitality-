@@ -2,10 +2,10 @@
 import uuid
 from datetime import date
 
-from pydantic import BaseModel
+from app.schemas.base import ApiModel
 
 
-class PayrollRunCreate(BaseModel):
+class PayrollRunCreate(ApiModel):
     legal_entity_id: uuid.UUID
     accounting_book_id: uuid.UUID
     financial_period_id: uuid.UUID
@@ -14,5 +14,5 @@ class PayrollRunCreate(BaseModel):
     period_end: date
 
 
-class PayrollPost(BaseModel):
+class PayrollPost(ApiModel):
     journal_entry_id: uuid.UUID

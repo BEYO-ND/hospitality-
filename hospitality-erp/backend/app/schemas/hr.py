@@ -4,20 +4,22 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from app.schemas.base import ApiModel
 
 
-class LeaveDecision(BaseModel):
+class LeaveDecision(ApiModel):
     decision: Literal["approved", "rejected"]
     rejection_reason: str | None = None
 
 
-class ExpenseReimburse(BaseModel):
+class ExpenseReimburse(ApiModel):
     payment_id: uuid.UUID
     journal_entry_id: uuid.UUID
 
 
-class LeaveTypeCreate(BaseModel):
+class LeaveTypeCreate(ApiModel):
     code: str
     name: str
     is_paid: bool = True
@@ -27,7 +29,7 @@ class LeaveTypeCreate(BaseModel):
     carry_over_allowed: bool = False
 
 
-class ShiftCreate(BaseModel):
+class ShiftCreate(ApiModel):
     property_id: uuid.UUID
     code: str
     name: str
@@ -38,19 +40,19 @@ class ShiftCreate(BaseModel):
     grace_minutes: int = 0
 
 
-class ClockIn(BaseModel):
+class ClockIn(ApiModel):
     property_id: uuid.UUID
     employee_id: uuid.UUID
     shift_id: uuid.UUID | None = None
 
 
-class PositionCreate(BaseModel):
+class PositionCreate(ApiModel):
     code: str
     name: str
     grade: str | None = None
 
 
-class ContractCreate(BaseModel):
+class ContractCreate(ApiModel):
     contract_number: str
     contract_type: str = "full_time"
     start_date: date
@@ -62,7 +64,7 @@ class ContractCreate(BaseModel):
     status: str = "draft"
 
 
-class PayrollComponentCreate(BaseModel):
+class PayrollComponentCreate(ApiModel):
     code: str
     name: str
     component_type: Literal["earning", "deduction", "employer"] = "earning"
@@ -70,7 +72,7 @@ class PayrollComponentCreate(BaseModel):
     is_taxable: bool = True
 
 
-class CompensationCreate(BaseModel):
+class CompensationCreate(ApiModel):
     payroll_component_id: uuid.UUID
     effective_from: date
     effective_to: date | None = None
@@ -78,7 +80,7 @@ class CompensationCreate(BaseModel):
     percentage: Decimal | None = Field(default=None, ge=0)
 
 
-class EmployeeCreate(BaseModel):
+class EmployeeCreate(ApiModel):
     employee_number: str
     first_name: str
     last_name: str
