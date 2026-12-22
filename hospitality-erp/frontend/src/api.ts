@@ -1493,3 +1493,25 @@ export function revokeInvitation(token: string, invitationId: string): Promise<{
     headers: auth(token),
   });
 }
+
+export interface TenantSettingRow {
+  key: string;
+  value: Record<string, unknown>;
+  version: number;
+}
+
+export function listTenantSettings(token: string): Promise<TenantSettingRow[]> {
+  return request<TenantSettingRow[]>("/tenant-settings", { headers: auth(token) });
+}
+
+export function setTenantSetting(
+  token: string,
+  key: string,
+  value: Record<string, unknown>,
+): Promise<TenantSettingRow> {
+  return request<TenantSettingRow>(`/tenant-settings/${encodeURIComponent(key)}`, {
+    method: "PUT",
+    headers: auth(token),
+    body: JSON.stringify({ value }),
+  });
+}

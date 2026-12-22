@@ -12,6 +12,7 @@ import {
   listInvitations,
   listAllPermissions,
   listAuditLog,
+  listTenantSettings,
   listMemberships,
   listRoles,
   resetTenantUserPassword,
@@ -19,6 +20,7 @@ import {
   setMembershipRoles,
   setMembershipStatus,
   setRolePermissions,
+  setTenantSetting,
   updateRole,
   updateTenantUser,
 } from "../api";
@@ -26,6 +28,7 @@ import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { Input } from "../components/ui/input";
+import { Textarea } from "../components/ui/textarea";
 import { StatusBadge } from "../components/ui/badge";
 import { DataTable } from "../components/ui/data-table";
 import { Drawer } from "../components/ui/drawer";
@@ -58,8 +61,10 @@ export function Access({ token }: Props) {
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
   const [rolePermissionIds, setRolePermissionIds] = useState<string[]>([]);
   const [permissionSearch, setPermissionSearch] = useState("");
+  const [settingForm, setSettingForm] = useState({ key: "", value: "{}" });
 
   const roles = useQuery({ queryKey: ["roles"], queryFn: () => listRoles(token) });
+  const tenantSettings = useQuery({ queryKey: ["tenant-settings"], queryFn: () => listTenantSettings(token) });
   const memberships = useQuery({ queryKey: ["memberships"], queryFn: () => listMemberships(token) });
   const permissions = useQuery({ queryKey: ["permissions"], queryFn: () => getPermissions(token) });
   const departments = useQuery({
@@ -185,6 +190,15 @@ export function Access({ token }: Props) {
     onError: (error: Error) => toast(error.message, "error"),
   });
   const [memberToRemove, setMemberToRemove] = useState<{ id: string; email: string } | null>(null);
+  const saveSetting = useMutation({
+    mutationFn: () => setTenantSetting(token, settingForm.key, JSON.parse(settingForm.value)),
+    onSuccess: () => {
+      toast(t("access.settingSaved"), "success");
+      setSettingForm({ key: "", value: "{}" });
+      void queryClient.invalidateQueries({ queryKey: ["tenant-settings"] });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
   const saveRolePermissions = useMutation({
     mutationFn: () => setRolePermissions(token, selectedRole!, rolePermissionIds),
     onSuccess: () => {
@@ -629,6 +643,68 @@ export function Access({ token }: Props) {
               ))}
             </ul>
           )}
+        </div>
+      </Section>
+
+      <Section title={t("access.tenantSettings")}>
+        <div className="grid gap-3">
+          <DataTable
+            storageKey="access-tenant-settings"
+            caption={t("access.tenantSettings")}
+            columns={[
+              { key: "key", header: t("access.settingKey"), sortable: true },
+              {
+                key: "value",
+                header: t("access.settingValue"),
+                render: (row) => <code className="break-all text-xs text-muted">{JSON.stringify(row.value)}</code>,
+              },
+              { key: "version", header: t("access.settingVersion"), sortable: true },
+              {
+                key: "edit",
+                header: t("common.action"),
+                render: (row) => (
+                  <Button
+                    variant="ghost"
+                    onClick={() => setSettingForm({ key: row.key, value: JSON.stringify(row.value) })}
+                  >
+                    {t("access.editSetting")}
+                  </Button>
+                ),
+              },
+            ]}
+            rows={tenantSettings.data ?? []}
+            rowKey={(row) => row.key}
+            loading={tenantSettings.isLoading}
+            searchable
+            emptyTitle={t("access.emptySettings")}
+            emptyDescription={t("access.emptySettingsDesc")}
+          />
+          <div className="grid max-w-xl gap-2">
+            <Input
+              aria-label={t("access.settingKey")}
+              placeholder={t("access.settingKey")}
+              value={settingForm.key}
+              onChange={(event) => setSettingForm({ ...settingForm, key: event.target.value })}
+            />
+            <Textarea
+              aria-label={t("access.settingJson")}
+              rows={3}
+              value={settingForm.value}
+              onChange={(event) => setSettingForm({ ...settingForm, value: event.target.value })}
+            />
+            <Button
+              className="w-40"
+              variant="secondary"
+              disabled={
+                !settingForm.key ||
+                saveSetting.isPending ||
+                !(permissions.data ?? []).includes("tenancy.setting.update")
+              }
+              onClick={() => saveSetting.mutate()}
+            >
+              {t("access.saveSetting")}
+            </Button>
+          </div>
         </div>
       </Section>
 

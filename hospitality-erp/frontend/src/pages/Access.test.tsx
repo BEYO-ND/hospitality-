@@ -10,6 +10,7 @@ import {
   setMembershipStatus,
   setRolePermissions,
   revokeInvitation,
+  setTenantSetting,
   updateRole,
   updateTenantUser,
 } from "../api";
@@ -23,7 +24,14 @@ vi.mock("../api", () => ({
     .mockResolvedValue([
       { id: "m1", user_id: "u1", email: "u1@example.com", display_name: "User One", status: "active" },
     ]),
-  getPermissions: vi.fn().mockResolvedValue(["audit.read", "property.department.read", "identity.membership.invite"]),
+  getPermissions: vi
+    .fn()
+    .mockResolvedValue([
+      "audit.read",
+      "property.department.read",
+      "identity.membership.invite",
+      "tenancy.setting.update",
+    ]),
   listDepartments: vi.fn().mockResolvedValue([{ id: "d1", property_id: "p1", code: "FO", name: "Front Office" }]),
   listAuditLog: vi.fn().mockResolvedValue([
     {
@@ -56,6 +64,8 @@ vi.mock("../api", () => ({
     },
   ]),
   revokeInvitation: vi.fn().mockResolvedValue({ id: "i1", status: "revoked" }),
+  listTenantSettings: vi.fn().mockResolvedValue([{ key: "theme", value: { mode: "dark" }, version: 1 }]),
+  setTenantSetting: vi.fn().mockResolvedValue({ key: "theme", value: { mode: "light" }, version: 2 }),
   getRole: vi.fn().mockResolvedValue({
     id: "r1",
     code: "owner",
@@ -117,6 +127,14 @@ test("creates a user with a department and job title", async () => {
       job_title: "Manager",
     }),
   );
+});
+
+test("edits a tenant setting", async () => {
+  renderWithQuery(<Access token="t" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  fireEvent.change(screen.getByLabelText("Setting JSON"), { target: { value: '{"mode":"light"}' } });
+  fireEvent.click(screen.getByRole("button", { name: "Save setting" }));
+  await waitFor(() => expect(vi.mocked(setTenantSetting)).toHaveBeenCalledWith("t", "theme", { mode: "light" }));
 });
 
 test("revokes a pending invitation", async () => {
