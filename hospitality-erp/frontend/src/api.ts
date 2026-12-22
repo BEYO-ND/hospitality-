@@ -1384,3 +1384,28 @@ export interface PlatformStats {
 export function getPlatformStats(token: string): Promise<PlatformStats> {
   return request<PlatformStats>("/platform/stats", { headers: auth(token) });
 }
+
+export interface TenantUserDetail {
+  membership_id: string;
+  user_id: string;
+  email: string | null;
+  display_name: string | null;
+  status: string;
+  roles: string[];
+}
+
+export function getTenantUser(token: string, membershipId: string): Promise<TenantUserDetail> {
+  return request<TenantUserDetail>(`/users/${membershipId}`, { headers: auth(token) });
+}
+
+export function updateTenantUser(
+  token: string,
+  membershipId: string,
+  displayName: string,
+): Promise<{ user_id: string; display_name: string }> {
+  return request(`/users/${membershipId}`, {
+    method: "PUT",
+    headers: auth(token),
+    body: JSON.stringify({ display_name: displayName }),
+  });
+}

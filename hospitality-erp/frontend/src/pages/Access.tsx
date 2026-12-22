@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   createRole,
   createTenantUser,
   getTenantUserStats,
   getPermissions,
+  getTenantUser,
   inviteMember,
   listAuditLog,
   listMemberships,
@@ -13,6 +14,7 @@ import {
   setMembershipRoles,
   setMembershipStatus,
   updateRole,
+  updateTenantUser,
 } from "../api";
 import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
@@ -20,6 +22,7 @@ import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
 import { DataTable } from "../components/ui/data-table";
+import { Drawer } from "../components/ui/drawer";
 import { toast } from "../components/ui/toast";
 import { PageHeader, Section } from "../components/layout/page";
 import { t } from "../i18n/messages";
@@ -42,11 +45,23 @@ export function Access({ token }: Props) {
   const [userForm, setUserForm] = useState({ email: "", display_name: "", password: "" });
   const [userRoles, setUserRoles] = useState<string[]>([]);
   const [resetPassword, setResetPassword] = useState("");
+  const [detailMembership, setDetailMembership] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
 
   const roles = useQuery({ queryKey: ["roles"], queryFn: () => listRoles(token) });
   const memberships = useQuery({ queryKey: ["memberships"], queryFn: () => listMemberships(token) });
   const permissions = useQuery({ queryKey: ["permissions"], queryFn: () => getPermissions(token) });
   const canReadAudit = (permissions.data ?? []).includes("audit.read");
+  const userDetail = useQuery({
+    queryKey: ["tenant-user", detailMembership],
+    queryFn: () => getTenantUser(token, detailMembership!),
+    enabled: detailMembership !== null,
+  });
+  useEffect(() => {
+    if (userDetail.data) {
+      setEditName(userDetail.data.display_name ?? "");
+    }
+  }, [userDetail.data]);
   const auditLog = useQuery({
     queryKey: ["audit-log"],
     queryFn: () => listAuditLog(token),
@@ -124,6 +139,15 @@ export function Access({ token }: Props) {
     onError: (error: Error) => toast(error.message, "error"),
   });
   const [memberToRemove, setMemberToRemove] = useState<{ id: string; email: string } | null>(null);
+  const saveUser = useMutation({
+    mutationFn: () => updateTenantUser(token, detailMembership!, editName),
+    onSuccess: () => {
+      toast(t("access.userUpdated"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["memberships"] });
+      void queryClient.invalidateQueries({ queryKey: ["tenant-user", detailMembership] });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
   const createUser = useMutation({
     mutationFn: () => createTenantUser(token, { ...userForm, role_ids: userRoles }),
     onSuccess: () => {
@@ -136,7 +160,7 @@ export function Access({ token }: Props) {
     onError: (error: Error) => toast(error.message, "error"),
   });
   const resetUserPassword = useMutation({
-    mutationFn: () => resetTenantUserPassword(token, selectedMembership!, resetPassword),
+    mutationFn: (membershipId: string) => resetTenantUserPassword(token, membershipId, resetPassword),
     onSuccess: (data) => {
       setResetPassword("");
       toast(t("access.passwordReset", { count: data.revoked_sessions }), "success");
@@ -272,6 +296,9 @@ export function Access({ token }: Props) {
               header: t("common.action"),
               render: (row) => (
                 <span className="flex items-center gap-1">
+                  <Button variant="ghost" onClick={() => setDetailMembership(row.id)}>
+                    {t("common.details")}
+                  </Button>
                   <Button
                     variant="ghost"
                     disabled={membershipStatus.isPending}
@@ -356,7 +383,7 @@ export function Access({ token }: Props) {
                 <Button
                   variant="secondary"
                   disabled={resetPassword.length < 8 || resetUserPassword.isPending}
-                  onClick={() => resetUserPassword.mutate()}
+                  onClick={() => resetUserPassword.mutate(selectedMembership!)}
                 >
                   {t("access.reset")}
                 </Button>
@@ -485,6 +512,65 @@ export function Access({ token }: Props) {
           />
         </Section>
       )}
+
+      <Drawer
+        open={detailMembership !== null}
+        onClose={() => setDetailMembership(null)}
+        title={t("access.userDetails")}
+      >
+        {userDetail.error ? (
+          <InlineError error={userDetail.error} onRetry={() => void userDetail.refetch()} />
+        ) : userDetail.data ? (
+          <div className="grid gap-4">
+            <div className="grid gap-1 text-sm">
+              <span className="text-muted">{t("common.email")}</span>
+              <span className="font-medium text-ink">{userDetail.data.email ?? userDetail.data.user_id}</span>
+            </div>
+            <div className="flex items-center gap-2 text-sm">
+              <span className="text-muted">{t("common.status")}</span>
+              <StatusBadge status={userDetail.data.status} />
+            </div>
+            <div className="grid gap-1 text-sm">
+              <span className="text-muted">{t("access.roles")}</span>
+              <span>
+                {userDetail.data.roles
+                  .map((id) => (roles.data ?? []).find((row) => row.id === id)?.code ?? id)
+                  .join(", ") || "—"}
+              </span>
+            </div>
+            <label className="grid gap-1 text-sm font-medium">
+              {t("common.name")}
+              <Input value={editName} onChange={(event) => setEditName(event.target.value)} />
+            </label>
+            <Button
+              className="w-40"
+              disabled={saveUser.isPending || !editName.trim()}
+              onClick={() => saveUser.mutate()}
+            >
+              {t("common.save")}
+            </Button>
+            <div className="grid gap-2 border-t border-line pt-3">
+              <p className="text-sm font-medium">{t("access.resetPassword")}</p>
+              <div className="flex gap-2">
+                <Input
+                  type="password"
+                  aria-label={t("access.newPassword")}
+                  placeholder={t("access.tempPassword")}
+                  value={resetPassword}
+                  onChange={(event) => setResetPassword(event.target.value)}
+                />
+                <Button
+                  variant="secondary"
+                  disabled={resetPassword.length < 8 || resetUserPassword.isPending}
+                  onClick={() => resetUserPassword.mutate(detailMembership!)}
+                >
+                  {t("access.reset")}
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </Drawer>
 
       <ConfirmDialog
         open={memberToRemove !== null}

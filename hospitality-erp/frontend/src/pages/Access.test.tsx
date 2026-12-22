@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
 import {
@@ -9,6 +9,7 @@ import {
   setMembershipRoles,
   setMembershipStatus,
   updateRole,
+  updateTenantUser,
 } from "../api";
 import { useToastStore } from "../components/ui/toast";
 import { Access } from "./Access";
@@ -42,6 +43,15 @@ vi.mock("../api", () => ({
   getTenantUserStats: vi
     .fn()
     .mockResolvedValue({ total: 1, active: 1, invited: 0, suspended: 0, removed: 0, with_roles: 1 }),
+  getTenantUser: vi.fn().mockResolvedValue({
+    membership_id: "m1",
+    user_id: "u1",
+    email: "u1@example.com",
+    display_name: "User One",
+    status: "active",
+    roles: ["r1"],
+  }),
+  updateTenantUser: vi.fn().mockResolvedValue({ user_id: "u1", display_name: "Renamed" }),
   createTenantUser: vi
     .fn()
     .mockResolvedValue({ user_id: "u2", email: "new@example.com", membership_id: "m2", roles: ["r1"] }),
@@ -60,6 +70,16 @@ test("renders roles and memberships", async () => {
   renderWithQuery(<Access token="t" />);
   expect((await screen.findAllByText("owner")).length).toBeGreaterThan(0);
   expect(await screen.findByText("u1@example.com")).toBeInTheDocument();
+});
+
+test("opens a user detail drawer and saves the name", async () => {
+  renderWithQuery(<Access token="t" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Details" }));
+  const drawer = await screen.findByRole("dialog");
+  expect(await within(drawer).findByText("u1@example.com")).toBeInTheDocument();
+  fireEvent.change(within(drawer).getByLabelText("Name"), { target: { value: "Renamed" } });
+  fireEvent.click(within(drawer).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(vi.mocked(updateTenantUser)).toHaveBeenCalledWith("t", "m1", "Renamed"));
 });
 
 test("shows the tenant activity history", async () => {
