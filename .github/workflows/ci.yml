@@ -31,6 +31,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e '.[dev]'
+      - run: python -m pip install --upgrade pip pip-audit
+      - run: pip-audit
       - run: ruff check app tests migrations
       - run: alembic upgrade head
       - run: pytest -q --cov=app --cov-report=term --cov-report=xml
@@ -60,6 +62,7 @@ jobs:
         with:
           node-version: "20"
       - run: npm ci
+      - run: node scripts/check-npm-audit.mjs
       - run: npm run lint
       - run: npm run format:check
       - run: npm run test:coverage
