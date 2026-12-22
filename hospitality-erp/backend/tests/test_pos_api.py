@@ -192,6 +192,13 @@ async def _scenario() -> None:
             assert closed.status_code == 200, closed.text
             assert closed.json()["expected_cash"] == "61.0000"
             assert closed.json()["cash_variance"] == "-4.0000"
+
+            report = await client.get(f"/api/v1/pos/shifts/{shift_id}/report?kind=z", headers=headers)
+            assert report.status_code == 200, report.text
+            assert report.json()["kind"] == "Z"
+            assert report.json()["payment_total"] == "6.0000"
+            invalid_report = await client.get(f"/api/v1/pos/shifts/{shift_id}/report?kind=q", headers=headers)
+            assert invalid_report.status_code == 422
     finally:
         async with tenant_session(tenant_id) as session:
             for model in (PosCashMovement, PosRefund, PosPayment, PosSaleLine, PosSale, PosShift, PosTerminal):

@@ -1122,3 +1122,35 @@ export function recordPosCashMovement(
     body: JSON.stringify(body),
   });
 }
+
+export interface PosShiftReport {
+  kind: string;
+  shift_id: string;
+  terminal_code: string | null;
+  status: string;
+  opened_at: string;
+  closed_at: string | null;
+  sales_count: number;
+  gross_sales: string;
+  discounts: string;
+  tax: string;
+  service_charge: string;
+  tips: string;
+  net_sales: string;
+  payments: Record<string, { amount: string; count: number }>;
+  payment_total: string;
+  refunds_amount: string;
+  refunds_count: number;
+  opening_float: string;
+  cash_payments: string;
+  cash_in: string;
+  cash_out: string;
+  expected_cash: string;
+  counted_cash: string | null;
+  cash_variance: string | null;
+  generated_at: string;
+}
+
+export function getPosShiftReport(token: string, shiftId: string, kind: "x" | "z"): Promise<PosShiftReport> {
+  return request<PosShiftReport>(`/pos/shifts/${shiftId}/report?kind=${kind}`, { headers: auth(token) });
+}

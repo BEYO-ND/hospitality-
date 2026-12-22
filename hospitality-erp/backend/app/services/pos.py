@@ -493,3 +493,74 @@ async def decide_refund(
         refund.status = "rejected"
     await session.flush()
     return refund
+
+
+async def shift_report(session: AsyncSession, shift_id: uuid.UUID, *, kind: str = "x") -> dict:
+    """X (interim) or Z (end-of-shift) report: sales, tax, payment mix, cash variance."""
+    kind = kind.lower()
+    if kind not in ("x", "z"):
+        raise PosError("Report kind must be x or z")
+    shift = await session.get(PosShift, shift_id)
+    if shift is None:
+        raise LookupError("Shift not found")
+    if kind == "z" and shift.status != "closed":
+        raise PosError("The Z report requires a closed shift")
+    terminal = await session.get(PosTerminal, shift.terminal_id)
+
+    sales = (
+        await session.execute(
+            select(
+                func.count(PosSale.id),
+                func.coalesce(func.sum(PosSale.subtotal_amount), 0),
+                func.coalesce(func.sum(PosSale.discount_amount), 0),
+                func.coalesce(func.sum(PosSale.tax_amount), 0),
+                func.coalesce(func.sum(PosSale.service_charge_amount), 0),
+                func.coalesce(func.sum(PosSale.tip_amount), 0),
+                func.coalesce(func.sum(PosSale.total_amount), 0),
+            ).where(PosSale.shift_id == shift_id, PosSale.status.in_(("completed", "refunded")))
+        )
+    ).one()
+    payment_rows = (
+        await session.execute(
+            select(PosPayment.method, func.coalesce(func.sum(PosPayment.amount), 0), func.count())
+            .join(PosSale, PosSale.id == PosPayment.sale_id)
+            .where(PosSale.shift_id == shift_id, PosPayment.status == "captured")
+            .group_by(PosPayment.method)
+        )
+    ).all()
+    refunds = (
+        await session.execute(
+            select(func.coalesce(func.sum(PosRefund.amount), 0), func.count())
+            .join(PosSale, PosSale.id == PosRefund.sale_id)
+            .where(PosSale.shift_id == shift_id, PosRefund.status == "processed")
+        )
+    ).one()
+    summary = await shift_summary(session, shift_id)
+    payments = {method: {"amount": str(_money(amount)), "count": count} for method, amount, count in payment_rows}
+    return {
+        "kind": kind.upper(),
+        "shift_id": str(shift.id),
+        "terminal_code": terminal.code if terminal else None,
+        "status": shift.status,
+        "opened_at": shift.opened_at.isoformat(),
+        "closed_at": shift.closed_at.isoformat() if shift.closed_at else None,
+        "sales_count": sales[0],
+        "gross_sales": str(_money(sales[1])),
+        "discounts": str(_money(sales[2])),
+        "tax": str(_money(sales[3])),
+        "service_charge": str(_money(sales[4])),
+        "tips": str(_money(sales[5])),
+        "net_sales": str(_money(sales[6])),
+        "payments": payments,
+        "payment_total": str(_money(sum(Decimal(item["amount"]) for item in payments.values()))),
+        "refunds_amount": str(_money(refunds[0])),
+        "refunds_count": refunds[1],
+        "opening_float": summary["opening_float"],
+        "cash_payments": summary["cash_payments"],
+        "cash_in": summary["cash_in"],
+        "cash_out": summary["cash_out"],
+        "expected_cash": summary["expected_cash"],
+        "counted_cash": summary["counted_cash"],
+        "cash_variance": summary["cash_variance"],
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+    }

@@ -5,6 +5,7 @@ import {
   addPosSaleLine,
   closePosShift,
   getPosShift,
+  getPosShiftReport,
   listPosProducts,
   listPosTerminals,
   listProperties,
@@ -13,6 +14,7 @@ import {
   recordPosCashMovement,
   takePosPayment,
   type PosProductRow,
+  type PosShiftReport,
 } from "../api";
 import { PageHeader } from "../components/layout/page";
 import { Button } from "../components/ui/button";
@@ -75,6 +77,7 @@ export function Pos({ token }: Props) {
     lines: CartLine[];
   } | null>(null);
   const { printing, print } = usePrint();
+  const reportPrint = usePrint();
   const [search, setSearch] = useState("");
   const [scan, setScan] = useState("");
   const [tenders, setTenders] = useState<Tender[]>([]);
@@ -83,6 +86,7 @@ export function Pos({ token }: Props) {
   const [cashAmount, setCashAmount] = useState("");
   const [cashReason, setCashReason] = useState("");
   const [countedCash, setCountedCash] = useState("");
+  const [report, setReport] = useState<PosShiftReport | null>(null);
   const scanRef = useRef<HTMLInputElement>(null);
   const debouncedSearch = useDebouncedValue(search, 200);
 
@@ -191,6 +195,7 @@ export function Pos({ token }: Props) {
       setCashReason("");
       toast(t("pos.cashRecorded"), "success");
       void queryClient.invalidateQueries({ queryKey: ["pos-shift", shiftId] });
+      void loadReport("z");
     },
     onError: (error: Error) => toast(error.message, "error"),
   });
@@ -205,6 +210,14 @@ export function Pos({ token }: Props) {
     },
     onError: (error: Error) => toast(error.message, "error"),
   });
+
+  async function loadReport(kind: "x" | "z") {
+    try {
+      setReport(await getPosShiftReport(token, shiftId!, kind));
+    } catch (error) {
+      toast(error instanceof Error ? error.message : t("ui.somethingWrong"), "error");
+    }
+  }
 
   // Counter-speed keys: F2 scan, Ctrl/Cmd+Enter charge, +/- last line quantity.
   useEffect(() => {
@@ -399,6 +412,58 @@ export function Pos({ token }: Props) {
             >
               {t("pos.closeShift")}
             </Button>
+            <Button variant="secondary" className="min-h-11" onClick={() => void loadReport("x")}>
+              {t("pos.xReport")}
+            </Button>
+            <Button
+              variant="secondary"
+              className="min-h-11"
+              disabled={shift.data?.status !== "closed"}
+              onClick={() => void loadReport("z")}
+            >
+              {t("pos.zReport")}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {report && (
+        <div className="grid gap-2 rounded-card border border-line bg-surface p-3 text-sm shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <strong>{t("pos.reportTitle", { kind: report.kind, terminal: report.terminal_code ?? "" })}</strong>
+            <Button variant="secondary" onClick={reportPrint.print}>
+              <Printer size={14} aria-hidden="true" className="mr-1" /> {t("pos.printReport")}
+            </Button>
+          </div>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
+            {(
+              [
+                [t("pos.salesCount"), String(report.sales_count)],
+                [t("pos.netSales"), formatMoney(report.net_sales)],
+                [t("pos.taxTotal"), formatMoney(report.tax)],
+                [t("pos.paymentTotal"), formatMoney(report.payment_total)],
+                [t("pos.refundsTotal"), formatMoney(report.refunds_amount)],
+                [t("pos.expectedCash"), formatMoney(report.expected_cash)],
+                [t("pos.countedCash"), report.counted_cash ? formatMoney(report.counted_cash) : "—"],
+                [t("pos.variance"), report.cash_variance ? formatMoney(report.cash_variance) : "—"],
+              ] as [string, string][]
+            ).map(([label, value]) => (
+              <div key={label} className="grid">
+                <dt className="text-xs text-muted">{label}</dt>
+                <dd className="tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div>
+            <p className="text-xs text-muted">{t("pos.paymentMix")}</p>
+            {Object.entries(report.payments).map(([method, entry]) => (
+              <div key={method} className="flex justify-between text-xs">
+                <span className="capitalize">{method.replace("_", " ")}</span>
+                <span className="tabular-nums">
+                  {entry.count} × {formatMoney(entry.amount)}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       )}
@@ -605,6 +670,37 @@ export function Pos({ token }: Props) {
             <div className="flex justify-between gap-4 text-muted">
               <dt>{t("pos.paymentMethod")}</dt>
               <dd>{lastSale.method}</dd>
+            </div>
+          </dl>
+        </PrintSection>
+      )}
+
+      {reportPrint.printing && !printing && report && (
+        <PrintSection title={t("pos.reportTitle", { kind: report.kind, terminal: report.terminal_code ?? "" })}>
+          <dl className="grid gap-1 text-sm">
+            {Object.entries(report.payments).map(([method, entry]) => (
+              <div key={method} className="flex justify-between gap-4 border-b border-line/60 py-1">
+                <dt className="capitalize">{method.replace("_", " ")}</dt>
+                <dd className="tabular-nums">
+                  {entry.count} × {formatMoney(entry.amount)}
+                </dd>
+              </div>
+            ))}
+            <div className="flex justify-between gap-4 pt-2 font-semibold">
+              <dt>{t("pos.netSales")}</dt>
+              <dd className="tabular-nums">{formatMoney(report.net_sales)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt>{t("pos.expectedCash")}</dt>
+              <dd className="tabular-nums">{formatMoney(report.expected_cash)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt>{t("pos.countedCash")}</dt>
+              <dd className="tabular-nums">{report.counted_cash ? formatMoney(report.counted_cash) : "—"}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt>{t("pos.variance")}</dt>
+              <dd className="tabular-nums">{report.cash_variance ? formatMoney(report.cash_variance) : "—"}</dd>
             </div>
           </dl>
         </PrintSection>

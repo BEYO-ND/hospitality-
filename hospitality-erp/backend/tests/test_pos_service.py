@@ -186,11 +186,25 @@ async def _scenario() -> None:
             assert summary["cash_out"] == "5.0000"
             assert summary["expected_cash"] == "111.0000"
 
+        with pytest.raises(pos.PosError, match="closed shift"):
+            async with tenant_session(tenant_id) as session:
+                await pos.shift_report(session, shift_id, kind="z")
+
         async with tenant_session(tenant_id) as session:
             closed = await pos.close_shift(session, shift_id=shift_id, closed_by=user_id, counted_cash=Decimal("105"))
             assert closed.expected_cash == Decimal("111.0000")
             assert closed.cash_variance == Decimal("-6.0000")
             assert closed.status == "closed"
+
+        async with tenant_session(tenant_id) as session:
+            report = await pos.shift_report(session, shift_id, kind="z")
+            assert report["kind"] == "Z"
+            assert report["sales_count"] == 1
+            assert report["payments"]["cash"]["amount"] == "6.0000"
+            assert report["payment_total"] == "6.0000"
+            assert report["cash_in"] == "10.0000"
+            assert report["cash_variance"] == "-6.0000"
+            assert (await pos.shift_report(session, shift_id, kind="x"))["kind"] == "X"
 
         with pytest.raises(pos.PosError, match="open shift"):
             async with tenant_session(tenant_id) as session:

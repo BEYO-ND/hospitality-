@@ -15844,6 +15844,79 @@
         ]
       }
     },
+    "/api/v1/pos/shifts/{shift_id}/report": {
+      "get": {
+        "description": "X (interim) or Z (end of shift) report for the drawer.",
+        "operationId": "get_shift_report_api_v1_pos_shifts__shift_id__report_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shift_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shift Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "x",
+              "pattern": "^(x|z)$",
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Shift Report Api V1 Pos Shifts  Shift Id  Report Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Shift Report",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
     "/api/v1/pos/terminals": {
       "get": {
         "operationId": "list_terminals_api_v1_pos_terminals_get",

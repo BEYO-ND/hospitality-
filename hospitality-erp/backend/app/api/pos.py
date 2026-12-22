@@ -3,7 +3,7 @@ import uuid
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -220,6 +220,17 @@ async def record_cash_movement(
         )
     )
     return {"id": str(row.id), "movement_type": row.movement_type, "amount": str(row.amount)}
+
+
+@router.get("/shifts/{shift_id}/report")
+async def get_shift_report(
+    shift_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    kind: Annotated[str, Query(pattern="^(x|z)$")] = "x",
+) -> dict:
+    """X (interim) or Z (end of shift) report for the drawer."""
+    return await _run(service.shift_report(session, shift_id, kind=kind))
 
 
 @router.post("/sales", status_code=status.HTTP_201_CREATED)

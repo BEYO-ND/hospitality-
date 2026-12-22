@@ -29,6 +29,35 @@ vi.mock("../api", () => ({
     movements: [],
   }),
   recordPosCashMovement: vi.fn().mockResolvedValue({ id: "cm-1", movement_type: "in", amount: "10.0000" }),
+  getPosShiftReport: vi.fn().mockImplementation((_token: string, _shift: string, kind: "x" | "z") =>
+    Promise.resolve({
+      kind: kind.toUpperCase(),
+      shift_id: "shift-1",
+      terminal_code: "T1",
+      status: "open",
+      opened_at: "2026-12-22T10:00:00Z",
+      closed_at: null,
+      sales_count: 2,
+      gross_sales: "10.0000",
+      discounts: "0.0000",
+      tax: "0.0000",
+      service_charge: "0.0000",
+      tips: "0.0000",
+      net_sales: "10.0000",
+      payments: { cash: { amount: "10.0000", count: 2 } },
+      payment_total: "10.0000",
+      refunds_amount: "0.0000",
+      refunds_count: 0,
+      opening_float: "100.0000",
+      cash_payments: "10.0000",
+      cash_in: "0.0000",
+      cash_out: "0.0000",
+      expected_cash: "110.0000",
+      counted_cash: null,
+      cash_variance: null,
+      generated_at: "2026-12-22T12:00:00Z",
+    }),
+  ),
   closePosShift: vi.fn().mockResolvedValue({
     id: "shift-1",
     terminal_id: "term-1",
@@ -181,4 +210,21 @@ test("records a cash movement and closes the shift", async () => {
   fireEvent.change(screen.getByLabelText("Counted cash"), { target: { value: "95" } });
   fireEvent.click(screen.getByRole("button", { name: "Close shift" }));
   await waitFor(() => expect(vi.mocked(closePosShift)).toHaveBeenCalledWith("t", "shift-1", "95"));
+});
+
+test("loads and prints an X report", async () => {
+  const print = vi.spyOn(window, "print").mockImplementation(() => {});
+  try {
+    renderWithQuery(<Pos token="t" />);
+    await screen.findByText(/expected/i);
+    fireEvent.click(screen.getByRole("button", { name: "X report" }));
+    expect(await screen.findByText(/X report · T1/)).toBeInTheDocument();
+    expect(screen.getByText("Payment mix")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Print report" }));
+    await waitFor(() => expect(print).toHaveBeenCalled());
+    expect(document.getElementById("print-section")).toHaveTextContent("Net sales");
+  } finally {
+    print.mockRestore();
+  }
 });
