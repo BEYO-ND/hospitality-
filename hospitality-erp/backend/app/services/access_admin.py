@@ -9,6 +9,7 @@ from app.models.identity import (
     Permission,
     Role,
     RolePermission,
+    TenantInvitation,
     TenantMembership,
     TenantMembershipRole,
     User,
@@ -614,3 +615,41 @@ async def get_role(session: AsyncSession, *, tenant_id: uuid.UUID, role_id: uuid
         ).scalars().all()
     )
     return role, granted
+
+
+async def list_invitations(
+    session: AsyncSession, *, status_value: str | None = "pending", limit: int = 100, offset: int = 0
+) -> list[TenantInvitation]:
+    """Invitations for this tenant, pending by default."""
+    query = (
+        select(TenantInvitation)
+        .order_by(TenantInvitation.created_at.desc(), TenantInvitation.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    if status_value:
+        query = query.where(TenantInvitation.status == status_value)
+    return list((await session.execute(query)).scalars().all())
+
+
+async def revoke_invitation(
+    session: AsyncSession, *, tenant_id: uuid.UUID, invitation_id: uuid.UUID, actor_id: uuid.UUID
+) -> TenantInvitation:
+    """Cancel a pending invitation (the token stops working)."""
+    invitation = await session.get(TenantInvitation, invitation_id)
+    if invitation is None or invitation.tenant_id != tenant_id:
+        raise LookupError("Invitation not found")
+    if invitation.status != "pending":
+        raise ValueError("Invitation is not pending")
+    invitation.status = "revoked"
+    await session.flush()
+    await record_audit(
+        session,
+        tenant_id=tenant_id,
+        action_code="identity.invitation.revoked",
+        actor_id=actor_id,
+        resource_type="tenant_invitation",
+        resource_id=invitation.id,
+        details={"email": invitation.email},
+    )
+    return invitation

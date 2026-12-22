@@ -1472,3 +1472,24 @@ export function setRolePermissions(
     body: JSON.stringify({ permission_ids: permissionIds }),
   });
 }
+
+export interface InvitationRow {
+  id: string;
+  email: string;
+  status: string;
+  expires_at: string;
+  created_at: string;
+}
+
+export function listInvitations(token: string, statusValue = "pending"): Promise<InvitationRow[]> {
+  return request<InvitationRow[]>(`/memberships/invitations?status_value=${encodeURIComponent(statusValue)}`, {
+    headers: auth(token),
+  });
+}
+
+export function revokeInvitation(token: string, invitationId: string): Promise<{ id: string; status: string }> {
+  return request(`/memberships/invitations/${invitationId}/revoke`, {
+    method: "POST",
+    headers: auth(token),
+  });
+}

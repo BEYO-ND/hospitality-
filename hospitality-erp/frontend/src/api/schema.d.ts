@@ -3057,9 +3057,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Get Role Endpoint */
+        get: operations["get_role_endpoint_api_v1_roles__role_id__get"];
         /** Update Role Endpoint */
         put: operations["update_role_endpoint_api_v1_roles__role_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles/{role_id}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Role Permissions Endpoint */
+        put: operations["set_role_permissions_endpoint_api_v1_roles__role_id__permissions_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5460,6 +5478,11 @@ export interface components {
             description?: string | null;
             /** Name */
             name: string;
+        };
+        /** RolePermissionsUpdate */
+        RolePermissionsUpdate: {
+            /** Permission Ids */
+            permission_ids: string[];
         };
         /** RoleUpdate */
         RoleUpdate: {
@@ -14221,6 +14244,41 @@ export interface operations {
             };
         };
     };
+    get_role_endpoint_api_v1_roles__role_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_role_endpoint_api_v1_roles__role_id__put: {
         parameters: {
             query?: never;
@@ -14235,6 +14293,45 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RoleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_role_permissions_endpoint_api_v1_roles__role_id__permissions_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                role_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RolePermissionsUpdate"];
             };
         };
         responses: {

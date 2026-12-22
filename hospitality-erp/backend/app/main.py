@@ -79,9 +79,11 @@ from app.services.access_admin import (
     create_tenant_user,
     get_role,
     get_tenant_user,
+    list_invitations,
     list_memberships,
     list_permissions,
     reset_user_password,
+    revoke_invitation,
     set_membership_status,
     set_role_permissions,
     tenant_user_stats,
@@ -823,6 +825,40 @@ def create_app() -> FastAPI:
         except LookupError as exc:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
         return {"revoked_sessions": revoked, "must_change_password": True}
+
+    @app.get("/api/v1/memberships/invitations", tags=["identity"])
+    async def list_invitations_endpoint(
+        principal: Annotated[TenantPrincipal, Depends(require_permission("identity.membership.invite"))],
+        session: Annotated[AsyncSession, Depends(get_tenant_session)],
+        status_value: str | None = "pending",
+    ) -> list[dict]:
+        rows = await list_invitations(session, status_value=status_value)
+        return [
+            {
+                "id": str(row.id),
+                "email": row.email,
+                "status": row.status,
+                "expires_at": row.expires_at.isoformat(),
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in rows
+        ]
+
+    @app.post("/api/v1/memberships/invitations/{invitation_id}/revoke", tags=["identity"])
+    async def revoke_invitation_endpoint(
+        invitation_id: uuid.UUID,
+        principal: Annotated[TenantPrincipal, Depends(require_permission("identity.membership.invite"))],
+        session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    ) -> dict:
+        try:
+            row = await revoke_invitation(
+                session, tenant_id=principal.tenant_id, invitation_id=invitation_id, actor_id=principal.user_id
+            )
+        except LookupError:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitation not found")
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+        return {"id": str(row.id), "status": row.status}
 
     @app.post("/api/v1/memberships/invitations", status_code=status.HTTP_201_CREATED, tags=["identity"])
     async def invite_member(

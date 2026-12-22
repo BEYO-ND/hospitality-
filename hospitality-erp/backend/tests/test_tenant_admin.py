@@ -16,6 +16,7 @@ from app.models.identity import (
     Permission,
     Role,
     RolePermission,
+    TenantInvitation,
     TenantMembership,
     TenantMembershipRole,
     User,
@@ -280,6 +281,26 @@ async def _scenario() -> None:
                     await session.execute(delete(Tenant).where(Tenant.id == other_tenant))
                     await session.commit()
 
+            invitation = await client.post(
+                "/api/v1/memberships/invitations",
+                json={"email": f"invited-{suffix}@example.com"},
+                headers=tenant_headers,
+            )
+            assert invitation.status_code == 201, invitation.text
+            invitation_id = invitation.json()["invitation_id"]
+            pending = await client.get("/api/v1/memberships/invitations", headers=tenant_headers)
+            assert [row["id"] for row in pending.json()] == [invitation_id]
+            revoked = await client.post(
+                f"/api/v1/memberships/invitations/{invitation_id}/revoke", headers=tenant_headers
+            )
+            assert revoked.status_code == 200
+            assert revoked.json()["status"] == "revoked"
+            repeated = await client.post(
+                f"/api/v1/memberships/invitations/{invitation_id}/revoke", headers=tenant_headers
+            )
+            assert repeated.status_code == 409
+            assert (await client.get("/api/v1/memberships/invitations", headers=tenant_headers)).json() == []
+
             # Role permission editor: cannot grant what you do not hold.
             async with tenant_session(tenant_id) as session:
                 extra = Permission(code=f"secret.role.{suffix}", module_code=module_code_for("identity"))
@@ -316,7 +337,7 @@ async def _scenario() -> None:
         async with tenant_session(tenant_id) as session:
             for model in (Department, Property, Organization):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
-            for model in (TenantMembershipRole, RolePermission, TenantMembership, Role):
+            for model in (TenantInvitation, TenantMembershipRole, RolePermission, TenantMembership, Role):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
         async with get_session_factory()() as session:
             user_ids = [platform_user]

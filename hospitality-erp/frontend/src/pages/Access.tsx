@@ -9,11 +9,13 @@ import {
   getTenantUser,
   listDepartments,
   inviteMember,
+  listInvitations,
   listAllPermissions,
   listAuditLog,
   listMemberships,
   listRoles,
   resetTenantUserPassword,
+  revokeInvitation,
   setMembershipRoles,
   setMembershipStatus,
   setRolePermissions,
@@ -66,6 +68,12 @@ export function Access({ token }: Props) {
     enabled: (permissions.data ?? []).includes("property.department.read"),
   });
   const canReadAudit = (permissions.data ?? []).includes("audit.read");
+  const canInvite = (permissions.data ?? []).includes("identity.membership.invite");
+  const invitations = useQuery({
+    queryKey: ["invitations"],
+    queryFn: () => listInvitations(token),
+    enabled: canInvite,
+  });
   const roleDetail = useQuery({
     queryKey: ["role", selectedRole],
     queryFn: () => getRole(token, selectedRole!),
@@ -99,6 +107,7 @@ export function Access({ token }: Props) {
   const stats = useQuery({ queryKey: ["user-stats"], queryFn: () => getTenantUserStats(token) });
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["roles"] });
+    void queryClient.invalidateQueries({ queryKey: ["invitations"] });
     void queryClient.invalidateQueries({ queryKey: ["memberships"] });
   };
 
@@ -142,6 +151,14 @@ export function Access({ token }: Props) {
       setInvite({ email: "", initial_role_id: "" });
       invalidate();
     },
+  });
+  const revokeInvitationMutation = useMutation({
+    mutationFn: (invitationId: string) => revokeInvitation(token, invitationId),
+    onSuccess: () => {
+      toast(t("access.invitationRevoked"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["invitations"] });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
   });
   const membershipStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: "active" | "suspended" | "removed" }) =>
@@ -593,6 +610,24 @@ export function Access({ token }: Props) {
             <p className="text-sm text-muted">
               {t("access.invitationToken")} <code className="rounded bg-canvas px-1">{inviteToken}</code>
             </p>
+          )}
+
+          {(invitations.data ?? []).length > 0 && (
+            <ul className="grid gap-1 border-t border-line pt-2 text-sm">
+              {(invitations.data ?? []).map((row) => (
+                <li key={row.id} className="flex items-center justify-between gap-2">
+                  <span className="truncate">{row.email}</span>
+                  <Button
+                    variant="ghost"
+                    className="text-danger"
+                    disabled={revokeInvitationMutation.isPending}
+                    onClick={() => revokeInvitationMutation.mutate(row.id)}
+                  >
+                    {t("access.revoke")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       </Section>

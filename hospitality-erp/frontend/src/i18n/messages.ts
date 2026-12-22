@@ -374,6 +374,8 @@ export const messages = {
   "access.roleCode": "Role code",
   "access.roleName": "Role name",
   "access.inviteEmail": "Invite email",
+  "access.revoke": "Revoke",
+  "access.invitationRevoked": "Invitation revoked",
   "access.activity": "Activity",
   "access.when": "When",
   "access.action": "Action",
