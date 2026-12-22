@@ -1,8 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { createRole, inviteMember, listMemberships, listRoles, setMembershipRoles, setMembershipStatus } from "../api";
+import {
+  createRole,
+  inviteMember,
+  listMemberships,
+  listRoles,
+  setMembershipRoles,
+  setMembershipStatus,
+  updateRole,
+} from "../api";
 import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
+import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
 import { DataTable } from "../components/ui/data-table";
@@ -74,7 +83,7 @@ export function Access({ token }: Props) {
     },
   });
   const membershipStatus = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: "active" | "suspended" }) =>
+    mutationFn: ({ id, status }: { id: string; status: "active" | "suspended" | "removed" }) =>
       setMembershipStatus(token, id, status),
     onSuccess: (_data, variables) => {
       invalidate();
@@ -82,13 +91,22 @@ export function Access({ token }: Props) {
         toast(t("access.membershipActivated"), "success");
         return;
       }
-      toast(t("access.membershipSuspended"), "info", {
+      toast(variables.status === "removed" ? t("access.membershipRemoved") : t("access.membershipSuspended"), "info", {
         label: t("ui.undo"),
         onClick: () => membershipStatus.mutate({ id: variables.id, status: "active" }),
       });
     },
     onError: (error: Error) => toast(error.message, "error"),
   });
+  const roleStatus = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: "active" | "inactive" }) => updateRole(token, id, { status }),
+    onSuccess: () => {
+      toast(t("access.roleUpdated"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["roles"] });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+  const [memberToRemove, setMemberToRemove] = useState<{ id: string; email: string } | null>(null);
 
   const error = createRoleMutation.error ?? assignMutation.error ?? inviteMutation.error;
 
@@ -116,6 +134,21 @@ export function Access({ token }: Props) {
             },
             { key: "name", header: t("common.name"), sortable: true },
             { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+            {
+              key: "role_action",
+              header: t("common.action"),
+              render: (row) => (
+                <Button
+                  variant="ghost"
+                  disabled={roleStatus.isPending}
+                  onClick={() =>
+                    roleStatus.mutate({ id: row.id, status: row.status === "active" ? "inactive" : "active" })
+                  }
+                >
+                  {row.status === "active" ? t("access.deactivateRole") : t("access.activateRole")}
+                </Button>
+              ),
+            },
           ]}
           rows={roles.data ?? []}
           rowKey={(row) => row.id}
@@ -157,7 +190,12 @@ export function Access({ token }: Props) {
             {
               key: "user_id",
               header: t("access.user"),
-              render: (row) => <span className="font-mono text-xs">{row.user_id}</span>,
+              render: (row) => (
+                <span className="grid">
+                  <span className="text-sm">{row.email ?? row.user_id}</span>
+                  {row.display_name && <span className="text-xs text-muted">{row.display_name}</span>}
+                </span>
+              ),
             },
             { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
             {
@@ -179,18 +217,28 @@ export function Access({ token }: Props) {
               key: "status_action",
               header: t("common.action"),
               render: (row) => (
-                <Button
-                  variant="ghost"
-                  disabled={membershipStatus.isPending}
-                  onClick={() =>
-                    membershipStatus.mutate({
-                      id: row.id,
-                      status: row.status === "active" ? "suspended" : "active",
-                    })
-                  }
-                >
-                  {row.status === "active" ? t("access.suspend") : t("access.activate")}
-                </Button>
+                <span className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    disabled={membershipStatus.isPending}
+                    onClick={() =>
+                      membershipStatus.mutate({
+                        id: row.id,
+                        status: row.status === "active" ? "suspended" : "active",
+                      })
+                    }
+                  >
+                    {row.status === "active" ? t("access.suspend") : t("access.activate")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="text-danger"
+                    disabled={membershipStatus.isPending}
+                    onClick={() => setMemberToRemove({ id: row.id, email: row.email ?? row.user_id })}
+                  >
+                    {t("access.remove")}
+                  </Button>
+                </span>
               ),
             },
           ]}
@@ -271,6 +319,24 @@ export function Access({ token }: Props) {
           )}
         </div>
       </Section>
+
+      <ConfirmDialog
+        open={memberToRemove !== null}
+        title={t("access.removeMemberTitle", { email: memberToRemove?.email ?? "" })}
+        description={t("access.removeMemberDescription")}
+        confirmLabel={t("access.remove")}
+        confirmVariant="danger"
+        busy={membershipStatus.isPending}
+        onCancel={() => setMemberToRemove(null)}
+        onConfirm={() => {
+          if (memberToRemove) {
+            membershipStatus.mutate(
+              { id: memberToRemove.id, status: "removed" },
+              { onSettled: () => setMemberToRemove(null) },
+            );
+          }
+        }}
+      />
     </div>
   );
 }

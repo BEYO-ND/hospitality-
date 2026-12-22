@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   createPlatformTenant,
+  createTenantAdmin,
   grantPlatformAdmin,
   listPlatformAdmins,
   listPlatformTenants,
@@ -32,6 +33,7 @@ export function PlatformAdmin({ token }: Props) {
   const [tenantName, setTenantName] = useState("");
   const [tenantStatus, setTenantStatus] = useState("active");
   const [adminUserId, setAdminUserId] = useState("");
+  const [tenantAdminForm, setTenantAdminForm] = useState({ email: "", display_name: "", password: "" });
 
   const tenants = useQuery({ queryKey: ["platform-tenants"], queryFn: () => listPlatformTenants(token) });
   const admins = useQuery({ queryKey: ["platform-admins"], queryFn: () => listPlatformAdmins(token) });
@@ -106,6 +108,14 @@ export function PlatformAdmin({ token }: Props) {
         toast(t("platform.adminUpdated"), "success");
       }
     },
+  });
+  const createTenantAdminMutation = useMutation({
+    mutationFn: () => createTenantAdmin(token, selectedTenant!, tenantAdminForm),
+    onSuccess: (data) => {
+      setTenantAdminForm({ email: "", display_name: "", password: "" });
+      toast(t("platform.tenantAdminCreated", { email: data.email }), "success");
+    },
+    onError: (error: Error) => toast(error.message, "error"),
   });
 
   const error = createTenant.error ?? updateTenant.error ?? grantAdmin.error ?? setAdminStatus.error;
@@ -217,6 +227,37 @@ export function PlatformAdmin({ token }: Props) {
             >
               {t("platform.updateTenant")}
             </Button>
+
+            <div className="mt-2 grid gap-2 border-t border-line pt-3">
+              <p className="text-sm font-medium">{t("platform.tenantAdminTitle")}</p>
+              <Input
+                placeholder={t("common.email")}
+                value={tenantAdminForm.email}
+                onChange={(e) => setTenantAdminForm({ ...tenantAdminForm, email: e.target.value })}
+              />
+              <Input
+                placeholder={t("common.name")}
+                value={tenantAdminForm.display_name}
+                onChange={(e) => setTenantAdminForm({ ...tenantAdminForm, display_name: e.target.value })}
+              />
+              <Input
+                type="password"
+                autoComplete="new-password"
+                placeholder={t("login.password")}
+                value={tenantAdminForm.password}
+                onChange={(e) => setTenantAdminForm({ ...tenantAdminForm, password: e.target.value })}
+              />
+              <Button
+                className="w-56"
+                variant="secondary"
+                disabled={
+                  !tenantAdminForm.email || tenantAdminForm.password.length < 8 || createTenantAdminMutation.isPending
+                }
+                onClick={() => createTenantAdminMutation.mutate()}
+              >
+                {t("platform.createTenantAdmin")}
+              </Button>
+            </div>
           </div>
         </Section>
       )}

@@ -764,6 +764,8 @@ export interface RoleRow {
 export interface MembershipRow {
   id: string;
   user_id: string;
+  email: string | null;
+  display_name: string | null;
   status: string;
 }
 
@@ -923,4 +925,36 @@ export function retryOutboxEvent(token: string, eventId: string): Promise<{ even
 
 export function undoOutboxRetry(token: string, eventId: string): Promise<{ event_id: string; status: string }> {
   return request(`/outbox-events/${eventId}/retry/undo`, { method: "POST", headers: auth(token) });
+}
+
+export interface TenantAdminResult {
+  user_id: string;
+  email: string;
+  membership_id: string;
+  created_user: boolean;
+  roles: string[];
+}
+
+export function createTenantAdmin(
+  token: string,
+  tenantId: string,
+  body: { email: string; password: string; display_name?: string; role_ids?: string[] },
+): Promise<TenantAdminResult> {
+  return request(`/platform/tenants/${tenantId}/admins`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
+}
+
+export function updateRole(
+  token: string,
+  roleId: string,
+  body: { name?: string; description?: string; status?: "active" | "inactive" },
+): Promise<{ id: string; code: string; name: string; description: string | null; status: string }> {
+  return request(`/roles/${roleId}`, {
+    method: "PUT",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
 }

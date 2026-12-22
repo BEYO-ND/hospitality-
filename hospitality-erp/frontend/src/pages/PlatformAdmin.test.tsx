@@ -2,7 +2,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
-import { createPlatformTenant, grantPlatformAdmin, setPlatformAdminStatus, updatePlatformTenant } from "../api";
+import {
+  createPlatformTenant,
+  createTenantAdmin,
+  grantPlatformAdmin,
+  setPlatformAdminStatus,
+  updatePlatformTenant,
+} from "../api";
 import { PlatformAdmin } from "./PlatformAdmin";
 
 vi.mock("../api", () => ({
@@ -18,6 +24,13 @@ vi.mock("../api", () => ({
     .mockResolvedValue({ id: "tenant-1", code: "demo", name: "Renamed", status: "suspended", region_code: "eu-west" }),
   grantPlatformAdmin: vi.fn().mockResolvedValue({ id: "admin-2", user_id: "user-2", status: "active" }),
   setPlatformAdminStatus: vi.fn().mockResolvedValue({ id: "admin-1", user_id: "user-1", status: "suspended" }),
+  createTenantAdmin: vi.fn().mockResolvedValue({
+    user_id: "user-2",
+    email: "boss@example.com",
+    membership_id: "membership-2",
+    created_user: true,
+    roles: ["role-2"],
+  }),
 }));
 
 function renderWithQuery(ui: React.ReactElement) {
@@ -56,6 +69,24 @@ test("creates and updates a tenant", async () => {
     expect(vi.mocked(updatePlatformTenant)).toHaveBeenCalledWith("t", "tenant-1", {
       name: "Renamed",
       status: "suspended",
+    }),
+  );
+});
+
+test("creates a tenant administrator for the selected tenant", async () => {
+  renderWithQuery(<PlatformAdmin token="t" />);
+  await screen.findByText("demo");
+  fireEvent.click(screen.getAllByRole("button", { name: /^select$/i })[0]);
+
+  fireEvent.change(await screen.findByPlaceholderText("Email"), { target: { value: "boss@example.com" } });
+  fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "secret-password" } });
+  fireEvent.click(screen.getByRole("button", { name: /create tenant admin/i }));
+
+  await waitFor(() =>
+    expect(vi.mocked(createTenantAdmin)).toHaveBeenCalledWith("t", "tenant-1", {
+      email: "boss@example.com",
+      display_name: "",
+      password: "secret-password",
     }),
   );
 });
