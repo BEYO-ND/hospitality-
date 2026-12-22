@@ -280,7 +280,15 @@ async def get_sale(
             select(PosPayment).where(PosPayment.sale_id == sale_id).order_by(PosPayment.payment_seq)
         )
     ).scalars().all()
-    return {**_sale(sale), "lines": [_line(row) for row in lines], "payments": [_payment(row) for row in payments]}
+    receipt = (
+        await session.execute(select(PosReceipt).where(PosReceipt.sale_id == sale_id))
+    ).scalars().first()
+    return {
+        **_sale(sale),
+        "receipt_id": str(receipt.id) if receipt else None,
+        "lines": [_line(row) for row in lines],
+        "payments": [_payment(row) for row in payments],
+    }
 
 
 @router.get("/sales")
@@ -454,6 +462,15 @@ async def create_refund(
         service.create_refund(session, sale_id=sale_id, created_by=principal.user_id, **payload.model_dump())
     )
     return {"id": str(row.id), "status": row.status, "amount": str(row.amount)}
+
+
+@router.get("/refunds")
+async def list_refunds(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    status_value: str | None = Query(default=None, alias="status"),
+) -> list[dict]:
+    return await service.list_refunds(session, status_value=status_value)
 
 
 @router.post("/refunds/{refund_id}/decide")

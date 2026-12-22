@@ -21,6 +21,7 @@ from app.models.pos import (
     PosPayment,
     PosReceipt,
     PosRefund,
+    PosRefundLine,
     PosSale,
     PosSaleLine,
     PosShift,
@@ -33,6 +34,7 @@ from app.tenant_context import tenant_session
 TENANT_TABLES = (
     HeldSale,
     PosCashMovement,
+    PosRefundLine,
     PosRefund,
     PosReceipt,
     PosPayment,
@@ -92,6 +94,7 @@ async def _scenario() -> None:
                 unit_price=Decimal("3.50"),
                 idempotency_key="line-1",
             )
+            first_line_id = line.id
             duplicate = await pos.add_line(
                 session,
                 sale_id=sale_id,
@@ -296,8 +299,15 @@ async def _scenario() -> None:
 
         async with tenant_session(tenant_id) as session:
             refund = await pos.create_refund(
-                session, sale_id=sale_id, amount=Decimal("2"), reason="Guest complaint", created_by=user_id
+                session,
+                sale_id=sale_id,
+                reason="Guest complaint",
+                created_by=user_id,
+                receipt_id=receipt_id,
+                lines=[{"sale_line_id": first_line_id, "quantity": Decimal("1")}],
             )
+            assert refund.amount == Decimal("3.5000")
+            assert refund.receipt_id == receipt_id
             refund_id = refund.id
             with pytest.raises(pos.PosError, match="different user"):
                 await pos.decide_refund(session, refund_id=refund_id, approved_by=refund.created_by, approve=True)
@@ -315,6 +325,16 @@ async def _scenario() -> None:
             ).scalars().all()
             for expected in ("pos.sale.discount", "pos.sale.voided", "pos.refund.requested", "pos.refund.approved"):
                 assert expected in actions, expected
+
+        with pytest.raises(pos.PosError, match="sold quantity"):
+            async with tenant_session(tenant_id) as session:
+                await pos.create_refund(
+                    session,
+                    sale_id=sale_id,
+                    reason="Again",
+                    created_by=user_id,
+                    lines=[{"sale_line_id": first_line_id, "quantity": Decimal("2")}],
+                )
 
         with pytest.raises(pos.PosError, match="exceeds the refundable"):
             async with tenant_session(tenant_id) as session:

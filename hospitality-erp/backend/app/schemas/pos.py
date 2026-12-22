@@ -77,10 +77,17 @@ class VoidRequest(ApiModel):
     reason: str | None = Field(default=None, max_length=500)
 
 
+class RefundLineCreate(ApiModel):
+    sale_line_id: uuid.UUID
+    quantity: Decimal = Field(gt=0)
+
+
 class RefundCreate(ApiModel):
-    amount: Decimal = Field(gt=0)
+    amount: Decimal | None = Field(default=None, gt=0)
     reason: str = Field(min_length=1, max_length=2000)
     payment_id: uuid.UUID | None = None
+    receipt_id: uuid.UUID | None = None
+    lines: list[RefundLineCreate] = []
 
 
 class RefundDecision(ApiModel):

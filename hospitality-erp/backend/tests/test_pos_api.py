@@ -18,6 +18,7 @@ from app.models.pos import (
     PosPayment,
     PosReceipt,
     PosRefund,
+    PosRefundLine,
     PosSale,
     PosSaleLine,
     PosShift,
@@ -260,7 +261,7 @@ async def _scenario() -> None:
             await session.execute(text("ALTER TABLE audit.platform_audit_log FORCE ROW LEVEL SECURITY"))
             await session.commit()
         async with tenant_session(tenant_id) as session:
-            for model in (PosCashMovement, PosRefund, PosReceipt, PosPayment, PosSaleLine, PosSale, PosShift, PosTerminal):
+            for model in (PosCashMovement, PosRefundLine, PosRefund, PosReceipt, PosPayment, PosSaleLine, PosSale, PosShift, PosTerminal):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
         async with tenant_session(tenant_id) as session:
             for model in (TenantMembershipRole, RolePermission, TenantMembership, Role):

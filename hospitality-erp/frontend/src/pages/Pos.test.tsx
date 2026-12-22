@@ -5,6 +5,8 @@ import {
   addPosSaleLine,
   applyPosAdjustments,
   closePosShift,
+  createPosRefund,
+  decidePosRefund,
   ensurePosRoles,
   getPermissions,
   getPosSale,
@@ -109,11 +111,26 @@ vi.mock("../api", () => ({
     },
   ]),
   holdPosSale: vi.fn().mockResolvedValue({ held_sale_id: "held-2", label: "S-1" }),
+  createPosRefund: vi.fn().mockResolvedValue({ id: "refund-1", status: "pending", amount: "2.0000" }),
+  listPosRefunds: vi.fn().mockResolvedValue([
+    {
+      id: "refund-1",
+      sale_id: "sale-1",
+      sale_number: "S-1",
+      amount: "2.0000",
+      status: "pending",
+      reason: "Broken cup",
+      receipt_id: "receipt-1",
+      created_at: "2026-12-22T10:00:00Z",
+    },
+  ]),
+  decidePosRefund: vi.fn().mockResolvedValue({ id: "refund-1", status: "processed", amount: "2.0000" }),
   resumePosSale: vi.fn().mockResolvedValue({ id: "sale-1", sale_number: "S-1", status: "held" }),
   getPosSale: vi.fn().mockResolvedValue({
     id: "sale-1",
     sale_number: "S-1",
     status: "held",
+    receipt_id: "receipt-1",
     subtotal_amount: "2.0000",
     discount_amount: "0.0000",
     tax_amount: "0.0000",
@@ -457,4 +474,25 @@ test("holds the cart and resumes a parked sale", async () => {
   );
   await waitFor(() => expect(vi.mocked(getPosSale)).toHaveBeenCalledWith("t", "sale-1"));
   expect(await screen.findByText(/1 ×/)).toBeInTheDocument();
+});
+
+test("requests a refund for returned lines and a manager approves it", async () => {
+  renderWithQuery(<Pos token="t" />);
+  await screen.findByRole("region", { name: "Products" });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Return" }));
+  fireEvent.change(await screen.findByLabelText(/return quantity for tea/i), { target: { value: "1" } });
+  fireEvent.change(screen.getByLabelText("Reason for the return"), { target: { value: "Broken cup" } });
+  fireEvent.click(screen.getByRole("button", { name: "Request refund" }));
+
+  await waitFor(() =>
+    expect(vi.mocked(createPosRefund)).toHaveBeenCalledWith("t", "sale-1", {
+      reason: "Broken cup",
+      receipt_id: "receipt-1",
+      lines: [{ sale_line_id: "l1", quantity: "1.0000" }],
+    }),
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+  await waitFor(() => expect(vi.mocked(decidePosRefund)).toHaveBeenCalledWith("t", "refund-1", true));
 });

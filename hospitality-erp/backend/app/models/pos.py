@@ -250,6 +250,9 @@ class PosRefund(Base):
         ForeignKeyConstraint(
             ["tenant_id", "payment_id"], ["pos.payment.tenant_id", "pos.payment.id"], name="fk_pos_refund_payment"
         ),
+        ForeignKeyConstraint(
+            ["tenant_id", "receipt_id"], ["pos.receipt.tenant_id", "pos.receipt.id"], name="fk_pos_refund_receipt"
+        ),
         {"schema": "pos"},
     )
 
@@ -257,6 +260,7 @@ class PosRefund(Base):
     tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenancy.tenant.id"))
     sale_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     payment_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    receipt_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     reason: Mapped[str] = mapped_column(Text)
     amount: Mapped[Decimal] = mapped_column(Numeric(18, 4))
     status: Mapped[str] = mapped_column(String(20), server_default=text("'pending'"))
@@ -274,6 +278,7 @@ class PosReceipt(Base):
     __table_args__ = (
         UniqueConstraint("tenant_id", "sale_id", name="uq_pos_receipt_sale"),
         UniqueConstraint("tenant_id", "receipt_number", name="uq_pos_receipt_number"),
+        UniqueConstraint("tenant_id", "id", name="uq_pos_receipt_tenant_id"),
         CheckConstraint("printed_count >= 0", name="ck_pos_receipt_printed"),
         ForeignKeyConstraint(["tenant_id", "sale_id"], ["pos.sale.tenant_id", "pos.sale.id"], name="fk_pos_receipt_sale"),
         {"schema": "pos"},
@@ -341,5 +346,34 @@ class PosCashMovement(Base):
     __table_args__ = (
         *__table_args__,
         ForeignKeyConstraint(["tenant_id", "shift_id"], ["pos.shift.tenant_id", "pos.shift.id"], name="fk_pos_cash_movement_shift"),
+        {"schema": "pos"},
+    )
+
+
+class PosRefundLine(Base):
+    """One line of a refund: how many units of a sale line came back."""
+
+    __tablename__ = "refund_line"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "refund_id", "sale_line_id", name="uq_pos_refund_line"),
+        CheckConstraint("quantity > 0 AND amount >= 0", name="ck_pos_refund_line_amounts"),
+        Index("ix_pos_refund_line_refund", "tenant_id", "refund_id"),
+        Index("ix_pos_refund_line_sale_line", "tenant_id", "sale_line_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenancy.tenant.id"))
+    refund_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    sale_line_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    quantity: Mapped[Decimal] = mapped_column(Numeric(18, 4))
+    amount: Mapped[Decimal] = mapped_column(Numeric(18, 4))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        *__table_args__,
+        ForeignKeyConstraint(["tenant_id", "refund_id"], ["pos.refund.tenant_id", "pos.refund.id"], name="fk_pos_refund_line_refund"),
+        ForeignKeyConstraint(
+            ["tenant_id", "sale_line_id"], ["pos.sale_line.tenant_id", "pos.sale_line.id"], name="fk_pos_refund_line_sale_line"
+        ),
         {"schema": "pos"},
     )

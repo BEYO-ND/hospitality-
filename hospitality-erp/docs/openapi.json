@@ -3908,6 +3908,33 @@
         "title": "RefundDecision",
         "type": "object"
       },
+      "RefundLineCreate": {
+        "properties": {
+          "quantity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "sale_line_id": {
+            "format": "uuid",
+            "title": "Sale Line Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sale_line_id",
+          "quantity"
+        ],
+        "title": "RefundLineCreate",
+        "type": "object"
+      },
       "RefundProcess": {
         "properties": {
           "finance_reference": {
@@ -6169,9 +6196,20 @@
               },
               {
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Amount"
+          },
+          "lines": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RefundLineCreate"
+            },
+            "title": "Lines",
+            "type": "array"
           },
           "payment_id": {
             "anyOf": [
@@ -6190,10 +6228,21 @@
             "minLength": 1,
             "title": "Reason",
             "type": "string"
+          },
+          "receipt_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipt Id"
           }
         },
         "required": [
-          "amount",
           "reason"
         ],
         "title": "RefundCreate",
@@ -15474,6 +15523,76 @@
           }
         },
         "summary": "Reprint Receipt",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
+    "/api/v1/pos/refunds": {
+      "get": {
+        "operationId": "list_refunds_api_v1_pos_refunds_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Refunds Api V1 Pos Refunds Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Refunds",
         "tags": [
           "pos"
         ]

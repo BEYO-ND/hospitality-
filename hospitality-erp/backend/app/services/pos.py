@@ -20,6 +20,7 @@ from app.models.pos import (
     PosPayment,
     PosReceipt,
     PosRefund,
+    PosRefundLine,
     PosSale,
     PosSaleLine,
     PosShift,
@@ -593,18 +594,59 @@ async def create_refund(
     session: AsyncSession,
     *,
     sale_id: uuid.UUID,
-    amount,
     reason: str,
     created_by: uuid.UUID,
+    amount=None,
     payment_id: uuid.UUID | None = None,
+    receipt_id: uuid.UUID | None = None,
+    lines: list[dict] | None = None,
 ) -> PosRefund:
-    """Request a refund against a completed sale (manager approval follows)."""
+    """Request a refund against a completed sale (manager approval follows).
+
+    ``lines`` ([{sale_line_id, quantity}]) ties the refund to what was sold: a
+    line can never be refunded beyond its sold quantity. ``receipt_id`` points
+    at the original receipt.
+    """
     sale = await _locked_sale(session, sale_id)
     if sale.status not in ("completed", "refunded"):
         raise PosError("Only a completed sale can be refunded")
-    value = _money(amount)
+
+    if receipt_id is not None:
+        receipt = await session.get(PosReceipt, receipt_id)
+        if receipt is None or receipt.sale_id != sale_id:
+            raise PosError("Receipt does not belong to this sale")
+
+    line_amounts: list[tuple[PosSaleLine, Decimal, Decimal]] = []
+    for entry in lines or []:
+        line = await session.get(PosSaleLine, entry["sale_line_id"])
+        if line is None or line.sale_id != sale_id:
+            raise PosError("Line does not belong to this sale")
+        quantity = _money(entry["quantity"])
+        if quantity <= 0:
+            raise PosError("Refund quantity must be positive")
+        already = _money(
+            (
+                await session.execute(
+                    select(func.coalesce(func.sum(PosRefundLine.quantity), 0))
+                    .join(PosRefund, PosRefund.id == PosRefundLine.refund_id)
+                    .where(
+                        PosRefundLine.sale_line_id == line.id,
+                        PosRefund.status.in_(("pending", "approved", "processed")),
+                    )
+                )
+            ).scalar_one()
+        )
+        if quantity > _money(line.quantity) - already:
+            raise PosError("Refund exceeds the sold quantity for a line")
+        line_amounts.append((line, quantity, _money(line.unit_price * quantity)))
+
+    selected_total = _money(sum((item[2] for item in line_amounts), Decimal("0")))
+    value = _money(amount) if amount is not None else selected_total
     if value <= 0:
         raise PosError("Refund must be positive")
+    if line_amounts and value > selected_total:
+        raise PosError("Refund exceeds the selected lines")
+
     paid = await _paid_amount(session, sale_id)
     pending = _money(
         (
@@ -621,11 +663,23 @@ async def create_refund(
         tenant_id=sale.tenant_id,
         sale_id=sale_id,
         payment_id=payment_id,
+        receipt_id=receipt_id,
         reason=reason,
         amount=value,
         created_by=created_by,
     )
     session.add(refund)
+    await session.flush()
+    for line, quantity, line_value in line_amounts:
+        session.add(
+            PosRefundLine(
+                tenant_id=sale.tenant_id,
+                refund_id=refund.id,
+                sale_line_id=line.id,
+                quantity=quantity,
+                amount=line_value,
+            )
+        )
     await session.flush()
     await record_audit(
         session,
@@ -634,9 +688,33 @@ async def create_refund(
         actor_id=created_by,
         resource_type="pos_refund",
         resource_id=refund.id,
-        details={"amount": str(value), "sale_id": str(sale.id), "reason": reason[:500]},
+        details={
+            "amount": str(value),
+            "sale_id": str(sale.id),
+            "reason": reason[:500],
+            "receipt_id": str(receipt_id) if receipt_id else None,
+        },
     )
     return refund
+
+
+async def list_refunds(session: AsyncSession, *, status_value: str | None = None) -> list[dict]:
+    query = select(PosRefund, PosSale).join(PosSale, PosSale.id == PosRefund.sale_id).order_by(PosRefund.created_at.desc())
+    if status_value is not None:
+        query = query.where(PosRefund.status == status_value)
+    return [
+        {
+            "id": str(refund.id),
+            "sale_id": str(refund.sale_id),
+            "sale_number": sale.sale_number,
+            "amount": str(refund.amount),
+            "status": refund.status,
+            "reason": refund.reason,
+            "receipt_id": str(refund.receipt_id) if refund.receipt_id else None,
+            "created_at": refund.created_at.isoformat(),
+        }
+        for refund, sale in (await session.execute(query)).all()
+    ]
 
 
 async def decide_refund(

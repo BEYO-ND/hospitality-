@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   addPosSaleLine,
   applyPosAdjustments,
+  createPosRefund,
+  decidePosRefund,
   closePosShift,
   ensurePosRoles,
   getPermissions,
@@ -12,6 +14,7 @@ import {
   getPosShift,
   getPosShiftReport,
   holdPosSale,
+  listPosRefunds,
   listHeldSales,
   listPosProducts,
   listPosSales,
@@ -24,6 +27,8 @@ import {
   resumePosSale,
   takePosPayment,
   type HeldSaleRow,
+  type PosRefundRow,
+  type PosSaleDetail,
   type PosProductRow,
   type PosSaleHistoryRow,
   type PosShiftReport,
@@ -34,6 +39,7 @@ import { InlineError } from "../components/feedback/inline-error";
 import { EmptyState } from "../components/feedback/empty-state";
 import { Input } from "../components/ui/input";
 import { Select } from "../components/ui/select";
+import { Modal } from "../components/ui/modal";
 import { Skeleton } from "../components/ui/skeleton";
 import { toast } from "../components/ui/toast";
 import { t } from "../i18n/messages";
@@ -120,6 +126,9 @@ export function Pos({ token }: Props) {
   const [folioId, setFolioId] = useState("");
   const [tipAmount, setTipAmount] = useState("");
   const [serviceCharge, setServiceCharge] = useState("");
+  const [returnSale, setReturnSale] = useState<PosSaleDetail | null>(null);
+  const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({});
+  const [returnReason, setReturnReason] = useState("");
   const scanRef = useRef<HTMLInputElement>(null);
   const debouncedSearch = useDebouncedValue(search, 200);
 
@@ -149,6 +158,10 @@ export function Pos({ token }: Props) {
     queryKey: ["pos-held-sales", terminal?.id],
     queryFn: () => listHeldSales(token, terminal?.id),
     enabled: Boolean(terminal),
+  });
+  const pendingRefunds = useQuery({
+    queryKey: ["pos-refunds", "pending"],
+    queryFn: () => listPosRefunds(token, "pending"),
   });
 
   const subtotal = useMemo(() => cart.reduce((sum, line) => sum + Number(line.unitPrice) * line.quantity, 0), [cart]);
@@ -453,6 +466,53 @@ export function Pos({ token }: Props) {
       );
       toast(t("pos.resumed"), "success");
       void queryClient.invalidateQueries({ queryKey: ["pos-held-sales"] });
+    } catch (error) {
+      toast(error instanceof Error ? error.message : t("ui.somethingWrong"), "error");
+    }
+  }
+
+  const requestRefund = useMutation({
+    mutationFn: async () => {
+      if (!returnSale) {
+        throw new Error(t("pos.noReturnSelected"));
+      }
+      const lines = returnSale.lines
+        .map((line) => ({ sale_line_id: line.id, quantity: Number(returnQuantities[line.id]) || 0 }))
+        .filter((line) => line.quantity > 0)
+        .map((line) => ({ sale_line_id: line.sale_line_id, quantity: line.quantity.toFixed(4) }));
+      if (lines.length === 0) {
+        throw new Error(t("pos.noReturnQuantity"));
+      }
+      return createPosRefund(token, returnSale.id, {
+        reason: returnReason,
+        receipt_id: returnSale.receipt_id ?? undefined,
+        lines,
+      });
+    },
+    onSuccess: () => {
+      setReturnSale(null);
+      setReturnQuantities({});
+      setReturnReason("");
+      toast(t("pos.refundRequested"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["pos-refunds"] });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+
+  const decideRefund = useMutation({
+    mutationFn: ({ id, approve }: { id: string; approve: boolean }) => decidePosRefund(token, id, approve),
+    onSuccess: (_data, variables) => {
+      toast(variables.approve ? t("pos.refundApproved") : t("pos.refundRejected"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["pos-refunds"] });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+
+  async function openReturn(row: PosSaleHistoryRow) {
+    try {
+      setReturnSale(await getPosSale(token, row.id));
+      setReturnQuantities({});
+      setReturnReason("");
     } catch (error) {
       toast(error instanceof Error ? error.message : t("ui.somethingWrong"), "error");
     }
@@ -1003,16 +1063,25 @@ export function Pos({ token }: Props) {
               <p className="px-2 text-xs text-muted">{t("pos.noSales")}</p>
             ) : (
               (recentSales.data ?? []).map((row) => (
-                <button
-                  key={row.id}
-                  type="button"
-                  disabled={!row.receipt_id}
-                  onClick={() => void reprintSale(row)}
-                  className="flex items-center justify-between rounded-control px-2 py-1.5 text-left text-xs transition-colors hover:bg-canvas disabled:opacity-50"
-                >
-                  <span className="font-mono">{row.sale_number}</span>
-                  <span className="tabular-nums text-muted">{formatMoney(row.total_amount)}</span>
-                </button>
+                <div key={row.id} className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={!row.receipt_id}
+                    onClick={() => void reprintSale(row)}
+                    className="flex flex-1 items-center justify-between rounded-control px-2 py-1.5 text-left text-xs transition-colors hover:bg-canvas disabled:opacity-50"
+                  >
+                    <span className="font-mono">{row.sale_number}</span>
+                    <span className="tabular-nums text-muted">{formatMoney(row.total_amount)}</span>
+                  </button>
+                  <Button
+                    variant="ghost"
+                    className="h-8 px-2 text-xs"
+                    disabled={row.status !== "completed"}
+                    onClick={() => void openReturn(row)}
+                  >
+                    {t("pos.return")}
+                  </Button>
+                </div>
               ))
             )}
           </div>
@@ -1035,6 +1104,39 @@ export function Pos({ token }: Props) {
               ))
             )}
           </div>
+
+          {(pendingRefunds.data ?? []).length > 0 && (
+            <div className="grid gap-1 border-t border-line pt-2">
+              <p className="text-xs font-medium text-muted">{t("pos.pendingRefunds")}</p>
+              {(pendingRefunds.data ?? []).map((row: PosRefundRow) => (
+                <div key={row.id} className="flex items-center gap-1 text-xs">
+                  <span className="flex-1 truncate">
+                    {row.sale_number} · {formatMoney(row.amount)}
+                  </span>
+                  {can("pos.refund.approve") && (
+                    <>
+                      <Button
+                        variant="ghost"
+                        className="h-8 px-2 text-xs"
+                        disabled={decideRefund.isPending}
+                        onClick={() => decideRefund.mutate({ id: row.id, approve: true })}
+                      >
+                        {t("pos.approve")}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        className="h-8 px-2 text-xs text-danger"
+                        disabled={decideRefund.isPending}
+                        onClick={() => decideRefund.mutate({ id: row.id, approve: false })}
+                      >
+                        {t("pos.reject")}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </aside>
       </div>
 
@@ -1060,6 +1162,47 @@ export function Pos({ token }: Props) {
           </dl>
         </PrintSection>
       )}
+
+      <Modal
+        open={returnSale !== null}
+        onClose={() => setReturnSale(null)}
+        title={t("pos.returnTitle", { number: returnSale?.sale_number ?? "" })}
+      >
+        {returnSale && (
+          <div className="grid gap-3">
+            <ul className="grid gap-2 text-sm">
+              {returnSale.lines.map((line) => (
+                <li key={line.id} className="grid grid-cols-[1fr_auto] items-center gap-2">
+                  <span>
+                    {line.description}
+                    <span className="block text-xs text-muted">
+                      {t("pos.soldQuantity", { quantity: line.quantity })} · {formatMoney(line.unit_price)}
+                    </span>
+                  </span>
+                  <Input
+                    aria-label={t("pos.returnQuantityFor", { name: line.description })}
+                    inputMode="numeric"
+                    className="w-20 text-right"
+                    value={returnQuantities[line.id] ?? ""}
+                    onChange={(event) =>
+                      setReturnQuantities((current) => ({ ...current, [line.id]: event.target.value }))
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+            <Input
+              aria-label={t("pos.returnReason")}
+              placeholder={t("pos.returnReason")}
+              value={returnReason}
+              onChange={(event) => setReturnReason(event.target.value)}
+            />
+            <Button disabled={requestRefund.isPending || !returnReason.trim()} onClick={() => requestRefund.mutate()}>
+              {t("pos.requestRefund")}
+            </Button>
+          </div>
+        )}
+      </Modal>
 
       {reportPrint.printing && !printing && report && (
         <PrintSection title={t("pos.reportTitle", { kind: report.kind, terminal: report.terminal_code ?? "" })}>

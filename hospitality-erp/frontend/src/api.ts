@@ -1254,6 +1254,7 @@ export interface HeldSaleRow {
 }
 
 export interface PosSaleDetail extends PosSaleRow {
+  receipt_id: string | null;
   lines: {
     id: string;
     line_no: number;
@@ -1293,4 +1294,49 @@ export function resumePosSale(
 
 export function getPosSale(token: string, saleId: string): Promise<PosSaleDetail> {
   return request<PosSaleDetail>(`/pos/sales/${saleId}`, { headers: auth(token) });
+}
+
+export interface PosRefundRow {
+  id: string;
+  sale_id: string;
+  sale_number: string;
+  amount: string;
+  status: string;
+  reason: string;
+  receipt_id: string | null;
+  created_at: string;
+}
+
+export function createPosRefund(
+  token: string,
+  saleId: string,
+  body: {
+    reason: string;
+    amount?: string;
+    receipt_id?: string;
+    lines?: { sale_line_id: string; quantity: string }[];
+  },
+): Promise<{ id: string; status: string; amount: string }> {
+  return request(`/pos/sales/${saleId}/refunds`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
+}
+
+export function listPosRefunds(token: string, status?: string): Promise<PosRefundRow[]> {
+  const query = status ? `?status=${encodeURIComponent(status)}` : "";
+  return request<PosRefundRow[]>(`/pos/refunds${query}`, { headers: auth(token) });
+}
+
+export function decidePosRefund(
+  token: string,
+  refundId: string,
+  approve: boolean,
+): Promise<{ id: string; status: string; amount: string }> {
+  return request(`/pos/refunds/${refundId}/decide`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ approve }),
+  });
 }

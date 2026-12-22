@@ -1972,6 +1972,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/held-sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Held Sales */
+        get: operations["list_held_sales_api_v1_pos_held_sales_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/held-sales/{held_sale_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume Sale */
+        post: operations["resume_sale_api_v1_pos_held_sales__held_sale_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/products": {
         parameters: {
             query?: never;
@@ -2112,6 +2146,23 @@ export interface paths {
         put?: never;
         /** Apply Discount */
         post: operations["apply_discount_api_v1_pos_sales__sale_id__discount_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/sales/{sale_id}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hold Sale */
+        post: operations["hold_sale_api_v1_pos_sales__sale_id__hold_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4192,6 +4243,13 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HoldSaleCreate */
+        HoldSaleCreate: {
+            /** Label */
+            label: string;
+            /** Note */
+            note?: string | null;
+        };
         /** InspectionCreate */
         InspectionCreate: {
             /** Inspector Employee Id */
@@ -5220,6 +5278,19 @@ export interface components {
             children?: number | null;
             /** Version */
             version?: number | null;
+        };
+        /** ResumeSale */
+        ResumeSale: {
+            /**
+             * Shift Id
+             * Format: uuid
+             */
+            shift_id: string;
+            /**
+             * Terminal Id
+             * Format: uuid
+             */
+            terminal_id: string;
         };
         /** RoleCreate */
         RoleCreate: {
@@ -11247,6 +11318,80 @@ export interface operations {
             };
         };
     };
+    list_held_sales_api_v1_pos_held_sales_get: {
+        parameters: {
+            query?: {
+                terminal_id?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_sale_api_v1_pos_held_sales__held_sale_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                held_sale_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResumeSale"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_products_api_v1_pos_products_get: {
         parameters: {
             query?: never;
@@ -11553,6 +11698,45 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hold_sale_api_v1_pos_sales__sale_id__hold_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                sale_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldSaleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

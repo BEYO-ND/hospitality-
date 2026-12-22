@@ -80,7 +80,7 @@ Each item is small enough to become one issue or pull request.
 67. **P1** Connect POS products to restaurant menus and prices so one catalog drives both. **done**
 68. **P1** Deduct stock through the inventory ledger on sale (and reverse on refund), never by direct writes. **done**
 69. **P1** Add held/parked sales and the ability to resume them from any terminal. **done**
-70. **P1** Add a returns workflow that references the original receipt and limits refunds to sold quantities.
+70. **P1** Add a returns workflow that references the original receipt and limits refunds to sold quantities. **done**
 71. **P0** Define POS permissions (cashier, supervisor, manager) and enforce them in the API and UI. **done**
 72. **P0** Add terminal authentication (device pairing + short session) so a shared tablet knows who is selling.
 73. **P1** Add near-real-time updates across terminals (stock, held sales, shift state) via WebSocket or polling.

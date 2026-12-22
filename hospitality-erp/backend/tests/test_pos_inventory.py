@@ -23,6 +23,7 @@ from app.models.pos import (
     PosPayment,
     PosReceipt,
     PosRefund,
+    PosRefundLine,
     PosSale,
     PosSaleLine,
     PosShift,
@@ -35,6 +36,7 @@ from app.tenant_context import tenant_session
 POS_TABLES = (
     HeldSale,
     PosCashMovement,
+    PosRefundLine,
     PosRefund,
     PosReceipt,
     PosPayment,
