@@ -33,7 +33,19 @@ jobs:
       - run: pip install -e '.[dev]'
       - run: ruff check app tests migrations
       - run: alembic upgrade head
-      - run: pytest -q --cov=app --cov-report=term
+      - run: pytest -q --cov=app --cov-report=term --cov-report=xml
+      - name: Coverage summary
+        if: always()
+        run: |
+          echo '### Backend coverage' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          coverage report >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-coverage
+          path: hospitality-erp/backend/coverage.xml
       - run: python -m app.cli export-openapi
       - run: git diff --exit-code -- hospitality-erp/docs/openapi.json
 
@@ -51,6 +63,11 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run test:coverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-coverage
+          path: hospitality-erp/frontend/coverage
       - run: npm run generate:api
       - run: git diff --exit-code -- .
       - run: npm run build

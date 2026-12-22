@@ -45,3 +45,7 @@ ignore = ["E501"]
 [tool.coverage.run]
 # SQLAlchemy async executes inside greenlets; without this coverage misses async code.
 concurrency = ["greenlet", "thread"]
+
+[tool.coverage.report]
+# Enforced by CI: the suite is at 93%, so a 90% gate catches real regressions.
+fail_under = 90
