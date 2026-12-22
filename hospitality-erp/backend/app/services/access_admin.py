@@ -53,15 +53,20 @@ async def list_permissions(session: AsyncSession, *, limit: int = 100, offset: i
     )
 
 
-async def list_memberships(session: AsyncSession, *, limit: int = 100, offset: int = 0) -> list[TenantMembership]:
+async def list_memberships(
+    session: AsyncSession, *, department_id: uuid.UUID | None = None, limit: int = 100, offset: int = 0
+) -> list[TenantMembership]:
+    query = (
+        select(TenantMembership)
+        .order_by(TenantMembership.created_at, TenantMembership.id)
+        .limit(limit)
+        .offset(offset)
+    )
+    if department_id is not None:
+        query = query.where(TenantMembership.department_id == department_id)
     return list(
         (
-            await session.execute(
-                select(TenantMembership)
-                .order_by(TenantMembership.created_at, TenantMembership.id)
-                .limit(limit)
-                .offset(offset)
-            )
+            await session.execute(query)
         )
         .scalars()
         .all()
@@ -155,12 +160,15 @@ async def set_membership_status(
     membership_id: uuid.UUID,
     status_value: str,
     actor_id: uuid.UUID,
+    scope_department_id: uuid.UUID | None = None,
 ) -> tuple[TenantMembership, int]:
     """Activate, suspend or remove a membership; non-active revokes its sessions."""
     if status_value not in ("active", "suspended", "removed"):
         raise ValueError("Status must be active, suspended or removed")
     membership = await session.get(TenantMembership, membership_id)
     if membership is None or membership.tenant_id != tenant_id:
+        raise LookupError("Membership not found in tenant")
+    if scope_department_id is not None and membership.department_id != scope_department_id:
         raise LookupError("Membership not found in tenant")
     if membership.user_id == actor_id and status_value != "active":
         raise ValueError("You cannot deactivate your own membership")
@@ -405,11 +413,17 @@ async def create_tenant_user(
 
 
 async def get_tenant_user(
-    session: AsyncSession, *, tenant_id: uuid.UUID, membership_id: uuid.UUID
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    membership_id: uuid.UUID,
+    scope_department_id: uuid.UUID | None = None,
 ) -> dict:
     """One member of this tenant with profile and active roles (RLS-scoped)."""
     membership = await session.get(TenantMembership, membership_id)
     if membership is None or membership.tenant_id != tenant_id:
+        raise LookupError("Membership not found in tenant")
+    if scope_department_id is not None and membership.department_id != scope_department_id:
         raise LookupError("Membership not found in tenant")
     user = await session.get(User, membership.user_id)
     roles = (
@@ -437,6 +451,7 @@ async def update_tenant_user(
     *,
     tenant_id: uuid.UUID,
     membership_id: uuid.UUID,
+    scope_department_id: uuid.UUID | None = None,
     display_name: str | None = None,
     department_id: uuid.UUID | None = None,
     job_title: str | None = None,
@@ -445,6 +460,8 @@ async def update_tenant_user(
     """Update a member's profile, department or job title (email/password have own flows)."""
     membership = await session.get(TenantMembership, membership_id)
     if membership is None or membership.tenant_id != tenant_id:
+        raise LookupError("Membership not found in tenant")
+    if scope_department_id is not None and membership.department_id != scope_department_id:
         raise LookupError("Membership not found in tenant")
     user = await session.get(User, membership.user_id)
     if user is None:
@@ -485,10 +502,13 @@ async def reset_user_password(
     membership_id: uuid.UUID,
     new_password: str,
     actor_id: uuid.UUID,
+    scope_department_id: uuid.UUID | None = None,
 ) -> int:
     """Administrator-approved reset: set a temporary password and revoke sessions."""
     membership = await session.get(TenantMembership, membership_id)
     if membership is None or membership.tenant_id != tenant_id:
+        raise LookupError("Membership not found in tenant")
+    if scope_department_id is not None and membership.department_id != scope_department_id:
         raise LookupError("Membership not found in tenant")
     credential = (
         await session.execute(select(UserCredential).where(UserCredential.user_id == membership.user_id))

@@ -33,7 +33,13 @@ from app.api.restaurant import router as restaurant_router
 from app.api.subscription import router as subscription_router
 from app.concurrency import VersionConflict, ensure_version
 from app.db import dispose_engine, get_session_factory
-from app.dependencies import TenantPrincipal, get_principal, get_tenant_session, require_permission
+from app.dependencies import (
+    TenantPrincipal,
+    get_department_scope,
+    get_principal,
+    get_tenant_session,
+    require_permission,
+)
 from app.error_monitoring import init_error_monitoring
 from app.errors import (
     database_unavailable_handler,
@@ -593,8 +599,9 @@ def create_app() -> FastAPI:
         principal: Annotated[TenantPrincipal, Depends(require_permission("identity.membership.read"))],
         session: Annotated[AsyncSession, Depends(get_tenant_session)],
         page: Annotated[Page, Depends(pagination(default_limit=500))],
+        scope: Annotated[uuid.UUID | None, Depends(get_department_scope)] = None,
     ) -> list[dict]:
-        rows = await list_memberships(session, limit=page.limit, offset=page.offset)
+        rows = await list_memberships(session, department_id=scope, limit=page.limit, offset=page.offset)
         user_ids = [row.user_id for row in rows]
         users = (
             {
@@ -623,9 +630,10 @@ def create_app() -> FastAPI:
         payload: MembershipRoleUpdate,
         principal: Annotated[TenantPrincipal, Depends(require_permission("identity.membership_role.assign"))],
         session: Annotated[AsyncSession, Depends(get_tenant_session)],
+        scope: Annotated[uuid.UUID | None, Depends(get_department_scope)] = None,
     ) -> list[dict]:
         membership = await session.get(TenantMembership, membership_id)
-        if membership is None:
+        if membership is None or (scope is not None and membership.department_id != scope):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Membership not found")
         ensure_version(membership, payload.version)
         # Never grant a role carrying permissions the assigner does not hold.
@@ -664,6 +672,7 @@ def create_app() -> FastAPI:
         payload: MembershipStatusUpdate,
         principal: Annotated[TenantPrincipal, Depends(require_permission("identity.membership.deactivate"))],
         session: Annotated[AsyncSession, Depends(get_tenant_session)],
+        scope: Annotated[uuid.UUID | None, Depends(get_department_scope)] = None,
     ) -> dict:
         try:
             membership, revoked = await set_membership_status(
@@ -672,6 +681,7 @@ def create_app() -> FastAPI:
                 membership_id=membership_id,
                 status_value=payload.status,
                 actor_id=principal.user_id,
+                scope_department_id=scope,
             )
         except LookupError:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Membership not found")
@@ -709,9 +719,12 @@ def create_app() -> FastAPI:
         membership_id: uuid.UUID,
         principal: Annotated[TenantPrincipal, Depends(require_permission("identity.user.read"))],
         session: Annotated[AsyncSession, Depends(get_tenant_session)],
+        scope: Annotated[uuid.UUID | None, Depends(get_department_scope)] = None,
     ) -> dict:
         try:
-            return await get_tenant_user(session, tenant_id=principal.tenant_id, membership_id=membership_id)
+            return await get_tenant_user(
+                session, tenant_id=principal.tenant_id, membership_id=membership_id, scope_department_id=scope
+            )
         except LookupError as exc:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
 
@@ -721,12 +734,14 @@ def create_app() -> FastAPI:
         payload: UserUpdate,
         principal: Annotated[TenantPrincipal, Depends(require_permission("identity.user.update"))],
         session: Annotated[AsyncSession, Depends(get_tenant_session)],
+        scope: Annotated[uuid.UUID | None, Depends(get_department_scope)] = None,
     ) -> dict:
         try:
             return await update_tenant_user(
                 session,
                 tenant_id=principal.tenant_id,
                 membership_id=membership_id,
+                scope_department_id=scope,
                 display_name=payload.display_name,
                 department_id=payload.department_id,
                 job_title=payload.job_title,
@@ -741,6 +756,7 @@ def create_app() -> FastAPI:
         payload: PasswordReset,
         principal: Annotated[TenantPrincipal, Depends(require_permission("identity.user.reset_password"))],
         session: Annotated[AsyncSession, Depends(get_tenant_session)],
+        scope: Annotated[uuid.UUID | None, Depends(get_department_scope)] = None,
     ) -> dict:
         try:
             revoked = await reset_user_password(
@@ -749,6 +765,7 @@ def create_app() -> FastAPI:
                 membership_id=membership_id,
                 new_password=payload.new_password,
                 actor_id=principal.user_id,
+                scope_department_id=scope,
             )
         except LookupError as exc:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))

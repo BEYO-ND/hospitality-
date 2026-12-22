@@ -16,6 +16,7 @@ from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.identity import TenantMembership
 from app.services.audit import record_audit
 from app.services.authorization import effective_permissions
 from app.services.tokens import InvalidToken, decode_access_token
@@ -120,6 +121,19 @@ async def get_principal(
     if claims is not None and str(row[0]) != claims["sub"]:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token does not match membership user")
     return TenantPrincipal(tenant_id=tenant_id, membership_id=membership_id, user_id=row[0], session_id=session_id)
+
+
+async def get_department_scope(
+    principal: Annotated[TenantPrincipal, Depends(get_principal)],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> uuid.UUID | None:
+    """Department the caller is limited to, or None for tenant-wide access.
+
+    A membership without a department administers the whole tenant; one with a
+    department (a manager) only manages members of that department.
+    """
+    membership = await session.get(TenantMembership, principal.membership_id)
+    return membership.department_id if membership is not None else None
 
 
 def require_permission(code: str):

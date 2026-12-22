@@ -21,6 +21,7 @@ from app.models.identity import (
     User,
     UserCredential,
 )
+from app.models.organization import Department, Organization, Property
 from app.models.platform import PlatformAdmin
 from app.models.tenancy import Tenant
 from app.services.modules import module_code_for
@@ -43,6 +44,7 @@ async def _scenario() -> None:
     tenant_id = uuid.uuid4()
     tenant_admin_user_id = None
     staff_user_id = None
+    manager_user_id = None
 
     async with get_session_factory()() as session:
         session.add(User(id=platform_user, email=f"plat-{suffix}@example.com", display_name="Platform"))
@@ -165,6 +167,72 @@ async def _scenario() -> None:
             assert any(row["action_code"] == "identity.user.created" for row in entries)
             assert all("details" in row for row in entries)
 
+            # Manager scoping: a membership with a department only manages that department.
+            async with tenant_session(tenant_id) as session:
+                org = Organization(
+                    tenant_id=tenant_id, code="org", name="Org", organization_type="operating",
+                    created_by=uuid.UUID(tenant_admin_user_id),
+                )
+                session.add(org)
+                await session.flush()
+                prop = Property(
+                    tenant_id=tenant_id, organization_id=org.id, code="P1", name="P1", property_type="hotel",
+                    created_by=uuid.UUID(tenant_admin_user_id),
+                )
+                session.add(prop)
+                await session.flush()
+                front = Department(
+                    tenant_id=tenant_id, property_id=prop.id, code="FO", name="Front Office",
+                    department_type="front_office",
+                )
+                house = Department(
+                    tenant_id=tenant_id, property_id=prop.id, code="HK", name="Housekeeping",
+                    department_type="housekeeping",
+                )
+                session.add_all([front, house])
+                await session.flush()
+                front_id, house_id = front.id, house.id
+
+            manager_email = f"manager-{suffix}@example.com"
+            manager = await client.post(
+                "/api/v1/users",
+                json={
+                    "email": manager_email,
+                    "password": "manager-password",
+                    "display_name": "Front Office Manager",
+                    "role_ids": [admin_role_id],
+                    "department_id": str(front_id),
+                    "job_title": "Manager",
+                },
+                headers=tenant_headers,
+            )
+            assert manager.status_code == 201, manager.text
+            manager_user_id = manager.json()["user_id"]
+            manager_membership = manager.json()["membership_id"]
+
+            other = await client.post(
+                "/api/v1/users",
+                json={
+                    "email": f"hk-{suffix}@example.com",
+                    "password": "housekeeping-password",
+                    "role_ids": [admin_role_id],
+                    "department_id": str(house_id),
+                },
+                headers=tenant_headers,
+            )
+            assert other.status_code == 201, other.text
+            other_membership = other.json()["membership_id"]
+
+            manager_headers = {"X-Tenant-Id": str(tenant_id), "X-Membership-Id": manager_membership}
+            scoped_list = await client.get("/api/v1/memberships", headers=manager_headers)
+            scoped_ids = {row["id"] for row in scoped_list.json()}
+            assert manager_membership in scoped_ids
+            assert other_membership not in scoped_ids
+            hidden = await client.get(f"/api/v1/users/{other_membership}", headers=manager_headers)
+            assert hidden.status_code == 404
+            visible_to_admin = await client.get(f"/api/v1/users/{other_membership}", headers=tenant_headers)
+            assert visible_to_admin.status_code == 200
+
             stats = await client.get("/api/v1/users/stats", headers=tenant_headers)
             assert stats.status_code == 200
             assert stats.json()["total"] >= 2
@@ -221,6 +289,8 @@ async def _scenario() -> None:
             await session.execute(delete(PlatformAdmin).where(PlatformAdmin.user_id == platform_user))
             await session.commit()
         async with tenant_session(tenant_id) as session:
+            for model in (Department, Property, Organization):
+                await session.execute(delete(model).where(model.tenant_id == tenant_id))
             for model in (TenantMembershipRole, RolePermission, TenantMembership, Role):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
         async with get_session_factory()() as session:
@@ -229,6 +299,8 @@ async def _scenario() -> None:
                 user_ids.append(uuid.UUID(tenant_admin_user_id))
             if staff_user_id:
                 user_ids.append(uuid.UUID(staff_user_id))
+            if manager_user_id:
+                user_ids.append(uuid.UUID(manager_user_id))
             await session.execute(delete(UserCredential).where(UserCredential.user_id.in_(user_ids)))
             await session.execute(delete(User).where(User.id.in_(user_ids)))
             await session.execute(delete(Tenant).where(Tenant.id == tenant_id))
