@@ -6,12 +6,13 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.concurrency import ensure_version
 from app.db import get_session_factory
 from app.dependencies import get_bearer_claims
+from app.models.identity import User
 from app.models.platform import Module, Plan, PlanModule, PlatformAdmin
 from app.models.tenancy import Tenant
 from app.schemas.platform import (
@@ -45,6 +46,29 @@ async def require_platform_admin(
 
 
 AdminId = Annotated[uuid.UUID, Depends(require_platform_admin)]
+
+
+@router.get("/stats")
+async def platform_stats(admin_id: AdminId) -> dict:
+    """Platform-wide counts from the global tables (no tenant scan needed)."""
+    async with get_session_factory()() as session:
+        total_users = (await session.execute(select(func.count()).select_from(User))).scalar_one()
+        active_users = (
+            await session.execute(select(func.count()).select_from(User).where(User.status == "active"))
+        ).scalar_one()
+        active_admins = (
+            await session.execute(
+                select(func.count()).select_from(PlatformAdmin).where(PlatformAdmin.status == "active")
+            )
+        ).scalar_one()
+        tenants = dict(
+            (await session.execute(select(Tenant.status, func.count()).group_by(Tenant.status))).all()
+        )
+    return {
+        "users": {"total": total_users, "active": active_users},
+        "platform_admins": {"active": active_admins},
+        "tenants": tenants,
+    }
 
 
 @router.get("/tenants")

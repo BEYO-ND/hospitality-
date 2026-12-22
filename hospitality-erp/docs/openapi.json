@@ -15265,6 +15265,30 @@
         ]
       }
     },
+    "/api/v1/platform/stats": {
+      "get": {
+        "description": "Platform-wide counts from the global tables (no tenant scan needed).",
+        "operationId": "platform_stats_api_v1_platform_stats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Platform Stats Api V1 Platform Stats Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Platform Stats",
+        "tags": [
+          "platform-admin"
+        ]
+      }
+    },
     "/api/v1/platform/tenants": {
       "get": {
         "operationId": "list_tenants_api_v1_platform_tenants_get",

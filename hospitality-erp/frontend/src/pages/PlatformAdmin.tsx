@@ -3,6 +3,7 @@ import { useState } from "react";
 import {
   createPlatformTenant,
   createTenantAdmin,
+  getPlatformStats,
   grantPlatformAdmin,
   listPlatformAdmins,
   listPlatformTenants,
@@ -36,6 +37,7 @@ export function PlatformAdmin({ token }: Props) {
   const [tenantAdminForm, setTenantAdminForm] = useState({ email: "", display_name: "", password: "" });
 
   const tenants = useQuery({ queryKey: ["platform-tenants"], queryFn: () => listPlatformTenants(token) });
+  const stats = useQuery({ queryKey: ["platform-stats"], queryFn: () => getPlatformStats(token) });
   const admins = useQuery({ queryKey: ["platform-admins"], queryFn: () => listPlatformAdmins(token) });
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["platform-tenants"] });
@@ -124,6 +126,23 @@ export function PlatformAdmin({ token }: Props) {
   return (
     <div className="grid gap-6">
       <PageHeader title={t("platform.title")} subtitle={t("platform.subtitle")} />
+
+      {stats.data && (
+        <div role="group" aria-label={t("platform.stats")} className="flex flex-wrap gap-2 text-sm">
+          {(
+            [
+              [t("platform.statUsers"), stats.data.users.total],
+              [t("platform.statActiveUsers"), stats.data.users.active],
+              [t("platform.statAdmins"), stats.data.platform_admins.active],
+              [t("platform.statTenants"), Object.values(stats.data.tenants).reduce((sum, count) => sum + count, 0)],
+            ] as [string, number][]
+          ).map(([label, value]) => (
+            <span key={label} className="rounded-full border border-line bg-surface px-3 py-1">
+              <span className="text-muted">{label}</span> <strong className="tabular-nums">{value}</strong>
+            </span>
+          ))}
+        </div>
+      )}
       {(error || forbidden) && <p className="text-sm text-danger">{(error ?? forbidden)!.message}</p>}
 
       <Section title={t("platform.tenants")}>

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
 import {
@@ -24,6 +24,11 @@ vi.mock("../api", () => ({
     .mockResolvedValue({ id: "tenant-1", code: "demo", name: "Renamed", status: "suspended", region_code: "eu-west" }),
   grantPlatformAdmin: vi.fn().mockResolvedValue({ id: "admin-2", user_id: "user-2", status: "active" }),
   setPlatformAdminStatus: vi.fn().mockResolvedValue({ id: "admin-1", user_id: "user-1", status: "suspended" }),
+  getPlatformStats: vi.fn().mockResolvedValue({
+    users: { total: 7, active: 5 },
+    platform_admins: { active: 2 },
+    tenants: { trial: 1, active: 1 },
+  }),
   createTenantAdmin: vi.fn().mockResolvedValue({
     user_id: "user-2",
     email: "boss@example.com",
@@ -37,6 +42,15 @@ function renderWithQuery(ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
+
+test("shows platform-wide statistics", async () => {
+  renderWithQuery(<PlatformAdmin token="t" />);
+  const stats = await screen.findByRole("group", { name: "Platform statistics" });
+  const chip = (label: string) => within(stats).getByText(label).parentElement;
+  expect(chip("Users")).toHaveTextContent("7");
+  expect(chip("Platform admins")).toHaveTextContent("2");
+  expect(chip("Tenants")).toHaveTextContent("2");
+});
 
 test("lists tenants and admins", async () => {
   renderWithQuery(<PlatformAdmin token="t" />);

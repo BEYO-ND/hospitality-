@@ -1374,3 +1374,13 @@ export interface AuditLogRow {
 export function listAuditLog(token: string, limit = 100): Promise<AuditLogRow[]> {
   return request<AuditLogRow[]>(`/audit-log?limit=${limit}`, { headers: auth(token) });
 }
+
+export interface PlatformStats {
+  users: { total: number; active: number };
+  platform_admins: { active: number };
+  tenants: Record<string, number>;
+}
+
+export function getPlatformStats(token: string): Promise<PlatformStats> {
+  return request<PlatformStats>("/platform/stats", { headers: auth(token) });
+}

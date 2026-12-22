@@ -80,6 +80,15 @@ async def _scenario() -> None:
             assert updated.status_code == 200
             assert updated.json()["name"] == "Renamed Tenant"
 
+            stats = await client.get("/api/v1/platform/stats", headers=admin_headers)
+            assert stats.status_code == 200
+            payload = stats.json()
+            assert payload["users"]["total"] >= 2
+            assert payload["platform_admins"]["active"] >= 1
+            assert payload["tenants"].get("trial", 0) >= 1
+            forbidden_stats = await client.get("/api/v1/platform/stats", headers=user_headers)
+            assert forbidden_stats.status_code == 403
+
             granted = await client.post(
                 "/api/v1/platform/admins", json={"user_id": str(ordinary_user)}, headers=admin_headers
             )
