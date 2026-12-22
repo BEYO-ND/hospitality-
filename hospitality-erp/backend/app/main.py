@@ -1,12 +1,18 @@
 """FastAPI application factory."""
+import asyncio
+import logging
 import uuid
+from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy import select, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.exc import StaleDataError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.audit import router as audit_router
 from app.api.finance import router as finance_router
@@ -24,34 +30,55 @@ from app.api.procurement import router as procurement_router
 from app.api.reporting import router as reporting_router
 from app.api.restaurant import router as restaurant_router
 from app.api.subscription import router as subscription_router
-from app.db import get_session_factory
+from app.concurrency import VersionConflict, ensure_version
+from app.db import dispose_engine, get_session_factory
 from app.dependencies import TenantPrincipal, get_principal, get_tenant_session, require_permission
-from app.models.identity import Role
+from app.errors import (
+    database_unavailable_handler,
+    http_exception_handler,
+    stale_data_handler,
+    unhandled_exception_handler,
+    validation_exception_handler,
+    version_conflict_handler,
+)
+from app.health import check_database, check_redis
+from app.logging_config import configure_logging
+from app.middleware import body_size_limit_middleware, request_id_middleware
+from app.models.identity import Role, TenantMembership
 from app.models.tenancy import TenantSetting
+from app.monitoring import collect_metrics, evaluate_alerts
+from app.rate_limit import rate_limit
 from app.schemas.access import (
     AcceptInvitationRequest,
     AcceptInvitationResponse,
     InvitationCreate,
     InvitationCreated,
     MembershipRoleUpdate,
+    MembershipStatusUpdate,
     RoleCreate,
     SettingValue,
 )
-from app.schemas.auth import LoginRequest, LoginResponse, RefreshRequest
+from app.schemas.auth import ChangePasswordRequest, LoginRequest, LoginResponse, RefreshRequest
 from app.services.access_admin import (
     assign_membership_roles,
     create_role,
     list_memberships,
     list_permissions,
+    set_membership_status,
 )
+from app.services.audit import record_audit
 from app.services.auth import (
+    InvalidPassword,
     authenticate,
+    change_password,
     create_session,
-    find_session_by_refresh_token,
+    resolve_refresh_token,
+    revoke_all_sessions_for_user,
     revoke_session,
     rotate_refresh_token,
 )
 from app.services.authorization import effective_permissions
+from app.services.bootstrap import bootstrap_from_settings, bootstrap_status
 from app.services.invitations import (
     InvitationEmailMismatch,
     InvitationExpired,
@@ -61,16 +88,73 @@ from app.services.invitations import (
 )
 from app.services.tokens import create_access_token
 from app.settings import get_settings
+from app.startup import check_security_methods, verify_migrations, wait_for_database
 from app.tenant_context import tenant_session
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    # A configured method that was never registered must stop the service.
+    check_security_methods()
+    deferred: asyncio.Task | None = None
+    # Wait for the database with backoff, then refuse to serve on stale schema.
+    if await wait_for_database():
+        await verify_migrations()
+        # First run: create the platform admin configured in .env, if missing.
+        await bootstrap_from_settings()
+    elif get_settings().environment != "local":
+        # The database can come up after boot (seen in deployment logs). Keep
+        # checking instead of serving against an unknown schema forever.
+        logger.warning("Database unavailable at startup; migrations and bootstrap will be checked in the background.")
+        deferred = asyncio.create_task(_retry_startup_checks())
+    try:
+        yield
+    finally:
+        if deferred is not None:
+            deferred.cancel()
+            with suppress(asyncio.CancelledError):
+                await deferred
+        # Close pooled connections instead of leaving them to the OS.
+        await dispose_engine()
+
+
+async def _retry_startup_checks() -> None:
+    """Run the migration/bootstrap checks once the database becomes reachable."""
+    delay = 1.0
+    while True:
+        await asyncio.sleep(delay)
+        try:
+            if await wait_for_database():
+                await verify_migrations()
+                await bootstrap_from_settings()
+                return
+        except Exception:  # noqa: BLE001 - retried until an operator fixes it
+            logger.exception("Deferred startup checks failed; retrying in %.0fs", delay)
+        delay = min(delay * 2, 60.0)
 
 
 def create_app() -> FastAPI:
+    # Validate configuration before wiring anything: an invalid .env must stop
+    # the service at startup with a readable message, not at the first request.
+    settings = get_settings()
+    configure_logging()
     app = FastAPI(
         title="Hospitality Management ERP",
         version="0.1.0",
         docs_url="/api/v1/docs",
         openapi_url="/api/v1/openapi.json",
+        lifespan=_lifespan,
     )
+    app.middleware("http")(body_size_limit_middleware)
+    app.middleware("http")(request_id_middleware)
+    app.add_exception_handler(StarletteHTTPException, http_exception_handler)
+    app.add_exception_handler(RequestValidationError, validation_exception_handler)
+    app.add_exception_handler(VersionConflict, version_conflict_handler)
+    app.add_exception_handler(StaleDataError, stale_data_handler)
+    app.add_exception_handler(OperationalError, database_unavailable_handler)
+    app.add_exception_handler(Exception, unhandled_exception_handler)
     app.include_router(organization_router)
     app.include_router(pms_router)
     app.include_router(guests_router)
@@ -92,19 +176,84 @@ def create_app() -> FastAPI:
     async def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.post("/api/v1/auth/login", response_model=LoginResponse, tags=["auth"])
+    @app.get("/health/live", tags=["system"])
+    async def health_live() -> dict[str, str]:
+        """Process liveness: no external dependency is touched."""
+        return {"status": "alive"}
+
+    @app.get("/health/ready", tags=["system"])
+    async def health_ready(response: Response) -> dict[str, object]:
+        """Readiness: the process can serve traffic only if its dependencies answer."""
+        checks = {"database": await check_database(), "redis": await check_redis()}
+        ready = all(checks.values())
+        if not ready:
+            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {"status": "ready" if ready else "not_ready", "checks": checks, "bootstrap": bootstrap_status()}
+
+    @app.get("/metrics", tags=["system"])
+    async def metrics() -> dict:
+        """Saturation snapshot with threshold alerts (JSON, for scrapers and humans)."""
+        snapshot = await collect_metrics()
+        alerts = evaluate_alerts(snapshot)
+        for alert in alerts:
+            logger.warning("System alert: %s", alert)
+        return {**snapshot, "alerts": alerts, "status": "degraded" if alerts else "ok"}
+
+    @app.post(
+        "/api/v1/auth/login",
+        response_model=LoginResponse,
+        tags=["auth"],
+        dependencies=[Depends(rate_limit("login", settings.rate_limit_login_attempts))],
+    )
     async def login(payload: LoginRequest, request: Request) -> LoginResponse:
+        now = datetime.now(timezone.utc)
         async with get_session_factory()() as session:
             user = await authenticate(session, email=payload.email, password=payload.password)
-            if user is None:
-                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
             tenant = (
                 await session.execute(
                     text("SELECT id, name FROM tenancy.tenant WHERE code = :code AND status <> 'cancelled'"),
                     {"code": payload.tenant_code},
                 )
             ).first()
+            credential = None
+            if user is None:
+                credential = (
+                    await session.execute(
+                        text(
+                            "SELECT uc.locked_until FROM identity.user_credential uc "
+                            "JOIN identity.user u ON u.id = uc.user_id "
+                            "WHERE lower(u.email) = :email"
+                        ),
+                        {"email": payload.email.strip().lower()},
+                    )
+                ).first()
             await session.commit()
+
+        if user is None:
+            locked = credential is not None and credential.locked_until is not None and credential.locked_until > now
+            if tenant is not None:
+                # The audit log is tenant-scoped; record the failure in its
+                # context. Auditing must never turn a 401 into a 500.
+                try:
+                    async with tenant_session(tenant.id) as audit_session:
+                        await record_audit(
+                            audit_session,
+                            tenant_id=tenant.id,
+                            action_code="auth.login.locked" if locked else "auth.login.failed",
+                            resource_type="user_session",
+                            result="failure",
+                            details={
+                                "email": payload.email.strip().lower(),
+                                "ip_address": request.client.host if request.client else None,
+                            },
+                        )
+                except Exception as exc:  # noqa: BLE001 - best-effort audit
+                    logger.warning("Could not record failed login (%s)", type(exc).__name__)
+            else:
+                logger.warning(
+                    "Failed login for unknown tenant code %r", payload.tenant_code
+                )
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
         if tenant is None:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials or tenant")
@@ -148,7 +297,12 @@ def create_app() -> FastAPI:
             membership_id=membership_id,
         )
 
-    @app.post("/api/v1/auth/refresh", response_model=LoginResponse, tags=["auth"])
+    @app.post(
+        "/api/v1/auth/refresh",
+        response_model=LoginResponse,
+        tags=["auth"],
+        dependencies=[Depends(rate_limit("refresh", settings.rate_limit_refresh_attempts))],
+    )
     async def refresh(payload: RefreshRequest) -> LoginResponse:
         async with get_session_factory()() as session:
             tenant_id = (
@@ -159,26 +313,30 @@ def create_app() -> FastAPI:
             ).scalar_one_or_none()
         if tenant_id is None:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh request")
+        response: LoginResponse | None = None
         async with tenant_session(tenant_id) as session:
-            row = await find_session_by_refresh_token(session, payload.refresh_token)
-            if row is None:
-                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
-            new_refresh = await rotate_refresh_token(session, row)
-            access_token, jti = create_access_token(
-                user_id=row.user_id,
-                tenant_id=row.tenant_id,
-                membership_id=row.membership_id,
-                session_id=row.id,
-            )
-            row.access_token_jti = jti
-            row.last_seen_at = datetime.now(timezone.utc)
-            return LoginResponse(
-                access_token=access_token,
-                refresh_token=new_refresh,
-                expires_in=get_settings().access_token_minutes * 60,
-                tenant_id=row.tenant_id,
-                membership_id=row.membership_id,
-            )
+            row, _ = await resolve_refresh_token(session, payload.refresh_token)
+            if row is not None:
+                new_refresh = await rotate_refresh_token(session, row)
+                access_token, jti = create_access_token(
+                    user_id=row.user_id,
+                    tenant_id=row.tenant_id,
+                    membership_id=row.membership_id,
+                    session_id=row.id,
+                )
+                row.access_token_jti = jti
+                row.last_seen_at = datetime.now(timezone.utc)
+                response = LoginResponse(
+                    access_token=access_token,
+                    refresh_token=new_refresh,
+                    expires_in=get_settings().access_token_minutes * 60,
+                    tenant_id=row.tenant_id,
+                    membership_id=row.membership_id,
+                )
+        # Raised outside the context so a detected reuse still commits its revocation.
+        if response is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
+        return response
 
     @app.post("/api/v1/auth/logout", status_code=status.HTTP_204_NO_CONTENT, tags=["auth"])
     async def logout(
@@ -189,7 +347,33 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Bearer session required")
         await revoke_session(session, principal.session_id)
 
-    @app.post("/api/v1/auth/accept-invitation", response_model=AcceptInvitationResponse, tags=["auth"])
+    @app.post("/api/v1/auth/change-password", status_code=status.HTTP_204_NO_CONTENT, tags=["auth"])
+    async def change_password_endpoint(
+        payload: ChangePasswordRequest,
+        principal: Annotated[TenantPrincipal, Depends(get_principal)],
+    ) -> None:
+        async with get_session_factory()() as session:
+            try:
+                await change_password(
+                    session,
+                    user_id=principal.user_id,
+                    current_password=payload.current_password,
+                    new_password=payload.new_password,
+                )
+            except InvalidPassword:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")
+            except ValueError as exc:
+                raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+            await session.commit()
+        # A password change invalidates every existing session, in every tenant.
+        await revoke_all_sessions_for_user(principal.user_id)
+
+    @app.post(
+        "/api/v1/auth/accept-invitation",
+        response_model=AcceptInvitationResponse,
+        tags=["auth"],
+        dependencies=[Depends(rate_limit("accept-invitation", settings.rate_limit_invitation_attempts))],
+    )
     async def accept_invitation_endpoint(payload: AcceptInvitationRequest) -> AcceptInvitationResponse:
         async with get_session_factory()() as session:
             user = await authenticate(session, email=payload.email, password=payload.password)
@@ -231,16 +415,17 @@ def create_app() -> FastAPI:
             row = TenantSetting(tenant_id=principal.tenant_id, key=key, value=payload.value)
             session.add(row)
         else:
+            ensure_version(row, payload.version)
             row.value = payload.value
         await session.flush()
-        return {"key": row.key, "value": row.value}
+        return {"key": row.key, "value": row.value, "version": row.version}
 
     @app.get("/api/v1/tenant-settings", tags=["tenancy"])
     async def list_tenant_settings(
         session: Annotated[AsyncSession, Depends(get_tenant_session)],
     ) -> list[dict]:
         rows = (await session.execute(select(TenantSetting).order_by(TenantSetting.key))).scalars().all()
-        return [{"key": row.key, "value": row.value} for row in rows]
+        return [{"key": row.key, "value": row.value, "version": row.version} for row in rows]
 
     @app.get("/api/v1/me/permissions", tags=["identity"])
     async def list_my_permissions(
@@ -301,6 +486,10 @@ def create_app() -> FastAPI:
         principal: Annotated[TenantPrincipal, Depends(require_permission("identity.membership_role.assign"))],
         session: Annotated[AsyncSession, Depends(get_tenant_session)],
     ) -> list[dict]:
+        membership = await session.get(TenantMembership, membership_id)
+        if membership is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Membership not found")
+        ensure_version(membership, payload.version)
         try:
             rows = await assign_membership_roles(
                 session,
@@ -314,6 +503,27 @@ def create_app() -> FastAPI:
         except ValueError:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Unknown role for tenant")
         return [{"role_id": str(row.role_id), "status": row.status} for row in rows]
+
+    @app.put("/api/v1/memberships/{membership_id}/status", tags=["identity"])
+    async def set_membership_status_endpoint(
+        membership_id: uuid.UUID,
+        payload: MembershipStatusUpdate,
+        principal: Annotated[TenantPrincipal, Depends(require_permission("identity.membership.deactivate"))],
+        session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    ) -> dict:
+        try:
+            membership, revoked = await set_membership_status(
+                session,
+                tenant_id=principal.tenant_id,
+                membership_id=membership_id,
+                status_value=payload.status,
+                actor_id=principal.user_id,
+            )
+        except LookupError:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Membership not found")
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+        return {"id": str(membership.id), "status": membership.status, "revoked_sessions": revoked}
 
     @app.post("/api/v1/memberships/invitations", status_code=status.HTTP_201_CREATED, tags=["identity"])
     async def invite_member(
