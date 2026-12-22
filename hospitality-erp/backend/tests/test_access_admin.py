@@ -4,7 +4,7 @@ Needs the local PostgreSQL database with migrations applied.
 """
 import asyncio
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
@@ -20,6 +20,7 @@ from app.models.identity import (
     TenantMembership,
     TenantMembershipRole,
     User,
+    UserSession,
 )
 from app.models.tenancy import Tenant, TenantSetting
 from app.tenant_context import tenant_session
@@ -121,6 +122,17 @@ async def _scenario() -> None:
             )
             assert again.status_code == 409
 
+            async with tenant_session(tenant_id) as session:
+                session.add(
+                    UserSession(
+                        tenant_id=tenant_id,
+                        membership_id=membership_id,
+                        user_id=user_id,
+                        refresh_token_hash=f"hash-{suffix}",
+                        expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+                    )
+                )
+
             assigned = await client.put(
                 f"/api/v1/memberships/{membership_id}/roles",
                 json={"role_ids": [auditor_id]},
@@ -129,9 +141,19 @@ async def _scenario() -> None:
             assert assigned.status_code == 200
             assert {row["role_id"] for row in assigned.json() if row["status"] == "active"} == {auditor_id}
             assert all(row["status"] == "inactive" for row in assigned.json() if row["role_id"] != auditor_id)
+
+        # Losing a role revokes the sessions opened with it.
+        async with tenant_session(tenant_id) as session:
+            revoked = (
+                await session.execute(
+                    text("SELECT revoked_at FROM identity.user_session WHERE membership_id = :id"),
+                    {"id": membership_id},
+                )
+            ).scalar_one()
+            assert revoked is not None
     finally:
         async with tenant_session(tenant_id) as session:
-            for model in (TenantInvitation, TenantMembershipRole, RolePermission, TenantMembership, Role, TenantSetting):
+            for model in (UserSession, TenantInvitation, TenantMembershipRole, RolePermission, TenantMembership, Role, TenantSetting):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
         async with get_session_factory()() as session:
             await session.execute(delete(User).where(User.id == user_id))

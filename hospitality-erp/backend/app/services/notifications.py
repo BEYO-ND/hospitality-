@@ -16,6 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.integrations import OutboxEvent, WebhookDelivery, WebhookEndpoint
 from app.models.notifications import Notification, NotificationDelivery, NotificationTemplate
+from app.resilience import CircuitOpen, call_with_timeout
+from app.settings import get_settings
 
 Sender = Callable[[str, bytes, str], Awaitable[None]]
 SecretProvider = Callable[[str], str]
@@ -79,7 +81,17 @@ async def deliver_webhook(
     delivery.attempts += 1
     delivery.last_attempt_at = datetime.now(timezone.utc)
     try:
-        await sender(endpoint.endpoint_url, body, signature)
+        await call_with_timeout(
+            lambda: sender(endpoint.endpoint_url, body, signature),
+            timeout_seconds=get_settings().outbound_timeout_seconds,
+            breaker_key=f"webhook:{endpoint.endpoint_url}",
+        )
+    except CircuitOpen:
+        delivery.status = "failed"
+        delivery.response_body = "circuit open"
+    except TimeoutError:
+        delivery.status = "failed"
+        delivery.response_body = "timeout"
     except Exception:  # noqa: BLE001 - recorded as a failed attempt for retry
         delivery.status = "failed"
     else:
@@ -159,7 +171,17 @@ async def deliver_notification(
     subject, body = render_notification(template, notification.payload)
     delivery.attempts += 1
     try:
-        await sender(subject, body, delivery.channel, notification.recipient_code)
+        await call_with_timeout(
+            lambda: sender(subject, body, delivery.channel, notification.recipient_code),
+            timeout_seconds=get_settings().outbound_timeout_seconds,
+            breaker_key=f"notification:{delivery.channel}",
+        )
+    except CircuitOpen:
+        delivery.status = "failed"
+        delivery.error_reason = "circuit open"
+    except TimeoutError:
+        delivery.status = "failed"
+        delivery.error_reason = "timeout"
     except Exception:  # noqa: BLE001 - recorded for retry
         delivery.status = "failed"
         delivery.error_reason = "sender failed"

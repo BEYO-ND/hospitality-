@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.concurrency import ensure_version
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.models.pms import Rate, RatePlan
 from app.models.pms_reservation import Reservation
@@ -38,6 +39,7 @@ def _out(row: Reservation) -> ReservationOut:
         check_out_date=row.check_out_date,
         accommodation_unit_id=row.accommodation_unit_id,
         total_amount=row.total_amount,
+        version=row.version,
     )
 
 
@@ -157,12 +159,16 @@ async def update_reservation(
     principal: Annotated[TenantPrincipal, Depends(require_permission("pms.reservation.update"))],
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
 ) -> ReservationOut:
+    reservation = await session.get(Reservation, reservation_id)
+    if reservation is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reservation not found")
+    ensure_version(reservation, payload.version)
     try:
         row = await service.update_reservation(
             session,
             reservation_id=reservation_id,
             changed_by=principal.user_id,
-            **payload.model_dump(exclude_none=True),
+            **payload.model_dump(exclude_none=True, exclude={"version"}),
         )
     except LookupError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reservation not found")

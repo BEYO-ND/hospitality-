@@ -9,9 +9,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
+from app.concurrency import ensure_version
 from app.db import get_session_factory
 from app.dependencies import get_bearer_claims
-from app.models.platform import Module, Plan, PlanModule
+from app.models.platform import Module, Plan, PlanModule, PlatformAdmin
+from app.models.tenancy import Tenant
 from app.schemas.platform import (
     PlanModuleLink,
     PlatformAdminCreate,
@@ -22,6 +24,8 @@ from app.schemas.platform import (
     PlatformTenantUpdate,
 )
 from app.services import platform_admin as service
+from app.services.auth import revoke_all_for_tenant, revoke_all_sessions_for_user
+from app.tenant_context import tenant_session
 
 router = APIRouter(prefix="/api/v1/platform", tags=["platform-admin"])
 
@@ -66,16 +70,27 @@ async def create_tenant(payload: PlatformTenantCreate, admin_id: AdminId) -> dic
 async def update_tenant(tenant_id: uuid.UUID, payload: PlatformTenantUpdate, admin_id: AdminId) -> dict:
     async with get_session_factory()() as session:
         await session.execute(text("SELECT set_config('app.user_id', :uid, true)"), {"uid": str(admin_id)})
+        tenant = await session.get(Tenant, tenant_id)
+        if tenant is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+        ensure_version(tenant, payload.version)
         try:
             row = await service.update_tenant(
-                session, tenant_id=tenant_id, actor_id=admin_id, **payload.model_dump(exclude_none=True)
+                session,
+                tenant_id=tenant_id,
+                actor_id=admin_id,
+                **payload.model_dump(exclude_none=True, exclude={"version"}),
             )
         except LookupError:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
         except service.PlatformAdminError as exc:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
         await session.commit()
-    return {"id": str(row.id), "name": row.name, "status": row.status}
+    if row.status in ("suspended", "cancelled"):
+        # A disabled tenant must not keep live sessions.
+        async with tenant_session(row.id) as tenant_db:
+            await revoke_all_for_tenant(tenant_db, row.id)
+    return {"id": str(row.id), "name": row.name, "status": row.status, "version": row.version}
 
 
 @router.get("/admins")
@@ -101,6 +116,12 @@ async def create_admin(payload: PlatformAdminCreate, admin_id: AdminId) -> dict:
 async def set_admin_status(user_id: uuid.UUID, payload: PlatformAdminStatus, admin_id: AdminId) -> dict:
     async with get_session_factory()() as session:
         await session.execute(text("SELECT set_config('app.user_id', :uid, true)"), {"uid": str(admin_id)})
+        current = (
+            await session.execute(select(PlatformAdmin).where(PlatformAdmin.user_id == user_id))
+        ).scalars().first()
+        if current is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Platform admin not found")
+        ensure_version(current, payload.version)
         try:
             row = await service.set_admin_status(session, user_id=user_id, status_value=payload.status, actor_id=admin_id)
         except LookupError:
@@ -108,7 +129,10 @@ async def set_admin_status(user_id: uuid.UUID, payload: PlatformAdminStatus, adm
         except service.PlatformAdminError as exc:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
         await session.commit()
-    return {"user_id": str(row.user_id), "status": row.status}
+    if payload.status == "suspended":
+        # Suspension takes effect everywhere, not only on the next request.
+        await revoke_all_sessions_for_user(user_id)
+    return {"user_id": str(row.user_id), "status": row.status, "version": row.version}
 
 
 @router.get("/plans")

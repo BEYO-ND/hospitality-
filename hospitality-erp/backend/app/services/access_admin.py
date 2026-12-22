@@ -5,7 +5,18 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.identity import Permission, Role, TenantMembership, TenantMembershipRole
+from app.models.identity import (
+    Permission,
+    Role,
+    RolePermission,
+    TenantMembership,
+    TenantMembershipRole,
+    User,
+    UserCredential,
+)
+from app.permissions import ensure_api_permissions
+from app.services.audit import record_audit
+from app.services.auth import hash_password, revoke_all_for_membership
 
 
 async def create_role(
@@ -66,6 +77,7 @@ async def assign_membership_roles(
             raise ValueError("Unknown role for tenant")
 
     now = datetime.now(timezone.utc)
+    revoked_any = False
     existing = list(
         (
             await session.execute(
@@ -97,7 +109,12 @@ async def assign_membership_roles(
         if role_id not in wanted and row.status == "active":
             row.status = "inactive"
             row.revoked_at = now
+            revoked_any = True
     await session.flush()
+    if revoked_any:
+        # Permissions are resolved per request, but a session must not outlive
+        # a role it was opened with.
+        await revoke_all_for_membership(session, membership_id)
     return list(
         (
             await session.execute(
@@ -107,3 +124,170 @@ async def assign_membership_roles(
         .scalars()
         .all()
     )
+
+
+async def set_membership_status(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    membership_id: uuid.UUID,
+    status_value: str,
+    actor_id: uuid.UUID,
+) -> tuple[TenantMembership, int]:
+    """Activate, suspend or remove a membership; non-active revokes its sessions."""
+    if status_value not in ("active", "suspended", "removed"):
+        raise ValueError("Status must be active, suspended or removed")
+    membership = await session.get(TenantMembership, membership_id)
+    if membership is None or membership.tenant_id != tenant_id:
+        raise LookupError("Membership not found in tenant")
+    if membership.user_id == actor_id and status_value != "active":
+        raise ValueError("You cannot deactivate your own membership")
+    membership.status = status_value
+    revoked = 0
+    if status_value != "active":
+        revoked = await revoke_all_for_membership(session, membership_id)
+    await session.flush()
+    return membership, revoked
+
+
+async def update_role(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    role_id: uuid.UUID,
+    name: str | None = None,
+    description: str | None = None,
+    status_value: str | None = None,
+) -> Role:
+    """Rename a role or activate/deactivate it (system roles stay active)."""
+    role = await session.get(Role, role_id)
+    if role is None or role.tenant_id != tenant_id:
+        raise LookupError("Role not found in tenant")
+    if status_value is not None:
+        if status_value not in ("active", "inactive"):
+            raise ValueError("Status must be active or inactive")
+        if role.is_system and status_value != "active":
+            raise ValueError("A system role cannot be deactivated")
+        role.status = status_value
+    if name is not None:
+        role.name = name
+    if description is not None:
+        role.description = description
+    await session.flush()
+    return role
+
+
+async def ensure_tenant_admin(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    email: str,
+    password: str,
+    display_name: str | None = None,
+    role_ids: list[uuid.UUID] | None = None,
+    actor_id: uuid.UUID,
+) -> dict:
+    """Create or reuse a user, make them an active member and grant admin roles.
+
+    Runs in the tenant's RLS context, normally triggered by a platform admin.
+    An existing user keeps their password; the administrator role (used when no
+    roles are given) receives the whole API permission catalog.
+    """
+    email = email.strip().lower()
+    now = datetime.now(timezone.utc)
+
+    user = (await session.execute(select(User).where(User.email == email))).scalars().first()
+    created_user = False
+    if user is None:
+        user = User(email=email, display_name=display_name or email.split("@")[0])
+        session.add(user)
+        await session.flush()
+        session.add(
+            UserCredential(user_id=user.id, password_hash=hash_password(password), password_changed_at=now)
+        )
+        created_user = True
+
+    membership = (
+        await session.execute(
+            select(TenantMembership).where(
+                TenantMembership.tenant_id == tenant_id, TenantMembership.user_id == user.id
+            )
+        )
+    ).scalars().first()
+    if membership is None:
+        membership = TenantMembership(
+            tenant_id=tenant_id, user_id=user.id, status="active", joined_at=now, created_by=actor_id
+        )
+        session.add(membership)
+        await session.flush()
+    elif membership.status != "active":
+        membership.status = "active"
+        membership.joined_at = membership.joined_at or now
+
+    wanted = list(role_ids or [])
+    if wanted:
+        valid = set(
+            (
+                await session.execute(select(Role.id).where(Role.tenant_id == tenant_id, Role.id.in_(wanted)))
+            ).scalars().all()
+        )
+        if valid != set(wanted):
+            raise ValueError("Unknown role for tenant")
+    else:
+        role = (
+            await session.execute(select(Role).where(Role.tenant_id == tenant_id, Role.code == "administrator"))
+        ).scalars().first()
+        if role is None:
+            role = Role(tenant_id=tenant_id, code="administrator", name="Administrator", created_by=actor_id)
+            session.add(role)
+            await session.flush()
+        granted = set(
+            (
+                await session.execute(select(RolePermission.permission_id).where(RolePermission.role_id == role.id))
+            ).scalars().all()
+        )
+        for permission_id in await ensure_api_permissions(session):
+            if permission_id not in granted:
+                session.add(
+                    RolePermission(
+                        tenant_id=tenant_id,
+                        role_id=role.id,
+                        permission_id=permission_id,
+                        created_by=actor_id,
+                    )
+                )
+        wanted = [role.id]
+
+    existing_roles = set(
+        (
+            await session.execute(
+                select(TenantMembershipRole.role_id).where(
+                    TenantMembershipRole.membership_id == membership.id, TenantMembershipRole.status == "active"
+                )
+            )
+        ).scalars().all()
+    )
+    rows = await assign_membership_roles(
+        session,
+        tenant_id=tenant_id,
+        membership_id=membership.id,
+        role_ids=sorted(existing_roles | set(wanted)),
+        assigned_by=actor_id,
+    )
+    active_roles = [str(row.role_id) for row in rows if row.status == "active"]
+    await record_audit(
+        session,
+        tenant_id=tenant_id,
+        action_code="platform.tenant_admin.ensured",
+        actor_id=actor_id,
+        resource_type="tenant_membership",
+        resource_id=membership.id,
+        details={"email": email, "created_user": created_user, "role_ids": active_roles},
+    )
+    return {
+        "user_id": str(user.id),
+        "email": email,
+        "membership_id": str(membership.id),
+        "created_user": created_user,
+        "roles": active_roles,
+    }

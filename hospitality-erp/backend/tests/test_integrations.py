@@ -27,6 +27,7 @@ from app.models.notifications import Notification, NotificationDelivery, Notific
 from app.models.platform import UsageMetric
 from app.models.tenancy import Tenant
 from app.tenant_context import tenant_session
+from app.worker import _monitor_outbox
 
 
 async def _db_available() -> bool:
@@ -79,9 +80,29 @@ async def _scenario() -> None:
                 status="failed",
                 next_attempt_at=datetime.now(timezone.utc),
             )
-            session.add_all([event, failed_event])
+            dead_event = OutboxEvent(
+                tenant_id=t1,
+                event_type="test.dead",
+                occurred_at=datetime.now(timezone.utc),
+                aggregate_type="test",
+                aggregate_id=uuid.uuid4(),
+                status="dead_letter",
+                dead_letter_reason="exhausted",
+                attempts=5,
+            )
+            session.add_all([event, failed_event, dead_event])
             await session.flush()
             failed_id = failed_event.event_id
+            dead_event_id = dead_event.event_id
+            dead_letter = OutboxDeadLetter(
+                tenant_id=t1,
+                event_id=dead_event.event_id,
+                reason="exhausted",
+                dead_lettered_at=datetime.now(timezone.utc),
+            )
+            session.add(dead_letter)
+            await session.flush()
+            dead_letter_id = dead_letter.id
             session.add(
                 UsageRecord(
                     tenant_id=t1,
@@ -240,7 +261,7 @@ async def _scenario() -> None:
 
         async with tenant_session(t1) as session:
             events = (await session.execute(text("SELECT count(*) FROM integrations.outbox_event"))).scalar_one()
-            assert events == 2
+            assert events == 3
             usage = (await session.execute(text("SELECT count(*) FROM billing.usage_record"))).scalar_one()
             assert usage == 1
             deliveries = (await session.execute(text("SELECT count(*) FROM integrations.webhook_delivery"))).scalar_one()
@@ -255,14 +276,40 @@ async def _scenario() -> None:
             headers = {"X-Tenant-Id": str(t1), "X-Membership-Id": str(membership_id)}
             listed = await client.get("/api/v1/outbox-events", headers=headers)
             assert listed.status_code == 200
-            assert len(listed.json()) == 2
+            assert len(listed.json()) == 3
             retried = await client.post(f"/api/v1/outbox-events/{failed_id}/retry", headers=headers)
             assert retried.status_code == 200
             assert retried.json()["status"] == "pending"
             conflict = await client.post(f"/api/v1/outbox-events/{event_id}/retry", headers=headers)
             assert conflict.status_code == 409
+            undone_failed = await client.post(f"/api/v1/outbox-events/{failed_id}/retry/undo", headers=headers)
+            assert undone_failed.status_code == 200
+            assert undone_failed.json()["status"] == "failed"
             dead = await client.get("/api/v1/dead-letters", headers=headers)
             assert dead.status_code == 200
+            summary = await client.get("/api/v1/outbox-events/summary", headers=headers)
+            assert summary.status_code == 200
+            assert summary.json()["dead_letter"] == 1
+            monitored = await _monitor_outbox()
+            assert monitored["dead_letter"] >= 1
+            retried_dead = await client.post(f"/api/v1/dead-letters/{dead_letter_id}/retry", headers=headers)
+            assert retried_dead.status_code == 200
+            assert retried_dead.json() == {"event_id": str(dead_event_id), "status": "pending"}
+            retried_again = await client.post(f"/api/v1/dead-letters/{dead_letter_id}/retry", headers=headers)
+            assert retried_again.status_code == 409
+            undone = await client.post(f"/api/v1/outbox-events/{dead_event_id}/retry/undo", headers=headers)
+            assert undone.status_code == 200
+            assert undone.json()["status"] == "dead_letter"
+            undo_again = await client.post(f"/api/v1/outbox-events/{dead_event_id}/retry/undo", headers=headers)
+            assert undo_again.status_code == 409
+            missing_undo = await client.post(
+                "/api/v1/outbox-events/00000000-0000-0000-0000-000000000000/retry/undo", headers=headers
+            )
+            assert missing_undo.status_code == 404
+            missing_dead = await client.post(
+                "/api/v1/dead-letters/00000000-0000-0000-0000-000000000000/retry", headers=headers
+            )
+            assert missing_dead.status_code == 404
 
             new_connection = await client.post(
                 "/api/v1/integration-connections",

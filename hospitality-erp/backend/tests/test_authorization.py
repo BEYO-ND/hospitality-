@@ -5,6 +5,7 @@ Needs the local PostgreSQL database with migrations applied.
 import asyncio
 import uuid
 from datetime import datetime, timezone
+from unittest.mock import patch
 
 import httpx
 import pytest
@@ -83,6 +84,25 @@ async def _scenario() -> None:
             )
             assert denied.status_code == 403
 
+            async with tenant_session(tenant_id) as session:
+                denial = (
+                    await session.execute(
+                        text(
+                            "SELECT actor_id, details FROM audit.platform_audit_log "
+                            "WHERE action_code = 'access.denied'"
+                        )
+                    )
+                ).one()
+                assert denial.actor_id == user_without_role
+                assert denial.details == {"permission": "identity.role.read"}
+
+            # A broken audit log must not hide the denial.
+            with patch("app.dependencies.record_audit", side_effect=RuntimeError("audit unavailable")):
+                still_denied = await client.get(
+                    "/api/v1/roles", headers={**headers, "X-Membership-Id": str(membership_without_id)}
+                )
+            assert still_denied.status_code == 403
+
             allowed = await client.get(
                 "/api/v1/roles", headers={**headers, "X-Membership-Id": str(membership_with_id)}
             )
@@ -96,6 +116,13 @@ async def _scenario() -> None:
             assert permissions.json() == ["identity.role.read"]
     finally:
         async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("ALTER TABLE audit.platform_audit_log DISABLE TRIGGER trg_platform_audit_log_immutable")
+            )
+            await session.execute(text("DELETE FROM audit.platform_audit_log WHERE tenant_id = :id"), {"id": tenant_id})
+            await session.execute(
+                text("ALTER TABLE audit.platform_audit_log ENABLE TRIGGER trg_platform_audit_log_immutable")
+            )
             for model in (TenantMembershipRole, RolePermission, TenantMembership, Role):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
         async with get_session_factory()() as session:

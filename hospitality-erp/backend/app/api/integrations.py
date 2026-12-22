@@ -62,6 +62,14 @@ async def list_dead_letters(
     ]
 
 
+@router.get("/outbox-events/summary")
+async def outbox_summary(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("integrations.outbox.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    return await service.outbox_summary(session)
+
+
 @router.post("/outbox-events/{event_id}/retry")
 async def retry_outbox_event(
     event_id: uuid.UUID,
@@ -72,6 +80,36 @@ async def retry_outbox_event(
         event = await service.retry_event(session, event_id=event_id)
     except LookupError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Outbox event not found")
+    except service.IntegrationError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"event_id": str(event.event_id), "status": event.status}
+
+
+@router.post("/outbox-events/{event_id}/retry/undo")
+async def undo_outbox_retry(
+    event_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("integrations.outbox.retry"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        event = await service.undo_retry(session, event_id=event_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Outbox event not found")
+    except service.IntegrationError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return {"event_id": str(event.event_id), "status": event.status}
+
+
+@router.post("/dead-letters/{dead_letter_id}/retry")
+async def retry_dead_letter(
+    dead_letter_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("integrations.outbox.retry"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        event = await service.retry_dead_letter(session, dead_letter_id=dead_letter_id)
+    except LookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dead letter not found")
     except service.IntegrationError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     return {"event_id": str(event.event_id), "status": event.status}
