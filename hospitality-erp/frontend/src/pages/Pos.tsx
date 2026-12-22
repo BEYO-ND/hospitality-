@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { Minus, Plus, Printer, ShoppingBag, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   addPosSaleLine,
   listPosProducts,
@@ -22,6 +22,8 @@ import { toast } from "../components/ui/toast";
 import { t } from "../i18n/messages";
 import { formatMoney } from "../lib/format";
 import { useDebouncedValue } from "../lib/use-debounced-value";
+import { usePrint } from "../lib/use-print";
+import { PrintSection } from "../components/ui/print-section";
 import { usePropertyStore } from "../store/property";
 
 interface Props {
@@ -56,7 +58,13 @@ export function Pos({ token }: Props) {
   const [openingFloat, setOpeningFloat] = useState("0");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [paymentMethod, setPaymentMethod] = useState("cash");
-  const [lastSale, setLastSale] = useState<{ number: string; total: string } | null>(null);
+  const [lastSale, setLastSale] = useState<{
+    number: string;
+    total: string;
+    method: string;
+    lines: CartLine[];
+  } | null>(null);
+  const { printing, print } = usePrint();
   const [search, setSearch] = useState("");
   const [scan, setScan] = useState("");
   const scanRef = useRef<HTMLInputElement>(null);
@@ -119,7 +127,7 @@ export function Pos({ token }: Props) {
         amount: subtotal.toFixed(2),
         idempotency_key: `${sale.id}-pay`,
       });
-      return { number: sale.sale_number, total: subtotal.toFixed(2) };
+      return { number: sale.sale_number, total: subtotal.toFixed(2), method: paymentMethod, lines: cart };
     },
     onSuccess: (result) => {
       setCart([]);
@@ -128,6 +136,33 @@ export function Pos({ token }: Props) {
     },
     onError: (error: Error) => toast(error.message, "error"),
   });
+
+  // Counter-speed keys: F2 scan, Ctrl/Cmd+Enter charge, +/- last line quantity.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+        event.preventDefault();
+        if (cart.length > 0 && !checkout.isPending) {
+          checkout.mutate();
+        }
+        return;
+      }
+      if (event.key === "F2") {
+        event.preventDefault();
+        scanRef.current?.focus();
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "");
+      if (!typing && cart.length > 0 && (event.key === "+" || event.key === "-")) {
+        event.preventDefault();
+        changeQuantity(cart[cart.length - 1].key, event.key === "+" ? 1 : -1);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart, checkout.isPending]);
 
   function addToCart(product: PosProductRow) {
     setCart((current) => {
@@ -348,14 +383,41 @@ export function Pos({ token }: Props) {
           >
             {checkout.isPending ? t("pos.charging") : t("pos.charge", { amount: formatMoney(subtotal) })}
           </Button>
+          <p className="text-[11px] text-muted">{t("pos.keyboardHint")}</p>
 
           {lastSale && (
-            <p role="status" className="rounded-control bg-brand-soft px-3 py-2 text-xs text-brand-strong">
-              {t("pos.lastSale", { number: lastSale.number, total: formatMoney(lastSale.total) })}
-            </p>
+            <div className="grid gap-2 rounded-control bg-brand-soft px-3 py-2 text-xs text-brand-strong">
+              <p role="status">{t("pos.lastSale", { number: lastSale.number, total: formatMoney(lastSale.total) })}</p>
+              <Button variant="secondary" className="h-10" onClick={print}>
+                <Printer size={14} aria-hidden="true" className="mr-1" /> {t("pos.printReceipt")}
+              </Button>
+            </div>
           )}
         </aside>
       </div>
+
+      {printing && lastSale && (
+        <PrintSection title={t("pos.receiptTitle", { number: lastSale.number })}>
+          <dl className="grid gap-1 text-sm">
+            {lastSale.lines.map((line) => (
+              <div key={line.key} className="flex justify-between gap-4 border-b border-line/60 py-1">
+                <dt>
+                  {line.quantity} × {line.description}
+                </dt>
+                <dd className="tabular-nums">{formatMoney(Number(line.unitPrice) * line.quantity)}</dd>
+              </div>
+            ))}
+            <div className="flex justify-between gap-4 pt-2 font-semibold">
+              <dt>{t("pos.total")}</dt>
+              <dd className="tabular-nums">{formatMoney(lastSale.total)}</dd>
+            </div>
+            <div className="flex justify-between gap-4 text-muted">
+              <dt>{t("pos.paymentMethod")}</dt>
+              <dd>{lastSale.method}</dd>
+            </div>
+          </dl>
+        </PrintSection>
+      )}
     </div>
   );
 }

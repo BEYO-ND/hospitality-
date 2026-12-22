@@ -86,3 +86,27 @@ test("adds a scanned barcode to the cart", async () => {
   fireEvent.submit(scan.closest("form")!);
   expect(screen.getAllByText(/1 ×/)).toHaveLength(1);
 });
+
+test("charges with Ctrl+Enter", async () => {
+  vi.mocked(openPosSale).mockClear();
+  renderWithQuery(<Pos token="t" />);
+  const grid = await screen.findByRole("region", { name: "Products" });
+  fireEvent.click(within(grid).getByRole("button", { name: /tea/i }));
+  fireEvent.keyDown(window, { key: "Enter", ctrlKey: true });
+  await waitFor(() => expect(vi.mocked(openPosSale)).toHaveBeenCalled());
+});
+
+test("prints the receipt of the last sale", async () => {
+  const print = vi.spyOn(window, "print").mockImplementation(() => {});
+  try {
+    renderWithQuery(<Pos token="t" />);
+    const grid = await screen.findByRole("region", { name: "Products" });
+    fireEvent.click(within(grid).getByRole("button", { name: /tea/i }));
+    fireEvent.click(screen.getByRole("button", { name: /charge/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /print receipt/i }));
+    await waitFor(() => expect(print).toHaveBeenCalled());
+    expect(document.getElementById("print-section")).toHaveTextContent("S-1");
+  } finally {
+    print.mockRestore();
+  }
+});

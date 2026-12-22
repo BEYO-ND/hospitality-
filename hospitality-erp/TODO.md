@@ -67,7 +67,7 @@ Each item is small enough to become one issue or pull request.
 54. **P0** Expose POS API endpoints and generate the typed frontend client. **done**
 55. **P1** Build the POS screen: product/menu grid, cart, totals, payment panel, big touch targets. **done**
 56. **P1** Add barcode/QR scanning and search-as-you-type product lookup. **done**
-57. **P1** Make checkout keyboard-first (scan, quantity, pay, print) for speed at the counter.
+57. **P1** Make checkout keyboard-first (scan, quantity, pay, print) for speed at the counter. **done**
 58. **P1** Support multiple payment methods and split payments (cash, card, room charge, wallet).
 59. **P1** Implement open/close shift with opening float, cash movements and expected vs counted cash.
 60. **P1** Generate X and Z reports (sales, tax, payment mix, cash variance) with a printable summary.
