@@ -135,6 +135,17 @@ async def list_terminals(
     ]
 
 
+@router.post("/roles", status_code=status.HTTP_201_CREATED)
+async def ensure_pos_roles(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.terminal.manage"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    """Create or refresh the standard cashier/supervisor/manager roles."""
+    return await service.ensure_standard_roles(
+        session, tenant_id=principal.tenant_id, actor_id=principal.user_id
+    )
+
+
 @router.get("/products")
 async def list_products(
     principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.read"))],
@@ -282,7 +293,7 @@ async def add_line(
 async def apply_discount(
     sale_id: uuid.UUID,
     payload: DiscountApply,
-    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.create"))],
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.discount.apply"))],
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
 ) -> dict:
     row = await _run(service.apply_discount(session, sale_id=sale_id, discount_amount=payload.discount_amount))

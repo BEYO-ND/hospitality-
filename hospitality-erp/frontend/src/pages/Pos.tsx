@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   addPosSaleLine,
   closePosShift,
+  ensurePosRoles,
+  getPermissions,
   getPosShift,
   getPosShiftReport,
   listPosProducts,
@@ -93,6 +95,8 @@ export function Pos({ token }: Props) {
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
   const terminals = useQuery({ queryKey: ["pos-terminals"], queryFn: () => listPosTerminals(token) });
   const products = useQuery({ queryKey: ["pos-products"], queryFn: () => listPosProducts(token) });
+  const permissions = useQuery({ queryKey: ["permissions"], queryFn: () => getPermissions(token) });
+  const can = (code: string) => (permissions.data ?? []).includes(code);
 
   const propertyId = storedPropertyId ?? properties.data?.[0]?.id ?? null;
   const terminal = (terminals.data ?? []).find((row) => row.id === terminalId) ?? terminals.data?.[0] ?? null;
@@ -219,6 +223,12 @@ export function Pos({ token }: Props) {
     }
   }
 
+  const setupRoles = useMutation({
+    mutationFn: () => ensurePosRoles(token),
+    onSuccess: (rows) => toast(t("pos.rolesReady", { count: rows.length }), "success"),
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+
   // Counter-speed keys: F2 scan, Ctrl/Cmd+Enter charge, +/- last line quantity.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -344,6 +354,11 @@ export function Pos({ token }: Props) {
             {t("pos.shiftOpen")}
           </span>
         )}
+        {can("pos.terminal.manage") && (
+          <Button variant="ghost" disabled={setupRoles.isPending} onClick={() => setupRoles.mutate()}>
+            {t("pos.setupRoles")}
+          </Button>
+        )}
         {terminalError && <InlineError error={terminalError} onRetry={() => void terminals.refetch()} />}
       </div>
 
@@ -363,67 +378,69 @@ export function Pos({ token }: Props) {
               })}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Select
-              aria-label={t("pos.cashMovementType")}
-              className="min-h-11 w-32"
-              value={cashType}
-              onChange={(event) => setCashType(event.target.value)}
-            >
-              <option value="in">{t("pos.cashIn")}</option>
-              <option value="out">{t("pos.cashOut")}</option>
-              <option value="drop">{t("pos.cashDrop")}</option>
-              <option value="payout">{t("pos.cashPayout")}</option>
-            </Select>
-            <Input
-              aria-label={t("pos.cashAmount")}
-              inputMode="decimal"
-              className="min-h-11 w-28"
-              value={cashAmount}
-              onChange={(event) => setCashAmount(event.target.value)}
-            />
-            <Input
-              aria-label={t("pos.cashReason")}
-              className="min-h-11 max-w-52"
-              value={cashReason}
-              onChange={(event) => setCashReason(event.target.value)}
-            />
-            <Button
-              variant="secondary"
-              className="min-h-11"
-              disabled={!cashAmount || !cashReason || recordCash.isPending}
-              onClick={() => recordCash.mutate()}
-            >
-              {t("pos.recordCash")}
-            </Button>
-            <span className="mx-1 hidden h-8 border-l border-line sm:block" />
-            <Input
-              aria-label={t("pos.countedCash")}
-              inputMode="decimal"
-              className="min-h-11 w-28"
-              value={countedCash}
-              onChange={(event) => setCountedCash(event.target.value)}
-            />
-            <Button
-              variant="secondary"
-              className="min-h-11"
-              disabled={countedCash === "" || closeShift.isPending}
-              onClick={() => closeShift.mutate()}
-            >
-              {t("pos.closeShift")}
-            </Button>
-            <Button variant="secondary" className="min-h-11" onClick={() => void loadReport("x")}>
-              {t("pos.xReport")}
-            </Button>
-            <Button
-              variant="secondary"
-              className="min-h-11"
-              disabled={shift.data?.status !== "closed"}
-              onClick={() => void loadReport("z")}
-            >
-              {t("pos.zReport")}
-            </Button>
-          </div>
+          {can("pos.shift.close") && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                aria-label={t("pos.cashMovementType")}
+                className="min-h-11 w-32"
+                value={cashType}
+                onChange={(event) => setCashType(event.target.value)}
+              >
+                <option value="in">{t("pos.cashIn")}</option>
+                <option value="out">{t("pos.cashOut")}</option>
+                <option value="drop">{t("pos.cashDrop")}</option>
+                <option value="payout">{t("pos.cashPayout")}</option>
+              </Select>
+              <Input
+                aria-label={t("pos.cashAmount")}
+                inputMode="decimal"
+                className="min-h-11 w-28"
+                value={cashAmount}
+                onChange={(event) => setCashAmount(event.target.value)}
+              />
+              <Input
+                aria-label={t("pos.cashReason")}
+                className="min-h-11 max-w-52"
+                value={cashReason}
+                onChange={(event) => setCashReason(event.target.value)}
+              />
+              <Button
+                variant="secondary"
+                className="min-h-11"
+                disabled={!cashAmount || !cashReason || recordCash.isPending}
+                onClick={() => recordCash.mutate()}
+              >
+                {t("pos.recordCash")}
+              </Button>
+              <span className="mx-1 hidden h-8 border-l border-line sm:block" />
+              <Input
+                aria-label={t("pos.countedCash")}
+                inputMode="decimal"
+                className="min-h-11 w-28"
+                value={countedCash}
+                onChange={(event) => setCountedCash(event.target.value)}
+              />
+              <Button
+                variant="secondary"
+                className="min-h-11"
+                disabled={countedCash === "" || closeShift.isPending}
+                onClick={() => closeShift.mutate()}
+              >
+                {t("pos.closeShift")}
+              </Button>
+              <Button variant="secondary" className="min-h-11" onClick={() => void loadReport("x")}>
+                {t("pos.xReport")}
+              </Button>
+              <Button
+                variant="secondary"
+                className="min-h-11"
+                disabled={shift.data?.status !== "closed"}
+                onClick={() => void loadReport("z")}
+              >
+                {t("pos.zReport")}
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
@@ -626,13 +643,24 @@ export function Pos({ token }: Props) {
               <option value="wallet">{t("pos.wallet")}</option>
             </Select>
           </div>
-          <Button variant="secondary" className="min-h-11" disabled={remaining <= 0} onClick={addTender}>
+          <Button
+            variant="secondary"
+            className="min-h-11"
+            disabled={remaining <= 0 || !can("pos.payment.take")}
+            onClick={addTender}
+          >
             {t("pos.addTender")}
           </Button>
 
           <Button
             className="min-h-12 text-base"
-            disabled={cart.length === 0 || checkout.isPending || (tenders.length > 0 && remaining > 0.0001)}
+            disabled={
+              cart.length === 0 ||
+              checkout.isPending ||
+              !can("pos.sale.create") ||
+              !can("pos.payment.take") ||
+              (tenders.length > 0 && remaining > 0.0001)
+            }
             onClick={() => checkout.mutate()}
           >
             {checkout.isPending

@@ -15164,6 +15164,61 @@
         ]
       }
     },
+    "/api/v1/pos/roles": {
+      "post": {
+        "description": "Create or refresh the standard cashier/supervisor/manager roles.",
+        "operationId": "ensure_pos_roles_api_v1_pos_roles_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Ensure Pos Roles Api V1 Pos Roles Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ensure Pos Roles",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
     "/api/v1/pos/sales": {
       "post": {
         "operationId": "open_sale_api_v1_pos_sales_post",

@@ -118,6 +118,7 @@ API_PERMISSIONS = [
     "pms.reservation.no_show",
     "pms.reservation.read",
     "pms.reservation.update",
+    "pos.discount.apply",
     "pos.payment.take",
     "pos.refund.approve",
     "pos.refund.request",
@@ -167,3 +168,29 @@ async def ensure_api_permissions(session: AsyncSession) -> list[uuid.UUID]:
             await session.flush()
         ids.append(permission.id)
     return ids
+
+
+# Standard POS roles. Supervisors inherit cashiers, managers inherit supervisors.
+POS_CASHIER_PERMISSIONS = [
+    "pos.payment.take",
+    "pos.sale.create",
+    "pos.sale.read",
+    "pos.shift.open",
+]
+POS_SUPERVISOR_PERMISSIONS = [
+    *POS_CASHIER_PERMISSIONS,
+    "pos.discount.apply",
+    "pos.refund.request",
+    "pos.sale.void",
+    "pos.shift.close",
+]
+POS_MANAGER_PERMISSIONS = [
+    *POS_SUPERVISOR_PERMISSIONS,
+    "pos.refund.approve",
+    "pos.terminal.manage",
+]
+POS_ROLE_TEMPLATES: dict[str, list[str]] = {
+    "pos-cashier": POS_CASHIER_PERMISSIONS,
+    "pos-supervisor": POS_SUPERVISOR_PERMISSIONS,
+    "pos-manager": POS_MANAGER_PERMISSIONS,
+}

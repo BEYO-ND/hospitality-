@@ -1,7 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
-import { addPosSaleLine, closePosShift, openPosSale, recordPosCashMovement, takePosPayment } from "../api";
+import {
+  addPosSaleLine,
+  closePosShift,
+  ensurePosRoles,
+  getPermissions,
+  openPosSale,
+  recordPosCashMovement,
+  takePosPayment,
+} from "../api";
 import { Pos } from "./Pos";
 
 vi.mock("../api", () => ({
@@ -69,6 +77,20 @@ vi.mock("../api", () => ({
     opened_at: "2026-12-22T10:00:00Z",
     closed_at: "2026-12-22T18:00:00Z",
   }),
+  getPermissions: vi
+    .fn()
+    .mockResolvedValue([
+      "pos.discount.apply",
+      "pos.payment.take",
+      "pos.refund.approve",
+      "pos.refund.request",
+      "pos.sale.create",
+      "pos.sale.read",
+      "pos.shift.close",
+      "pos.shift.open",
+      "pos.terminal.manage",
+    ]),
+  ensurePosRoles: vi.fn().mockResolvedValue([{ id: "role-1", code: "pos-cashier", permissions: [] }]),
   openPosSale: vi.fn().mockResolvedValue({ id: "sale-1", sale_number: "S-1", status: "held" }),
   addPosSaleLine: vi.fn().mockResolvedValue({ id: "line-1", line_total: "7.0000" }),
   takePosPayment: vi.fn().mockResolvedValue({ id: "pay-1", amount: "7.0000", status: "captured" }),
@@ -227,4 +249,19 @@ test("loads and prints an X report", async () => {
   } finally {
     print.mockRestore();
   }
+});
+
+test("sets up the standard POS roles", async () => {
+  renderWithQuery(<Pos token="t" />);
+  await screen.findByText(/expected/i);
+  fireEvent.click(screen.getByRole("button", { name: "Set up POS roles" }));
+  await waitFor(() => expect(vi.mocked(ensurePosRoles)).toHaveBeenCalledWith("t"));
+});
+
+test("hides drawer administration without permission", async () => {
+  vi.mocked(getPermissions).mockResolvedValueOnce(["pos.sale.read", "pos.sale.create", "pos.payment.take"]);
+  renderWithQuery(<Pos token="t" />);
+  await screen.findByText(/expected/i);
+  expect(screen.queryByRole("button", { name: "Close shift" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Set up POS roles" })).not.toBeInTheDocument();
 });

@@ -1154,3 +1154,7 @@ export interface PosShiftReport {
 export function getPosShiftReport(token: string, shiftId: string, kind: "x" | "z"): Promise<PosShiftReport> {
   return request<PosShiftReport>(`/pos/shifts/${shiftId}/report?kind=${kind}`, { headers: auth(token) });
 }
+
+export function ensurePosRoles(token: string): Promise<{ id: string; code: string; permissions: string[] }[]> {
+  return request("/pos/roles", { method: "POST", headers: auth(token) });
+}

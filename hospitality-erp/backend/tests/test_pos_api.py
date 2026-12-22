@@ -24,6 +24,7 @@ POS_PERMISSIONS = [
     "pos.shift.open",
     "pos.shift.close",
     "pos.sale.create",
+    "pos.discount.apply",
     "pos.payment.take",
     "pos.refund.request",
     "pos.refund.approve",
@@ -94,6 +95,12 @@ async def _scenario() -> None:
             )
             assert terminal.status_code == 201, terminal.text
             terminal_id = terminal.json()["id"]
+
+            roles = await client.post("/api/v1/pos/roles", headers=headers)
+            assert roles.status_code == 201, roles.text
+            assert {row["code"] for row in roles.json()} == {"pos-cashier", "pos-supervisor", "pos-manager"}
+            again_roles = await client.post("/api/v1/pos/roles", headers=headers)
+            assert [row["id"] for row in again_roles.json()] == [row["id"] for row in roles.json()]
             listed = await client.get("/api/v1/pos/terminals", headers=headers)
             assert [row["code"] for row in listed.json()] == ["T1"]
             assert listed.json()[0]["open_shift_id"] is None

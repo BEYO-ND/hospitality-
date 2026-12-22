@@ -11,6 +11,7 @@ from decimal import Decimal
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.identity import Permission, Role, RolePermission
 from app.models.pos import (
     HeldSale,
     PosCashMovement,
@@ -21,7 +22,9 @@ from app.models.pos import (
     PosShift,
     PosTerminal,
 )
+from app.permissions import POS_ROLE_TEMPLATES
 from app.services.audit import record_audit
+from app.services.modules import module_code_for
 
 MONEY = Decimal("0.0001")
 
@@ -564,3 +567,51 @@ async def shift_report(session: AsyncSession, shift_id: uuid.UUID, *, kind: str 
         "cash_variance": summary["cash_variance"],
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }
+
+
+async def ensure_standard_roles(session: AsyncSession, *, tenant_id: uuid.UUID, actor_id: uuid.UUID) -> list[dict]:
+    """Create/refresh the cashier, supervisor and manager roles (idempotent)."""
+    results = []
+    for code, permission_codes in POS_ROLE_TEMPLATES.items():
+        role = (
+            await session.execute(select(Role).where(Role.tenant_id == tenant_id, Role.code == code))
+        ).scalars().first()
+        if role is None:
+            role = Role(
+                tenant_id=tenant_id,
+                code=code,
+                name=code.replace("-", " ").title(),
+                created_by=actor_id,
+            )
+            session.add(role)
+            await session.flush()
+        granted = set(
+            (
+                await session.execute(
+                    select(Permission.code)
+                    .join(RolePermission, RolePermission.permission_id == Permission.id)
+                    .where(RolePermission.role_id == role.id)
+                )
+            ).scalars().all()
+        )
+        for permission_code in permission_codes:
+            if permission_code in granted:
+                continue
+            permission = (
+                await session.execute(select(Permission).where(Permission.code == permission_code))
+            ).scalars().first()
+            if permission is None:
+                permission = Permission(code=permission_code, module_code=module_code_for(permission_code))
+                session.add(permission)
+                await session.flush()
+            session.add(
+                RolePermission(
+                    tenant_id=tenant_id,
+                    role_id=role.id,
+                    permission_id=permission.id,
+                    created_by=actor_id,
+                )
+            )
+        results.append({"id": str(role.id), "code": role.code, "permissions": permission_codes})
+    await session.flush()
+    return results
