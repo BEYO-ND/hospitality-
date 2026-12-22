@@ -1,0 +1,374 @@
+"""Point of Sale service layer: shifts, sales, payments, voids and refunds.
+
+All functions run inside a caller-owned tenant session (RLS context) and never
+commit; the session context manager does that. Money is kept as Decimal with
+four fraction digits, matching the database columns.
+"""
+import uuid
+from datetime import datetime, timezone
+from decimal import Decimal
+
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.pos import HeldSale, PosPayment, PosRefund, PosSale, PosSaleLine, PosShift, PosTerminal
+from app.services.audit import record_audit
+
+MONEY = Decimal("0.0001")
+
+
+class PosError(Exception):
+    """A POS business rule was violated."""
+
+
+def _money(value) -> Decimal:
+    return Decimal(str(value or 0)).quantize(MONEY)
+
+
+async def _locked_sale(session: AsyncSession, sale_id: uuid.UUID) -> PosSale:
+    sale = (
+        await session.execute(select(PosSale).where(PosSale.id == sale_id).with_for_update())
+    ).scalars().first()
+    if sale is None:
+        raise LookupError("Sale not found")
+    return sale
+
+
+async def _paid_amount(session: AsyncSession, sale_id: uuid.UUID) -> Decimal:
+    return _money(
+        (
+            await session.execute(
+                select(func.coalesce(func.sum(PosPayment.amount), 0)).where(
+                    PosPayment.sale_id == sale_id, PosPayment.status == "captured"
+                )
+            )
+        ).scalar_one()
+    )
+
+
+async def _recalculate(session: AsyncSession, sale: PosSale) -> None:
+    subtotal = (
+        await session.execute(
+            select(func.coalesce(func.sum(PosSaleLine.line_total), 0)).where(
+                PosSaleLine.sale_id == sale.id, PosSaleLine.status == "active"
+            )
+        )
+    ).scalar_one()
+    sale.subtotal_amount = _money(subtotal)
+    sale.total_amount = _money(
+        sale.subtotal_amount - sale.discount_amount + sale.tax_amount + sale.service_charge_amount + sale.tip_amount
+    )
+    await session.flush()
+
+
+async def open_shift(
+    session: AsyncSession, *, terminal_id: uuid.UUID, opened_by: uuid.UUID, opening_float=0
+) -> PosShift:
+    """Open a cash drawer for a terminal (one open shift per terminal)."""
+    terminal = await session.get(PosTerminal, terminal_id)
+    if terminal is None or terminal.status != "active":
+        raise PosError("Terminal is not active")
+    existing = (
+        await session.execute(select(PosShift.id).where(PosShift.terminal_id == terminal_id, PosShift.status == "open"))
+    ).first()
+    if existing is not None:
+        raise PosError("This terminal already has an open shift")
+    shift = PosShift(
+        tenant_id=terminal.tenant_id,
+        terminal_id=terminal_id,
+        opened_by=opened_by,
+        created_by=opened_by,
+        opening_float=_money(opening_float),
+    )
+    session.add(shift)
+    await session.flush()
+    return shift
+
+
+async def close_shift(
+    session: AsyncSession, *, shift_id: uuid.UUID, closed_by: uuid.UUID, counted_cash
+) -> PosShift:
+    """Close the drawer, computing expected cash from captured cash payments."""
+    shift = (
+        await session.execute(select(PosShift).where(PosShift.id == shift_id).with_for_update())
+    ).scalars().first()
+    if shift is None:
+        raise LookupError("Shift not found")
+    if shift.status != "open":
+        raise PosError("Shift is already closed")
+    cash_taken = (
+        await session.execute(
+            select(func.coalesce(func.sum(PosPayment.amount), 0))
+            .join(PosSale, PosSale.id == PosPayment.sale_id)
+            .where(PosSale.shift_id == shift.id, PosPayment.method == "cash", PosPayment.status == "captured")
+        )
+    ).scalar_one()
+    shift.expected_cash = _money(shift.opening_float + _money(cash_taken))
+    shift.counted_cash = _money(counted_cash)
+    shift.cash_variance = _money(shift.counted_cash - shift.expected_cash)
+    shift.status = "closed"
+    shift.closed_by = closed_by
+    shift.closed_at = datetime.now(timezone.utc)
+    await session.flush()
+    return shift
+
+
+async def open_sale(
+    session: AsyncSession,
+    *,
+    terminal_id: uuid.UUID,
+    shift_id: uuid.UUID,
+    property_id: uuid.UUID,
+    created_by: uuid.UUID,
+    sale_type: str = "walk_in",
+    guest_folio_id: uuid.UUID | None = None,
+    reservation_id: uuid.UUID | None = None,
+    sale_number: str | None = None,
+) -> PosSale:
+    """Start a held ticket on an open shift."""
+    shift = await session.get(PosShift, shift_id)
+    if shift is None or shift.status != "open":
+        raise PosError("No open shift for this sale")
+    if shift.terminal_id != terminal_id:
+        raise PosError("Shift belongs to another terminal")
+    sale = PosSale(
+        tenant_id=shift.tenant_id,
+        property_id=property_id,
+        terminal_id=terminal_id,
+        shift_id=shift_id,
+        sale_number=sale_number or f"S-{uuid.uuid4().hex[:10].upper()}",
+        sale_type=sale_type,
+        status="held",
+        held_at=datetime.now(timezone.utc),
+        guest_folio_id=guest_folio_id,
+        reservation_id=reservation_id,
+        created_by=created_by,
+    )
+    session.add(sale)
+    await session.flush()
+    return sale
+
+
+async def add_line(
+    session: AsyncSession,
+    *,
+    sale_id: uuid.UUID,
+    description: str,
+    quantity,
+    unit_price,
+    idempotency_key: str,
+    menu_item_id: uuid.UUID | None = None,
+    inventory_item_id: uuid.UUID | None = None,
+    discount_amount=0,
+    tax_amount=0,
+) -> PosSaleLine:
+    """Add one item; the same idempotency key returns the existing line."""
+    sale = await _locked_sale(session, sale_id)
+    if sale.status != "held":
+        raise PosError("Lines can only be added to an open sale")
+    existing = (
+        await session.execute(
+            select(PosSaleLine).where(
+                PosSaleLine.sale_id == sale_id, PosSaleLine.idempotency_key == idempotency_key
+            )
+        )
+    ).scalars().first()
+    if existing is not None:
+        return existing
+
+    qty = _money(quantity)
+    if qty <= 0:
+        raise PosError("Quantity must be positive")
+    price = _money(unit_price)
+    line_total = _money(qty * price - _money(discount_amount) + _money(tax_amount))
+    if line_total < 0:
+        raise PosError("Line total cannot be negative")
+    line_no = (
+        await session.execute(
+            select(func.coalesce(func.max(PosSaleLine.line_no), 0) + 1).where(PosSaleLine.sale_id == sale_id)
+        )
+    ).scalar_one()
+    line = PosSaleLine(
+        tenant_id=sale.tenant_id,
+        sale_id=sale_id,
+        line_no=line_no,
+        idempotency_key=idempotency_key,
+        menu_item_id=menu_item_id,
+        inventory_item_id=inventory_item_id,
+        description=description,
+        quantity=qty,
+        unit_price=price,
+        discount_amount=_money(discount_amount),
+        tax_amount=_money(tax_amount),
+        line_total=line_total,
+    )
+    session.add(line)
+    await session.flush()
+    await _recalculate(session, sale)
+    return line
+
+
+async def apply_discount(session: AsyncSession, *, sale_id: uuid.UUID, discount_amount) -> PosSale:
+    """Set the ticket-level discount (never more than the subtotal)."""
+    sale = await _locked_sale(session, sale_id)
+    if sale.status != "held":
+        raise PosError("Discounts only apply to an open sale")
+    discount = _money(discount_amount)
+    if discount < 0 or discount > sale.subtotal_amount:
+        raise PosError("Discount must be between 0 and the subtotal")
+    sale.discount_amount = discount
+    await _recalculate(session, sale)
+    return sale
+
+
+async def take_payment(
+    session: AsyncSession,
+    *,
+    sale_id: uuid.UUID,
+    method: str,
+    amount,
+    idempotency_key: str,
+    created_by: uuid.UUID,
+    paid_at: datetime | None = None,
+    reference: str | None = None,
+) -> PosPayment:
+    """Capture a (possibly split) payment; completes the sale when fully paid."""
+    sale = await _locked_sale(session, sale_id)
+    if sale.status != "held":
+        raise PosError("This sale cannot take payments")
+    existing = (
+        await session.execute(
+            select(PosPayment).where(
+                PosPayment.sale_id == sale_id, PosPayment.idempotency_key == idempotency_key
+            )
+        )
+    ).scalars().first()
+    if existing is not None:
+        return existing
+
+    value = _money(amount)
+    if value <= 0:
+        raise PosError("Payment must be positive")
+    paid = await _paid_amount(session, sale_id)
+    outstanding = _money(sale.total_amount - paid)
+    if value > outstanding:
+        raise PosError("Payment exceeds the outstanding amount")
+
+    payment_seq = (
+        await session.execute(
+            select(func.coalesce(func.max(PosPayment.payment_seq), 0) + 1).where(PosPayment.sale_id == sale_id)
+        )
+    ).scalar_one()
+    payment = PosPayment(
+        tenant_id=sale.tenant_id,
+        sale_id=sale_id,
+        payment_seq=payment_seq,
+        method=method,
+        amount=value,
+        reference=reference,
+        idempotency_key=idempotency_key,
+        paid_at=paid_at or datetime.now(timezone.utc),
+        created_by=created_by,
+    )
+    session.add(payment)
+    await session.flush()
+
+    if _money(paid + value) >= sale.total_amount:
+        sale.status = "completed"
+        sale.completed_at = datetime.now(timezone.utc)
+        held = (
+            await session.execute(select(HeldSale).where(HeldSale.sale_id == sale.id))
+        ).scalars().first()
+        if held is not None and held.resumed_at is None:
+            held.resumed_at = datetime.now(timezone.utc)
+        await session.flush()
+    return payment
+
+
+async def void_sale(
+    session: AsyncSession, *, sale_id: uuid.UUID, voided_by: uuid.UUID, reason: str | None = None
+) -> PosSale:
+    """Void an unpaid sale (refund the payments first otherwise)."""
+    sale = await _locked_sale(session, sale_id)
+    if sale.status in ("voided", "refunded"):
+        raise PosError("Sale is already voided")
+    if await _paid_amount(session, sale_id) > 0:
+        raise PosError("Refund the payments before voiding the sale")
+    sale.status = "voided"
+    sale.voided_at = datetime.now(timezone.utc)
+    await session.execute(
+        update(PosSaleLine).where(PosSaleLine.sale_id == sale_id, PosSaleLine.status == "active").values(status="voided")
+    )
+    await session.flush()
+    await record_audit(
+        session,
+        tenant_id=sale.tenant_id,
+        action_code="pos.sale.voided",
+        actor_id=voided_by,
+        resource_type="pos_sale",
+        resource_id=sale.id,
+        details={"reason": reason} if reason else None,
+    )
+    return sale
+
+
+async def create_refund(
+    session: AsyncSession,
+    *,
+    sale_id: uuid.UUID,
+    amount,
+    reason: str,
+    created_by: uuid.UUID,
+    payment_id: uuid.UUID | None = None,
+) -> PosRefund:
+    """Request a refund against a completed sale (manager approval follows)."""
+    sale = await _locked_sale(session, sale_id)
+    if sale.status not in ("completed", "refunded"):
+        raise PosError("Only a completed sale can be refunded")
+    value = _money(amount)
+    if value <= 0:
+        raise PosError("Refund must be positive")
+    paid = await _paid_amount(session, sale_id)
+    pending = _money(
+        (
+            await session.execute(
+                select(func.coalesce(func.sum(PosRefund.amount), 0)).where(
+                    PosRefund.sale_id == sale_id, PosRefund.status.in_(("pending", "approved", "processed"))
+                )
+            )
+        ).scalar_one()
+    )
+    if value > paid - pending:
+        raise PosError("Refund exceeds the refundable amount")
+    refund = PosRefund(
+        tenant_id=sale.tenant_id,
+        sale_id=sale_id,
+        payment_id=payment_id,
+        reason=reason,
+        amount=value,
+        created_by=created_by,
+    )
+    session.add(refund)
+    await session.flush()
+    return refund
+
+
+async def decide_refund(
+    session: AsyncSession, *, refund_id: uuid.UUID, approved_by: uuid.UUID, approve: bool
+) -> PosRefund:
+    """Approve (and process) or reject a pending refund."""
+    refund = (
+        await session.execute(select(PosRefund).where(PosRefund.id == refund_id).with_for_update())
+    ).scalars().first()
+    if refund is None:
+        raise LookupError("Refund not found")
+    if refund.status != "pending":
+        raise PosError("Refund was already decided")
+    refund.approved_by = approved_by
+    if approve:
+        refund.status = "processed"
+        refund.processed_at = datetime.now(timezone.utc)
+    else:
+        refund.status = "rejected"
+    await session.flush()
+    return refund
