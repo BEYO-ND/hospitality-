@@ -169,6 +169,11 @@ test("rings up products and charges the cart", async () => {
     ),
   );
   await waitFor(() => expect(vi.mocked(addPosSaleLine)).toHaveBeenCalledTimes(2));
+  expect(vi.mocked(addPosSaleLine)).toHaveBeenCalledWith(
+    "t",
+    "sale-1",
+    expect.objectContaining({ menu_item_id: "prod-1" }),
+  );
   await waitFor(() =>
     expect(vi.mocked(takePosPayment)).toHaveBeenCalledWith("t", "sale-1", {
       method: "cash",

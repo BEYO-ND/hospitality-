@@ -77,7 +77,7 @@ Each item is small enough to become one issue or pull request.
 64. **P1** Handle taxes per line item with tax-inclusive/exclusive display options. **done**
 65. **P1** Support tips and service charges with clear distribution settings. **done**
 66. **P1** Allow charging a sale to a guest folio/room and reconcile it in the folio. **done**
-67. **P1** Connect POS products to restaurant menus and prices so one catalog drives both.
+67. **P1** Connect POS products to restaurant menus and prices so one catalog drives both. **done**
 68. **P1** Deduct stock through the inventory ledger on sale (and reverse on refund), never by direct writes.
 69. **P1** Add held/parked sales and the ability to resume them from any terminal.
 70. **P1** Add a returns workflow that references the original receipt and limits refunds to sold quantities.

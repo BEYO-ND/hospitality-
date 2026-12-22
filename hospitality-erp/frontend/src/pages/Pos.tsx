@@ -182,6 +182,7 @@ export function Pos({ token }: Props) {
         quantity: String(line.quantity),
         unit_price: line.unitPrice,
         idempotency_key: `${sale.clientKey}-l${index}`,
+        ...(line.menuItemId ? { menu_item_id: line.menuItemId } : {}),
       });
     }
     if (sale.tipAmount > 0 || sale.serviceCharge > 0) {
@@ -231,6 +232,7 @@ export function Pos({ token }: Props) {
           description: line.description,
           quantity: line.quantity,
           unitPrice: line.unitPrice,
+          menuItemId: line.productId || undefined,
         })),
         tenders:
           tenders.length > 0

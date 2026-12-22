@@ -6,7 +6,7 @@ export interface QueuedSale {
   terminalId: string;
   shiftId: string;
   propertyId: string;
-  lines: { description: string; quantity: number; unitPrice: string }[];
+  lines: { description: string; quantity: number; unitPrice: string; menuItemId?: string }[];
   tenders: { method: string; amount: number }[];
   taxInclusive: boolean;
   guestFolioId?: string | null;
