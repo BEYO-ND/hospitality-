@@ -1,0 +1,85 @@
+"""HTTP middleware."""
+import logging
+import time
+
+from fastapi import Request
+
+from app.errors import REQUEST_ID_HEADER, clean_request_id, error_response, new_request_id
+from app.logging_config import reset_request_id, set_request_id
+from app.settings import get_settings
+
+logger = logging.getLogger("app.request")
+
+
+async def body_size_limit_middleware(request: Request, call_next):
+    """Reject oversized payloads before FastAPI parses or validates them."""
+    limit = get_settings().max_request_body_bytes
+    content_length = request.headers.get("content-length")
+    if content_length is not None:
+        try:
+            declared = int(content_length)
+        except ValueError:
+            return error_response(request, 400, "Invalid Content-Length header")
+        if declared > limit:
+            return error_response(request, 413, f"Request body must be at most {limit} bytes")
+
+    # Chunked bodies declare no length: buffer up to the limit and stop there,
+    # then replay the body downstream.
+    original_receive = request.receive
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        message = await original_receive()
+        if message["type"] != "http.request":
+            break
+        chunk = message.get("body", b"")
+        total += len(chunk)
+        if total > limit:
+            return error_response(request, 413, f"Request body must be at most {limit} bytes")
+        chunks.append(chunk)
+        if not message.get("more_body", False):
+            break
+
+    body = b"".join(chunks)
+    sent = False
+
+    async def receive() -> dict:
+        nonlocal sent
+        if not sent:
+            sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
+        return await original_receive()
+
+    request._receive = receive
+    return await call_next(request)
+
+
+def _log_request(request: Request, request_id: str, status_code: int, started: float) -> None:
+    logger.info(
+        "request",
+        extra={
+            "request_id": request_id,
+            "method": request.method,
+            "path": request.url.path,
+            "status_code": status_code,
+            "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+        },
+    )
+
+
+async def request_id_middleware(request: Request, call_next):
+    """Accept a safe client request id or generate one, echo it back and log it."""
+    request_id = clean_request_id(request.headers.get(REQUEST_ID_HEADER)) or new_request_id()
+    request.state.request_id = request_id
+    token = set_request_id(request_id)
+    started = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        _log_request(request, request_id, 500, started)
+        raise
+    finally:
+        reset_request_id(token)
+    response.headers[REQUEST_ID_HEADER] = request_id
+    _log_request(request, request_id, response.status_code, started)
+    return response
