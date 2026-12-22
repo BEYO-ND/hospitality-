@@ -114,6 +114,6 @@ Each item is small enough to become one issue or pull request.
 95. **P1** Wire error monitoring (Sentry or equivalent) with release tags and PII scrubbing. **done**
 96. **P1** Do an OWASP-style security review: authz on every route, injection, headers, CORS, secrets, SSRF. **done**
 97. **P1** Automate dependency updates and scan for known vulnerabilities. **done**
-98. **P1** Harden the Docker image (non-root user, minimal base, no build tools in the final layer).
+98. **P1** Harden the Docker image (non-root user, minimal base, no build tools in the final layer). **done**
 99. **P0** Rehearse restore from backup and document the measured recovery time.
 100. **P1** Write a release checklist (migrations, env changes, smoke test, rollback) and follow it every deploy.
