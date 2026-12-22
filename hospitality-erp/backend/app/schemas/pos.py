@@ -2,6 +2,7 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import Field
 
@@ -23,6 +24,12 @@ class ShiftOpen(ApiModel):
 
 class ShiftClose(ApiModel):
     counted_cash: Decimal = Field(ge=0)
+
+
+class CashMovementCreate(ApiModel):
+    movement_type: Literal["in", "out", "drop", "payout"]
+    amount: Decimal = Field(gt=0)
+    reason: str = Field(min_length=1, max_length=255)
 
 
 class SaleCreate(ApiModel):

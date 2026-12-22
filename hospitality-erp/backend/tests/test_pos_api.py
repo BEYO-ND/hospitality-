@@ -13,7 +13,7 @@ from sqlalchemy import delete, text
 from app.db import get_engine, get_session_factory
 from app.main import app
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
-from app.models.pos import PosPayment, PosRefund, PosSale, PosSaleLine, PosShift, PosTerminal
+from app.models.pos import PosCashMovement, PosPayment, PosRefund, PosSale, PosSaleLine, PosShift, PosTerminal
 from app.models.tenancy import Tenant
 from app.services.modules import module_code_for
 from app.tenant_context import tenant_session
@@ -175,15 +175,26 @@ async def _scenario() -> None:
             assert decided.status_code == 200
             assert decided.json()["status"] == "processed"
 
+            summary = await client.get(f"/api/v1/pos/shifts/{shift_id}", headers=headers)
+            assert summary.status_code == 200
+            assert summary.json()["cash_payments"] == "6.0000"
+
+            movement = await client.post(
+                f"/api/v1/pos/shifts/{shift_id}/cash-movements",
+                json={"movement_type": "in", "amount": "5", "reason": "Float top-up"},
+                headers=headers,
+            )
+            assert movement.status_code == 201, movement.text
+
             closed = await client.post(
                 f"/api/v1/pos/shifts/{shift_id}/close", json={"counted_cash": "57"}, headers=headers
             )
             assert closed.status_code == 200, closed.text
-            assert closed.json()["expected_cash"] == "56.0000"
-            assert closed.json()["cash_variance"] == "1.0000"
+            assert closed.json()["expected_cash"] == "61.0000"
+            assert closed.json()["cash_variance"] == "-4.0000"
     finally:
         async with tenant_session(tenant_id) as session:
-            for model in (PosRefund, PosPayment, PosSaleLine, PosSale, PosShift, PosTerminal):
+            for model in (PosCashMovement, PosRefund, PosPayment, PosSaleLine, PosSale, PosShift, PosTerminal):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
         async with tenant_session(tenant_id) as session:
             for model in (TenantMembershipRole, RolePermission, TenantMembership, Role):

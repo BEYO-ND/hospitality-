@@ -17,6 +17,7 @@ from app.db import get_engine, get_session_factory
 from app.models.identity import User
 from app.models.pos import (
     HeldSale,
+    PosCashMovement,
     PosPayment,
     PosReceipt,
     PosRefund,
@@ -29,7 +30,17 @@ from app.models.tenancy import Tenant
 from app.services import pos
 from app.tenant_context import tenant_session
 
-TENANT_TABLES = (HeldSale, PosRefund, PosReceipt, PosPayment, PosSaleLine, PosSale, PosShift, PosTerminal)
+TENANT_TABLES = (
+    HeldSale,
+    PosCashMovement,
+    PosRefund,
+    PosReceipt,
+    PosPayment,
+    PosSaleLine,
+    PosSale,
+    PosShift,
+    PosTerminal,
+)
 
 
 async def _db_available() -> bool:
@@ -153,10 +164,44 @@ async def _scenario() -> None:
                 await pos.apply_discount(session, sale_id=other.id, discount_amount=Decimal("99"))
 
         async with tenant_session(tenant_id) as session:
+            await pos.record_cash_movement(
+                session,
+                shift_id=shift_id,
+                movement_type="in",
+                amount=Decimal("10"),
+                reason="Float top-up",
+                created_by=user_id,
+            )
+            await pos.record_cash_movement(
+                session,
+                shift_id=shift_id,
+                movement_type="drop",
+                amount=Decimal("5"),
+                reason="Safe drop",
+                created_by=user_id,
+            )
+            summary = await pos.shift_summary(session, shift_id)
+            assert summary["cash_payments"] == "6.0000"
+            assert summary["cash_in"] == "10.0000"
+            assert summary["cash_out"] == "5.0000"
+            assert summary["expected_cash"] == "111.0000"
+
+        async with tenant_session(tenant_id) as session:
             closed = await pos.close_shift(session, shift_id=shift_id, closed_by=user_id, counted_cash=Decimal("105"))
-            assert closed.expected_cash == Decimal("106.0000")
-            assert closed.cash_variance == Decimal("-1.0000")
+            assert closed.expected_cash == Decimal("111.0000")
+            assert closed.cash_variance == Decimal("-6.0000")
             assert closed.status == "closed"
+
+        with pytest.raises(pos.PosError, match="open shift"):
+            async with tenant_session(tenant_id) as session:
+                await pos.record_cash_movement(
+                    session,
+                    shift_id=shift_id,
+                    movement_type="in",
+                    amount=Decimal("1"),
+                    reason="Too late",
+                    created_by=user_id,
+                )
 
         with pytest.raises(pos.PosError, match="already closed"):
             async with tenant_session(tenant_id) as session:

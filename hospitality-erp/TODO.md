@@ -69,7 +69,7 @@ Each item is small enough to become one issue or pull request.
 56. **P1** Add barcode/QR scanning and search-as-you-type product lookup. **done**
 57. **P1** Make checkout keyboard-first (scan, quantity, pay, print) for speed at the counter. **done**
 58. **P1** Support multiple payment methods and split payments (cash, card, room charge, wallet). **done**
-59. **P1** Implement open/close shift with opening float, cash movements and expected vs counted cash.
+59. **P1** Implement open/close shift with opening float, cash movements and expected vs counted cash. **done**
 60. **P1** Generate X and Z reports (sales, tax, payment mix, cash variance) with a printable summary.
 61. **P1** Add receipt generation (PDF/thermal-friendly) and reprint from sale history.
 62. **P0** Add offline mode: queue sales locally, show sync state, and replay idempotently when back online.

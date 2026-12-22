@@ -13,6 +13,7 @@ from app.idempotency import IdempotentRoute
 from app.models.pos import PosPayment, PosSale, PosSaleLine, PosShift, PosTerminal
 from app.models.restaurant import MenuItem, MenuItemPrice
 from app.schemas.pos import (
+    CashMovementCreate,
     DiscountApply,
     PaymentCreate,
     RefundCreate,
@@ -195,6 +196,30 @@ async def close_shift(
         )
     )
     return _shift(row)
+
+
+@router.get("/shifts/{shift_id}")
+async def get_shift(
+    shift_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    return await _run(service.shift_summary(session, shift_id))
+
+
+@router.post("/shifts/{shift_id}/cash-movements", status_code=status.HTTP_201_CREATED)
+async def record_cash_movement(
+    shift_id: uuid.UUID,
+    payload: CashMovementCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.shift.close"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = await _run(
+        service.record_cash_movement(
+            session, shift_id=shift_id, created_by=principal.user_id, **payload.model_dump()
+        )
+    )
+    return {"id": str(row.id), "movement_type": row.movement_type, "amount": str(row.amount)}
 
 
 @router.post("/sales", status_code=status.HTTP_201_CREATED)

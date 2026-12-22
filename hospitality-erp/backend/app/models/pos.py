@@ -303,3 +303,30 @@ class HeldSale(Base):
     resumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PosCashMovement(Base):
+    """Cash paid in/out of the drawer during a shift (float top-ups, drops, payouts)."""
+
+    __tablename__ = "cash_movement"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_pos_cash_movement_tenant_id"),
+        CheckConstraint("movement_type IN ('in','out','drop','payout')", name="ck_pos_cash_movement_type"),
+        CheckConstraint("amount > 0", name="ck_pos_cash_movement_amount"),
+        Index("ix_pos_cash_movement_shift", "tenant_id", "shift_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenancy.tenant.id"))
+    shift_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    movement_type: Mapped[str] = mapped_column(String(20))
+    amount: Mapped[Decimal] = mapped_column(Numeric(18, 4))
+    reason: Mapped[str] = mapped_column(String(255))
+    created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("identity.user.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        *__table_args__,
+        ForeignKeyConstraint(["tenant_id", "shift_id"], ["pos.shift.tenant_id", "pos.shift.id"], name="fk_pos_cash_movement_shift"),
+        {"schema": "pos"},
+    )

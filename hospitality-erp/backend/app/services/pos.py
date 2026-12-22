@@ -11,7 +11,16 @@ from decimal import Decimal
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.pos import HeldSale, PosPayment, PosRefund, PosSale, PosSaleLine, PosShift, PosTerminal
+from app.models.pos import (
+    HeldSale,
+    PosCashMovement,
+    PosPayment,
+    PosRefund,
+    PosSale,
+    PosSaleLine,
+    PosShift,
+    PosTerminal,
+)
 from app.services.audit import record_audit
 
 MONEY = Decimal("0.0001")
@@ -116,7 +125,7 @@ async def open_shift(
 async def close_shift(
     session: AsyncSession, *, shift_id: uuid.UUID, closed_by: uuid.UUID, counted_cash
 ) -> PosShift:
-    """Close the drawer, computing expected cash from captured cash payments."""
+    """Close the drawer, computing expected cash from payments and cash movements."""
     shift = (
         await session.execute(select(PosShift).where(PosShift.id == shift_id).with_for_update())
     ).scalars().first()
@@ -124,14 +133,7 @@ async def close_shift(
         raise LookupError("Shift not found")
     if shift.status != "open":
         raise PosError("Shift is already closed")
-    cash_taken = (
-        await session.execute(
-            select(func.coalesce(func.sum(PosPayment.amount), 0))
-            .join(PosSale, PosSale.id == PosPayment.sale_id)
-            .where(PosSale.shift_id == shift.id, PosPayment.method == "cash", PosPayment.status == "captured")
-        )
-    ).scalar_one()
-    shift.expected_cash = _money(shift.opening_float + _money(cash_taken))
+    shift.expected_cash = await _expected_cash(session, shift)
     shift.counted_cash = _money(counted_cash)
     shift.cash_variance = _money(shift.counted_cash - shift.expected_cash)
     shift.status = "closed"
@@ -139,6 +141,97 @@ async def close_shift(
     shift.closed_at = datetime.now(timezone.utc)
     await session.flush()
     return shift
+
+
+async def _cash_totals(session: AsyncSession, shift_id: uuid.UUID) -> tuple[Decimal, Decimal, Decimal]:
+    """(cash payments, cash in, cash out) for one shift."""
+    cash_taken = (
+        await session.execute(
+            select(func.coalesce(func.sum(PosPayment.amount), 0))
+            .join(PosSale, PosSale.id == PosPayment.sale_id)
+            .where(PosSale.shift_id == shift_id, PosPayment.method == "cash", PosPayment.status == "captured")
+        )
+    ).scalar_one()
+    movements = (
+        await session.execute(select(PosCashMovement).where(PosCashMovement.shift_id == shift_id))
+    ).scalars().all()
+    cash_in = sum((row.amount for row in movements if row.movement_type == "in"), Decimal("0"))
+    cash_out = sum((row.amount for row in movements if row.movement_type != "in"), Decimal("0"))
+    return _money(cash_taken), _money(cash_in), _money(cash_out)
+
+
+async def _expected_cash(session: AsyncSession, shift: PosShift) -> Decimal:
+    payments, cash_in, cash_out = await _cash_totals(session, shift.id)
+    return _money(shift.opening_float + payments + cash_in - cash_out)
+
+
+async def record_cash_movement(
+    session: AsyncSession,
+    *,
+    shift_id: uuid.UUID,
+    movement_type: str,
+    amount,
+    reason: str,
+    created_by: uuid.UUID,
+) -> PosCashMovement:
+    """Record cash entering or leaving the drawer during an open shift."""
+    shift = (
+        await session.execute(select(PosShift).where(PosShift.id == shift_id).with_for_update())
+    ).scalars().first()
+    if shift is None:
+        raise LookupError("Shift not found")
+    if shift.status != "open":
+        raise PosError("Cash movements require an open shift")
+    if movement_type not in ("in", "out", "drop", "payout"):
+        raise PosError("Unknown cash movement type")
+    value = _money(amount)
+    if value <= 0:
+        raise PosError("Cash movement must be positive")
+    row = PosCashMovement(
+        tenant_id=shift.tenant_id,
+        shift_id=shift_id,
+        movement_type=movement_type,
+        amount=value,
+        reason=reason,
+        created_by=created_by,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def shift_summary(session: AsyncSession, shift_id: uuid.UUID) -> dict:
+    """Drawer reconciliation: float, payments, movements, expected and counted cash."""
+    shift = await session.get(PosShift, shift_id)
+    if shift is None:
+        raise LookupError("Shift not found")
+    payments, cash_in, cash_out = await _cash_totals(session, shift_id)
+    movements = (
+        await session.execute(
+            select(PosCashMovement).where(PosCashMovement.shift_id == shift_id).order_by(PosCashMovement.created_at)
+        )
+    ).scalars().all()
+    return {
+        "shift_id": str(shift.id),
+        "status": shift.status,
+        "opening_float": str(shift.opening_float),
+        "cash_payments": str(payments),
+        "cash_in": str(cash_in),
+        "cash_out": str(cash_out),
+        "expected_cash": str(_money(shift.opening_float + payments + cash_in - cash_out)),
+        "counted_cash": str(shift.counted_cash) if shift.counted_cash is not None else None,
+        "cash_variance": str(shift.cash_variance) if shift.cash_variance is not None else None,
+        "movements": [
+            {
+                "id": str(row.id),
+                "movement_type": row.movement_type,
+                "amount": str(row.amount),
+                "reason": row.reason,
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in movements
+        ],
+    }
 
 
 async def open_sale(

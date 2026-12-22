@@ -1093,3 +1093,32 @@ export function resetTenantUserPassword(
     body: JSON.stringify({ new_password: newPassword }),
   });
 }
+
+export interface PosShiftSummary {
+  shift_id: string;
+  status: string;
+  opening_float: string;
+  cash_payments: string;
+  cash_in: string;
+  cash_out: string;
+  expected_cash: string;
+  counted_cash: string | null;
+  cash_variance: string | null;
+  movements: { id: string; movement_type: string; amount: string; reason: string; created_at: string }[];
+}
+
+export function getPosShift(token: string, shiftId: string): Promise<PosShiftSummary> {
+  return request<PosShiftSummary>(`/pos/shifts/${shiftId}`, { headers: auth(token) });
+}
+
+export function recordPosCashMovement(
+  token: string,
+  shiftId: string,
+  body: { movement_type: string; amount: string; reason: string },
+): Promise<{ id: string; movement_type: string; amount: string }> {
+  return request(`/pos/shifts/${shiftId}/cash-movements`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
+}

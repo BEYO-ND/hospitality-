@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
-import { addPosSaleLine, openPosSale, takePosPayment } from "../api";
+import { addPosSaleLine, closePosShift, openPosSale, recordPosCashMovement, takePosPayment } from "../api";
 import { Pos } from "./Pos";
 
 vi.mock("../api", () => ({
@@ -16,6 +16,30 @@ vi.mock("../api", () => ({
     { id: "prod-2", code: "TEA", name: "Tea", item_type: "beverage", price: "2.0000" },
   ]),
   openPosShift: vi.fn().mockResolvedValue({ id: "shift-1", status: "open" }),
+  getPosShift: vi.fn().mockResolvedValue({
+    shift_id: "shift-1",
+    status: "open",
+    opening_float: "100.0000",
+    cash_payments: "0.0000",
+    cash_in: "0.0000",
+    cash_out: "0.0000",
+    expected_cash: "100.0000",
+    counted_cash: null,
+    cash_variance: null,
+    movements: [],
+  }),
+  recordPosCashMovement: vi.fn().mockResolvedValue({ id: "cm-1", movement_type: "in", amount: "10.0000" }),
+  closePosShift: vi.fn().mockResolvedValue({
+    id: "shift-1",
+    terminal_id: "term-1",
+    status: "closed",
+    opening_float: "100.0000",
+    expected_cash: "105.0000",
+    counted_cash: "95.0000",
+    cash_variance: "-10.0000",
+    opened_at: "2026-12-22T10:00:00Z",
+    closed_at: "2026-12-22T18:00:00Z",
+  }),
   openPosSale: vi.fn().mockResolvedValue({ id: "sale-1", sale_number: "S-1", status: "held" }),
   addPosSaleLine: vi.fn().mockResolvedValue({ id: "line-1", line_total: "7.0000" }),
   takePosPayment: vi.fn().mockResolvedValue({ id: "pay-1", amount: "7.0000", status: "captured" }),
@@ -137,4 +161,24 @@ test("splits a payment across methods", async () => {
     amount: "1.00",
     idempotency_key: "sale-1-pay-1",
   });
+});
+
+test("records a cash movement and closes the shift", async () => {
+  renderWithQuery(<Pos token="t" />);
+  expect(await screen.findByText(/expected/i)).toBeInTheDocument();
+
+  fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "10" } });
+  fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Float top-up" } });
+  fireEvent.click(screen.getByRole("button", { name: "Record cash" }));
+  await waitFor(() =>
+    expect(vi.mocked(recordPosCashMovement)).toHaveBeenCalledWith("t", "shift-1", {
+      movement_type: "in",
+      amount: "10",
+      reason: "Float top-up",
+    }),
+  );
+
+  fireEvent.change(screen.getByLabelText("Counted cash"), { target: { value: "95" } });
+  fireEvent.click(screen.getByRole("button", { name: "Close shift" }));
+  await waitFor(() => expect(vi.mocked(closePosShift)).toHaveBeenCalledWith("t", "shift-1", "95"));
 });

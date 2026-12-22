@@ -3,11 +3,14 @@ import { Minus, Plus, Printer, ShoppingBag, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   addPosSaleLine,
+  closePosShift,
+  getPosShift,
   listPosProducts,
   listPosTerminals,
   listProperties,
   openPosSale,
   openPosShift,
+  recordPosCashMovement,
   takePosPayment,
   type PosProductRow,
 } from "../api";
@@ -76,6 +79,10 @@ export function Pos({ token }: Props) {
   const [scan, setScan] = useState("");
   const [tenders, setTenders] = useState<Tender[]>([]);
   const [tenderAmount, setTenderAmount] = useState("");
+  const [cashType, setCashType] = useState("in");
+  const [cashAmount, setCashAmount] = useState("");
+  const [cashReason, setCashReason] = useState("");
+  const [countedCash, setCountedCash] = useState("");
   const scanRef = useRef<HTMLInputElement>(null);
   const debouncedSearch = useDebouncedValue(search, 200);
 
@@ -86,6 +93,12 @@ export function Pos({ token }: Props) {
   const propertyId = storedPropertyId ?? properties.data?.[0]?.id ?? null;
   const terminal = (terminals.data ?? []).find((row) => row.id === terminalId) ?? terminals.data?.[0] ?? null;
   const shiftId = terminal?.open_shift_id ?? null;
+
+  const shift = useQuery({
+    queryKey: ["pos-shift", shiftId],
+    queryFn: () => getPosShift(token, shiftId!),
+    enabled: Boolean(shiftId),
+  });
 
   const subtotal = useMemo(() => cart.reduce((sum, line) => sum + Number(line.unitPrice) * line.quantity, 0), [cart]);
   const paid = tenders.reduce((sum, tender) => sum + tender.amount, 0);
@@ -162,6 +175,33 @@ export function Pos({ token }: Props) {
       setTenderAmount("");
       setLastSale(result);
       toast(t("pos.saleComplete", { number: result.number }), "success");
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+
+  const recordCash = useMutation({
+    mutationFn: () =>
+      recordPosCashMovement(token, shiftId!, {
+        movement_type: cashType,
+        amount: cashAmount,
+        reason: cashReason,
+      }),
+    onSuccess: () => {
+      setCashAmount("");
+      setCashReason("");
+      toast(t("pos.cashRecorded"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["pos-shift", shiftId] });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+
+  const closeShift = useMutation({
+    mutationFn: () => closePosShift(token, shiftId!, countedCash),
+    onSuccess: (row) => {
+      setCountedCash("");
+      toast(t("pos.shiftClosed", { variance: formatMoney(row.cash_variance ?? "0") }), "success");
+      void queryClient.invalidateQueries({ queryKey: ["pos-terminals"] });
+      void queryClient.invalidateQueries({ queryKey: ["pos-shift", shiftId] });
     },
     onError: (error: Error) => toast(error.message, "error"),
   });
@@ -293,6 +333,75 @@ export function Pos({ token }: Props) {
         )}
         {terminalError && <InlineError error={terminalError} onRetry={() => void terminals.refetch()} />}
       </div>
+
+      {terminal && shiftId && (
+        <div className="grid gap-2 rounded-card border border-line bg-surface p-3 shadow-card">
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <span className="font-medium text-ink">{t("pos.drawer")}</span>
+            <span className="text-muted">
+              {t("pos.expectedCash")}{" "}
+              <strong className="tabular-nums text-ink">{formatMoney(shift.data?.expected_cash ?? "0")}</strong>
+            </span>
+            <span className="text-xs text-muted">
+              {t("pos.cashBreakdown", {
+                payments: formatMoney(shift.data?.cash_payments ?? "0"),
+                cashIn: formatMoney(shift.data?.cash_in ?? "0"),
+                cashOut: formatMoney(shift.data?.cash_out ?? "0"),
+              })}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              aria-label={t("pos.cashMovementType")}
+              className="min-h-11 w-32"
+              value={cashType}
+              onChange={(event) => setCashType(event.target.value)}
+            >
+              <option value="in">{t("pos.cashIn")}</option>
+              <option value="out">{t("pos.cashOut")}</option>
+              <option value="drop">{t("pos.cashDrop")}</option>
+              <option value="payout">{t("pos.cashPayout")}</option>
+            </Select>
+            <Input
+              aria-label={t("pos.cashAmount")}
+              inputMode="decimal"
+              className="min-h-11 w-28"
+              value={cashAmount}
+              onChange={(event) => setCashAmount(event.target.value)}
+            />
+            <Input
+              aria-label={t("pos.cashReason")}
+              className="min-h-11 max-w-52"
+              value={cashReason}
+              onChange={(event) => setCashReason(event.target.value)}
+            />
+            <Button
+              variant="secondary"
+              className="min-h-11"
+              disabled={!cashAmount || !cashReason || recordCash.isPending}
+              onClick={() => recordCash.mutate()}
+            >
+              {t("pos.recordCash")}
+            </Button>
+            <span className="mx-1 hidden h-8 border-l border-line sm:block" />
+            <Input
+              aria-label={t("pos.countedCash")}
+              inputMode="decimal"
+              className="min-h-11 w-28"
+              value={countedCash}
+              onChange={(event) => setCountedCash(event.target.value)}
+            />
+            <Button
+              variant="secondary"
+              className="min-h-11"
+              disabled={countedCash === "" || closeShift.isPending}
+              onClick={() => closeShift.mutate()}
+            >
+              {t("pos.closeShift")}
+            </Button>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
         <section className="grid content-start gap-2" aria-label={t("pos.products")}>
