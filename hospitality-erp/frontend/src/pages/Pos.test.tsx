@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import {
   addPosSaleLine,
   applyPosAdjustments,
+  applyPosDiscount,
   closePosShift,
   createPosRefund,
   decidePosRefund,
@@ -17,6 +18,7 @@ import {
   recordPosCashMovement,
   reprintPosReceipt,
   takePosPayment,
+  voidPosSale,
 } from "../api";
 import { Pos } from "./Pos";
 
@@ -94,12 +96,26 @@ vi.mock("../api", () => ({
       "pos.refund.request",
       "pos.sale.create",
       "pos.sale.read",
+      "pos.sale.void",
       "pos.shift.close",
       "pos.shift.open",
       "pos.terminal.manage",
     ]),
   ensurePosRoles: vi.fn().mockResolvedValue([{ id: "role-1", code: "pos-cashier", permissions: [] }]),
   getPosConfig: vi.fn().mockResolvedValue({ tip_distribution: "pooled", service_charge_distribution: "house" }),
+  applyPosDiscount: vi.fn().mockResolvedValue({
+    id: "sale-1",
+    sale_number: "S-1",
+    status: "held",
+    subtotal_amount: "2.0000",
+    discount_amount: "0.5000",
+    tax_amount: "0.0000",
+    total_amount: "1.5000",
+    held_at: null,
+    completed_at: null,
+    voided_at: null,
+  }),
+  voidPosSale: vi.fn().mockResolvedValue({ id: "sale-1", sale_number: "S-1", status: "voided" }),
   listHeldSales: vi.fn().mockResolvedValue([
     {
       held_sale_id: "held-1",
@@ -513,4 +529,27 @@ test("polls held sales so other terminals' updates show up", async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("applies a discount before charging", async () => {
+  vi.mocked(applyPosDiscount).mockClear();
+  vi.mocked(takePosPayment).mockClear();
+  renderWithQuery(<Pos token="t" />);
+  const grid = await screen.findByRole("region", { name: "Products" });
+  fireEvent.click(within(grid).getByRole("button", { name: /tea/i }));
+  fireEvent.change(screen.getByLabelText("Discount"), { target: { value: "0.5" } });
+  fireEvent.click(screen.getByRole("button", { name: /charge/i }));
+
+  await waitFor(() => expect(vi.mocked(applyPosDiscount)).toHaveBeenCalledWith("t", "sale-1", "0.50"));
+  await waitFor(() =>
+    expect(vi.mocked(takePosPayment)).toHaveBeenCalledWith("t", "sale-1", expect.objectContaining({ amount: "1.50" })),
+  );
+});
+
+test("voids a parked sale after confirmation", async () => {
+  renderWithQuery(<Pos token="t" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Void" }));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Void" }));
+  await waitFor(() => expect(vi.mocked(voidPosSale)).toHaveBeenCalledWith("t", "sale-1"));
 });

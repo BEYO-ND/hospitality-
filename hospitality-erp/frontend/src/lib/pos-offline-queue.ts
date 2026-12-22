@@ -10,6 +10,7 @@ export interface QueuedSale {
   tenders: { method: string; amount: number }[];
   taxInclusive: boolean;
   guestFolioId?: string | null;
+  discount: number;
   tipAmount: number;
   serviceCharge: number;
 }

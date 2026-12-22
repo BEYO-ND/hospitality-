@@ -1515,3 +1515,19 @@ export function setTenantSetting(
     body: JSON.stringify({ value }),
   });
 }
+
+export function applyPosDiscount(token: string, saleId: string, amount: string): Promise<PosSaleRow> {
+  return request<PosSaleRow>(`/pos/sales/${saleId}/discount`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ discount_amount: amount }),
+  });
+}
+
+export function voidPosSale(token: string, saleId: string, reason?: string): Promise<PosSaleRow> {
+  return request<PosSaleRow>(`/pos/sales/${saleId}/void`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ reason }),
+  });
+}

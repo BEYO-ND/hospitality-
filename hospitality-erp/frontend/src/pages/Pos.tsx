@@ -3,6 +3,7 @@ import { Minus, Plus, Printer, ShoppingBag, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   addPosSaleLine,
+  applyPosDiscount,
   applyPosAdjustments,
   createPosRefund,
   decidePosRefund,
@@ -26,6 +27,7 @@ import {
   reprintPosReceipt,
   resumePosSale,
   takePosPayment,
+  voidPosSale,
   type HeldSaleRow,
   type PosRefundRow,
   type PosSaleDetail,
@@ -47,6 +49,7 @@ import { formatMoney } from "../lib/format";
 import { useDebouncedValue } from "../lib/use-debounced-value";
 import { usePrint } from "../lib/use-print";
 import { PrintSection } from "../components/ui/print-section";
+import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { usePropertyStore } from "../store/property";
 import { useSessionStore } from "../store/session";
 import {
@@ -124,6 +127,8 @@ export function Pos({ token }: Props) {
   const [syncing, setSyncing] = useState(false);
   const [taxInclusive, setTaxInclusive] = useState(false);
   const [folioId, setFolioId] = useState("");
+  const [discountAmount, setDiscountAmount] = useState("");
+  const [saleToVoid, setSaleToVoid] = useState<HeldSaleRow | null>(null);
   const [tipAmount, setTipAmount] = useState("");
   const [serviceCharge, setServiceCharge] = useState("");
   const [returnSale, setReturnSale] = useState<PosSaleDetail | null>(null);
@@ -178,7 +183,10 @@ export function Pos({ token }: Props) {
 
   const subtotal = useMemo(() => cart.reduce((sum, line) => sum + Number(line.unitPrice) * line.quantity, 0), [cart]);
   const paid = tenders.reduce((sum, tender) => sum + tender.amount, 0);
-  const due = subtotal + (Number(tipAmount) || 0) + (Number(serviceCharge) || 0);
+  const due = Math.max(
+    0,
+    subtotal + (Number(tipAmount) || 0) + (Number(serviceCharge) || 0) - (Number(discountAmount) || 0),
+  );
   const remaining = Math.max(0, due - paid);
 
   const filteredProducts = useMemo(() => {
@@ -222,6 +230,9 @@ export function Pos({ token }: Props) {
         ...(line.menuItemId ? { menu_item_id: line.menuItemId } : {}),
         ...(line.inventoryItemId ? { inventory_item_id: line.inventoryItemId } : {}),
       });
+    }
+    if (sale.discount > 0) {
+      await applyPosDiscount(token, created.id, sale.discount.toFixed(2));
     }
     if (sale.tipAmount > 0 || sale.serviceCharge > 0) {
       await applyPosAdjustments(token, created.id, {
@@ -279,6 +290,7 @@ export function Pos({ token }: Props) {
             : [{ method: paymentMethod, amount: due }],
         taxInclusive,
         guestFolioId: folioId || null,
+        discount: Number(discountAmount) || 0,
         tipAmount: Number(tipAmount) || 0,
         serviceCharge: Number(serviceCharge) || 0,
       };
@@ -385,6 +397,15 @@ export function Pos({ token }: Props) {
       toast(t("pos.shiftClosed", { variance: formatMoney(row.cash_variance ?? "0") }), "success");
       void queryClient.invalidateQueries({ queryKey: ["pos-terminals"] });
       void queryClient.invalidateQueries({ queryKey: ["pos-shift", shiftId] });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+
+  const voidSale = useMutation({
+    mutationFn: (saleId: string) => voidPosSale(token, saleId),
+    onSuccess: () => {
+      toast(t("pos.saleVoided"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["pos-held-sales"] });
     },
     onError: (error: Error) => toast(error.message, "error"),
   });
@@ -950,6 +971,17 @@ export function Pos({ token }: Props) {
 
           <div className="grid grid-cols-2 gap-2">
             <label className="grid gap-1 text-xs text-muted">
+              {t("pos.discount")}
+              <Input
+                aria-label={t("pos.discount")}
+                inputMode="decimal"
+                className="min-h-11"
+                disabled={!can("pos.discount.apply")}
+                value={discountAmount}
+                onChange={(event) => setDiscountAmount(event.target.value)}
+              />
+            </label>
+            <label className="grid gap-1 text-xs text-muted">
               {t("pos.tip")}
               <Input
                 aria-label={t("pos.tip")}
@@ -1105,15 +1137,21 @@ export function Pos({ token }: Props) {
               <p className="px-2 text-xs text-muted">{t("pos.noHeld")}</p>
             ) : (
               (heldSales.data ?? []).map((row) => (
-                <button
-                  key={row.held_sale_id}
-                  type="button"
-                  onClick={() => void resumeHeld(row)}
-                  className="flex items-center justify-between rounded-control px-2 py-1.5 text-left text-xs transition-colors hover:bg-canvas"
-                >
-                  <span>{row.label}</span>
-                  <span className="tabular-nums text-muted">{formatMoney(row.total_amount)}</span>
-                </button>
+                <div key={row.held_sale_id} className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => void resumeHeld(row)}
+                    className="flex flex-1 items-center justify-between rounded-control px-2 py-1.5 text-left text-xs transition-colors hover:bg-canvas"
+                  >
+                    <span>{row.label}</span>
+                    <span className="tabular-nums text-muted">{formatMoney(row.total_amount)}</span>
+                  </button>
+                  {can("pos.sale.void") && (
+                    <Button variant="ghost" className="h-8 px-2 text-xs text-danger" onClick={() => setSaleToVoid(row)}>
+                      {t("pos.void")}
+                    </Button>
+                  )}
+                </div>
               ))
             )}
           </div>
@@ -1216,6 +1254,21 @@ export function Pos({ token }: Props) {
           </div>
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={saleToVoid !== null}
+        title={t("pos.voidTitle", { number: saleToVoid?.sale_number ?? "" })}
+        description={t("pos.voidDescription")}
+        confirmLabel={t("pos.void")}
+        confirmVariant="danger"
+        busy={voidSale.isPending}
+        onCancel={() => setSaleToVoid(null)}
+        onConfirm={() => {
+          if (saleToVoid) {
+            voidSale.mutate(saleToVoid.sale_id, { onSettled: () => setSaleToVoid(null) });
+          }
+        }}
+      />
 
       {reportPrint.printing && !printing && report && (
         <PrintSection title={t("pos.reportTitle", { kind: report.kind, terminal: report.terminal_code ?? "" })}>
