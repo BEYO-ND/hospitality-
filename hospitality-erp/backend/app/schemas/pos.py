@@ -16,6 +16,7 @@ class TerminalCreate(ApiModel):
     outlet_id: uuid.UUID | None = None
     location_note: str | None = Field(default=None, max_length=160)
     device_key: str | None = Field(default=None, max_length=120)
+    inventory_warehouse_id: uuid.UUID | None = None
 
 
 class ShiftOpen(ApiModel):

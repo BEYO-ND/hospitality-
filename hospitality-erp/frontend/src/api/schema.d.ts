@@ -1952,6 +1952,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pos Config
+         * @description Distribution settings the POS screen shows to cashiers.
+         */
+        get: operations["pos_config_api_v1_pos_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/products": {
         parameters: {
             query?: never;
@@ -2058,6 +2078,23 @@ export interface paths {
         get: operations["get_sale_api_v1_pos_sales__sale_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/sales/{sale_id}/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Adjustments */
+        post: operations["apply_adjustments_api_v1_pos_sales__sale_id__adjustments_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3614,6 +3651,17 @@ export interface components {
             name: string;
             /** Parent Account Id */
             parent_account_id?: string | null;
+        };
+        /** AdjustmentsApply */
+        AdjustmentsApply: {
+            /** Service Charge Amount */
+            service_charge_amount?: number | string | null;
+            /** Service Charge Distribution */
+            service_charge_distribution?: ("house" | "staff") | null;
+            /** Tip Amount */
+            tip_amount?: number | string | null;
+            /** Tip Distribution */
+            tip_distribution?: ("pooled" | "individual") | null;
         };
         /** ApInvoiceCreate */
         ApInvoiceCreate: {
@@ -11164,6 +11212,39 @@ export interface operations {
             };
         };
     };
+    pos_config_api_v1_pos_config_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_products_api_v1_pos_products_get: {
         parameters: {
             query?: never;
@@ -11389,6 +11470,45 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_adjustments_api_v1_pos_sales__sale_id__adjustments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                sale_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustmentsApply"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

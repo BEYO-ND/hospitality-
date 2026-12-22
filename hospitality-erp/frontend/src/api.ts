@@ -973,6 +973,7 @@ export interface PosProductRow {
   name: string;
   item_type: string;
   price: string;
+  inventory_item_id: string | null;
 }
 
 export interface PosSaleRow {
@@ -1058,6 +1059,7 @@ export function addPosSaleLine(
     unit_price: string;
     idempotency_key: string;
     menu_item_id?: string;
+    inventory_item_id?: string;
   },
 ): Promise<{ id: string; line_total: string }> {
   return request(`/pos/sales/${saleId}/lines`, {

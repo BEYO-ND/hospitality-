@@ -54,6 +54,7 @@ interface Props {
 interface CartLine {
   key: string;
   productId: string;
+  inventoryItemId?: string;
   description: string;
   quantity: number;
   unitPrice: string;
@@ -73,6 +74,7 @@ function toCartLine(product: PosProductRow): CartLine {
   return {
     key: `line-${lineCounter}`,
     productId: product.id,
+    inventoryItemId: product.inventory_item_id ?? undefined,
     description: product.name,
     quantity: 1,
     unitPrice: product.price,
@@ -183,6 +185,7 @@ export function Pos({ token }: Props) {
         unit_price: line.unitPrice,
         idempotency_key: `${sale.clientKey}-l${index}`,
         ...(line.menuItemId ? { menu_item_id: line.menuItemId } : {}),
+        ...(line.inventoryItemId ? { inventory_item_id: line.inventoryItemId } : {}),
       });
     }
     if (sale.tipAmount > 0 || sale.serviceCharge > 0) {
@@ -233,6 +236,7 @@ export function Pos({ token }: Props) {
           quantity: line.quantity,
           unitPrice: line.unitPrice,
           menuItemId: line.productId || undefined,
+          inventoryItemId: line.inventoryItemId,
         })),
         tenders:
           tenders.length > 0

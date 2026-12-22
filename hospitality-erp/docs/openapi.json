@@ -5222,6 +5222,18 @@
             ],
             "title": "Device Key"
           },
+          "inventory_warehouse_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inventory Warehouse Id"
+          },
           "location_note": {
             "anyOf": [
               {

@@ -35,6 +35,11 @@ class PosTerminal(Base):
         CheckConstraint("status IN ('active','inactive','maintenance')", name="ck_pos_terminal_status"),
         Index("ix_pos_terminal_property", "tenant_id", "property_id"),
         Index("ix_pos_terminal_outlet", "tenant_id", "outlet_id"),
+        ForeignKeyConstraint(
+            ["tenant_id", "property_id", "inventory_warehouse_id"],
+            ["inventory.warehouse.tenant_id", "inventory.warehouse.property_id", "inventory.warehouse.id"],
+            name="fk_pos_terminal_warehouse",
+        ),
         {"schema": "pos"},
     )
 
@@ -46,6 +51,8 @@ class PosTerminal(Base):
     name: Mapped[str] = mapped_column(String(120))
     location_note: Mapped[str | None] = mapped_column(String(160), nullable=True)
     device_key: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # Stock for sold menu items is issued from this warehouse.
+    inventory_warehouse_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     status: Mapped[str] = mapped_column(String(20), server_default=text("'active'"))
     created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("identity.user.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

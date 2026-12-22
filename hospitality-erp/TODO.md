@@ -78,7 +78,7 @@ Each item is small enough to become one issue or pull request.
 65. **P1** Support tips and service charges with clear distribution settings. **done**
 66. **P1** Allow charging a sale to a guest folio/room and reconcile it in the folio. **done**
 67. **P1** Connect POS products to restaurant menus and prices so one catalog drives both. **done**
-68. **P1** Deduct stock through the inventory ledger on sale (and reverse on refund), never by direct writes.
+68. **P1** Deduct stock through the inventory ledger on sale (and reverse on refund), never by direct writes. **done**
 69. **P1** Add held/parked sales and the ability to resume them from any terminal.
 70. **P1** Add a returns workflow that references the original receipt and limits refunds to sold quantities.
 71. **P0** Define POS permissions (cashier, supervisor, manager) and enforce them in the API and UI. **done**

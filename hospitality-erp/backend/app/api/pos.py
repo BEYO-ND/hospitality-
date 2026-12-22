@@ -176,6 +176,7 @@ async def list_products(
             "name": item.name,
             "item_type": item.item_type,
             "price": str(price_map.get(item.id, "0")),
+            "inventory_item_id": str(item.inventory_item_id) if item.inventory_item_id else None,
         }
         for item in items
     ]

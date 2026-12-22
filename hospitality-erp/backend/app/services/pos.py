@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.guests import Folio
 from app.models.identity import Permission, Role, RolePermission
+from app.models.inventory import Item
 from app.models.pos import (
     HeldSale,
     PosCashMovement,
@@ -27,6 +28,7 @@ from app.models.pos import (
 from app.permissions import POS_ROLE_TEMPLATES
 from app.services.audit import record_audit
 from app.services.guests import post_pos_charge
+from app.services.inventory import post_movement
 from app.services.modules import module_code_for
 from app.settings import get_settings
 
@@ -90,6 +92,7 @@ async def create_terminal(
     outlet_id: uuid.UUID | None = None,
     location_note: str | None = None,
     device_key: str | None = None,
+    inventory_warehouse_id: uuid.UUID | None = None,
 ) -> PosTerminal:
     """Register a till/tablet for a property."""
     terminal = PosTerminal(
@@ -100,6 +103,7 @@ async def create_terminal(
         name=name,
         location_note=location_note,
         device_key=device_key,
+        inventory_warehouse_id=inventory_warehouse_id,
         created_by=created_by,
     )
     session.add(terminal)
@@ -172,6 +176,71 @@ async def _cash_totals(session: AsyncSession, shift_id: uuid.UUID) -> tuple[Deci
 async def _expected_cash(session: AsyncSession, shift: PosShift) -> Decimal:
     payments, cash_in, cash_out = await _cash_totals(session, shift.id)
     return _money(shift.opening_float + payments + cash_in - cash_out)
+
+
+async def _issue_sold_stock(session: AsyncSession, *, sale: PosSale, created_by: uuid.UUID) -> None:
+    """Deduct stock through the inventory ledger (never by direct writes)."""
+    terminal = await session.get(PosTerminal, sale.terminal_id)
+    if terminal is None or terminal.inventory_warehouse_id is None:
+        return
+    lines = (
+        await session.execute(
+            select(PosSaleLine).where(PosSaleLine.sale_id == sale.id, PosSaleLine.status == "active")
+        )
+    ).scalars().all()
+    for line in lines:
+        if line.inventory_item_id is None:
+            continue
+        item = await session.get(Item, line.inventory_item_id)
+        if item is None:
+            continue
+        await post_movement(
+            session,
+            tenant_id=sale.tenant_id,
+            property_id=sale.property_id,
+            item_id=item.id,
+            warehouse_id=terminal.inventory_warehouse_id,
+            uom_id=item.base_uom_id,
+            movement_type="issue",
+            quantity=line.quantity,
+            source_module="pos",
+            idempotency_key=f"pos:{sale.id}:{line.id}",
+            created_by=created_by,
+        )
+
+
+async def _reverse_refunded_stock(session: AsyncSession, *, refund: PosRefund, created_by: uuid.UUID) -> None:
+    """Return stock for a full refund, again only through the ledger."""
+    sale = await session.get(PosSale, refund.sale_id)
+    if sale is None or _money(refund.amount) < _money(sale.total_amount):
+        return
+    terminal = await session.get(PosTerminal, sale.terminal_id)
+    if terminal is None or terminal.inventory_warehouse_id is None:
+        return
+    lines = (
+        await session.execute(
+            select(PosSaleLine).where(PosSaleLine.sale_id == sale.id, PosSaleLine.status == "active")
+        )
+    ).scalars().all()
+    for line in lines:
+        if line.inventory_item_id is None:
+            continue
+        item = await session.get(Item, line.inventory_item_id)
+        if item is None:
+            continue
+        await post_movement(
+            session,
+            tenant_id=sale.tenant_id,
+            property_id=sale.property_id,
+            item_id=item.id,
+            warehouse_id=terminal.inventory_warehouse_id,
+            uom_id=item.base_uom_id,
+            movement_type="receipt",
+            quantity=line.quantity,
+            source_module="pos",
+            idempotency_key=f"pos-refund:{refund.id}:{line.id}",
+            created_by=created_by,
+        )
 
 
 async def record_cash_movement(
@@ -475,6 +544,7 @@ async def take_payment(
         ).scalars().first()
         if held is not None and held.resumed_at is None:
             held.resumed_at = datetime.now(timezone.utc)
+        await _issue_sold_stock(session, sale=sale, created_by=created_by)
         # One receipt per completed sale, created with the sale.
         receipt = (
             await session.execute(select(PosReceipt).where(PosReceipt.sale_id == sale.id))
@@ -587,6 +657,7 @@ async def decide_refund(
     if approve:
         refund.status = "processed"
         refund.processed_at = datetime.now(timezone.utc)
+        await _reverse_refunded_stock(session, refund=refund, created_by=approved_by)
     else:
         refund.status = "rejected"
     await session.flush()
