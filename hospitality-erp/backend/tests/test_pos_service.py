@@ -56,10 +56,12 @@ async def _scenario() -> None:
     suffix = uuid.uuid4().hex[:8]
     tenant_id = uuid.uuid4()
     user_id = uuid.uuid4()
+    manager_id = uuid.uuid4()
 
     async with get_session_factory()() as session:
         session.add(Tenant(id=tenant_id, code=f"possvc-{suffix}", name="POS Service", region_code="eu-west", currency_code="EUR"))
         session.add(User(id=user_id, email=f"possvc-{suffix}@example.com", display_name="POS User"))
+        session.add(User(id=manager_id, email=f"possvc-manager-{suffix}@example.com", display_name="POS Manager"))
         await session.commit()
 
     try:
@@ -101,7 +103,9 @@ async def _scenario() -> None:
             assert duplicate.id == line.id
             assert sale.subtotal_amount == Decimal("7.0000")
 
-            discounted = await pos.apply_discount(session, sale_id=sale_id, discount_amount=Decimal("1"))
+            discounted = await pos.apply_discount(
+                session, sale_id=sale_id, discount_amount=Decimal("1"), created_by=user_id
+            )
             assert discounted.total_amount == Decimal("6.0000")
 
             first = await pos.take_payment(
@@ -168,7 +172,9 @@ async def _scenario() -> None:
                     unit_price=Decimal("5"),
                     idempotency_key="line-3",
                 )
-                await pos.apply_discount(session, sale_id=other.id, discount_amount=Decimal("99"))
+                await pos.apply_discount(
+                    session, sale_id=other.id, discount_amount=Decimal("99"), created_by=user_id
+                )
 
         async with tenant_session(tenant_id) as session:
             await pos.record_cash_movement(
@@ -251,13 +257,22 @@ async def _scenario() -> None:
                 session, sale_id=sale_id, amount=Decimal("2"), reason="Guest complaint", created_by=user_id
             )
             refund_id = refund.id
-            processed = await pos.decide_refund(session, refund_id=refund_id, approved_by=user_id, approve=True)
+            with pytest.raises(pos.PosError, match="different user"):
+                await pos.decide_refund(session, refund_id=refund_id, approved_by=refund.created_by, approve=True)
+            processed = await pos.decide_refund(session, refund_id=refund_id, approved_by=manager_id, approve=True)
             assert processed.status == "processed"
             assert processed.processed_at is not None
 
         with pytest.raises(pos.PosError, match="already decided"):
             async with tenant_session(tenant_id) as session:
-                await pos.decide_refund(session, refund_id=refund_id, approved_by=user_id, approve=False)
+                await pos.decide_refund(session, refund_id=refund_id, approved_by=manager_id, approve=False)
+
+        async with tenant_session(tenant_id) as session:
+            actions = (
+                await session.execute(text("SELECT action_code FROM audit.platform_audit_log ORDER BY performed_at"))
+            ).scalars().all()
+            for expected in ("pos.sale.discount", "pos.sale.voided", "pos.refund.requested", "pos.refund.approved"):
+                assert expected in actions, expected
 
         with pytest.raises(pos.PosError, match="exceeds the refundable"):
             async with tenant_session(tenant_id) as session:
@@ -274,7 +289,7 @@ async def _scenario() -> None:
             await session.execute(text("DELETE FROM audit.platform_audit_log WHERE tenant_id = :t"), {"t": tenant_id})
             await session.execute(text("ALTER TABLE audit.platform_audit_log ENABLE TRIGGER trg_platform_audit_log_immutable"))
             await session.execute(text("ALTER TABLE audit.platform_audit_log FORCE ROW LEVEL SECURITY"))
-            await session.execute(delete(User).where(User.id == user_id))
+            await session.execute(delete(User).where(User.id.in_([user_id, manager_id])))
             await session.execute(delete(Tenant).where(Tenant.id == tenant_id))
             await session.commit()
 

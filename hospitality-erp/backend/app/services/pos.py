@@ -333,7 +333,9 @@ async def add_line(
     return line
 
 
-async def apply_discount(session: AsyncSession, *, sale_id: uuid.UUID, discount_amount) -> PosSale:
+async def apply_discount(
+    session: AsyncSession, *, sale_id: uuid.UUID, discount_amount, created_by: uuid.UUID
+) -> PosSale:
     """Set the ticket-level discount (never more than the subtotal)."""
     sale = await _locked_sale(session, sale_id)
     if sale.status != "held":
@@ -343,6 +345,15 @@ async def apply_discount(session: AsyncSession, *, sale_id: uuid.UUID, discount_
         raise PosError("Discount must be between 0 and the subtotal")
     sale.discount_amount = discount
     await _recalculate(session, sale)
+    await record_audit(
+        session,
+        tenant_id=sale.tenant_id,
+        action_code="pos.sale.discount",
+        actor_id=created_by,
+        resource_type="pos_sale",
+        resource_id=sale.id,
+        details={"discount_amount": str(discount), "subtotal": str(sale.subtotal_amount)},
+    )
     return sale
 
 
@@ -488,6 +499,15 @@ async def create_refund(
     )
     session.add(refund)
     await session.flush()
+    await record_audit(
+        session,
+        tenant_id=sale.tenant_id,
+        action_code="pos.refund.requested",
+        actor_id=created_by,
+        resource_type="pos_refund",
+        resource_id=refund.id,
+        details={"amount": str(value), "sale_id": str(sale.id), "reason": reason[:500]},
+    )
     return refund
 
 
@@ -502,6 +522,9 @@ async def decide_refund(
         raise LookupError("Refund not found")
     if refund.status != "pending":
         raise PosError("Refund was already decided")
+    if refund.created_by == approved_by:
+        # Separation of duties: the requester cannot approve their own refund.
+        raise PosError("A refund must be approved by a different user")
     refund.approved_by = approved_by
     if approve:
         refund.status = "processed"
@@ -509,6 +532,15 @@ async def decide_refund(
     else:
         refund.status = "rejected"
     await session.flush()
+    await record_audit(
+        session,
+        tenant_id=refund.tenant_id,
+        action_code="pos.refund.approved" if approve else "pos.refund.rejected",
+        actor_id=approved_by,
+        resource_type="pos_refund",
+        resource_id=refund.id,
+        details={"amount": str(refund.amount), "sale_id": str(refund.sale_id)},
+    )
     return refund
 
 

@@ -337,7 +337,11 @@ async def apply_discount(
     principal: Annotated[TenantPrincipal, Depends(require_permission("pos.discount.apply"))],
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
 ) -> dict:
-    row = await _run(service.apply_discount(session, sale_id=sale_id, discount_amount=payload.discount_amount))
+    row = await _run(
+        service.apply_discount(
+            session, sale_id=sale_id, discount_amount=payload.discount_amount, created_by=principal.user_id
+        )
+    )
     return _sale(row)
 
 

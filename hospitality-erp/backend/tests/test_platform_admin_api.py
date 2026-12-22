@@ -139,7 +139,13 @@ async def _scenario() -> None:
             # Platform-scope audit rows are outside the tenant policy; read as owner.
             await session.execute(text("ALTER TABLE audit.platform_audit_log NO FORCE ROW LEVEL SECURITY"))
             audit_rows = (
-                await session.execute(text("SELECT action_code FROM audit.platform_audit_log ORDER BY performed_at"))
+                await session.execute(
+                    text(
+                        "SELECT action_code FROM audit.platform_audit_log "
+                        "WHERE actor_id = :actor ORDER BY performed_at"
+                    ),
+                    {"actor": admin_user},
+                )
             ).scalars().all()
             await session.execute(text("ALTER TABLE audit.platform_audit_log FORCE ROW LEVEL SECURITY"))
             assert audit_rows == [
@@ -159,7 +165,7 @@ async def _scenario() -> None:
             # guard and the force flag transactionally, then restores both.
             await session.execute(text("ALTER TABLE audit.platform_audit_log NO FORCE ROW LEVEL SECURITY"))
             await session.execute(text("ALTER TABLE audit.platform_audit_log DISABLE TRIGGER trg_platform_audit_log_immutable"))
-            await session.execute(delete(PlatformAuditLog))
+            await session.execute(delete(PlatformAuditLog).where(PlatformAuditLog.actor_id == admin_user))
             await session.execute(text("ALTER TABLE audit.platform_audit_log ENABLE TRIGGER trg_platform_audit_log_immutable"))
             await session.execute(text("ALTER TABLE audit.platform_audit_log FORCE ROW LEVEL SECURITY"))
             await session.execute(delete(PlatformAdmin).where(PlatformAdmin.user_id.in_([admin_user, ordinary_user])))

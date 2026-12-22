@@ -53,10 +53,12 @@ async def _scenario() -> None:
     suffix = uuid.uuid4().hex[:8]
     tenant_id = uuid.uuid4()
     user_id = uuid.uuid4()
+    approver_id = uuid.uuid4()
 
     async with get_session_factory()() as session:
         session.add(Tenant(id=tenant_id, code=f"posapi-{suffix}", name="POS API", region_code="eu-west", currency_code="EUR"))
         session.add(User(id=user_id, email=f"posapi-{suffix}@example.com", display_name="POS API User"))
+        session.add(User(id=approver_id, email=f"posapi-approver-{suffix}@example.com", display_name="POS Approver"))
         permission_ids = []
         for code in POS_PERMISSIONS:
             existing = (
@@ -90,6 +92,21 @@ async def _scenario() -> None:
                 )
             )
             membership_id = membership.id
+            approver_membership = TenantMembership(
+                tenant_id=tenant_id, user_id=approver_id, status="active", created_by=user_id
+            )
+            session.add(approver_membership)
+            await session.flush()
+            session.add(
+                TenantMembershipRole(
+                    tenant_id=tenant_id,
+                    membership_id=approver_membership.id,
+                    role_id=role.id,
+                    assigned_by=user_id,
+                    assigned_at=datetime.now(timezone.utc),
+                )
+            )
+            approver_membership_id = approver_membership.id
 
         headers = {"X-Tenant-Id": str(tenant_id), "X-Membership-Id": str(membership_id)}
         transport = httpx.ASGITransport(app=app)
@@ -197,8 +214,15 @@ async def _scenario() -> None:
                 headers=headers,
             )
             assert refund.status_code == 201, refund.text
-            decided = await client.post(
+            self_approval = await client.post(
                 f"/api/v1/pos/refunds/{refund.json()['id']}/decide", json={"approve": True}, headers=headers
+            )
+            assert self_approval.status_code == 409
+            approver_headers = {"X-Tenant-Id": str(tenant_id), "X-Membership-Id": str(approver_membership_id)}
+            decided = await client.post(
+                f"/api/v1/pos/refunds/{refund.json()['id']}/decide",
+                json={"approve": True},
+                headers=approver_headers,
             )
             assert decided.status_code == 200
             assert decided.json()["status"] == "processed"
@@ -228,6 +252,13 @@ async def _scenario() -> None:
             invalid_report = await client.get(f"/api/v1/pos/shifts/{shift_id}/report?kind=q", headers=headers)
             assert invalid_report.status_code == 422
     finally:
+        async with get_session_factory()() as session:
+            await session.execute(text("ALTER TABLE audit.platform_audit_log NO FORCE ROW LEVEL SECURITY"))
+            await session.execute(text("ALTER TABLE audit.platform_audit_log DISABLE TRIGGER trg_platform_audit_log_immutable"))
+            await session.execute(text("DELETE FROM audit.platform_audit_log WHERE tenant_id = :t"), {"t": tenant_id})
+            await session.execute(text("ALTER TABLE audit.platform_audit_log ENABLE TRIGGER trg_platform_audit_log_immutable"))
+            await session.execute(text("ALTER TABLE audit.platform_audit_log FORCE ROW LEVEL SECURITY"))
+            await session.commit()
         async with tenant_session(tenant_id) as session:
             for model in (PosCashMovement, PosRefund, PosReceipt, PosPayment, PosSaleLine, PosSale, PosShift, PosTerminal):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
@@ -235,7 +266,7 @@ async def _scenario() -> None:
             for model in (TenantMembershipRole, RolePermission, TenantMembership, Role):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
         async with get_session_factory()() as session:
-            await session.execute(delete(User).where(User.id == user_id))
+            await session.execute(delete(User).where(User.id.in_([user_id, approver_id])))
             await session.execute(delete(Tenant).where(Tenant.id == tenant_id))
             await session.commit()
 
