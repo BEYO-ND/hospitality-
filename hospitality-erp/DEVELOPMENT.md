@@ -106,6 +106,15 @@ npm run format:check
 npm run build     # tsc -b && vite build
 ```
 
+The OpenAPI spec and typed client are checked for drift with:
+
+```bash
+cd hospitality-erp
+./scripts/check-api-drift.sh   # fails when docs/openapi.json or schema.d.ts is stale
+```
+
+After changing an API: `(cd backend && .venv/bin/python -m app.cli export-openapi)` then `(cd frontend && npm run generate:api)`.
+
 ## 8. Documentation package
 
 ```bash

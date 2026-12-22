@@ -2271,6 +2271,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Pos Session
+         * @description Cashier sign-in on a paired tablet: a short-lived session per seller.
+         */
+        post: operations["create_pos_session_api_v1_pos_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/shifts/{shift_id}": {
         parameters: {
             query?: never;
@@ -2354,6 +2374,26 @@ export interface paths {
         put?: never;
         /** Create Terminal */
         post: operations["create_terminal_api_v1_pos_terminals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/terminals/{terminal_id}/pairing-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Pairing Token
+         * @description Short-lived token that pairs a shared tablet with one terminal.
+         */
+        post: operations["create_pairing_token_api_v1_pos_terminals__terminal_id__pairing_token_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4948,6 +4988,18 @@ export interface components {
             timezone?: string | null;
             /** Version */
             version?: number | null;
+        };
+        /** PosSessionCreate */
+        PosSessionCreate: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Pairing Token */
+            pairing_token: string;
+            /** Password */
+            password: string;
         };
         /** PositionCreate */
         PositionCreate: {
@@ -12017,6 +12069,39 @@ export interface operations {
             };
         };
     };
+    create_pos_session_api_v1_pos_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PosSessionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_shift_api_v1_pos_shifts__shift_id__get: {
         parameters: {
             query?: never;
@@ -12217,6 +12302,41 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_pairing_token_api_v1_pos_terminals__terminal_id__pairing_token_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                terminal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
