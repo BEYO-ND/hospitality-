@@ -111,6 +111,7 @@ async def _scenario() -> None:
                     "password": "staff-password",
                     "display_name": "Staff One",
                     "role_ids": [admin_role_id],
+                    "job_title": "Front desk agent",
                 },
                 headers=tenant_headers,
             )
@@ -119,16 +120,28 @@ async def _scenario() -> None:
             staff_membership = created_user.json()["membership_id"]
             assert created_user.json()["roles"] == [admin_role_id]
 
+            invalid_department = await client.post(
+                "/api/v1/users",
+                json={
+                    "email": f"bad-dept-{suffix}@example.com",
+                    "password": "staff-password",
+                    "department_id": str(uuid.uuid4()),
+                },
+                headers=tenant_headers,
+            )
+            assert invalid_department.status_code == 409
+
+            detail = await client.get(f"/api/v1/users/{staff_membership}", headers=tenant_headers)
+            assert detail.status_code == 200
+            assert detail.json()["email"] == staff_email
+            assert detail.json()["job_title"] == "Front desk agent"
+
             duplicate_user = await client.post(
                 "/api/v1/users",
                 json={"email": staff_email, "password": "another-password"},
                 headers=tenant_headers,
             )
             assert duplicate_user.status_code == 409
-
-            detail = await client.get(f"/api/v1/users/{staff_membership}", headers=tenant_headers)
-            assert detail.status_code == 200
-            assert detail.json()["email"] == staff_email
 
             renamed_user = await client.put(
                 f"/api/v1/users/{staff_membership}",

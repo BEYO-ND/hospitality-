@@ -1092,7 +1092,14 @@ export interface TenantUserStats {
 
 export function createTenantUser(
   token: string,
-  body: { email: string; password: string; display_name?: string; role_ids?: string[] },
+  body: {
+    email: string;
+    password: string;
+    display_name?: string;
+    role_ids?: string[];
+    department_id?: string;
+    job_title?: string;
+  },
 ): Promise<{ user_id: string; email: string; membership_id: string; roles: string[] }> {
   return request("/users", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
@@ -1391,6 +1398,8 @@ export interface TenantUserDetail {
   email: string | null;
   display_name: string | null;
   status: string;
+  department_id: string | null;
+  job_title: string | null;
   roles: string[];
 }
 
@@ -1401,11 +1410,22 @@ export function getTenantUser(token: string, membershipId: string): Promise<Tena
 export function updateTenantUser(
   token: string,
   membershipId: string,
-  displayName: string,
-): Promise<{ user_id: string; display_name: string }> {
+  body: { display_name?: string; department_id?: string; job_title?: string },
+): Promise<{ user_id: string; display_name: string; department_id: string | null; job_title: string | null }> {
   return request(`/users/${membershipId}`, {
     method: "PUT",
     headers: auth(token),
-    body: JSON.stringify({ display_name: displayName }),
+    body: JSON.stringify(body),
   });
+}
+
+export interface DepartmentRow {
+  id: string;
+  property_id: string;
+  code: string;
+  name: string;
+}
+
+export function listDepartments(token: string): Promise<DepartmentRow[]> {
+  return request<DepartmentRow[]>("/departments", { headers: auth(token) });
 }

@@ -45,10 +45,14 @@ class UserCreate(ApiModel):
     password: str = Field(min_length=8, max_length=128)
     display_name: str | None = Field(default=None, max_length=120)
     role_ids: list[uuid.UUID] = []
+    department_id: uuid.UUID | None = None
+    job_title: str | None = Field(default=None, max_length=120)
 
 
 class UserUpdate(ApiModel):
-    display_name: str = Field(min_length=1, max_length=120)
+    display_name: str | None = Field(default=None, min_length=1, max_length=120)
+    department_id: uuid.UUID | None = None
+    job_title: str | None = Field(default=None, max_length=120)
 
 
 class PasswordReset(ApiModel):

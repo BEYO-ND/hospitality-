@@ -14,10 +14,21 @@ from app.models.identity import (
     User,
     UserCredential,
 )
+from app.models.organization import Department
 from app.permissions import ensure_api_permissions
 from app.services.audit import record_audit
 from app.services.auth import hash_password, revoke_all_for_membership
 
+
+async def _validate_department(session: AsyncSession, tenant_id: uuid.UUID, department_id: uuid.UUID | None) -> None:
+    """Department is property-scoped, so the tenant check happens here."""
+    if department_id is None:
+        return
+    exists = (
+        await session.execute(select(Department.id).where(Department.tenant_id == tenant_id, Department.id == department_id))
+    ).scalar_one_or_none()
+    if exists is None:
+        raise ValueError("Unknown department for tenant")
 
 async def create_role(
     session: AsyncSession,
@@ -196,6 +207,8 @@ async def ensure_tenant_admin(
     password: str,
     display_name: str | None = None,
     role_ids: list[uuid.UUID] | None = None,
+    department_id: uuid.UUID | None = None,
+    job_title: str | None = None,
     actor_id: uuid.UUID,
 ) -> dict:
     """Create or reuse a user, make them an active member and grant admin roles.
@@ -225,15 +238,27 @@ async def ensure_tenant_admin(
             )
         )
     ).scalars().first()
+    await _validate_department(session, tenant_id, department_id)
     if membership is None:
         membership = TenantMembership(
-            tenant_id=tenant_id, user_id=user.id, status="active", joined_at=now, created_by=actor_id
+            tenant_id=tenant_id,
+            user_id=user.id,
+            status="active",
+            joined_at=now,
+            department_id=department_id,
+            job_title=job_title,
+            created_by=actor_id,
         )
         session.add(membership)
         await session.flush()
-    elif membership.status != "active":
-        membership.status = "active"
-        membership.joined_at = membership.joined_at or now
+    else:
+        if membership.status != "active":
+            membership.status = "active"
+            membership.joined_at = membership.joined_at or now
+        if department_id is not None:
+            membership.department_id = department_id
+        if job_title is not None:
+            membership.job_title = job_title
 
     wanted = list(role_ids or [])
     if wanted:
@@ -312,6 +337,8 @@ async def create_tenant_user(
     password: str,
     display_name: str | None = None,
     role_ids: list[uuid.UUID] | None = None,
+    department_id: uuid.UUID | None = None,
+    job_title: str | None = None,
     actor_id: uuid.UUID,
 ) -> dict:
     """Create a global user (with credential) and an active membership here.
@@ -329,8 +356,15 @@ async def create_tenant_user(
     session.add(user)
     await session.flush()
     session.add(UserCredential(user_id=user.id, password_hash=hash_password(password), password_changed_at=now))
+    await _validate_department(session, tenant_id, department_id)
     membership = TenantMembership(
-        tenant_id=tenant_id, user_id=user.id, status="active", joined_at=now, created_by=actor_id
+        tenant_id=tenant_id,
+        user_id=user.id,
+        status="active",
+        joined_at=now,
+        department_id=department_id,
+        job_title=job_title,
+        created_by=actor_id,
     )
     session.add(membership)
     await session.flush()
@@ -392,6 +426,8 @@ async def get_tenant_user(
         "email": user.email if user else None,
         "display_name": user.display_name if user else None,
         "status": membership.status,
+        "department_id": str(membership.department_id) if membership.department_id else None,
+        "job_title": membership.job_title,
         "roles": [str(row.role_id) for row in roles],
     }
 
@@ -401,17 +437,25 @@ async def update_tenant_user(
     *,
     tenant_id: uuid.UUID,
     membership_id: uuid.UUID,
-    display_name: str,
+    display_name: str | None = None,
+    department_id: uuid.UUID | None = None,
+    job_title: str | None = None,
     actor_id: uuid.UUID,
 ) -> dict:
-    """Rename a member's profile (email/password changes have their own flows)."""
+    """Update a member's profile, department or job title (email/password have own flows)."""
     membership = await session.get(TenantMembership, membership_id)
     if membership is None or membership.tenant_id != tenant_id:
         raise LookupError("Membership not found in tenant")
     user = await session.get(User, membership.user_id)
     if user is None:
         raise LookupError("User not found")
-    user.display_name = display_name
+    await _validate_department(session, tenant_id, department_id)
+    if display_name is not None:
+        user.display_name = display_name
+    if department_id is not None:
+        membership.department_id = department_id
+    if job_title is not None:
+        membership.job_title = job_title
     await session.flush()
     await record_audit(
         session,
@@ -420,9 +464,18 @@ async def update_tenant_user(
         actor_id=actor_id,
         resource_type="user",
         resource_id=user.id,
-        details={"display_name": display_name},
+        details={
+            "display_name": display_name,
+            "department_id": str(department_id) if department_id else None,
+            "job_title": job_title,
+        },
     )
-    return {"user_id": str(user.id), "display_name": user.display_name}
+    return {
+        "user_id": str(user.id),
+        "display_name": user.display_name,
+        "department_id": str(membership.department_id) if membership.department_id else None,
+        "job_title": membership.job_title,
+    }
 
 
 async def reset_user_password(

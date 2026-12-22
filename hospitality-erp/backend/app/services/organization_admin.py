@@ -145,3 +145,8 @@ async def list_property_legal_entities(session: AsyncSession, property_id: uuid.
         .scalars()
         .all()
     )
+
+
+async def list_tenant_departments(session: AsyncSession) -> list[Department]:
+    """Every department in the tenant (RLS-scoped), for user assignment pickers."""
+    return list((await session.execute(select(Department).order_by(Department.code))).scalars().all())

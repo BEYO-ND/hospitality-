@@ -21,7 +21,8 @@ vi.mock("../api", () => ({
     .mockResolvedValue([
       { id: "m1", user_id: "u1", email: "u1@example.com", display_name: "User One", status: "active" },
     ]),
-  getPermissions: vi.fn().mockResolvedValue(["audit.read"]),
+  getPermissions: vi.fn().mockResolvedValue(["audit.read", "property.department.read"]),
+  listDepartments: vi.fn().mockResolvedValue([{ id: "d1", property_id: "p1", code: "FO", name: "Front Office" }]),
   listAuditLog: vi.fn().mockResolvedValue([
     {
       id: "a1",
@@ -49,6 +50,8 @@ vi.mock("../api", () => ({
     email: "u1@example.com",
     display_name: "User One",
     status: "active",
+    department_id: "d1",
+    job_title: "Manager",
     roles: ["r1"],
   }),
   updateTenantUser: vi.fn().mockResolvedValue({ user_id: "u1", display_name: "Renamed" }),
@@ -72,6 +75,26 @@ test("renders roles and memberships", async () => {
   expect(await screen.findByText("u1@example.com")).toBeInTheDocument();
 });
 
+test("creates a user with a department and job title", async () => {
+  renderWithQuery(<Access token="t" />);
+  fireEvent.change(await screen.findByLabelText("User email"), { target: { value: "dept@example.com" } });
+  fireEvent.change(screen.getByLabelText("Initial password"), { target: { value: "secret-password" } });
+  fireEvent.change(await screen.findByLabelText("Department"), { target: { value: "d1" } });
+  fireEvent.change(screen.getByLabelText("Job title"), { target: { value: "Manager" } });
+  fireEvent.click(screen.getByRole("button", { name: /create user/i }));
+
+  await waitFor(() =>
+    expect(vi.mocked(createTenantUser)).toHaveBeenCalledWith("t", {
+      email: "dept@example.com",
+      display_name: "",
+      password: "secret-password",
+      role_ids: [],
+      department_id: "d1",
+      job_title: "Manager",
+    }),
+  );
+});
+
 test("opens a user detail drawer and saves the name", async () => {
   renderWithQuery(<Access token="t" />);
   fireEvent.click(await screen.findByRole("button", { name: "Details" }));
@@ -79,7 +102,7 @@ test("opens a user detail drawer and saves the name", async () => {
   expect(await within(drawer).findByText("u1@example.com")).toBeInTheDocument();
   fireEvent.change(within(drawer).getByLabelText("Name"), { target: { value: "Renamed" } });
   fireEvent.click(within(drawer).getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(vi.mocked(updateTenantUser)).toHaveBeenCalledWith("t", "m1", "Renamed"));
+  await waitFor(() => expect(vi.mocked(updateTenantUser)).toHaveBeenCalledWith("t", "m1", { display_name: "Renamed" }));
 });
 
 test("shows the tenant activity history", async () => {

@@ -162,6 +162,9 @@ async def _scenario() -> None:
             assert [row["code"] for row in props.json()] == ["P1"]
             depts = await client.get(f"/api/v1/properties/{property_id}/departments", headers=headers)
             assert {row["code"] for row in depts.json()} == {"FO", "FO-DESK"}
+            all_depts = await client.get("/api/v1/departments", headers=headers)
+            assert {row["code"] for row in all_depts.json()} == {"FO", "FO-DESK"}
+            assert all(row["property_id"] == str(property_id) for row in all_depts.json())
             mappings = await client.get(f"/api/v1/properties/{property_id}/legal-entity-mappings", headers=headers)
             assert len(mappings.json()) == 1
             entities = await client.get("/api/v1/legal-entities", headers=headers)

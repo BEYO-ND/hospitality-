@@ -611,6 +611,8 @@ def create_app() -> FastAPI:
                 "email": users[row.user_id].email if row.user_id in users else None,
                 "display_name": users[row.user_id].display_name if row.user_id in users else None,
                 "status": row.status,
+                "department_id": str(row.department_id) if row.department_id else None,
+                "job_title": row.job_title,
             }
             for row in rows
         ]
@@ -726,6 +728,8 @@ def create_app() -> FastAPI:
                 tenant_id=principal.tenant_id,
                 membership_id=membership_id,
                 display_name=payload.display_name,
+                department_id=payload.department_id,
+                job_title=payload.job_title,
                 actor_id=principal.user_id,
             )
         except LookupError as exc:

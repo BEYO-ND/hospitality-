@@ -101,6 +101,17 @@ async def create_property(
     return {"id": str(row.id), "code": row.code, "name": row.name}
 
 
+@router.get("/departments")
+async def list_tenant_departments(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("property.department.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = await service.list_tenant_departments(session)
+    return [
+        {"id": str(r.id), "property_id": str(r.property_id), "code": r.code, "name": r.name} for r in rows
+    ]
+
+
 @router.get("/properties/{property_id}/departments")
 async def list_departments(
     property_id: uuid.UUID,

@@ -98,6 +98,9 @@ class TenantMembership(VersionedMixin, Base):
     tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenancy.tenant.id"))
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("identity.user.id"))
     status: Mapped[str] = mapped_column(String(20), server_default=text("'invited'"))
+    # Department is property-scoped, so it is validated in the service, not by an FK.
+    department_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    job_title: Mapped[str | None] = mapped_column(String(120), nullable=True)
     joined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     invited_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("identity.user.id"), nullable=True

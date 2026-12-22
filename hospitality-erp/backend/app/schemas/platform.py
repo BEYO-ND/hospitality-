@@ -37,6 +37,8 @@ class PlatformTenantAdminCreate(ApiModel):
     password: str = Field(min_length=8, max_length=128)
     display_name: str | None = None
     role_ids: list[uuid.UUID] = []
+    department_id: uuid.UUID | None = None
+    job_title: str | None = Field(default=None, max_length=120)
 
 
 class PlatformPlanCreate(ApiModel):

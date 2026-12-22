@@ -6,6 +6,7 @@ import {
   getTenantUserStats,
   getPermissions,
   getTenantUser,
+  listDepartments,
   inviteMember,
   listAuditLog,
   listMemberships,
@@ -47,10 +48,17 @@ export function Access({ token }: Props) {
   const [resetPassword, setResetPassword] = useState("");
   const [detailMembership, setDetailMembership] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
+  const [userDepartment, setUserDepartment] = useState("");
+  const [userJobTitle, setUserJobTitle] = useState("");
 
   const roles = useQuery({ queryKey: ["roles"], queryFn: () => listRoles(token) });
   const memberships = useQuery({ queryKey: ["memberships"], queryFn: () => listMemberships(token) });
   const permissions = useQuery({ queryKey: ["permissions"], queryFn: () => getPermissions(token) });
+  const departments = useQuery({
+    queryKey: ["departments"],
+    queryFn: () => listDepartments(token),
+    enabled: (permissions.data ?? []).includes("property.department.read"),
+  });
   const canReadAudit = (permissions.data ?? []).includes("audit.read");
   const userDetail = useQuery({
     queryKey: ["tenant-user", detailMembership],
@@ -140,7 +148,7 @@ export function Access({ token }: Props) {
   });
   const [memberToRemove, setMemberToRemove] = useState<{ id: string; email: string } | null>(null);
   const saveUser = useMutation({
-    mutationFn: () => updateTenantUser(token, detailMembership!, editName),
+    mutationFn: () => updateTenantUser(token, detailMembership!, { display_name: editName }),
     onSuccess: () => {
       toast(t("access.userUpdated"), "success");
       void queryClient.invalidateQueries({ queryKey: ["memberships"] });
@@ -149,10 +157,18 @@ export function Access({ token }: Props) {
     onError: (error: Error) => toast(error.message, "error"),
   });
   const createUser = useMutation({
-    mutationFn: () => createTenantUser(token, { ...userForm, role_ids: userRoles }),
+    mutationFn: () =>
+      createTenantUser(token, {
+        ...userForm,
+        role_ids: userRoles,
+        department_id: userDepartment || undefined,
+        job_title: userJobTitle || undefined,
+      }),
     onSuccess: () => {
       setUserForm({ email: "", display_name: "", password: "" });
       setUserRoles([]);
+      setUserDepartment("");
+      setUserJobTitle("");
       toast(t("access.userCreated"), "success");
       void queryClient.invalidateQueries({ queryKey: ["memberships"] });
       void queryClient.invalidateQueries({ queryKey: ["user-stats"] });
@@ -415,6 +431,28 @@ export function Access({ token }: Props) {
             value={userForm.password}
             onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
           />
+          <label className="grid gap-1 text-sm font-medium">
+            {t("access.department")}
+            <select
+              aria-label={t("access.department")}
+              className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
+              value={userDepartment}
+              onChange={(event) => setUserDepartment(event.target.value)}
+            >
+              <option value="">{t("access.noDepartment")}</option>
+              {(departments.data ?? []).map((row) => (
+                <option key={row.id} value={row.id}>
+                  {row.code} - {row.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Input
+            aria-label={t("access.jobTitle")}
+            placeholder={t("access.jobTitle")}
+            value={userJobTitle}
+            onChange={(event) => setUserJobTitle(event.target.value)}
+          />
           <div className="grid gap-1 text-sm">
             {(roles.data ?? []).map((row) => (
               <label key={row.id} className="flex items-center gap-2">
@@ -529,6 +567,16 @@ export function Access({ token }: Props) {
             <div className="flex items-center gap-2 text-sm">
               <span className="text-muted">{t("common.status")}</span>
               <StatusBadge status={userDetail.data.status} />
+            </div>
+            <div className="grid gap-1 text-sm">
+              <span className="text-muted">{t("access.department")}</span>
+              <span>
+                {(departments.data ?? []).find((row) => row.id === userDetail.data?.department_id)?.name ?? "—"}
+              </span>
+            </div>
+            <div className="grid gap-1 text-sm">
+              <span className="text-muted">{t("access.jobTitle")}</span>
+              <span>{userDetail.data.job_title ?? "—"}</span>
             </div>
             <div className="grid gap-1 text-sm">
               <span className="text-muted">{t("access.roles")}</span>
