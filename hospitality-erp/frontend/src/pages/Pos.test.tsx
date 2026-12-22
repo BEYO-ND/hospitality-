@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { vi } from "vitest";
 import {
   addPosSaleLine,
+  applyPosAdjustments,
   closePosShift,
   ensurePosRoles,
   getPermissions,
@@ -92,6 +93,19 @@ vi.mock("../api", () => ({
       "pos.terminal.manage",
     ]),
   ensurePosRoles: vi.fn().mockResolvedValue([{ id: "role-1", code: "pos-cashier", permissions: [] }]),
+  getPosConfig: vi.fn().mockResolvedValue({ tip_distribution: "pooled", service_charge_distribution: "house" }),
+  applyPosAdjustments: vi.fn().mockResolvedValue({
+    id: "sale-1",
+    sale_number: "S-1",
+    status: "held",
+    subtotal_amount: "2.0000",
+    discount_amount: "0.0000",
+    tax_amount: "0.0000",
+    total_amount: "3.2000",
+    held_at: null,
+    completed_at: null,
+    voided_at: null,
+  }),
   listPosSales: vi.fn().mockResolvedValue([
     {
       id: "sale-9",
@@ -357,5 +371,27 @@ test("charges a sale to a guest folio", async () => {
       expect.objectContaining({ guest_folio_id: "folio-1" }),
       expect.any(String),
     ),
+  );
+});
+
+test("adds a tip and service charge before charging", async () => {
+  vi.mocked(applyPosAdjustments).mockClear();
+  vi.mocked(takePosPayment).mockClear();
+  renderWithQuery(<Pos token="t" />);
+  const grid = await screen.findByRole("region", { name: "Products" });
+  fireEvent.click(within(grid).getByRole("button", { name: /tea/i }));
+
+  fireEvent.change(screen.getByLabelText("Tip"), { target: { value: "1" } });
+  fireEvent.click(screen.getByRole("button", { name: "10%" }));
+  fireEvent.click(screen.getByRole("button", { name: /charge/i }));
+
+  await waitFor(() =>
+    expect(vi.mocked(applyPosAdjustments)).toHaveBeenCalledWith("t", "sale-1", {
+      tip_amount: "1.00",
+      service_charge_amount: "0.20",
+    }),
+  );
+  await waitFor(() =>
+    expect(vi.mocked(takePosPayment)).toHaveBeenCalledWith("t", "sale-1", expect.objectContaining({ amount: "3.20" })),
   );
 });

@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     idempotency_enabled: bool = True
     idempotency_ttl_hours: int = Field(default=24, gt=0)
     idempotency_lock_seconds: int = Field(default=60, gt=0)
+    # How POS tips and service charges are shared out (shown on the POS screen).
+    pos_tip_distribution: str = "pooled"
+    pos_service_charge_distribution: str = "house"
     # Timeouts and circuit breakers for outbound calls (webhooks, notifications).
     outbound_timeout_seconds: float = Field(default=10.0, gt=0)
     circuit_breaker_failure_threshold: int = Field(default=5, gt=0)
@@ -135,6 +138,22 @@ class Settings(BaseSettings):
         value = value.strip().upper()
         if value not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
             raise ValueError("must be one of DEBUG, INFO, WARNING, ERROR, CRITICAL")
+        return value
+
+    @field_validator("pos_tip_distribution")
+    @classmethod
+    def _check_tip_distribution(cls, value: str) -> str:
+        value = value.strip().lower()
+        if value not in {"pooled", "individual"}:
+            raise ValueError("must be pooled or individual")
+        return value
+
+    @field_validator("pos_service_charge_distribution")
+    @classmethod
+    def _check_service_distribution(cls, value: str) -> str:
+        value = value.strip().lower()
+        if value not in {"house", "staff"}:
+            raise ValueError("must be house or staff")
         return value
 
     @model_validator(mode="after")

@@ -10,6 +10,8 @@ export interface QueuedSale {
   tenders: { method: string; amount: number }[];
   taxInclusive: boolean;
   guestFolioId?: string | null;
+  tipAmount: number;
+  serviceCharge: number;
 }
 
 function storageKey(scope: string): string {

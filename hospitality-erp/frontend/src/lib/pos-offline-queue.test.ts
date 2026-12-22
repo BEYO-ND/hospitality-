@@ -10,6 +10,8 @@ const sale = {
   lines: [{ description: "Tea", quantity: 1, unitPrice: "2.0000" }],
   tenders: [{ method: "cash", amount: 2 }],
   taxInclusive: false,
+  tipAmount: 0,
+  serviceCharge: 0,
 };
 
 beforeEach(() => localStorage.clear());

@@ -5213,6 +5213,11 @@ export interface components {
              */
             shift_id: string;
             /**
+             * Tax Inclusive
+             * @default false
+             */
+            tax_inclusive: boolean;
+            /**
              * Terminal Id
              * Format: uuid
              */

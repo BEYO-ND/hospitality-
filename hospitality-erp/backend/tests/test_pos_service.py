@@ -322,6 +322,31 @@ async def _scenario() -> None:
                     session, sale_id=sale_id, amount=Decimal("99"), reason="Too much", created_by=user_id
                 )
 
+        async with tenant_session(tenant_id) as session:
+            adjusted = await pos.open_sale(
+                session, terminal_id=terminal_id, shift_id=shift2_id, property_id=uuid.uuid4(), created_by=user_id
+            )
+            await pos.add_line(
+                session,
+                sale_id=adjusted.id,
+                description="Meal",
+                quantity=1,
+                unit_price=Decimal("20"),
+                idempotency_key="tip-line",
+            )
+            await pos.apply_adjustments(
+                session, sale_id=adjusted.id, tip_amount=Decimal("2"), service_charge_amount=Decimal("3")
+            )
+            assert adjusted.tip_amount == Decimal("2.0000")
+            assert adjusted.service_charge_amount == Decimal("3.0000")
+            assert adjusted.total_amount == Decimal("25.0000")
+            assert adjusted.tip_distribution == "pooled"
+            assert adjusted.service_charge_distribution == "house"
+
+        with pytest.raises(pos.PosError, match="negative"):
+            async with tenant_session(tenant_id) as session:
+                await pos.apply_adjustments(session, sale_id=adjusted.id, tip_amount=Decimal("-1"))
+
         with pytest.raises(pos.PosError, match="guest folio"):
             async with tenant_session(tenant_id) as session:
                 room_sale = await pos.open_sale(

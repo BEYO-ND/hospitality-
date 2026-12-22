@@ -216,6 +216,72 @@
         "title": "AccountCreate",
         "type": "object"
       },
+      "AdjustmentsApply": {
+        "properties": {
+          "service_charge_amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Charge Amount"
+          },
+          "service_charge_distribution": {
+            "anyOf": [
+              {
+                "enum": [
+                  "house",
+                  "staff"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Charge Distribution"
+          },
+          "tip_amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tip Amount"
+          },
+          "tip_distribution": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pooled",
+                  "individual"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tip Distribution"
+          }
+        },
+        "title": "AdjustmentsApply",
+        "type": "object"
+      },
       "ApInvoiceCreate": {
         "properties": {
           "accounting_book_id": {
@@ -15043,6 +15109,58 @@
         ]
       }
     },
+    "/api/v1/pos/config": {
+      "get": {
+        "description": "Distribution settings the POS screen shows to cashiers.",
+        "operationId": "pos_config_api_v1_pos_config_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Pos Config Api V1 Pos Config Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pos Config",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
     "/api/v1/pos/products": {
       "get": {
         "description": "Sellable menu items with their current price (for the product grid).",
@@ -15482,6 +15600,77 @@
           }
         },
         "summary": "Get Sale",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
+    "/api/v1/pos/sales/{sale_id}/adjustments": {
+      "post": {
+        "operationId": "apply_adjustments_api_v1_pos_sales__sale_id__adjustments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sale_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sale Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustmentsApply"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Apply Adjustments Api V1 Pos Sales  Sale Id  Adjustments Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Adjustments",
         "tags": [
           "pos"
         ]

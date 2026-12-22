@@ -75,7 +75,7 @@ Each item is small enough to become one issue or pull request.
 62. **P0** Add offline mode: queue sales locally, show sync state, and replay idempotently when back online. **done**
 63. **P0** Implement discounts, voids and refunds with manager approval and full audit trail. **done**
 64. **P1** Handle taxes per line item with tax-inclusive/exclusive display options. **done**
-65. **P1** Support tips and service charges with clear distribution settings.
+65. **P1** Support tips and service charges with clear distribution settings. **done**
 66. **P1** Allow charging a sale to a guest folio/room and reconcile it in the folio. **done**
 67. **P1** Connect POS products to restaurant menus and prices so one catalog drives both.
 68. **P1** Deduct stock through the inventory ledger on sale (and reverse on refund), never by direct writes.

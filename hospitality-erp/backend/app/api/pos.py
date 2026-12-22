@@ -13,6 +13,7 @@ from app.idempotency import IdempotentRoute
 from app.models.pos import PosPayment, PosReceipt, PosSale, PosSaleLine, PosShift, PosTerminal
 from app.models.restaurant import MenuItem, MenuItemPrice
 from app.schemas.pos import (
+    AdjustmentsApply,
     CashMovementCreate,
     DiscountApply,
     PaymentCreate,
@@ -26,6 +27,7 @@ from app.schemas.pos import (
     VoidRequest,
 )
 from app.services import pos as service
+from app.settings import get_settings
 
 router = APIRouter(prefix="/api/v1/pos", tags=["pos"], route_class=IdempotentRoute)
 
@@ -328,6 +330,31 @@ async def add_line(
 ) -> dict:
     row = await _run(service.add_line(session, sale_id=sale_id, **payload.model_dump()))
     return _line(row)
+
+
+@router.get("/config")
+async def pos_config(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.read"))],
+) -> dict:
+    """Distribution settings the POS screen shows to cashiers."""
+    settings = get_settings()
+    return {
+        "tip_distribution": settings.pos_tip_distribution,
+        "service_charge_distribution": settings.pos_service_charge_distribution,
+    }
+
+
+@router.post("/sales/{sale_id}/adjustments")
+async def apply_adjustments(
+    sale_id: uuid.UUID,
+    payload: AdjustmentsApply,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = await _run(
+        service.apply_adjustments(session, sale_id=sale_id, **payload.model_dump(exclude_none=True))
+    )
+    return _sale(row)
 
 
 @router.post("/sales/{sale_id}/discount")

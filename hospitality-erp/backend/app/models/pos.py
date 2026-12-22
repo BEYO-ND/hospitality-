@@ -106,6 +106,8 @@ class PosSale(Base):
         ),
         CheckConstraint("status <> 'completed' OR completed_at IS NOT NULL", name="ck_pos_sale_completed"),
         CheckConstraint("status <> 'held' OR held_at IS NOT NULL", name="ck_pos_sale_held"),
+        CheckConstraint("tip_distribution IN ('pooled','individual')", name="ck_pos_sale_tip_distribution"),
+        CheckConstraint("service_charge_distribution IN ('house','staff')", name="ck_pos_sale_service_distribution"),
         Index("ix_pos_sale_terminal", "tenant_id", "terminal_id", "created_at"),
         Index("ix_pos_sale_shift", "tenant_id", "shift_id"),
         Index("ix_pos_sale_status", "tenant_id", "status"),
@@ -143,6 +145,8 @@ class PosSale(Base):
     tax_inclusive: Mapped[bool] = mapped_column(server_default=text("false"))
     service_charge_amount: Mapped[Decimal] = mapped_column(Numeric(18, 4), server_default=text("0"))
     tip_amount: Mapped[Decimal] = mapped_column(Numeric(18, 4), server_default=text("0"))
+    tip_distribution: Mapped[str] = mapped_column(String(30), server_default=text("'pooled'"))
+    service_charge_distribution: Mapped[str] = mapped_column(String(30), server_default=text("'house'"))
     total_amount: Mapped[Decimal] = mapped_column(Numeric(18, 4), server_default=text("0"))
     held_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

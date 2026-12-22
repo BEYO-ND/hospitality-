@@ -1213,3 +1213,24 @@ export function reprintPosReceipt(token: string, receiptId: string): Promise<Pos
     headers: auth(token),
   });
 }
+
+export interface PosConfig {
+  tip_distribution: string;
+  service_charge_distribution: string;
+}
+
+export function getPosConfig(token: string): Promise<PosConfig> {
+  return request<PosConfig>("/pos/config", { headers: auth(token) });
+}
+
+export function applyPosAdjustments(
+  token: string,
+  saleId: string,
+  body: { tip_amount?: string; service_charge_amount?: string },
+): Promise<PosSaleRow> {
+  return request<PosSaleRow>(`/pos/sales/${saleId}/adjustments`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
+}

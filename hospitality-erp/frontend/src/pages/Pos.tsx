@@ -3,9 +3,11 @@ import { Minus, Plus, Printer, ShoppingBag, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   addPosSaleLine,
+  applyPosAdjustments,
   closePosShift,
   ensurePosRoles,
   getPermissions,
+  getPosConfig,
   getPosShift,
   getPosShiftReport,
   listPosProducts,
@@ -109,6 +111,8 @@ export function Pos({ token }: Props) {
   const [syncing, setSyncing] = useState(false);
   const [taxInclusive, setTaxInclusive] = useState(false);
   const [folioId, setFolioId] = useState("");
+  const [tipAmount, setTipAmount] = useState("");
+  const [serviceCharge, setServiceCharge] = useState("");
   const scanRef = useRef<HTMLInputElement>(null);
   const debouncedSearch = useDebouncedValue(search, 200);
 
@@ -133,10 +137,12 @@ export function Pos({ token }: Props) {
     queryFn: () => listPosSales(token, terminal?.id, 8),
     enabled: Boolean(terminal),
   });
+  const posConfig = useQuery({ queryKey: ["pos-config"], queryFn: () => getPosConfig(token) });
 
   const subtotal = useMemo(() => cart.reduce((sum, line) => sum + Number(line.unitPrice) * line.quantity, 0), [cart]);
   const paid = tenders.reduce((sum, tender) => sum + tender.amount, 0);
-  const remaining = Math.max(0, subtotal - paid);
+  const due = subtotal + (Number(tipAmount) || 0) + (Number(serviceCharge) || 0);
+  const remaining = Math.max(0, due - paid);
 
   const filteredProducts = useMemo(() => {
     const needle = debouncedSearch.trim().toLowerCase();
@@ -178,7 +184,16 @@ export function Pos({ token }: Props) {
         idempotency_key: `${sale.clientKey}-l${index}`,
       });
     }
-    let outstanding = sale.lines.reduce((sum, line) => sum + Number(line.unitPrice) * line.quantity, 0);
+    if (sale.tipAmount > 0 || sale.serviceCharge > 0) {
+      await applyPosAdjustments(token, created.id, {
+        ...(sale.tipAmount > 0 ? { tip_amount: sale.tipAmount.toFixed(2) } : {}),
+        ...(sale.serviceCharge > 0 ? { service_charge_amount: sale.serviceCharge.toFixed(2) } : {}),
+      });
+    }
+    let outstanding =
+      sale.lines.reduce((sum, line) => sum + Number(line.unitPrice) * line.quantity, 0) +
+      sale.tipAmount +
+      sale.serviceCharge;
     const total = outstanding.toFixed(2);
     for (const [index, tender] of sale.tenders.entries()) {
       const amount = Math.min(tender.amount, outstanding);
@@ -220,14 +235,16 @@ export function Pos({ token }: Props) {
         tenders:
           tenders.length > 0
             ? tenders.map((tender) => ({ method: tender.method, amount: tender.amount }))
-            : [{ method: paymentMethod, amount: subtotal }],
+            : [{ method: paymentMethod, amount: due }],
         taxInclusive,
         guestFolioId: folioId || null,
+        tipAmount: Number(tipAmount) || 0,
+        serviceCharge: Number(serviceCharge) || 0,
       };
       const method = sale.tenders.map((tender) => tender.method).join(" + ");
       const queuedResult = {
         number: t("pos.queuedLocal"),
-        total: subtotal.toFixed(2),
+        total: due.toFixed(2),
         method,
         lines: cart,
         queued: true,
@@ -250,6 +267,8 @@ export function Pos({ token }: Props) {
       setCart([]);
       setTenders([]);
       setTenderAmount("");
+      setTipAmount("");
+      setServiceCharge("");
       setLastSale(result);
       toast(
         result.queued ? t("pos.queuedOffline") : t("pos.saleComplete", { number: result.number }),
@@ -784,6 +803,49 @@ export function Pos({ token }: Props) {
             </ul>
           )}
 
+          <div className="grid grid-cols-2 gap-2">
+            <label className="grid gap-1 text-xs text-muted">
+              {t("pos.tip")}
+              <Input
+                aria-label={t("pos.tip")}
+                inputMode="decimal"
+                className="min-h-11"
+                value={tipAmount}
+                onChange={(event) => setTipAmount(event.target.value)}
+              />
+            </label>
+            <label className="grid gap-1 text-xs text-muted">
+              {t("pos.serviceCharge")}
+              <span className="flex gap-1">
+                <Input
+                  aria-label={t("pos.serviceCharge")}
+                  inputMode="decimal"
+                  className="min-h-11"
+                  value={serviceCharge}
+                  onChange={(event) => setServiceCharge(event.target.value)}
+                />
+                {[5, 10].map((percent) => (
+                  <Button
+                    key={percent}
+                    variant="secondary"
+                    className="min-h-11 px-2"
+                    onClick={() => setServiceCharge(((subtotal * percent) / 100).toFixed(2))}
+                  >
+                    {percent}%
+                  </Button>
+                ))}
+              </span>
+            </label>
+          </div>
+          {posConfig.data && (
+            <p className="text-[11px] text-muted">
+              {t("pos.distributionNote", {
+                tip: posConfig.data.tip_distribution,
+                service: posConfig.data.service_charge_distribution,
+              })}
+            </p>
+          )}
+
           <div className="flex items-center justify-between text-sm">
             <span className="text-muted">{tenders.length > 0 ? t("pos.remaining") : t("pos.total")}</span>
             <strong className="font-display text-xl tabular-nums text-ink">{formatMoney(remaining)}</strong>
@@ -842,7 +904,7 @@ export function Pos({ token }: Props) {
           >
             {checkout.isPending
               ? t("pos.charging")
-              : t("pos.charge", { amount: formatMoney(tenders.length > 0 ? paid : subtotal) })}
+              : t("pos.charge", { amount: formatMoney(tenders.length > 0 ? paid : due) })}
           </Button>
           <p className="text-[11px] text-muted">{t("pos.keyboardHint")}</p>
 

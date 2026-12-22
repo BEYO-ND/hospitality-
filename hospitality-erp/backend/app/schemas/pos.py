@@ -57,6 +57,13 @@ class DiscountApply(ApiModel):
     discount_amount: Decimal = Field(ge=0)
 
 
+class AdjustmentsApply(ApiModel):
+    tip_amount: Decimal | None = Field(default=None, ge=0)
+    service_charge_amount: Decimal | None = Field(default=None, ge=0)
+    tip_distribution: Literal["pooled", "individual"] | None = None
+    service_charge_distribution: Literal["house", "staff"] | None = None
+
+
 class PaymentCreate(ApiModel):
     method: str = Field(pattern="^(cash|card|room_charge|wallet|other)$")
     amount: Decimal = Field(gt=0)

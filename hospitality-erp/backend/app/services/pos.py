@@ -28,6 +28,7 @@ from app.permissions import POS_ROLE_TEMPLATES
 from app.services.audit import record_audit
 from app.services.guests import post_pos_charge
 from app.services.modules import module_code_for
+from app.settings import get_settings
 
 MONEY = Decimal("0.0001")
 
@@ -364,6 +365,36 @@ async def apply_discount(
         resource_id=sale.id,
         details={"discount_amount": str(discount), "subtotal": str(sale.subtotal_amount)},
     )
+    return sale
+
+
+async def apply_adjustments(
+    session: AsyncSession,
+    *,
+    sale_id: uuid.UUID,
+    tip_amount=None,
+    service_charge_amount=None,
+    tip_distribution: str | None = None,
+    service_charge_distribution: str | None = None,
+) -> PosSale:
+    """Set tips/service charge (and their distribution) on an open sale."""
+    sale = await _locked_sale(session, sale_id)
+    if sale.status != "held":
+        raise PosError("Adjustments only apply to an open sale")
+    settings = get_settings()
+    if tip_amount is not None:
+        tip = _money(tip_amount)
+        if tip < 0:
+            raise PosError("Tip cannot be negative")
+        sale.tip_amount = tip
+    if service_charge_amount is not None:
+        charge = _money(service_charge_amount)
+        if charge < 0:
+            raise PosError("Service charge cannot be negative")
+        sale.service_charge_amount = charge
+    sale.tip_distribution = tip_distribution or settings.pos_tip_distribution
+    sale.service_charge_distribution = service_charge_distribution or settings.pos_service_charge_distribution
+    await _recalculate(session, sale)
     return sale
 
 
