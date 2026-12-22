@@ -33,6 +33,24 @@ test("opens with Ctrl+K, filters and selects", () => {
   expect(screen.queryByPlaceholderText(/jump to/i)).not.toBeInTheDocument();
 });
 
+test("moves through matches with the arrow keys", () => {
+  const onSelect = vi.fn();
+  render(<CommandPalette groups={groups} onSelect={onSelect} />);
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  const input = screen.getByPlaceholderText(/jump to/i);
+
+  fireEvent.keyDown(input, { key: "ArrowUp" });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(onSelect).toHaveBeenLastCalledWith("reservations");
+
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  const reopened = screen.getByPlaceholderText(/jump to/i);
+  fireEvent.keyDown(reopened, { key: "ArrowDown" });
+  fireEvent.keyDown(reopened, { key: "ArrowDown" });
+  fireEvent.keyDown(reopened, { key: "Enter" });
+  expect(onSelect).toHaveBeenLastCalledWith("finance");
+});
+
 test("shows no matches and selects the first result with Enter", () => {
   const onSelect = vi.fn();
   render(<CommandPalette groups={groups} onSelect={onSelect} />);

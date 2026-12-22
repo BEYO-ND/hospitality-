@@ -196,7 +196,7 @@ export function SidebarNav({
                         className={cn(
                           "rounded p-1.5 transition-all duration-200 hover:scale-110 hover:bg-white/10 active:scale-75",
                           pinned
-                            ? "animate-[pin-pop_300ms_ease-out] text-accent"
+                            ? "animate-[pin-pop_300ms_ease-out] text-accent motion-reduce:animate-none"
                             : "text-white/50 opacity-0 focus-visible:opacity-100 group-hover:opacity-100",
                         )}
                       >

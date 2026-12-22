@@ -71,7 +71,7 @@ export function NotificationInbox({ token, onViewAll }: Props) {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-20 mt-2 w-80 origin-top-right animate-scale-in rounded-card border border-line bg-surface p-2 text-sm shadow-overlay"
+          className="absolute right-0 z-20 mt-2 w-80 origin-top-right animate-scale-in rounded-card motion-reduce:animate-none border border-line bg-surface p-2 text-sm shadow-overlay"
         >
           <p className="flex items-center justify-between px-2 py-1">
             <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">{t("inbox.title")}</span>

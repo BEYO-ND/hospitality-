@@ -10,7 +10,7 @@ export function Page({ children, className }: PageProps) {
   return (
     <main
       className={cn(
-        "mx-auto mt-10 w-full max-w-5xl animate-fade-up rounded-card border border-line/80 bg-surface p-6 text-ink shadow-card sm:p-8",
+        "mx-auto mt-10 w-full max-w-5xl animate-fade-up rounded-card motion-reduce:animate-none border border-line/80 bg-surface p-6 text-ink shadow-card sm:p-8",
         className,
       )}
     >

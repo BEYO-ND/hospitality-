@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { fuzzyMatch, type FuzzyMatch } from "../../lib/fuzzy";
 import { t } from "../../i18n/messages";
 import { ICON } from "../../lib/icons";
+import { cn } from "../../lib/utils";
 import { Input } from "../ui/input";
 import { Modal } from "../ui/modal";
 import type { NavGroup } from "./sidebar";
@@ -55,6 +56,7 @@ function Highlight({ text, indices }: { text: string; indices: number[] }) {
 export function CommandPalette({ groups, onSelect, actions = [] }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -62,6 +64,10 @@ export function CommandPalette({ groups, onSelect, actions = [] }: Props) {
       inputRef.current?.focus();
     }
   }, [open]);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query, open]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -105,6 +111,8 @@ export function CommandPalette({ groups, onSelect, actions = [] }: Props) {
     setQuery("");
   }
 
+  const active = Math.min(activeIndex, Math.max(filtered.length - 1, 0));
+
   return (
     <Modal open={open} onClose={() => setOpen(false)} title={t("palette.title")}>
       <div className="relative">
@@ -120,23 +128,34 @@ export function CommandPalette({ groups, onSelect, actions = [] }: Props) {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && filtered[0]) {
+            if (event.key === "ArrowDown") {
               event.preventDefault();
-              choose(filtered[0]);
+              setActiveIndex(Math.min(active + 1, filtered.length - 1));
+            } else if (event.key === "ArrowUp") {
+              event.preventDefault();
+              setActiveIndex(Math.max(active - 1, 0));
+            } else if (event.key === "Enter" && filtered[active]) {
+              event.preventDefault();
+              choose(filtered[active]);
             }
           }}
         />
       </div>
       <ul className="mt-3 max-h-72 overflow-y-auto">
-        {filtered.map(({ entry, match }) => {
+        {filtered.map(({ entry, match }, index) => {
           const Icon = entry.icon;
           return (
             <li key={entry.id}>
               <button
                 type="button"
                 aria-label={entry.label}
+                aria-current={index === active ? "true" : undefined}
+                onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => choose({ entry, match })}
-                className="flex w-full items-center justify-between rounded-control px-2 py-1.5 text-left text-sm transition-colors hover:bg-brand-soft/60 focus-visible:bg-brand-soft/60"
+                className={cn(
+                  "flex w-full items-center justify-between rounded-control px-2 py-1.5 text-left text-sm transition-colors hover:bg-brand-soft/60 focus-visible:bg-brand-soft/60",
+                  index === active && "bg-brand-soft/60",
+                )}
               >
                 <span className="flex items-center gap-2.5">
                   {Icon && (

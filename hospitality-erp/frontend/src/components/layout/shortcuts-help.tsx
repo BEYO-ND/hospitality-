@@ -4,6 +4,9 @@ import { t } from "../../i18n/messages";
 
 const SHORTCUTS: [string, string][] = [
   ["Ctrl / Cmd + K", t("ui.shortcutPalette")],
+  ["/", t("ui.shortcutSearch")],
+  ["n", t("ui.shortcutNew")],
+  ["Ctrl / Cmd + S", t("ui.shortcutSave")],
   ["?", t("ui.shortcutHelp")],
   ["Esc", t("ui.shortcutEscape")],
 ];
