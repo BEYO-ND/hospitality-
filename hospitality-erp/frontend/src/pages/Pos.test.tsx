@@ -64,3 +64,25 @@ test("changes quantities in the cart", async () => {
   fireEvent.click(screen.getByRole("button", { name: /decrease tea/i }));
   expect(screen.getByText(/tap a product/i)).toBeInTheDocument();
 });
+
+test("searches products as you type", async () => {
+  renderWithQuery(<Pos token="t" />);
+  const grid = await screen.findByRole("region", { name: "Products" });
+  fireEvent.change(screen.getByLabelText("Search products"), { target: { value: "tea" } });
+  await waitFor(() => expect(within(grid).queryByRole("button", { name: /espresso/i })).not.toBeInTheDocument());
+  expect(within(grid).getByRole("button", { name: /tea/i })).toBeInTheDocument();
+});
+
+test("adds a scanned barcode to the cart", async () => {
+  renderWithQuery(<Pos token="t" />);
+  await screen.findByRole("region", { name: "Products" });
+  const scan = screen.getByLabelText("Scan barcode or QR");
+
+  fireEvent.change(scan, { target: { value: "TEA" } });
+  fireEvent.submit(scan.closest("form")!);
+  expect(await screen.findByText(/1 ×/)).toBeInTheDocument();
+
+  fireEvent.change(scan, { target: { value: "UNKNOWN" } });
+  fireEvent.submit(scan.closest("form")!);
+  expect(screen.getAllByText(/1 ×/)).toHaveLength(1);
+});

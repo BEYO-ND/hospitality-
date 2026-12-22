@@ -66,7 +66,7 @@ Each item is small enough to become one issue or pull request.
 53. **P0** Implement the POS service layer (open/close shift, add line, apply discount, take payment, void, refund). **done**
 54. **P0** Expose POS API endpoints and generate the typed frontend client. **done**
 55. **P1** Build the POS screen: product/menu grid, cart, totals, payment panel, big touch targets. **done**
-56. **P1** Add barcode/QR scanning and search-as-you-type product lookup.
+56. **P1** Add barcode/QR scanning and search-as-you-type product lookup. **done**
 57. **P1** Make checkout keyboard-first (scan, quantity, pay, print) for speed at the counter.
 58. **P1** Support multiple payment methods and split payments (cash, card, room charge, wallet).
 59. **P1** Implement open/close shift with opening float, cash movements and expected vs counted cash.

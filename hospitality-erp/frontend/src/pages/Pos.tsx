@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   addPosSaleLine,
   listPosProducts,
@@ -21,6 +21,7 @@ import { Skeleton } from "../components/ui/skeleton";
 import { toast } from "../components/ui/toast";
 import { t } from "../i18n/messages";
 import { formatMoney } from "../lib/format";
+import { useDebouncedValue } from "../lib/use-debounced-value";
 import { usePropertyStore } from "../store/property";
 
 interface Props {
@@ -56,6 +57,10 @@ export function Pos({ token }: Props) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [paymentMethod, setPaymentMethod] = useState("cash");
   const [lastSale, setLastSale] = useState<{ number: string; total: string } | null>(null);
+  const [search, setSearch] = useState("");
+  const [scan, setScan] = useState("");
+  const scanRef = useRef<HTMLInputElement>(null);
+  const debouncedSearch = useDebouncedValue(search, 200);
 
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
   const terminals = useQuery({ queryKey: ["pos-terminals"], queryFn: () => listPosTerminals(token) });
@@ -66,6 +71,15 @@ export function Pos({ token }: Props) {
   const shiftId = terminal?.open_shift_id ?? null;
 
   const subtotal = useMemo(() => cart.reduce((sum, line) => sum + Number(line.unitPrice) * line.quantity, 0), [cart]);
+
+  const filteredProducts = useMemo(() => {
+    const needle = debouncedSearch.trim().toLowerCase();
+    const rows = products.data ?? [];
+    if (!needle) {
+      return rows;
+    }
+    return rows.filter((row) => row.name.toLowerCase().includes(needle) || row.code.toLowerCase().includes(needle));
+  }, [products.data, debouncedSearch]);
 
   const openShift = useMutation({
     mutationFn: () => openPosShift(token, terminal!.id, openingFloat || "0"),
@@ -133,6 +147,23 @@ export function Pos({ token }: Props) {
     );
   }
 
+  function submitScan(event: React.FormEvent) {
+    event.preventDefault();
+    const code = scan.trim().toLowerCase();
+    if (!code) {
+      return;
+    }
+    // Barcode/QR scanners behave like a keyboard: the code arrives, then Enter.
+    const product = (products.data ?? []).find((row) => row.code.toLowerCase() === code);
+    if (product) {
+      addToCart(product);
+      setScan("");
+    } else {
+      toast(t("pos.scanUnknown", { code: scan.trim() }), "error");
+    }
+    scanRef.current?.focus();
+  }
+
   const terminalError = terminals.error;
   const productError = products.error;
 
@@ -197,20 +228,44 @@ export function Pos({ token }: Props) {
           ) : (products.data ?? []).length === 0 ? (
             <EmptyState title={t("pos.emptyProducts")} description={t("pos.emptyProductsDesc")} />
           ) : (
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-              {(products.data ?? []).map((product) => (
-                <button
-                  key={product.id}
-                  type="button"
-                  onClick={() => addToCart(product)}
-                  className="grid min-h-20 content-between gap-2 rounded-card border border-line bg-surface p-3 text-left shadow-card transition-all hover:border-brand/40 hover:bg-brand-soft/30 active:scale-[0.99]"
-                >
-                  <span className="font-medium text-ink">{product.name}</span>
-                  <span className="text-sm font-semibold tabular-nums text-brand-strong">
-                    {formatMoney(product.price)}
-                  </span>
-                </button>
-              ))}
+            <div className="grid gap-2">
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  aria-label={t("pos.searchProducts")}
+                  placeholder={t("pos.searchProducts")}
+                  className="max-w-xs"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+                <form onSubmit={submitScan} className="flex min-w-52 flex-1 gap-2">
+                  <Input
+                    ref={scanRef}
+                    aria-label={t("pos.scan")}
+                    placeholder={t("pos.scan")}
+                    value={scan}
+                    onChange={(event) => setScan(event.target.value)}
+                  />
+                </form>
+              </div>
+              {filteredProducts.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted">{t("pos.noMatches", { query: debouncedSearch })}</p>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {filteredProducts.map((product) => (
+                    <button
+                      key={product.id}
+                      type="button"
+                      onClick={() => addToCart(product)}
+                      className="grid min-h-20 content-between gap-2 rounded-card border border-line bg-surface p-3 text-left shadow-card transition-all hover:border-brand/40 hover:bg-brand-soft/30 active:scale-[0.99]"
+                    >
+                      <span className="font-medium text-ink">{product.name}</span>
+                      <span className="text-sm font-semibold tabular-nums text-brand-strong">
+                        {formatMoney(product.price)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </section>
