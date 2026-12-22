@@ -49,7 +49,7 @@ test("rings up products and charges the cart", async () => {
     expect(vi.mocked(takePosPayment)).toHaveBeenCalledWith("t", "sale-1", {
       method: "cash",
       amount: "9.00",
-      idempotency_key: "sale-1-pay",
+      idempotency_key: "sale-1-pay-0",
     }),
   );
   expect(await screen.findByText(/last sale: S-1/i)).toBeInTheDocument();
@@ -109,4 +109,32 @@ test("prints the receipt of the last sale", async () => {
   } finally {
     print.mockRestore();
   }
+});
+
+test("splits a payment across methods", async () => {
+  vi.mocked(takePosPayment).mockClear();
+  renderWithQuery(<Pos token="t" />);
+  const grid = await screen.findByRole("region", { name: "Products" });
+  fireEvent.click(within(grid).getByRole("button", { name: /tea/i }));
+
+  const amount = screen.getByLabelText("Amount tendered");
+  fireEvent.change(amount, { target: { value: "1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add payment" }));
+
+  fireEvent.change(screen.getByLabelText("Payment method"), { target: { value: "card" } });
+  fireEvent.change(screen.getByLabelText("Amount tendered"), { target: { value: "1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add payment" }));
+
+  fireEvent.click(screen.getByRole("button", { name: /charge/i }));
+  await waitFor(() => expect(vi.mocked(takePosPayment)).toHaveBeenCalledTimes(2));
+  expect(vi.mocked(takePosPayment)).toHaveBeenNthCalledWith(1, "t", "sale-1", {
+    method: "cash",
+    amount: "1.00",
+    idempotency_key: "sale-1-pay-0",
+  });
+  expect(vi.mocked(takePosPayment)).toHaveBeenNthCalledWith(2, "t", "sale-1", {
+    method: "card",
+    amount: "1.00",
+    idempotency_key: "sale-1-pay-1",
+  });
 });

@@ -39,6 +39,13 @@ interface CartLine {
 }
 
 let lineCounter = 0;
+let tenderCounter = 0;
+
+interface Tender {
+  key: string;
+  method: string;
+  amount: number;
+}
 
 function toCartLine(product: PosProductRow): CartLine {
   lineCounter += 1;
@@ -67,6 +74,8 @@ export function Pos({ token }: Props) {
   const { printing, print } = usePrint();
   const [search, setSearch] = useState("");
   const [scan, setScan] = useState("");
+  const [tenders, setTenders] = useState<Tender[]>([]);
+  const [tenderAmount, setTenderAmount] = useState("");
   const scanRef = useRef<HTMLInputElement>(null);
   const debouncedSearch = useDebouncedValue(search, 200);
 
@@ -79,6 +88,8 @@ export function Pos({ token }: Props) {
   const shiftId = terminal?.open_shift_id ?? null;
 
   const subtotal = useMemo(() => cart.reduce((sum, line) => sum + Number(line.unitPrice) * line.quantity, 0), [cart]);
+  const paid = tenders.reduce((sum, tender) => sum + tender.amount, 0);
+  const remaining = Math.max(0, subtotal - paid);
 
   const filteredProducts = useMemo(() => {
     const needle = debouncedSearch.trim().toLowerCase();
@@ -122,15 +133,33 @@ export function Pos({ token }: Props) {
           idempotency_key: `${sale.id}-${line.key}`,
         });
       }
-      await takePosPayment(token, sale.id, {
-        method: paymentMethod,
-        amount: subtotal.toFixed(2),
-        idempotency_key: `${sale.id}-pay`,
-      });
-      return { number: sale.sale_number, total: subtotal.toFixed(2), method: paymentMethod, lines: cart };
+      // Split payments: use the tenders, or one full tender for a quick sale.
+      const payments: Tender[] =
+        tenders.length > 0 ? tenders : [{ key: "auto", method: paymentMethod, amount: subtotal }];
+      let outstanding = subtotal;
+      for (const [index, tender] of payments.entries()) {
+        const amount = Math.min(tender.amount, outstanding);
+        if (amount <= 0) {
+          break;
+        }
+        await takePosPayment(token, sale.id, {
+          method: tender.method,
+          amount: amount.toFixed(2),
+          idempotency_key: `${sale.id}-pay-${index}`,
+        });
+        outstanding -= amount;
+      }
+      return {
+        number: sale.sale_number,
+        total: subtotal.toFixed(2),
+        method: payments.map((tender) => tender.method).join(" + "),
+        lines: cart,
+      };
     },
     onSuccess: (result) => {
       setCart([]);
+      setTenders([]);
+      setTenderAmount("");
       setLastSale(result);
       toast(t("pos.saleComplete", { number: result.number }), "success");
     },
@@ -197,6 +226,21 @@ export function Pos({ token }: Props) {
       toast(t("pos.scanUnknown", { code: scan.trim() }), "error");
     }
     scanRef.current?.focus();
+  }
+
+  function addTender() {
+    const amount = Number(tenderAmount || remaining);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast(t("pos.tenderPositive"), "error");
+      return;
+    }
+    if (amount > remaining + 0.0001) {
+      toast(t("pos.tenderTooMuch", { amount: formatMoney(remaining) }), "error");
+      return;
+    }
+    tenderCounter += 1;
+    setTenders((current) => [...current, { key: `tender-${tenderCounter}`, method: paymentMethod, amount }]);
+    setTenderAmount("");
   }
 
   const terminalError = terminals.error;
@@ -363,9 +407,41 @@ export function Pos({ token }: Props) {
             <strong className="font-display text-xl tabular-nums text-ink">{formatMoney(subtotal)}</strong>
           </div>
 
-          <label className="grid gap-1 text-sm font-medium">
-            {t("pos.paymentMethod")}
+          {tenders.length > 0 && (
+            <ul className="grid gap-1 border-b border-line pb-2 text-sm">
+              {tenders.map((tender) => (
+                <li key={tender.key} className="flex items-center justify-between gap-2">
+                  <span className="capitalize text-muted">{tender.method.replace("_", " ")}</span>
+                  <span className="tabular-nums">{formatMoney(tender.amount)}</span>
+                  <Button
+                    variant="ghost"
+                    className="h-9 w-9 p-0 text-danger"
+                    aria-label={t("pos.removeTender", { method: tender.method })}
+                    onClick={() => setTenders((current) => current.filter((item) => item.key !== tender.key))}
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-muted">{tenders.length > 0 ? t("pos.remaining") : t("pos.total")}</span>
+            <strong className="font-display text-xl tabular-nums text-ink">{formatMoney(remaining)}</strong>
+          </div>
+
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            <Input
+              aria-label={t("pos.tenderAmount")}
+              inputMode="decimal"
+              placeholder={formatMoney(remaining)}
+              className="min-h-11"
+              value={tenderAmount}
+              onChange={(event) => setTenderAmount(event.target.value)}
+            />
             <Select
+              aria-label={t("pos.paymentMethod")}
               className="min-h-11"
               value={paymentMethod}
               onChange={(event) => setPaymentMethod(event.target.value)}
@@ -373,15 +449,21 @@ export function Pos({ token }: Props) {
               <option value="cash">{t("pos.cash")}</option>
               <option value="card">{t("pos.card")}</option>
               <option value="room_charge">{t("pos.roomCharge")}</option>
+              <option value="wallet">{t("pos.wallet")}</option>
             </Select>
-          </label>
+          </div>
+          <Button variant="secondary" className="min-h-11" disabled={remaining <= 0} onClick={addTender}>
+            {t("pos.addTender")}
+          </Button>
 
           <Button
             className="min-h-12 text-base"
-            disabled={cart.length === 0 || checkout.isPending}
+            disabled={cart.length === 0 || checkout.isPending || (tenders.length > 0 && remaining > 0.0001)}
             onClick={() => checkout.mutate()}
           >
-            {checkout.isPending ? t("pos.charging") : t("pos.charge", { amount: formatMoney(subtotal) })}
+            {checkout.isPending
+              ? t("pos.charging")
+              : t("pos.charge", { amount: formatMoney(tenders.length > 0 ? paid : subtotal) })}
           </Button>
           <p className="text-[11px] text-muted">{t("pos.keyboardHint")}</p>
 
