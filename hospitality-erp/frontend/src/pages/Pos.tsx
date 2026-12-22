@@ -107,6 +107,7 @@ export function Pos({ token }: Props) {
   const [queue, setQueue] = useState<QueuedSale[]>(() => readQueue(scope));
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
   const [syncing, setSyncing] = useState(false);
+  const [taxInclusive, setTaxInclusive] = useState(false);
   const scanRef = useRef<HTMLInputElement>(null);
   const debouncedSearch = useDebouncedValue(search, 200);
 
@@ -159,7 +160,12 @@ export function Pos({ token }: Props) {
     // Idempotency-Key header, lines and payments via their own keys.
     const created = await openPosSale(
       token,
-      { terminal_id: sale.terminalId, shift_id: sale.shiftId, property_id: sale.propertyId },
+      {
+        terminal_id: sale.terminalId,
+        shift_id: sale.shiftId,
+        property_id: sale.propertyId,
+        tax_inclusive: sale.taxInclusive,
+      },
       sale.clientKey,
     );
     for (const [index, line] of sale.lines.entries()) {
@@ -213,6 +219,7 @@ export function Pos({ token }: Props) {
           tenders.length > 0
             ? tenders.map((tender) => ({ method: tender.method, amount: tender.amount }))
             : [{ method: paymentMethod, amount: subtotal }],
+        taxInclusive,
       };
       const method = sale.tenders.map((tender) => tender.method).join(" + ");
       const queuedResult = {
@@ -502,6 +509,15 @@ export function Pos({ token }: Props) {
             {t("pos.shiftOpen")}
           </span>
         )}
+        <label className="flex min-h-11 items-center gap-2 text-sm text-muted">
+          <input
+            type="checkbox"
+            className="accent-brand"
+            checked={taxInclusive}
+            onChange={(event) => setTaxInclusive(event.target.checked)}
+          />
+          {t("pos.taxInclusive")}
+        </label>
         {can("pos.terminal.manage") && (
           <Button variant="ghost" disabled={setupRoles.isPending} onClick={() => setupRoles.mutate()}>
             {t("pos.setupRoles")}

@@ -139,6 +139,8 @@ class PosSale(Base):
     subtotal_amount: Mapped[Decimal] = mapped_column(Numeric(18, 4), server_default=text("0"))
     discount_amount: Mapped[Decimal] = mapped_column(Numeric(18, 4), server_default=text("0"))
     tax_amount: Mapped[Decimal] = mapped_column(Numeric(18, 4), server_default=text("0"))
+    # True: line prices already contain tax; False: tax is added on top.
+    tax_inclusive: Mapped[bool] = mapped_column(server_default=text("false"))
     service_charge_amount: Mapped[Decimal] = mapped_column(Numeric(18, 4), server_default=text("0"))
     tip_amount: Mapped[Decimal] = mapped_column(Numeric(18, 4), server_default=text("0"))
     total_amount: Mapped[Decimal] = mapped_column(Numeric(18, 4), server_default=text("0"))

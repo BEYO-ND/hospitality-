@@ -9,6 +9,7 @@ const sale = {
   propertyId: "p1",
   lines: [{ description: "Tea", quantity: 1, unitPrice: "2.0000" }],
   tenders: [{ method: "cash", amount: 2 }],
+  taxInclusive: false,
 };
 
 beforeEach(() => localStorage.clear());

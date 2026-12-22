@@ -4457,6 +4457,11 @@
             "title": "Shift Id",
             "type": "string"
           },
+          "tax_inclusive": {
+            "default": false,
+            "title": "Tax Inclusive",
+            "type": "boolean"
+          },
           "terminal_id": {
             "format": "uuid",
             "title": "Terminal Id",

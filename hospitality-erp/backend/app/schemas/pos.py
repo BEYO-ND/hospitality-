@@ -39,6 +39,7 @@ class SaleCreate(ApiModel):
     sale_type: str = Field(default="walk_in", max_length=30)
     guest_folio_id: uuid.UUID | None = None
     reservation_id: uuid.UUID | None = None
+    tax_inclusive: bool = False
 
 
 class SaleLineCreate(ApiModel):

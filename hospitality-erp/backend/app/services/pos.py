@@ -60,17 +60,19 @@ async def _paid_amount(session: AsyncSession, sale_id: uuid.UUID) -> Decimal:
 
 
 async def _recalculate(session: AsyncSession, sale: PosSale) -> None:
-    subtotal = (
+    totals = (
         await session.execute(
-            select(func.coalesce(func.sum(PosSaleLine.line_total), 0)).where(
-                PosSaleLine.sale_id == sale.id, PosSaleLine.status == "active"
-            )
+            select(
+                func.coalesce(func.sum(PosSaleLine.line_total), 0),
+                func.coalesce(func.sum(PosSaleLine.tax_amount), 0),
+            ).where(PosSaleLine.sale_id == sale.id, PosSaleLine.status == "active")
         )
-    ).scalar_one()
-    sale.subtotal_amount = _money(subtotal)
-    sale.total_amount = _money(
-        sale.subtotal_amount - sale.discount_amount + sale.tax_amount + sale.service_charge_amount + sale.tip_amount
-    )
+    ).one()
+    gross = _money(totals[0])
+    sale.tax_amount = _money(totals[1])
+    # Subtotal is always net of tax; the total is what the guest pays.
+    sale.subtotal_amount = _money(gross - sale.tax_amount)
+    sale.total_amount = _money(gross - sale.discount_amount + sale.service_charge_amount + sale.tip_amount)
     await session.flush()
 
 
@@ -249,6 +251,7 @@ async def open_sale(
     guest_folio_id: uuid.UUID | None = None,
     reservation_id: uuid.UUID | None = None,
     sale_number: str | None = None,
+    tax_inclusive: bool = False,
 ) -> PosSale:
     """Start a held ticket on an open shift."""
     shift = await session.get(PosShift, shift_id)
@@ -267,6 +270,7 @@ async def open_sale(
         held_at=datetime.now(timezone.utc),
         guest_folio_id=guest_folio_id,
         reservation_id=reservation_id,
+        tax_inclusive=tax_inclusive,
         created_by=created_by,
     )
     session.add(sale)
@@ -305,7 +309,11 @@ async def add_line(
     if qty <= 0:
         raise PosError("Quantity must be positive")
     price = _money(unit_price)
-    line_total = _money(qty * price - _money(discount_amount) + _money(tax_amount))
+    # Inclusive pricing: the tax is already part of the price. Exclusive:
+    # the tax is added on top.
+    line_total = _money(qty * price - _money(discount_amount))
+    if not sale.tax_inclusive:
+        line_total = _money(line_total + _money(tax_amount))
     if line_total < 0:
         raise PosError("Line total cannot be negative")
     line_no = (
@@ -705,6 +713,7 @@ async def receipt_payload(session: AsyncSession, sale_id: uuid.UUID) -> dict:
         "subtotal": str(sale.subtotal_amount),
         "discount": str(sale.discount_amount),
         "tax": str(sale.tax_amount),
+        "tax_inclusive": sale.tax_inclusive,
         "service_charge": str(sale.service_charge_amount),
         "tip": str(sale.tip_amount),
         "total": str(sale.total_amount),

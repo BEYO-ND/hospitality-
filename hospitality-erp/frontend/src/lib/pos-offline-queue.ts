@@ -8,6 +8,7 @@ export interface QueuedSale {
   propertyId: string;
   lines: { description: string; quantity: number; unitPrice: string }[];
   tenders: { method: string; amount: number }[];
+  taxInclusive: boolean;
 }
 
 function storageKey(scope: string): string {

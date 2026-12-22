@@ -732,6 +732,7 @@ export const messages = {
   "pos.synced": "Queued sale {number} synced",
   "pos.queuedLocal": "Queued offline",
   "pos.queuedOffline": "Sale queued - it will sync when you are back online",
+  "pos.taxInclusive": "Prices include tax",
   "ui.noSavedViews": "No saved views yet.",
   "ui.rowCountOne": "1 row",
   "ui.rowCount": "{count} rows",

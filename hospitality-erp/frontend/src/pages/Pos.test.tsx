@@ -149,6 +149,7 @@ test("rings up products and charges the cart", async () => {
         terminal_id: "term-1",
         shift_id: "shift-1",
         property_id: "prop-1",
+        tax_inclusive: false,
       },
       expect.any(String),
     ),

@@ -244,6 +244,47 @@ async def _scenario() -> None:
             assert voided.status == "voided"
             assert voided.voided_at is not None
 
+            exclusive = await pos.open_sale(
+                session,
+                terminal_id=terminal_id,
+                shift_id=shift2.id,
+                property_id=uuid.uuid4(),
+                created_by=user_id,
+            )
+            await pos.add_line(
+                session,
+                sale_id=exclusive.id,
+                description="Tax exclusive",
+                quantity=1,
+                unit_price=Decimal("10"),
+                tax_amount=Decimal("1.50"),
+                idempotency_key="tax-exclusive",
+            )
+            assert exclusive.subtotal_amount == Decimal("10.0000")
+            assert exclusive.tax_amount == Decimal("1.5000")
+            assert exclusive.total_amount == Decimal("11.5000")
+
+            inclusive = await pos.open_sale(
+                session,
+                terminal_id=terminal_id,
+                shift_id=shift2.id,
+                property_id=uuid.uuid4(),
+                created_by=user_id,
+                tax_inclusive=True,
+            )
+            await pos.add_line(
+                session,
+                sale_id=inclusive.id,
+                description="Tax inclusive",
+                quantity=1,
+                unit_price=Decimal("10"),
+                tax_amount=Decimal("1.50"),
+                idempotency_key="tax-inclusive",
+            )
+            assert inclusive.subtotal_amount == Decimal("8.5000")
+            assert inclusive.tax_amount == Decimal("1.5000")
+            assert inclusive.total_amount == Decimal("10.0000")
+
         with pytest.raises(pos.PosError, match="already voided"):
             async with tenant_session(tenant_id) as session:
                 await pos.void_sale(session, sale_id=sale2_id, voided_by=user_id)

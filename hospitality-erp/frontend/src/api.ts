@@ -1033,7 +1033,7 @@ export function closePosShift(token: string, shiftId: string, countedCash: strin
 
 export function openPosSale(
   token: string,
-  body: { terminal_id: string; shift_id: string; property_id: string },
+  body: { terminal_id: string; shift_id: string; property_id: string; tax_inclusive?: boolean },
   idempotencyKey?: string,
 ): Promise<PosSaleRow> {
   return request<PosSaleRow>("/pos/sales", {
