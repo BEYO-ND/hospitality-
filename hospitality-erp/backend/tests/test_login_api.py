@@ -5,6 +5,7 @@ Needs the local PostgreSQL database with migrations applied.
 import asyncio
 import uuid
 from datetime import datetime, timezone
+from unittest.mock import patch
 
 import httpx
 import pytest
@@ -93,11 +94,23 @@ async def _scenario() -> None:
                 "/api/v1/auth/login", json={"email": email, "password": "wrong", "tenant_code": code1}
             )
             assert bad_password.status_code == 401
+            async with tenant_session(tenant1) as session:
+                actions = (
+                    await session.execute(text("SELECT action_code FROM audit.platform_audit_log"))
+                ).scalars().all()
+                assert "auth.login.failed" in actions
 
             bad_tenant = await client.post(
                 "/api/v1/auth/login", json={"email": email, "password": "secret-password", "tenant_code": "no-such-tenant"}
             )
             assert bad_tenant.status_code == 401
+
+            # A broken audit log must not turn a failed login into a 500.
+            with patch("app.main.record_audit", side_effect=RuntimeError("audit unavailable")):
+                unaudited = await client.post(
+                    "/api/v1/auth/login", json={"email": email, "password": "wrong", "tenant_code": code1}
+                )
+            assert unaudited.status_code == 401
 
             login = await client.post(
                 "/api/v1/auth/login", json={"email": email, "password": "secret-password", "tenant_code": code1}
@@ -160,17 +173,56 @@ async def _scenario() -> None:
             )
             assert expired.status_code == 401
 
-            # Logout revokes the current session.
-            logout = await client.post("/api/v1/auth/logout", headers=new_headers)
-            assert logout.status_code == 204
+            # Reuse detection revoked the whole family: the rotated token and its
+            # access token are dead as well.
             assert (await client.get("/api/v1/me/permissions", headers=new_headers)).status_code == 401
-            after_logout = await client.post(
+            after_reuse = await client.post(
                 "/api/v1/auth/refresh", json={"refresh_token": new_body["refresh_token"], "tenant_code": code1}
             )
+            assert after_reuse.status_code == 401
+
+            # Logout revokes the current session.
+            third = await client.post(
+                "/api/v1/auth/login", json={"email": email, "password": "secret-password", "tenant_code": code1}
+            )
+            assert third.status_code == 200
+            third_headers = {"Authorization": f"Bearer {third.json()['access_token']}"}
+            logout = await client.post("/api/v1/auth/logout", headers=third_headers)
+            assert logout.status_code == 204
+            assert (await client.get("/api/v1/me/permissions", headers=third_headers)).status_code == 401
+            after_logout = await client.post(
+                "/api/v1/auth/refresh", json={"refresh_token": third.json()["refresh_token"], "tenant_code": code1}
+            )
             assert after_logout.status_code == 401
+
+            # A locked account is audited as a lockout, not a generic failure.
+            async with get_session_factory()() as session:
+                await session.execute(
+                    text("UPDATE identity.user_credential SET locked_until = now() + interval '1 hour' WHERE user_id = :id"),
+                    {"id": user_id},
+                )
+                await session.commit()
+            locked = await client.post(
+                "/api/v1/auth/login", json={"email": email, "password": "secret-password", "tenant_code": code1}
+            )
+            assert locked.status_code == 401
+            async with tenant_session(tenant1) as session:
+                actions = (
+                    await session.execute(text("SELECT action_code FROM audit.platform_audit_log"))
+                ).scalars().all()
+                assert "auth.login.locked" in actions
     finally:
         for tenant_id in (tenant1, tenant2):
             async with tenant_session(tenant_id) as session:
+                await session.execute(
+                    text("ALTER TABLE audit.platform_audit_log DISABLE TRIGGER trg_platform_audit_log_immutable")
+                )
+                await session.execute(
+                    text("DELETE FROM audit.platform_audit_log WHERE tenant_id = :id"), {"id": tenant_id}
+                )
+                await session.execute(
+                    text("ALTER TABLE audit.platform_audit_log ENABLE TRIGGER trg_platform_audit_log_immutable")
+                )
                 for model in (TenantMembershipRole, RolePermission, UserSession, TenantMembership, Role):
                     await session.execute(delete(model).where(model.tenant_id == tenant_id))
         async with get_session_factory()() as session:

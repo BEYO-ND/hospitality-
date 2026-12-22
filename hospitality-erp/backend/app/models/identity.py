@@ -16,10 +16,11 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
+from app.models.versioning import VersionedMixin
 
 
 class User(Base):
@@ -77,7 +78,7 @@ class UserCredential(Base):
     user: Mapped[User] = relationship(back_populates="credential")
 
 
-class TenantMembership(Base):
+class TenantMembership(VersionedMixin, Base):
     """Tenant-owned membership linking a global user to one tenant."""
 
     __tablename__ = "tenant_membership"
@@ -237,6 +238,8 @@ class UserSession(Base):
     membership_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     refresh_token_hash: Mapped[str] = mapped_column(String(255), unique=True)
+    # Hashes of rotated tokens: presenting one again means the token was reused.
+    refresh_token_history: Mapped[list] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
     access_token_jti: Mapped[str | None] = mapped_column(String(80), unique=True, nullable=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

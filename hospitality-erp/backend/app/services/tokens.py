@@ -39,8 +39,20 @@ def create_access_token(
     return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM), jti
 
 
+def _verification_keys() -> list[str]:
+    """Current key first, then the previous one during a rotation window."""
+    settings = get_settings()
+    keys = [settings.secret_key]
+    if settings.secret_key_previous and settings.secret_key_previous not in keys:
+        keys.append(settings.secret_key_previous)
+    return keys
+
+
 def decode_access_token(token: str) -> dict:
-    try:
-        return jwt.decode(token, get_settings().secret_key, algorithms=[ALGORITHM])
-    except jwt.PyJWTError as exc:
-        raise InvalidToken("Invalid or expired access token") from exc
+    last_error: Exception | None = None
+    for key in _verification_keys():
+        try:
+            return jwt.decode(token, key, algorithms=[ALGORITHM])
+        except jwt.PyJWTError as exc:
+            last_error = exc
+    raise InvalidToken("Invalid or expired access token") from last_error

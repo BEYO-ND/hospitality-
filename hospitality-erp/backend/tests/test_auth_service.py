@@ -12,13 +12,19 @@ from sqlalchemy import delete, text
 from app.db import get_engine, get_session_factory
 from app.models.identity import TenantMembership, User, UserCredential, UserSession
 from app.models.tenancy import Tenant
+from app.services.access_admin import set_membership_status
 from app.services.auth import (
+    InvalidPassword,
     authenticate,
+    change_password,
     create_session,
     hash_password,
     hash_token,
+    resolve_refresh_token,
     revoke_all_for_membership,
+    revoke_all_sessions_for_user,
     revoke_session,
+    rotate_refresh_token,
     verify_password,
 )
 from app.tenant_context import tenant_session
@@ -115,6 +121,65 @@ async def _scenario() -> None:
             assert revoked_count == 1
             remaining = (await session.execute(text("SELECT count(*) FROM identity.user_session WHERE revoked_at IS NULL"))).scalar_one()
             assert remaining == 0
+
+        async with tenant_session(tenant_id) as session:
+            await create_session(session, tenant_id=tenant_id, membership_id=membership_id, user_id=user_id)
+
+        async with get_session_factory()() as session:
+            with pytest.raises(InvalidPassword):
+                await change_password(
+                    session, user_id=user_id, current_password="wrong", new_password="new-secret-password"
+                )
+            with pytest.raises(ValueError, match="must differ"):
+                await change_password(
+                    session, user_id=user_id, current_password="secret-password", new_password="secret-password"
+                )
+            await change_password(
+                session, user_id=user_id, current_password="secret-password", new_password="new-secret-password"
+            )
+            await session.commit()
+
+        async with get_session_factory()() as session:
+            assert await authenticate(session, email=email, password="secret-password") is None
+            assert await authenticate(session, email=email, password="new-secret-password") is not None
+            await session.commit()
+
+        assert await revoke_all_sessions_for_user(user_id) >= 1
+        async with tenant_session(tenant_id) as session:
+            remaining = (await session.execute(text("SELECT count(*) FROM identity.user_session WHERE revoked_at IS NULL"))).scalar_one()
+            assert remaining == 0
+
+        async with tenant_session(tenant_id) as session:
+            row, token = await create_session(session, tenant_id=tenant_id, membership_id=membership_id, user_id=user_id)
+            family_id = row.id
+        async with tenant_session(tenant_id) as session:
+            found, reused = await resolve_refresh_token(session, token)
+            assert found is not None and reused is False
+            rotated = await rotate_refresh_token(session, found)
+        async with tenant_session(tenant_id) as session:
+            found, reused = await resolve_refresh_token(session, token)
+            assert found is None and reused is True
+        async with tenant_session(tenant_id) as session:
+            revoked = (
+                await session.execute(text("SELECT revoked_at FROM identity.user_session WHERE id = :id"), {"id": family_id})
+            ).scalar_one()
+            assert revoked is not None
+            found, reused = await resolve_refresh_token(session, rotated)
+            assert found is None and reused is False
+
+        async with tenant_session(tenant_id) as session:
+            await create_session(session, tenant_id=tenant_id, membership_id=membership_id, user_id=user_id)
+
+        async with tenant_session(tenant_id) as session:
+            membership, revoked = await set_membership_status(
+                session,
+                tenant_id=tenant_id,
+                membership_id=membership_id,
+                status_value="suspended",
+                actor_id=uuid.uuid4(),
+            )
+            assert membership.status == "suspended"
+            assert revoked == 1
     finally:
         async with tenant_session(tenant_id) as session:
             await session.execute(delete(UserSession).where(UserSession.tenant_id == tenant_id))

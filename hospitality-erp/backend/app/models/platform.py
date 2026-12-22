@@ -19,6 +19,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
+from app.models.versioning import VersionedMixin
 
 
 class Plan(Base):
@@ -67,7 +68,7 @@ class PlanModule(Base):
     sort_order: Mapped[int] = mapped_column(Integer, server_default=text("0"))
 
 
-class PlatformAdmin(Base):
+class PlatformAdmin(VersionedMixin, Base):
     __tablename__ = "platform_admin"
     __table_args__ = (
         CheckConstraint("status IN ('active','suspended')", name="ck_platform_admin_status"),

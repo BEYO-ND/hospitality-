@@ -21,6 +21,10 @@ async def tenant_session(tenant_id: uuid.UUID) -> AsyncIterator[AsyncSession]:
     with the transaction. The context manager commits on success and rolls back
     on error; callers must not commit mid-block or the context is lost.
     """
+    # Fail closed on anything that is not a verified tenant UUID: there is no
+    # default tenant to fall back to.
+    if not isinstance(tenant_id, uuid.UUID):
+        raise ValueError("tenant context requires a verified tenant UUID")
     async with get_session_factory()() as session:
         await session.execute(
             text("SELECT set_config('app.tenant_id', :tenant_id, true)"),

@@ -29,141 +29,12 @@ from app.models.organization import Department, LegalEntity, Organization, Prope
 from app.models.platform import Plan, PlatformAdmin, UsageMetric
 from app.models.pms import AccommodationCategory, AccommodationUnit, Rate, RatePlan, RatePlanVersion
 from app.models.tenancy import Subscription, Tenant
-from app.services import platform_admin as platform_admin_service
+from app.permissions import API_PERMISSIONS
 from app.services.auth import hash_password
+from app.services.bootstrap import ensure_platform_admin
 from app.services.modules import module_code_for
 from app.settings import get_settings
 from app.tenant_context import tenant_session
-
-# Regenerate with:
-# grep -rhoE 'require_permission\("[a-z_.]+"\)' app | sed 's/require_permission("//; s/")//' | sort -u
-DEMO_PERMISSIONS = [
-    "audit.read",
-    "finance.ap_invoice.create",
-    "finance.ap_invoice.read",
-    "finance.ar_invoice.create",
-    "finance.ar_invoice.read",
-    "finance.bank_account.create",
-    "finance.bank_account.read",
-    "finance.expense.pay",
-    "finance.journal.create",
-    "finance.journal.post",
-    "finance.journal.read",
-    "finance.payment.read",
-    "finance.payment.record",
-    "finance.payroll.post",
-    "finance.period.close",
-    "finance.period.manage",
-    "finance.period.read",
-    "finance.period.reopen",
-    "finance.reconciliation.create",
-    "finance.reconciliation.read",
-    "finance.refund.process",
-    "guests.deposit.apply",
-    "guests.folio.read",
-    "guests.folio.void_line",
-    "guests.payment.record",
-    "guests.profile.create",
-    "guests.profile.read",
-    "guests.refund.approve",
-    "guests.refund.request",
-    "hr.attendance.record",
-    "hr.expense.approve",
-    "hr.expense.create",
-    "hr.leave.approve",
-    "hr.leave.request",
-    "hr.leave_type.create",
-    "hr.leave_type.read",
-    "hr.payroll.approve",
-    "hr.payroll.calculate",
-    "hr.payroll.create",
-    "hr.payroll.read",
-    "hr.shift.create",
-    "hr.shift.read",
-    "identity.membership.invite",
-    "identity.membership.read",
-    "identity.membership_role.assign",
-    "identity.permission.read",
-    "identity.role.create",
-    "identity.role.read",
-    "inventory.balance.read",
-    "inventory.count.create",
-    "inventory.count.post",
-    "inventory.count.read",
-    "inventory.item.create",
-    "inventory.item.read",
-    "inventory.location.create",
-    "inventory.location.read",
-    "inventory.movement.create",
-    "inventory.movement.read",
-    "inventory.uom.create",
-    "inventory.uom.read",
-    "inventory.warehouse.create",
-    "inventory.warehouse.read",
-    "laundry.condition.change",
-    "laundry.job.complete",
-    "laundry.job.create",
-    "laundry.job.dispatch",
-    "laundry.job.read",
-    "laundry.job.receive",
-    "operations.housekeeping.assign",
-    "operations.housekeeping.complete",
-    "operations.housekeeping.create",
-    "operations.housekeeping.read",
-    "operations.inspection.create",
-    "operations.room_status.read",
-    "organization.create",
-    "organization.legal_entity.create",
-    "organization.legal_entity.read",
-    "organization.read",
-    "platform.billing.issue",
-    "platform.billing.manage",
-    "platform.billing.read",
-    "platform.subscription.change",
-    "platform.subscription.manage",
-    "platform.subscription.read",
-    "pms.availability_block.create",
-    "pms.availability_block.read",
-    "pms.availability_block.release",
-    "pms.rate.create",
-    "pms.rate_plan.create",
-    "pms.rate_plan.read",
-    "pms.rate_plan.version",
-    "pms.rate.read",
-    "pms.reservation.cancel",
-    "pms.reservation.checkin",
-    "pms.reservation.checkout",
-    "pms.reservation.confirm",
-    "pms.reservation.create",
-    "pms.reservation.no_show",
-    "pms.reservation.read",
-    "pms.reservation.update",
-    "procurement.order.create",
-    "procurement.order.issue",
-    "procurement.order.read",
-    "procurement.receipt.create",
-    "procurement.request.approve",
-    "procurement.request.create",
-    "procurement.request.read",
-    "procurement.request.submit",
-    "procurement.supplier.create",
-    "procurement.supplier.read",
-    "property.create",
-    "property.department.create",
-    "property.department.read",
-    "property.legal_entity.create",
-    "property.legal_entity.read",
-    "property.read",
-    "reporting.read",
-    "restaurant.kitchen.update",
-    "restaurant.order.cancel",
-    "restaurant.order.charge_folio",
-    "restaurant.order.complete",
-    "restaurant.order.create",
-    "restaurant.order.read",
-    "restaurant.order.submit",
-    "tenancy.setting.update",
-]
 
 
 async def seed_demo(*, tenant_code: str, email: str, password: str) -> dict:
@@ -215,7 +86,7 @@ async def seed_demo(*, tenant_code: str, email: str, password: str) -> dict:
         role = Role(tenant_id=tenant_id, code="owner", name="Owner", is_system=True, created_by=user_id)
         session.add(role)
         await session.flush()
-        for code in DEMO_PERMISSIONS:
+        for code in API_PERMISSIONS:
             permission = (await session.execute(select(Permission).where(Permission.code == code))).scalars().first()
             if permission is None:
                 permission = Permission(code=code, module_code=module_code_for(code))
@@ -345,56 +216,64 @@ async def seed_demo(*, tenant_code: str, email: str, password: str) -> dict:
     return result
 
 
-async def create_platform_admin(*, email: str, password: str | None = None, display_name: str | None = None) -> dict:
-    """Grant platform admin to a user, creating the user first when needed.
+async def create_platform_admin(
+    *,
+    email: str,
+    password: str | None = None,
+    display_name: str | None = None,
+    tenant_code: str | None = None,
+) -> dict:
+    """Grant platform admin to a user, bootstrapping the user and tenant when needed.
 
-    This is the bootstrap path: the platform API itself requires an existing
-    administrator, so the first one is created here.
+    Shares the exact rules with the API startup bootstrap (app.services.bootstrap).
     """
-    email = email.strip().lower()
     async with get_session_factory()() as session:
-        user = (await session.execute(select(User).where(User.email == email))).scalars().first()
-        created_user = False
-        if user is None:
-            if not password:
-                raise SystemExit(f"User {email!r} does not exist; pass --password to create it")
-            user = User(email=email, display_name=display_name or email.split("@")[0])
-            session.add(user)
-            await session.flush()
-            session.add(
-                UserCredential(
-                    user_id=user.id,
-                    password_hash=hash_password(password),
-                    password_changed_at=datetime.now(timezone.utc),
-                )
+        try:
+            result = await ensure_platform_admin(
+                session,
+                email=email,
+                password=password,
+                display_name=display_name,
+                tenant_code=tenant_code,
             )
-            created_user = True
-
-        existing = (await session.execute(select(PlatformAdmin).where(PlatformAdmin.user_id == user.id))).scalars().first()
-        if existing is not None:
-            await session.commit()
-            return {
-                "user_id": str(user.id),
-                "email": email,
-                "platform_admin_id": str(existing.id),
-                "status": existing.status,
-                "created_user": created_user,
-                "created_admin": False,
-            }
-
-        # The audit insert policy checks app.user_id against active platform admins.
-        # The row below is inserted in this transaction, so it is visible to the check.
-        await session.execute(text("SELECT set_config('app.user_id', :uid, true)"), {"uid": str(user.id)})
-        row = await platform_admin_service.create_admin(session, user_id=user.id, created_by=user.id)
+        except ValueError as exc:
+            raise SystemExit(str(exc))
         await session.commit()
-        return {
-            "user_id": str(user.id),
-            "email": email,
-            "platform_admin_id": str(row.id),
-            "status": row.status,
-            "created_user": created_user,
-            "created_admin": True,
+        return result
+
+
+async def admin_status() -> dict:
+    """Report platform admins and the configured tenant's memberships."""
+    settings = get_settings()
+    async with get_session_factory()() as session:
+        rows = (
+            await session.execute(
+                select(PlatformAdmin, User).join(User, User.id == PlatformAdmin.user_id).order_by(User.email)
+            )
+        ).all()
+        result: dict = {
+            "tenant_code": settings.platform_admin_tenant_code,
+            "tenant_exists": None,
+            "platform_admins": [
+                {"user_id": str(admin.user_id), "email": user.email, "status": admin.status} for admin, user in rows
+            ],
+            "memberships": [],
         }
+        if settings.platform_admin_tenant_code:
+            tenant = (
+                await session.execute(select(Tenant).where(Tenant.code == settings.platform_admin_tenant_code))
+            ).scalars().first()
+            result["tenant_exists"] = tenant is not None
+            if tenant is not None:
+                await session.execute(text("SELECT set_config('app.tenant_id', :tid, true)"), {"tid": str(tenant.id)})
+                memberships = (
+                    await session.execute(select(TenantMembership).where(TenantMembership.tenant_id == tenant.id))
+                ).scalars().all()
+                result["memberships"] = [
+                    {"membership_id": str(row.id), "user_id": str(row.user_id), "status": row.status}
+                    for row in memberships
+                ]
+        return result
 
 
 def export_openapi(output: str) -> None:
@@ -421,6 +300,10 @@ def main(argv: list[str] | None = None) -> int:
     platform_admin.add_argument("--email", help="defaults to HOSPITALITY_PLATFORM_ADMIN_EMAIL")
     platform_admin.add_argument("--password", help="defaults to HOSPITALITY_PLATFORM_ADMIN_PASSWORD (only used to create a user)")
     platform_admin.add_argument("--display-name", help="defaults to HOSPITALITY_PLATFORM_ADMIN_DISPLAY_NAME")
+    platform_admin.add_argument(
+        "--tenant-code", help="tenant to ensure membership in (login requires one); defaults to HOSPITALITY_PLATFORM_ADMIN_TENANT_CODE"
+    )
+    subparsers.add_parser("admin-status", help="report platform admins and memberships as JSON")
     args = parser.parse_args(argv)
 
     if args.command == "seed-demo":
@@ -436,9 +319,12 @@ def main(argv: list[str] | None = None) -> int:
                 email=email,
                 password=args.password or settings.platform_admin_password,
                 display_name=args.display_name or settings.platform_admin_display_name,
+                tenant_code=args.tenant_code or settings.platform_admin_tenant_code,
             )
         )
         print(json.dumps(result, indent=2))
+    elif args.command == "admin-status":
+        print(json.dumps(asyncio.run(admin_status()), indent=2))
     elif args.command == "export-openapi":
         export_openapi(args.output)
         print(f"wrote {args.output}")

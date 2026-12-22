@@ -21,9 +21,10 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
+from app.models.versioning import VersionedMixin
 
 
-class Tenant(Base):
+class Tenant(VersionedMixin, Base):
     """Tenant root. Not tenant-owned: this table is the tenant boundary."""
 
     __tablename__ = "tenant"
@@ -51,7 +52,7 @@ class Tenant(Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
 
 
-class TenantSetting(Base):
+class TenantSetting(VersionedMixin, Base):
     """Tenant-owned key/value settings. Protected by RLS."""
 
     __tablename__ = "tenant_setting"

@@ -21,6 +21,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
+from app.models.versioning import VersionedMixin
 
 
 class ReservationStatus(Base):
@@ -84,7 +85,7 @@ class AvailabilityBlock(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
-class Reservation(Base):
+class Reservation(VersionedMixin, Base):
     __tablename__ = "reservation"
     __table_args__ = (
         UniqueConstraint("tenant_id", "code", name="uq_reservation_code"),
