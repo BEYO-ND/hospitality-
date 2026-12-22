@@ -1,12 +1,43 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { switchTenant } from "../../api";
+import { useSessionStore } from "../../store/session";
 import { AccountMenu } from "./account-menu";
+
+vi.mock("../../api", () => ({
+  listMyTenants: vi.fn().mockResolvedValue([
+    {
+      tenant_id: "99999999-2222-3333-4444-555555555555",
+      tenant_code: "second",
+      tenant_name: "Second Hotel",
+      membership_id: "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee",
+    },
+  ]),
+  switchTenant: vi.fn().mockResolvedValue({
+    access_token: "next-access",
+    refresh_token: "next-refresh",
+    token_type: "bearer",
+    expires_in: 900,
+    tenant_id: "99999999-2222-3333-4444-555555555555",
+    membership_id: "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee",
+  }),
+}));
 
 const tenantId = "11111111-2222-3333-4444-555555555555";
 const membershipId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 
+function renderMenu(onLogout: () => void = () => {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <AccountMenu tenantId={tenantId} membershipId={membershipId} token="t" onLogout={onLogout} />
+    </QueryClientProvider>,
+  );
+}
+
 test("opens the account menu and signs out after confirmation", () => {
   const onLogout = vi.fn();
-  render(<AccountMenu tenantId={tenantId} membershipId={membershipId} onLogout={onLogout} />);
+  renderMenu(onLogout);
 
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /account menu/i }));
@@ -23,9 +54,23 @@ test("opens the account menu and signs out after confirmation", () => {
 });
 
 test("closes on Escape", () => {
-  render(<AccountMenu tenantId={tenantId} membershipId={membershipId} onLogout={() => {}} />);
+  renderMenu();
   fireEvent.click(screen.getByRole("button", { name: /account menu/i }));
   expect(screen.getByRole("menu")).toBeInTheDocument();
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+});
+
+test("switches to another tenant", async () => {
+  useSessionStore.setState({ session: null });
+  renderMenu();
+  fireEvent.click(screen.getByRole("button", { name: /account menu/i }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: /second hotel/i }));
+
+  await waitFor(() =>
+    expect(vi.mocked(switchTenant)).toHaveBeenCalledWith("t", "99999999-2222-3333-4444-555555555555"),
+  );
+  await waitFor(() =>
+    expect(useSessionStore.getState().session?.tenant_id).toBe("99999999-2222-3333-4444-555555555555"),
+  );
 });

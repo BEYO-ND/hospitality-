@@ -14,7 +14,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session_factory
-from app.models.identity import User, UserCredential, UserSession
+from app.models.identity import TenantMembership, User, UserCredential, UserSession
 from app.models.tenancy import Tenant
 from app.security.passwords import hash_password, verify_password
 from app.settings import get_settings
@@ -210,3 +210,37 @@ async def change_password(
     credential.password_changed_at = datetime.now(timezone.utc)
     credential.must_change_password = False
     await session.flush()
+
+
+async def list_user_tenants(user_id: uuid.UUID) -> list[dict]:
+    """Every tenant where this user has an active membership.
+
+    Memberships are RLS-protected, so this walks each tenant in its own
+    verified context instead of bypassing the policy.
+    """
+    async with get_session_factory()() as session:
+        tenants = (
+            await session.execute(select(Tenant.id, Tenant.code, Tenant.name).where(Tenant.status != "cancelled"))
+        ).all()
+    results = []
+    for tenant_id, code, name in tenants:
+        async with tenant_session(tenant_id) as session:
+            membership_id = (
+                await session.execute(
+                    select(TenantMembership.id).where(
+                        TenantMembership.user_id == user_id,
+                        TenantMembership.tenant_id == tenant_id,
+                        TenantMembership.status == "active",
+                    )
+                )
+            ).scalar_one_or_none()
+        if membership_id is not None:
+            results.append(
+                {
+                    "tenant_id": str(tenant_id),
+                    "tenant_code": code,
+                    "tenant_name": name,
+                    "membership_id": str(membership_id),
+                }
+            )
+    return results

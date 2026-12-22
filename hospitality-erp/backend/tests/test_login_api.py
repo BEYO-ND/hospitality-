@@ -195,6 +195,34 @@ async def _scenario() -> None:
             )
             assert after_logout.status_code == 401
 
+            # Tenant switching: list mine, open a session in another tenant, kill the old one.
+            fourth = await client.post(
+                "/api/v1/auth/login", json={"email": email, "password": "secret-password", "tenant_code": code1}
+            )
+            fourth_headers = {"Authorization": f"Bearer {fourth.json()['access_token']}"}
+            mine = await client.get("/api/v1/auth/my-tenants", headers=fourth_headers)
+            assert mine.status_code == 200
+            assert {row["tenant_id"] for row in mine.json()} >= {str(tenant1), str(tenant2)}
+
+            switched = await client.post(
+                "/api/v1/auth/switch-tenant", json={"tenant_id": str(tenant2)}, headers=fourth_headers
+            )
+            assert switched.status_code == 200, switched.text
+            assert switched.json()["tenant_id"] == str(tenant2)
+            assert switched.json()["membership_id"] == str(membership2_id)
+            stale = await client.get("/api/v1/me/permissions", headers=fourth_headers)
+            assert stale.status_code == 401
+
+            switched_headers = {"Authorization": f"Bearer {switched.json()['access_token']}"}
+            same_tenant = await client.post(
+                "/api/v1/auth/switch-tenant", json={"tenant_id": str(tenant2)}, headers=switched_headers
+            )
+            assert same_tenant.status_code == 400
+            unknown_tenant = await client.post(
+                "/api/v1/auth/switch-tenant", json={"tenant_id": str(uuid.uuid4())}, headers=switched_headers
+            )
+            assert unknown_tenant.status_code == 403
+
             # A locked account is audited as a lockout, not a generic failure.
             async with get_session_factory()() as session:
                 await session.execute(

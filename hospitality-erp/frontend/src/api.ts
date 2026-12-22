@@ -1340,3 +1340,22 @@ export function decidePosRefund(
     body: JSON.stringify({ approve }),
   });
 }
+
+export interface MyTenantRow {
+  tenant_id: string;
+  tenant_code: string;
+  tenant_name: string;
+  membership_id: string;
+}
+
+export function listMyTenants(token: string): Promise<MyTenantRow[]> {
+  return request<MyTenantRow[]>("/auth/my-tenants", { headers: auth(token) });
+}
+
+export function switchTenant(token: string, tenantId: string): Promise<LoginResponse> {
+  return request<LoginResponse>("/auth/switch-tenant", {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ tenant_id: tenantId }),
+  });
+}

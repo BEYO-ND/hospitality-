@@ -1,6 +1,10 @@
-import { Keyboard, Moon, Sun, UserRound } from "lucide-react";
+import { Keyboard, Moon, Sun, UserRound, Building2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { listMyTenants, switchTenant } from "../../api";
+import { useSessionStore } from "../../store/session";
 import { useThemeStore } from "../../store/theme";
+import { toast } from "../ui/toast";
 import { Button } from "../ui/button";
 import { ConfirmDialog } from "../ui/confirm-dialog";
 import { CopyButton } from "../ui/copy-button";
@@ -9,15 +13,32 @@ import { t } from "../../i18n/messages";
 interface Props {
   tenantId: string;
   membershipId: string;
+  token: string;
   onLogout: () => void;
 }
 
-export function AccountMenu({ tenantId, membershipId, onLogout }: Props) {
+export function AccountMenu({ tenantId, membershipId, token, onLogout }: Props) {
   const [open, setOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const theme = useThemeStore((state) => state.theme);
   const toggleTheme = useThemeStore((state) => state.toggle);
+  const setSession = useSessionStore((state) => state.setSession);
+  const queryClient = useQueryClient();
+  const tenants = useQuery({ queryKey: ["my-tenants"], queryFn: () => listMyTenants(token), enabled: open });
+  const otherTenants = (tenants.data ?? []).filter((row) => row.tenant_id !== tenantId);
+
+  async function switchTo(nextTenantId: string) {
+    try {
+      const next = await switchTenant(token, nextTenantId);
+      setSession(next);
+      queryClient.clear();
+      window.location.hash = "home";
+      setOpen(false);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : t("account.switchFailed"), "error");
+    }
+  }
 
   useEffect(() => {
     if (!open) {
@@ -93,6 +114,25 @@ export function AccountMenu({ tenantId, membershipId, onLogout }: Props) {
               {t("account.shortcuts")}
             </button>
           </div>
+
+          {otherTenants.length > 0 && (
+            <div className="mb-3 grid gap-0.5 border-t border-line pt-2">
+              <p className="type-caption uppercase">{t("account.switchTenant")}</p>
+              {otherTenants.map((row) => (
+                <button
+                  key={row.tenant_id}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void switchTo(row.tenant_id)}
+                  className="flex items-center gap-2 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-brand-soft/50"
+                >
+                  <Building2 size={14} aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">{row.tenant_name}</span>
+                  <span className="text-xs text-muted">{row.tenant_code}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           <Button variant="secondary" className="w-full" onClick={() => setConfirmSignOut(true)}>
             {t("account.signOut")}

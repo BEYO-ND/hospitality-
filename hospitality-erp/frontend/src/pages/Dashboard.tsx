@@ -567,7 +567,12 @@ export function Dashboard({ session, onLogout }: Props) {
                 {theme === "dark" ? <Sun size={ICON.md} /> : <Moon size={ICON.md} />}
               </Button>
             </Tooltip>
-            <AccountMenu tenantId={session.tenant_id} membershipId={session.membership_id} onLogout={onLogout} />
+            <AccountMenu
+              tenantId={session.tenant_id}
+              membershipId={session.membership_id}
+              token={session.access_token}
+              onLogout={onLogout}
+            />
           </div>
         </header>
 

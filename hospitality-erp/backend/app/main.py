@@ -65,7 +65,7 @@ from app.schemas.access import (
     UserCreate,
     UserUpdate,
 )
-from app.schemas.auth import ChangePasswordRequest, LoginRequest, LoginResponse, RefreshRequest
+from app.schemas.auth import ChangePasswordRequest, LoginRequest, LoginResponse, RefreshRequest, SwitchTenantRequest
 from app.services.access_admin import (
     assign_membership_roles,
     create_role,
@@ -85,6 +85,7 @@ from app.services.auth import (
     authenticate,
     change_password,
     create_session,
+    list_user_tenants,
     resolve_refresh_token,
     revoke_all_sessions_for_user,
     revoke_session,
@@ -394,6 +395,61 @@ def create_app() -> FastAPI:
             await session.commit()
         # A password change invalidates every existing session, in every tenant.
         await revoke_all_sessions_for_user(principal.user_id)
+
+    @app.get("/api/v1/auth/my-tenants", tags=["auth"])
+    async def my_tenants(
+        principal: Annotated[TenantPrincipal, Depends(get_principal)],
+    ) -> list[dict]:
+        """Tenants this user can switch to (active memberships only)."""
+        return await list_user_tenants(principal.user_id)
+
+    @app.post("/api/v1/auth/switch-tenant", response_model=LoginResponse, tags=["auth"])
+    async def switch_tenant(
+        payload: SwitchTenantRequest,
+        principal: Annotated[TenantPrincipal, Depends(get_principal)],
+        session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    ) -> LoginResponse:
+        """Open a fresh session in another tenant and revoke the previous one."""
+        if payload.tenant_id == principal.tenant_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Already in that tenant")
+        async with tenant_session(payload.tenant_id) as target:
+            membership_id = (
+                await target.execute(
+                    text(
+                        "SELECT id FROM identity.tenant_membership "
+                        "WHERE user_id = :user_id AND tenant_id = :tenant_id AND status = 'active'"
+                    ),
+                    {"user_id": principal.user_id, "tenant_id": payload.tenant_id},
+                )
+            ).scalar_one_or_none()
+            if membership_id is None:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN, detail="No active membership in that tenant"
+                )
+            row, refresh_token = await create_session(
+                target,
+                tenant_id=payload.tenant_id,
+                membership_id=membership_id,
+                user_id=principal.user_id,
+            )
+            access_token, jti = create_access_token(
+                user_id=principal.user_id,
+                tenant_id=payload.tenant_id,
+                membership_id=membership_id,
+                session_id=row.id,
+            )
+            row.access_token_jti = jti
+            await target.flush()
+        if principal.session_id is not None:
+            # The old tenant session must not outlive the switch.
+            await revoke_session(session, principal.session_id)
+        return LoginResponse(
+            access_token=access_token,
+            refresh_token=refresh_token,
+            expires_in=get_settings().access_token_minutes * 60,
+            tenant_id=payload.tenant_id,
+            membership_id=membership_id,
+        )
 
     @app.post(
         "/api/v1/auth/accept-invitation",

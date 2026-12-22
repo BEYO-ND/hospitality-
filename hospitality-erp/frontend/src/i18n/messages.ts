@@ -563,6 +563,8 @@ export const messages = {
   "account.membership": "Membership",
   "account.appearance": "Appearance",
   "account.shortcuts": "Keyboard shortcuts",
+  "account.switchTenant": "Switch tenant",
+  "account.switchFailed": "Could not switch tenant",
   "account.signOutTitle": "Sign out of this workspace?",
   "account.signOutDescription": "Your session will end and you will need to sign in again.",
   "account.signOut": "Sign out",

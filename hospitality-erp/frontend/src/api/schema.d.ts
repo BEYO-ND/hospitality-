@@ -7649,6 +7649,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                offset?: number;
             };
             header?: {
                 "x-tenant-id"?: string | null;
@@ -9716,7 +9717,10 @@ export interface operations {
     };
     list_memberships_endpoint_api_v1_memberships_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header?: {
                 "x-tenant-id"?: string | null;
             };
@@ -10435,6 +10439,7 @@ export interface operations {
             query?: {
                 status?: string | null;
                 limit?: number;
+                offset?: number;
             };
             header?: {
                 "x-tenant-id"?: string | null;
@@ -10964,7 +10969,10 @@ export interface operations {
     };
     list_permissions_endpoint_api_v1_permissions_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header?: {
                 "x-tenant-id"?: string | null;
             };
@@ -11480,7 +11488,10 @@ export interface operations {
     };
     list_products_api_v1_pos_products_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header?: {
                 "x-tenant-id"?: string | null;
             };
@@ -11658,6 +11669,7 @@ export interface operations {
             query?: {
                 terminal_id?: string | null;
                 limit?: number;
+                offset?: number;
             };
             header?: {
                 "x-tenant-id"?: string | null;
@@ -12254,7 +12266,10 @@ export interface operations {
     };
     list_terminals_api_v1_pos_terminals_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header?: {
                 "x-tenant-id"?: string | null;
             };
@@ -13915,7 +13930,10 @@ export interface operations {
     };
     list_roles_api_v1_roles_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header?: {
                 "x-tenant-id"?: string | null;
             };

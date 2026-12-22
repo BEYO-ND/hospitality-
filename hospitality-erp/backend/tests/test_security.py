@@ -21,6 +21,8 @@ UNGUARDED_ROUTES = {
     "/api/v1/auth/logout",
     "/api/v1/auth/change-password",
     "/api/v1/me/permissions",
+    "/api/v1/auth/my-tenants",
+    "/api/v1/auth/switch-tenant",
     "/api/v1/tenant-settings",
 }
 
