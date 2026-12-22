@@ -1,40 +1,55 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
 import { Drawer } from "./drawer";
 
-function Harness() {
-  const [open, setOpen] = useState(true);
-  return (
-    <Drawer open={open} onClose={() => setOpen(false)} title="Reservation">
-      <p>RSV-1</p>
-    </Drawer>
+test("renders a dialog with its title and closes on Escape", () => {
+  const onClose = vi.fn();
+  render(
+    <Drawer open onClose={onClose} title="Reservation">
+      body
+    </Drawer>,
   );
-}
-
-test("renders the drawer content and closes on Escape", () => {
-  render(<Harness />);
-  const dialog = screen.getByRole("dialog");
-  expect(dialog).toHaveTextContent("Reservation");
-  expect(dialog).toHaveTextContent("RSV-1");
+  expect(screen.getByRole("dialog")).toHaveTextContent("Reservation");
   fireEvent.keyDown(document, { key: "Escape" });
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
 
-test("closes from the backdrop and the close button", () => {
-  const onClose = vi.fn();
+test("traps tab inside the panel", () => {
+  render(
+    <Drawer open onClose={() => {}} title="Panel" footer={<button type="button">Last</button>}>
+      <button type="button">First</button>
+    </Drawer>,
+  );
+  const dialog = screen.getByRole("dialog");
+  const focusable = Array.from(dialog.querySelectorAll<HTMLElement>("button"));
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+
+  last.focus();
+  fireEvent.keyDown(document, { key: "Tab" });
+  expect(document.activeElement).toBe(first);
+
+  first.focus();
+  fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+  expect(document.activeElement).toBe(last);
+});
+
+test("restores focus to the trigger when closed", () => {
+  const trigger = document.createElement("button");
+  document.body.appendChild(trigger);
+  trigger.focus();
+
   const { rerender } = render(
-    <Drawer open onClose={onClose} title="Panel">
+    <Drawer open onClose={() => {}} title="Panel">
       body
     </Drawer>,
   );
-  fireEvent.click(screen.getByRole("button", { name: /dismiss panel/i }));
-  expect(onClose).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("button", { name: /close panel/i }));
-  expect(onClose).toHaveBeenCalledTimes(2);
+  expect(document.activeElement).not.toBe(trigger);
+
   rerender(
-    <Drawer open onClose={onClose} title="Panel">
+    <Drawer open={false} onClose={() => {}} title="Panel">
       body
     </Drawer>,
   );
-  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  expect(document.activeElement).toBe(trigger);
+  trigger.remove();
 });

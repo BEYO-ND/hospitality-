@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { useFocusTrap } from "../../lib/use-focus-trap";
 import { Button } from "./button";
 import { t } from "../../i18n/messages";
 
@@ -14,29 +15,7 @@ interface Props {
 
 export function Drawer({ open, onClose, title, children, footer }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
-  const previouslyFocused = useRef<HTMLElement | null>(null);
-  // Keep the latest callback without making it an effect dependency: a new
-  // identity would re-run the effect and steal focus from inside the dialog.
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    previouslyFocused.current = document.activeElement as HTMLElement | null;
-    panelRef.current?.focus();
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        onCloseRef.current();
-      }
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      previouslyFocused.current?.focus();
-    };
-  }, [open]);
+  useFocusTrap(open, panelRef, onClose);
 
   if (!open) {
     return null;
@@ -47,7 +26,7 @@ export function Drawer({ open, onClose, title, children, footer }: Props) {
       <button
         type="button"
         aria-label="Dismiss panel"
-        className="absolute inset-0 animate-fade-in bg-ink/40 backdrop-blur-sm"
+        className="absolute inset-0 animate-fade-in motion-reduce:animate-none bg-ink/40 backdrop-blur-sm"
         onClick={onClose}
       />
       <div

@@ -24,3 +24,12 @@ test("auto-dismisses after the timeout", () => {
     vi.useRealTimers();
   }
 });
+
+test("carries an action link", () => {
+  const onClick = vi.fn();
+  toast("view deleted", "info", { label: "Undo", onClick });
+  const [item] = useToastStore.getState().toasts;
+  expect(item.action?.label).toBe("Undo");
+  item.action?.onClick();
+  expect(onClick).toHaveBeenCalledTimes(1);
+});

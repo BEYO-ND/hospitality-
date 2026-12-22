@@ -34,6 +34,43 @@ test("exposes the API detail message", async () => {
   vi.unstubAllGlobals();
 });
 
+test("reads the unified error envelope", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ code: "conflict", message: "Unit is blocked", request_id: "req-42" }), {
+        status: 409,
+        headers: { "X-Request-ID": "req-42" },
+      }),
+    ),
+  );
+  const error = await getPermissions("token").catch((caught: unknown) => caught);
+  expect(error).toBeInstanceOf(ApiError);
+  expect((error as ApiError).detail).toBe("Unit is blocked");
+  expect((error as ApiError).requestId).toBe("req-42");
+  vi.unstubAllGlobals();
+});
+
+test("maps envelope validation errors onto field errors", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          code: "validation_error",
+          message: "Request validation failed",
+          request_id: "req-43",
+          errors: [{ loc: ["body", "base_amount"], msg: "must be positive", type: "decimal" }],
+        }),
+        { status: 422 },
+      ),
+    ),
+  );
+  const error = await getPermissions("token").catch((caught: unknown) => caught);
+  expect((error as ApiError).fieldErrors).toEqual({ base_amount: "must be positive" });
+  vi.unstubAllGlobals();
+});
+
 test("maps FastAPI validation details onto field errors", async () => {
   vi.stubGlobal(
     "fetch",

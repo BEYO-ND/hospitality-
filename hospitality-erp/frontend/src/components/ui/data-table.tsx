@@ -16,21 +16,33 @@ import {
   Printer,
   Search,
   Trash2,
+  X,
 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ICON } from "../../lib/icons";
 import { cn } from "../../lib/utils";
 import { t } from "../../i18n/messages";
 import { useIsMobile } from "../../lib/use-media-query";
+import { useHashParam } from "../../lib/use-hash-route";
+import { useSessionStore } from "../../store/session";
 import { Button } from "./button";
 import { EmptyState } from "../feedback/empty-state";
+import { ConfirmDialog } from "./confirm-dialog";
 import { Input } from "./input";
 import { TableSkeleton } from "./skeleton";
+import { toast } from "./toast";
 
-export interface FilterDef {
+export interface FilterOption<T> {
+  value: string;
+  label: string;
+  /** Overrides value equality, e.g. date ranges or "needs attention" presets. */
+  match?: (row: T) => boolean;
+}
+
+export interface FilterDef<T> {
   key: string;
   label: string;
-  options: { value: string; label: string }[];
+  options: FilterOption<T>[];
 }
 
 export interface Column<T> {
@@ -64,7 +76,7 @@ interface Props<T> {
   onRowClick?: (row: T) => void;
   /** Enables persistence of search, columns, density and saved views for this table. */
   storageKey?: string;
-  filters?: FilterDef[];
+  filters?: FilterDef<T>[];
   selectable?: boolean;
   rowError?: (row: T) => string | null;
   bulkActions?: (selectedRows: T[], clear: () => void) => React.ReactNode;
@@ -89,6 +101,10 @@ interface Props<T> {
   keyboardRows?: boolean;
   /** Optional inline style per row (for example a view-transition-name). */
   rowStyle?: (row: T) => React.CSSProperties | undefined;
+  /** Hides export, print, density, column and saved-view controls (embedded tables). */
+  minimal?: boolean;
+  /** Splits rows into pages; disable to render every row (embedded/print views). */
+  paginate?: boolean;
 }
 
 interface SavedView {
@@ -100,6 +116,36 @@ interface SavedView {
 }
 
 type Density = "comfortable" | "compact";
+
+type SortState = { key: string; direction: "asc" | "desc" } | null;
+
+function parseSort(token: string): SortState {
+  if (!token) {
+    return null;
+  }
+  const [key, direction] = token.split(":");
+  return key && (direction === "asc" || direction === "desc") ? { key, direction } : null;
+}
+
+function serializeSort(sort: SortState): string {
+  return sort ? `${sort.key}:${sort.direction}` : "";
+}
+
+function parseFilters(token: string): Record<string, string[]> {
+  if (!token) {
+    return {};
+  }
+  try {
+    const parsed = JSON.parse(token) as Record<string, string[]>;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function serializeFilters(filters: Record<string, string[]>): string {
+  return Object.keys(filters).length ? JSON.stringify(filters) : "";
+}
 
 function readStored<T>(key: string, fallback: T): T {
   try {
@@ -189,57 +235,112 @@ export function DataTable<T>({
   renderExpanded,
   keyboardRows = true,
   rowStyle,
+  minimal = false,
+  paginate = true,
 }: Props<T>) {
   /* ----------------------------- State ----------------------------- */
 
-  const [query, setQuery] = useState(() => (storageKey ? (localStorage.getItem(`${storageKey}:query`) ?? "") : ""));
+  // Preferences are per user (membership) and per table, not per browser.
+  const membershipId = useSessionStore((state) => state.session?.membership_id ?? "anonymous");
+  const storagePrefix = storageKey ? `${membershipId}:${storageKey}` : null;
+  // Visible table state lives in the hash too, so refresh and shared links keep the view.
+  const urlKey = storageKey ?? "table";
+  const syncUrl = Boolean(storageKey);
+
+  const [query, setQuery] = useHashParam(
+    `${urlKey}.q`,
+    storagePrefix ? (localStorage.getItem(`${storagePrefix}:query`) ?? "") : "",
+    syncUrl,
+  );
+  const [debouncedQuery, setDebouncedQuery] = useState(query);
   useEffect(() => {
-    if (storageKey) {
-      localStorage.setItem(`${storageKey}:query`, query);
+    const timeout = setTimeout(() => setDebouncedQuery(query), 250);
+    return () => clearTimeout(timeout);
+  }, [query]);
+  const searching = query !== debouncedQuery;
+  useEffect(() => {
+    if (storagePrefix) {
+      localStorage.setItem(`${storagePrefix}:query`, query);
     }
-  }, [query, storageKey]);
+  }, [query, storagePrefix]);
 
   const [hidden, setHidden] = useState<Set<string>>(
-    () => new Set(storageKey ? readStored<string[]>(`${storageKey}:hidden`, []) : []),
+    () => new Set(storagePrefix ? readStored<string[]>(`${storagePrefix}:hidden`, []) : []),
   );
   const [order, setOrder] = useState<string[]>(() => {
     const keys = columns.map((column) => column.key);
-    const stored = storageKey ? readStored<string[]>(`${storageKey}:order`, []) : [];
+    const stored = storagePrefix ? readStored<string[]>(`${storagePrefix}:order`, []) : [];
     return [...stored.filter((key) => keys.includes(key)), ...keys.filter((key) => !stored.includes(key))];
   });
   const [widths, setWidths] = useState<Record<string, number>>(() =>
-    storageKey ? readStored(`${storageKey}:widths`, {}) : {},
+    storagePrefix ? readStored(`${storagePrefix}:widths`, {}) : {},
   );
   const [density, setDensity] = useState<Density>(() =>
-    storageKey ? readStored<Density>(`${storageKey}:density`, "comfortable") : "comfortable",
+    storagePrefix ? readStored<Density>(`${storagePrefix}:density`, "comfortable") : "comfortable",
   );
   const [views, setViews] = useState<Record<string, SavedView>>(() =>
-    storageKey ? readStored(`${storageKey}:views`, {}) : {},
+    storagePrefix ? readStored<Record<string, SavedView>>(`${storagePrefix}:views`, {}) : {},
+  );
+  const [pageSizeState, setPageSizeState] = useState<number>(() =>
+    storagePrefix ? readStored<number>(`${storagePrefix}:pageSize`, pageSize) : pageSize,
   );
   const [viewName, setViewName] = useState("");
+  const [viewToDelete, setViewToDelete] = useState<string | null>(null);
   const viewsMenuRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
-    if (storageKey) writeStored(`${storageKey}:hidden`, [...hidden]);
-  }, [hidden, storageKey]);
+    if (storagePrefix) writeStored(`${storagePrefix}:hidden`, [...hidden]);
+  }, [hidden, storagePrefix]);
   useEffect(() => {
-    if (storageKey) writeStored(`${storageKey}:order`, order);
-  }, [order, storageKey]);
+    if (storagePrefix) writeStored(`${storagePrefix}:order`, order);
+  }, [order, storagePrefix]);
   useEffect(() => {
-    if (storageKey) writeStored(`${storageKey}:widths`, widths);
-  }, [widths, storageKey]);
+    if (storagePrefix) writeStored(`${storagePrefix}:widths`, widths);
+  }, [widths, storagePrefix]);
   useEffect(() => {
-    if (storageKey) writeStored(`${storageKey}:density`, density);
-  }, [density, storageKey]);
+    if (storagePrefix) writeStored(`${storagePrefix}:density`, density);
+  }, [density, storagePrefix]);
   useEffect(() => {
-    if (storageKey) writeStored(`${storageKey}:views`, views);
-  }, [views, storageKey]);
+    if (storagePrefix) writeStored(`${storagePrefix}:views`, views);
+  }, [views, storagePrefix]);
+  useEffect(() => {
+    if (storagePrefix) writeStored(`${storagePrefix}:pageSize`, pageSizeState);
+  }, [pageSizeState, storagePrefix]);
 
-  const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({});
+  const [filtersToken, setFiltersToken] = useHashParam(
+    `${urlKey}.f`,
+    storagePrefix ? serializeFilters(readStored(`${storagePrefix}:filters`, {})) : "",
+    syncUrl,
+  );
+  const activeFilters = useMemo(() => parseFilters(filtersToken), [filtersToken]);
+  const setActiveFilters = (
+    next: Record<string, string[]> | ((current: Record<string, string[]>) => Record<string, string[]>),
+  ) => {
+    const value = typeof next === "function" ? next(activeFilters) : next;
+    setFiltersToken(serializeFilters(value));
+  };
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const isMobile = useIsMobile();
-  const [sort, setSort] = useState<{ key: string; direction: "asc" | "desc" } | null>(null);
-  const [page, setPage] = useState(0);
+  const [sortToken, setSortToken] = useHashParam(
+    `${urlKey}.sort`,
+    serializeSort(storagePrefix ? readStored<SortState>(`${storagePrefix}:sort`, null) : null),
+    syncUrl,
+  );
+  const sort = useMemo(() => parseSort(sortToken), [sortToken]);
+  const setSort = (next: SortState | ((current: SortState) => SortState)) => {
+    const value = typeof next === "function" ? next(sort) : next;
+    setSortToken(serializeSort(value));
+  };
+  const [pageToken, setPageToken] = useHashParam(`${urlKey}.p`, "0", syncUrl);
+  const page = Math.max(0, Number(pageToken) || 0);
+  const setPage = (next: number) => setPageToken(String(Math.max(0, next)));
+
+  useEffect(() => {
+    if (storagePrefix) writeStored(`${storagePrefix}:filters`, activeFilters);
+  }, [activeFilters, storagePrefix]);
+  useEffect(() => {
+    if (storagePrefix) writeStored(`${storagePrefix}:sort`, sort);
+  }, [sort, storagePrefix]);
 
   // Inline editing, grouping, expansion, keyboard navigation and printing.
   const [editing, setEditing] = useState<{ key: string; column: string } | null>(null);
@@ -253,27 +354,34 @@ export function DataTable<T>({
   /* --------------------------- Derivation --------------------------- */
 
   const filtered = useMemo(() => {
-    if (!query) {
+    if (!debouncedQuery) {
       return rows;
     }
-    const needle = query.toLowerCase();
+    const needle = debouncedQuery.toLowerCase();
     return rows.filter((row) => {
       const haystack = searchText
         ? searchText(row)
         : columns.map((column) => String(rawValue(row, column) ?? "")).join(" ");
       return haystack.toLowerCase().includes(needle);
     });
-  }, [rows, query, searchText, columns]);
+  }, [rows, debouncedQuery, searchText, columns]);
 
   const chipFiltered = useMemo(
     () =>
       filtered.filter((row) =>
-        Object.entries(activeFilters).every(
-          ([key, values]) =>
-            values.length === 0 || values.includes(String((row as Record<string, unknown>)[key] ?? "")),
-        ),
+        Object.entries(activeFilters).every(([key, values]) => {
+          if (values.length === 0) {
+            return true;
+          }
+          const definition = filters?.find((filter) => filter.key === key);
+          const raw = String((row as Record<string, unknown>)[key] ?? "");
+          return values.some((value) => {
+            const option = definition?.options.find((item) => item.value === value);
+            return option?.match ? option.match(row) : raw === value;
+          });
+        }),
       ),
-    [filtered, activeFilters],
+    [filtered, activeFilters, filters],
   );
 
   const sorted = useMemo(() => {
@@ -296,13 +404,21 @@ export function DataTable<T>({
     .map((key) => columns.find((column) => column.key === key))
     .filter((column): column is Column<T> => !!column);
   const visibleColumns = orderedColumns.filter((column) => !hidden.has(column.key));
+  const sortableColumns = visibleColumns.filter((column) => column.sortable);
 
   const paging = serverPagination;
-  const effectivePageSize = paging ? paging.pageSize : pageSize;
+  const paginated = paging ? true : paginate;
+  const effectivePageSize = paging ? paging.pageSize : pageSizeState;
   const totalRows = paging ? paging.total : sorted.length;
-  const pageCount = Math.max(1, Math.ceil(totalRows / effectivePageSize));
-  const currentPage = paging ? paging.page : Math.min(page, pageCount - 1);
-  const visible = paging ? sorted : sorted.slice(currentPage * pageSize, currentPage * pageSize + pageSize);
+  const pageCount = paginated ? Math.max(1, Math.ceil(totalRows / effectivePageSize)) : 1;
+  const currentPage = paging ? paging.page : paginated ? Math.min(page, pageCount - 1) : 0;
+  const visible = paging
+    ? sorted
+    : paginated
+      ? sorted.slice(currentPage * effectivePageSize, currentPage * effectivePageSize + effectivePageSize)
+      : sorted;
+  const rangeStart = totalRows === 0 ? 0 : currentPage * effectivePageSize + 1;
+  const rangeEnd = Math.min((currentPage + 1) * effectivePageSize, totalRows);
   const pageKeys = visible.map(rowKey);
   const allOnPageSelected = pageKeys.length > 0 && pageKeys.every((key) => selected.has(key));
   const selectedRows = rows.filter((row) => selected.has(rowKey(row)));
@@ -329,6 +445,15 @@ export function DataTable<T>({
       paging.onPageChange(next);
     } else {
       setPage(next);
+    }
+  }
+
+  function jumpToPage(input: HTMLInputElement) {
+    const next = Number(input.value);
+    if (Number.isInteger(next) && next >= 1 && next <= pageCount) {
+      goToPage(next - 1);
+    } else {
+      input.value = String(currentPage + 1);
     }
   }
 
@@ -548,11 +673,18 @@ export function DataTable<T>({
   }
 
   function deleteView(name: string) {
+    const removed = views[name];
     setViews((current) => {
       const next = { ...current };
       delete next[name];
       return next;
     });
+    if (removed) {
+      toast(t("ui.viewDeleted", { name }), "info", {
+        label: t("ui.undo"),
+        onClick: () => setViews((current) => ({ ...current, [name]: removed })),
+      });
+    }
   }
 
   /* ----------------------------- Render ----------------------------- */
@@ -695,17 +827,42 @@ export function DataTable<T>({
               <Input
                 aria-label={t("ui.search")}
                 placeholder={t("ui.searchPlaceholder")}
-                className="pl-9"
+                className="pl-9 pr-9"
                 value={query}
                 onChange={(event) => {
                   setQuery(event.target.value);
                   setPage(0);
                 }}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    setQuery("");
+                  }
+                }}
               />
+              {searching ? (
+                <span
+                  role="status"
+                  aria-label={t("ui.searching")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted"
+                >
+                  <Loader2 size={ICON.sm} aria-hidden="true" className="animate-spin" />
+                </span>
+              ) : (
+                query && (
+                  <button
+                    type="button"
+                    aria-label={t("ui.clearSearch")}
+                    onClick={() => setQuery("")}
+                    className="absolute right-2 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink"
+                  >
+                    <X size={ICON.xs} aria-hidden="true" />
+                  </button>
+                )
+              )}
             </div>
           )}
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            {sorted.length > 0 && (
+            {!minimal && sorted.length > 0 && (
               <>
                 <Button variant="secondary" onClick={exportCsv} aria-label={t("ui.exportCsv")}>
                   <Download size={ICON.sm} aria-hidden="true" />
@@ -720,69 +877,73 @@ export function DataTable<T>({
                 </Button>
               </>
             )}
-            <Button
-              variant="secondary"
-              aria-label={density === "compact" ? t("ui.comfortableRows") : t("ui.compactRows")}
-              aria-pressed={density === "compact"}
-              onClick={() => setDensity((current) => (current === "compact" ? "comfortable" : "compact"))}
-            >
-              {density === "compact" ? (
-                <AlignJustify size={ICON.sm} aria-hidden="true" />
-              ) : (
-                <List size={ICON.sm} aria-hidden="true" />
-              )}
-            </Button>
-            <details className="relative">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-2 text-sm font-medium text-ink sm:min-h-0 transition-colors hover:border-brand/40 hover:bg-brand-soft/40 [&::-webkit-details-marker]:hidden">
-                <Columns3 size={ICON.sm} aria-hidden="true" />
-                {t("ui.columns")}
-                <ChevronDown size={ICON.xs} aria-hidden="true" className="text-muted" />
-              </summary>
-              <div className="absolute right-0 z-20 mt-1 grid w-56 animate-fade-in gap-0.5 rounded-card border border-line bg-surface p-1.5 shadow-overlay">
-                {orderedColumns.map((column) => (
-                  <div
-                    key={column.key}
-                    className="flex items-center gap-1 rounded-control px-1.5 py-1 transition-colors hover:bg-brand-soft/50"
-                  >
-                    <label className="flex flex-1 cursor-pointer items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 accent-brand"
-                        checked={!hidden.has(column.key)}
-                        onChange={() => toggleColumn(column.key)}
-                      />
-                      {column.header}
-                    </label>
-                    <button
-                      type="button"
-                      aria-label={t("ui.moveLeft", { header: column.header })}
-                      disabled={order.indexOf(column.key) === 0}
-                      onClick={() => moveColumn(column.key, -1)}
-                      className="grid h-7 w-7 place-items-center rounded text-muted transition-colors hover:bg-canvas hover:text-ink disabled:opacity-30"
+            {!minimal && (
+              <Button
+                variant="secondary"
+                aria-label={density === "compact" ? t("ui.comfortableRows") : t("ui.compactRows")}
+                aria-pressed={density === "compact"}
+                onClick={() => setDensity((current) => (current === "compact" ? "comfortable" : "compact"))}
+              >
+                {density === "compact" ? (
+                  <AlignJustify size={ICON.sm} aria-hidden="true" />
+                ) : (
+                  <List size={ICON.sm} aria-hidden="true" />
+                )}
+              </Button>
+            )}
+            {!minimal && (
+              <details className="relative">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-2 text-sm font-medium text-ink sm:min-h-0 transition-colors hover:border-brand/40 hover:bg-brand-soft/40 [&::-webkit-details-marker]:hidden">
+                  <Columns3 size={ICON.sm} aria-hidden="true" />
+                  {t("ui.columns")}
+                  <ChevronDown size={ICON.xs} aria-hidden="true" className="text-muted" />
+                </summary>
+                <div className="absolute right-0 z-20 mt-1 grid w-56 animate-fade-in gap-0.5 motion-reduce:animate-none rounded-card border border-line bg-surface p-1.5 shadow-overlay">
+                  {orderedColumns.map((column) => (
+                    <div
+                      key={column.key}
+                      className="flex items-center gap-1 rounded-control px-1.5 py-1 transition-colors hover:bg-brand-soft/50"
                     >
-                      <ChevronLeft size={ICON.xs} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={t("ui.moveRight", { header: column.header })}
-                      disabled={order.indexOf(column.key) === order.length - 1}
-                      onClick={() => moveColumn(column.key, 1)}
-                      className="grid h-7 w-7 place-items-center rounded text-muted transition-colors hover:bg-canvas hover:text-ink disabled:opacity-30"
-                    >
-                      <ChevronRight size={ICON.xs} aria-hidden="true" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </details>
-            {storageKey && (
+                      <label className="flex flex-1 cursor-pointer items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 accent-brand"
+                          checked={!hidden.has(column.key)}
+                          onChange={() => toggleColumn(column.key)}
+                        />
+                        {column.header}
+                      </label>
+                      <button
+                        type="button"
+                        aria-label={t("ui.moveLeft", { header: column.header })}
+                        disabled={order.indexOf(column.key) === 0}
+                        onClick={() => moveColumn(column.key, -1)}
+                        className="grid h-7 w-7 place-items-center rounded text-muted transition-colors hover:bg-canvas hover:text-ink disabled:opacity-30"
+                      >
+                        <ChevronLeft size={ICON.xs} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={t("ui.moveRight", { header: column.header })}
+                        disabled={order.indexOf(column.key) === order.length - 1}
+                        onClick={() => moveColumn(column.key, 1)}
+                        className="grid h-7 w-7 place-items-center rounded text-muted transition-colors hover:bg-canvas hover:text-ink disabled:opacity-30"
+                      >
+                        <ChevronRight size={ICON.xs} aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+            {!minimal && storageKey && (
               <details ref={viewsMenuRef} className="relative">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-2 text-sm font-medium text-ink sm:min-h-0 transition-colors hover:border-brand/40 hover:bg-brand-soft/40 [&::-webkit-details-marker]:hidden">
                   <Bookmark size={ICON.sm} aria-hidden="true" />
                   {t("ui.views")}
                   <ChevronDown size={ICON.xs} aria-hidden="true" className="text-muted" />
                 </summary>
-                <div className="absolute right-0 z-20 mt-1 grid w-64 animate-fade-in gap-2 rounded-card border border-line bg-surface p-2 shadow-overlay">
+                <div className="absolute right-0 z-20 mt-1 grid w-64 animate-fade-in gap-2 motion-reduce:animate-none rounded-card border border-line bg-surface p-2 shadow-overlay">
                   <form onSubmit={saveView} className="flex gap-1.5">
                     <Input
                       aria-label={t("ui.viewName")}
@@ -815,7 +976,7 @@ export function DataTable<T>({
                           <button
                             type="button"
                             aria-label={t("ui.deleteView", { name })}
-                            onClick={() => deleteView(name)}
+                            onClick={() => setViewToDelete(name)}
                             className="rounded p-1 text-muted transition-colors hover:bg-danger/10 hover:text-danger"
                           >
                             <Trash2 size={ICON.xs} aria-hidden="true" />
@@ -881,9 +1042,15 @@ export function DataTable<T>({
       )}
 
       {selectable && selected.size > 0 && (
-        <div className="flex animate-fade-up flex-wrap items-center gap-2 rounded-control border border-brand/25 bg-brand-soft px-3 py-2 text-sm text-brand-strong motion-reduce:animate-none">
+        <div className="sticky top-0 z-20 flex animate-fade-up flex-wrap items-center gap-2 rounded-control border border-brand/25 bg-brand-soft px-3 py-2 text-sm text-brand-strong shadow-sm motion-reduce:animate-none">
           <span className="font-medium">{t("ui.selectedCount", { count: selected.size })}</span>
           {bulkActions?.(selectedRows, () => setSelected(new Set()))}
+          <Button
+            variant="secondary"
+            onClick={() => download("selected.csv", toCsv(visibleColumns, selectedRows), "text/csv;charset=utf-8")}
+          >
+            {t("ui.exportSelected")}
+          </Button>
           <Button variant="ghost" className="ml-auto" onClick={() => setSelected(new Set())}>
             {t("ui.clear")}
           </Button>
@@ -897,50 +1064,89 @@ export function DataTable<T>({
       ) : (
         <>
           {isMobile ? (
-            <ul className="grid gap-2">
-              {visible.map((row) => {
-                const key = rowKey(row);
-                return (
-                  <li
-                    key={key}
-                    className="rounded-card border border-line bg-surface p-3 shadow-[0_1px_2px_rgba(38,53,45,0.04)] transition-colors hover:border-brand/30"
-                  >
-                    <dl className="grid gap-1.5 text-sm">
-                      {visibleColumns.map((column) => (
-                        <div key={column.key} className="flex items-start justify-between gap-3">
-                          <dt className="text-xs font-medium uppercase tracking-wide text-muted">{column.header}</dt>
-                          <dd className="text-right">
-                            {column.render ? column.render(row) : <CellValue value={rawValue(row, column)} />}
-                          </dd>
-                        </div>
+            <>
+              {sortableColumns.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="flex items-center gap-1.5 text-xs text-muted">
+                    {t("ui.sortBy")}
+                    <select
+                      aria-label={t("ui.sortBy")}
+                      className="rounded-control border border-line bg-surface px-1.5 py-1 text-xs text-ink"
+                      value={sort?.key ?? ""}
+                      onChange={(event) => {
+                        const key = event.target.value;
+                        setSort(key ? { key, direction: "asc" } : null);
+                        setPage(0);
+                      }}
+                    >
+                      <option value="">{t("ui.defaultOrder")}</option>
+                      {sortableColumns.map((column) => (
+                        <option key={column.key} value={column.key}>
+                          {column.header}
+                        </option>
                       ))}
-                    </dl>
-                    {rowError?.(row) && (
-                      <p role="alert" className="mt-2 text-xs text-danger">
-                        {rowError(row)}
-                      </p>
-                    )}
-                    {renderExpanded && (
-                      <div className="mt-2 border-t border-line/70 pt-2 text-sm">{renderExpanded(row)}</div>
-                    )}
-                    {selectable && (
-                      <label className="mt-2 flex items-center gap-2 text-xs text-muted">
-                        <input
-                          type="checkbox"
-                          className="accent-brand"
-                          aria-label={`Select row ${key}`}
-                          checked={selected.has(key)}
-                          onChange={() => toggleRow(key)}
-                        />
-                        Select
-                      </label>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+                    </select>
+                  </label>
+                  {sort && (
+                    <Button
+                      variant="secondary"
+                      aria-label={sort.direction === "asc" ? t("ui.sortDescending") : t("ui.sortAscending")}
+                      onClick={() => setSort({ ...sort, direction: sort.direction === "asc" ? "desc" : "asc" })}
+                    >
+                      {sort.direction === "asc" ? (
+                        <ArrowUp size={ICON.sm} aria-hidden="true" />
+                      ) : (
+                        <ArrowDown size={ICON.sm} aria-hidden="true" />
+                      )}
+                    </Button>
+                  )}
+                </div>
+              )}
+              <ul className="grid gap-2">
+                {visible.map((row) => {
+                  const key = rowKey(row);
+                  return (
+                    <li
+                      key={key}
+                      className="rounded-card border border-line bg-surface p-3 shadow-[0_1px_2px_rgba(38,53,45,0.04)] transition-colors hover:border-brand/30"
+                    >
+                      <dl className="grid gap-1.5 text-sm">
+                        {visibleColumns.map((column) => (
+                          <div key={column.key} className="flex items-start justify-between gap-3">
+                            <dt className="text-xs font-medium uppercase tracking-wide text-muted">{column.header}</dt>
+                            <dd className="text-right">
+                              {column.render ? column.render(row) : <CellValue value={rawValue(row, column)} />}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                      {rowError?.(row) && (
+                        <p role="alert" className="mt-2 text-xs text-danger">
+                          {rowError(row)}
+                        </p>
+                      )}
+                      {renderExpanded && (
+                        <div className="mt-2 border-t border-line/70 pt-2 text-sm">{renderExpanded(row)}</div>
+                      )}
+                      {selectable && (
+                        <label className="mt-2 flex items-center gap-2 text-xs text-muted">
+                          <input
+                            type="checkbox"
+                            className="accent-brand"
+                            aria-label={`Select row ${key}`}
+                            checked={selected.has(key)}
+                            onChange={() => toggleRow(key)}
+                          />
+                          Select
+                        </label>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           ) : (
-            <div className="overflow-x-auto rounded-card border border-line/70">
+            <div className="max-h-[70vh] overflow-auto rounded-card border border-line/70">
               <table className="w-full border-collapse text-sm">
                 {caption && <caption className="sr-only">{caption}</caption>}
                 <colgroup>
@@ -1052,14 +1258,56 @@ export function DataTable<T>({
               </table>
             </div>
           )}
-          {pageCount > 1 && (
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-muted">{t("ui.pageOf", { page: currentPage + 1, pages: pageCount })}</span>
+          {paginated && (pageCount > 1 || (!paging && !minimal)) && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-muted">
+                {t("ui.showingRange", { from: rangeStart, to: rangeEnd, total: totalRows })}
+              </span>
               <div className="flex items-center gap-2">
+                {!paging && !minimal && (
+                  <label className="flex items-center gap-1.5 text-xs text-muted">
+                    {t("ui.rowsPerPage")}
+                    <select
+                      aria-label={t("ui.rowsPerPage")}
+                      className="rounded-control border border-line bg-surface px-1.5 py-1 text-xs text-ink"
+                      value={pageSizeState}
+                      onChange={(event) => {
+                        setPageSizeState(Number(event.target.value));
+                        setPage(0);
+                      }}
+                    >
+                      {[10, 25, 50, 100].map((size) => (
+                        <option key={size} value={size}>
+                          {size}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <Button variant="secondary" disabled={currentPage === 0} onClick={() => goToPage(currentPage - 1)}>
                   <ChevronLeft size={ICON.sm} aria-hidden="true" />
                   {t("ui.previous")}
                 </Button>
+                <label className="flex items-center gap-1 text-xs text-muted">
+                  {t("ui.page")}
+                  <input
+                    key={currentPage}
+                    type="number"
+                    min={1}
+                    max={pageCount}
+                    defaultValue={currentPage + 1}
+                    aria-label={t("ui.goToPage")}
+                    className="h-8 w-14 rounded-control border border-line bg-surface px-1.5 text-center text-xs text-ink"
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        jumpToPage(event.currentTarget);
+                      }
+                    }}
+                    onBlur={(event) => jumpToPage(event.currentTarget)}
+                  />
+                  {t("ui.ofPages", { pages: pageCount })}
+                </label>
                 <Button
                   variant="secondary"
                   disabled={currentPage >= pageCount - 1}
@@ -1102,6 +1350,21 @@ export function DataTable<T>({
           </table>
         </div>
       )}
+
+      <ConfirmDialog
+        open={viewToDelete !== null}
+        title={t("ui.deleteViewTitle", { name: viewToDelete ?? "" })}
+        description={t("ui.deleteViewDescription")}
+        confirmLabel={t("ui.delete")}
+        confirmVariant="danger"
+        onCancel={() => setViewToDelete(null)}
+        onConfirm={() => {
+          if (viewToDelete) {
+            deleteView(viewToDelete);
+          }
+          setViewToDelete(null);
+        }}
+      />
     </div>
   );
 }

@@ -27,6 +27,18 @@ test("date range presets apply immediately", () => {
   expect(onSubmit).toHaveBeenCalledWith({ start: expect.any(String), end: expect.any(String) });
 });
 
+test("date range apply is disabled while pending", () => {
+  render(
+    <DateRangeField
+      value={{ start: "2026-01-01", end: "2026-01-31" }}
+      onChange={() => {}}
+      onSubmit={() => {}}
+      pending
+    />,
+  );
+  expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
+});
+
 test("error summary jumps to the invalid field", () => {
   const onJump = vi.fn();
   render(<FormErrorSummary errors={{ email: { message: "Required" } }} labels={{ email: "Email" }} onJump={onJump} />);

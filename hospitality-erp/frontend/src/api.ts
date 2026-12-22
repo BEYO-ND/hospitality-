@@ -63,12 +63,15 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     let detail = raw;
     let fieldErrors: Record<string, string> | undefined;
     try {
-      const parsed = JSON.parse(raw) as { detail?: unknown };
-      if (parsed && typeof parsed.detail === "string") {
-        detail = parsed.detail;
-      } else if (parsed && Array.isArray(parsed.detail)) {
+      const parsed = JSON.parse(raw) as { detail?: unknown; message?: unknown; errors?: unknown };
+      const validation = Array.isArray(parsed.errors)
+        ? parsed.errors
+        : Array.isArray(parsed.detail)
+          ? parsed.detail
+          : null;
+      if (validation) {
         fieldErrors = {};
-        for (const item of parsed.detail as Array<{ loc?: unknown[]; msg?: string }>) {
+        for (const item of validation as Array<{ loc?: unknown[]; msg?: string }>) {
           const field = [...(item.loc ?? [])].reverse().find((part) => typeof part === "string" && part !== "body") as
             | string
             | undefined;
@@ -79,7 +82,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
         detail =
           Object.entries(fieldErrors)
             .map(([field, message]) => `${field}: ${message}`)
-            .join("; ") || raw;
+            .join("; ") || (typeof parsed.message === "string" ? parsed.message : raw);
+      } else if (parsed && typeof parsed.message === "string") {
+        detail = parsed.message;
+      } else if (parsed && typeof parsed.detail === "string") {
+        detail = parsed.detail;
       }
     } catch {
       // Body is not JSON: keep the raw text.
@@ -787,6 +794,18 @@ export function setMembershipRoles(
   });
 }
 
+export function setMembershipStatus(
+  token: string,
+  membershipId: string,
+  status: "active" | "suspended" | "removed",
+): Promise<{ id: string; status: string; revoked_sessions: number }> {
+  return request(`/memberships/${membershipId}/status`, {
+    method: "PUT",
+    headers: auth(token),
+    body: JSON.stringify({ status }),
+  });
+}
+
 export function inviteMember(
   token: string,
   body: { email: string; initial_role_id?: string },
@@ -879,4 +898,29 @@ export function deliverNotification(
   notificationId: string,
 ): Promise<{ id: string; status: string; attempts: number }> {
   return request(`/notifications/${notificationId}/deliver`, { method: "POST", headers: auth(token) });
+}
+
+export interface OutboxEventRow {
+  event_id: string;
+  event_type: string;
+  status: string;
+  attempts: number;
+  occurred_at: string;
+  dead_letter_reason: string | null;
+}
+
+export function listOutboxEvents(token: string, status?: string, limit = 100): Promise<OutboxEventRow[]> {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (status) {
+    query.set("status", status);
+  }
+  return request<OutboxEventRow[]>(`/outbox-events?${query.toString()}`, { headers: auth(token) });
+}
+
+export function retryOutboxEvent(token: string, eventId: string): Promise<{ event_id: string; status: string }> {
+  return request(`/outbox-events/${eventId}/retry`, { method: "POST", headers: auth(token) });
+}
+
+export function undoOutboxRetry(token: string, eventId: string): Promise<{ event_id: string; status: string }> {
+  return request(`/outbox-events/${eventId}/retry/undo`, { method: "POST", headers: auth(token) });
 }

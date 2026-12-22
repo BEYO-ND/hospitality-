@@ -26,3 +26,22 @@ export function TableSkeleton({ rows = 5, columns = 4 }: { rows?: number; column
     </div>
   );
 }
+
+export function DetailSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div role="status" aria-label={t("ui.loading")} className="grid gap-4">
+      <div className="grid gap-2">
+        <Skeleton className="h-6 w-48" />
+        <Skeleton className="h-4 w-32" />
+      </div>
+      <div className="grid gap-3 rounded-card border border-line/60 p-4">
+        {Array.from({ length: rows }).map((_, index) => (
+          <div key={index} className="flex items-center justify-between gap-4">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-4 w-40" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

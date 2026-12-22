@@ -51,3 +51,38 @@ export function normalizeAmount(value: string): string {
   }
   return amount.toFixed(2);
 }
+
+/** Locale-aware plain number (no currency symbol). */
+export function formatNumber(value: number, options: Intl.NumberFormatOptions = {}): string {
+  return new Intl.NumberFormat(undefined, options).format(value);
+}
+
+/** Grouped decimal for editable money fields; invalid input is returned as-is. */
+export function formatAmount(value: string | number, fractionDigits = 2): string {
+  if (typeof value === "string" && value.trim() === "") {
+    return value;
+  }
+  const amount = toNumber(value);
+  if (Number.isNaN(amount)) {
+    return String(value);
+  }
+  return formatNumber(amount, {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  });
+}
+
+/** A percentage given as a whole number (12.5 -> "12.5%"). */
+export function formatPercent(value: number, fractionDigits = 1): string {
+  return new Intl.NumberFormat(undefined, {
+    style: "percent",
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(value / 100);
+}
+
+/** The locale's symbol for a currency ("€", "$", ...). */
+export function currencySymbol(currency: string = DEFAULT_CURRENCY): string {
+  const parts = new Intl.NumberFormat(undefined, { style: "currency", currency }).formatToParts(0);
+  return parts.find((part) => part.type === "currency")?.value ?? currency;
+}

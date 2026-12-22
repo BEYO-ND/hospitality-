@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { formatPercent } from "../../lib/format";
 import { cn } from "../../lib/utils";
 
 type Tone = "brand" | "accent" | "danger";
@@ -76,7 +77,7 @@ export function StatCard({ label, value, hint, icon: Icon, tone = "brand", trend
                 {change.value > 0 && <ArrowUpRight size={11} aria-hidden="true" />}
                 {change.value < 0 && <ArrowDownRight size={11} aria-hidden="true" />}
                 {change.value > 0 ? "+" : ""}
-                {change.value.toFixed(1)}%
+                {formatPercent(change.value)}
               </span>
             )}
             {change?.period && <span className="text-[11px] text-muted">{change.period}</span>}

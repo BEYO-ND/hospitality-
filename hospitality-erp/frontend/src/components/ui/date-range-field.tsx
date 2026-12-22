@@ -2,6 +2,7 @@ import { dateRangePreset, type DateRangePreset } from "../../lib/dates";
 import { t } from "../../i18n/messages";
 import { Button } from "./button";
 import { Input } from "./input";
+import { SubmitButton } from "./submit-button";
 
 interface Props {
   value: { start: string; end: string };
@@ -9,6 +10,8 @@ interface Props {
   /** Called with the range to apply - on preset click or Apply / Enter. */
   onSubmit?: (range: { start: string; end: string }) => void;
   presets?: DateRangePreset[];
+  /** Disables Apply and shows progress while the report reloads. */
+  pending?: boolean;
 }
 
 const PRESET_LABELS: Record<DateRangePreset, string> = {
@@ -22,7 +25,13 @@ const PRESET_LABELS: Record<DateRangePreset, string> = {
  * Date range with quick presets. Presets apply immediately; the native date
  * inputs support keyboard entry and Enter applies the range.
  */
-export function DateRangeField({ value, onChange, onSubmit, presets = ["today", "7d", "30d", "month"] }: Props) {
+export function DateRangeField({
+  value,
+  onChange,
+  onSubmit,
+  presets = ["today", "7d", "30d", "month"],
+  pending = false,
+}: Props) {
   return (
     <form
       className="flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface p-4 shadow-card"
@@ -60,7 +69,11 @@ export function DateRangeField({ value, onChange, onSubmit, presets = ["today", 
         {t("ui.end")}
         <Input type="date" value={value.end} onChange={(event) => onChange({ ...value, end: event.target.value })} />
       </label>
-      {onSubmit && <Button type="submit">{t("ui.apply")}</Button>}
+      {onSubmit && (
+        <SubmitButton type="submit" pending={pending}>
+          {t("ui.apply")}
+        </SubmitButton>
+      )}
     </form>
   );
 }

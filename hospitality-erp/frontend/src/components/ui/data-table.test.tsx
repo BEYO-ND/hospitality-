@@ -1,5 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useSessionStore } from "../../store/session";
 import { DataTable, toCsv, toExcelHtml } from "./data-table";
+import { useToastStore } from "./toast";
 
 interface Row {
   id: string;
@@ -36,13 +38,26 @@ test("sorts by a column in both directions", () => {
   expect(codes()[0]).toContain("RSV-C");
 });
 
-test("searches and paginates", () => {
+test("searches and paginates", async () => {
   renderTable({ searchable: true });
-  expect(screen.getByText(/1 of 2/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Go to page")).toHaveValue(1);
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
-  expect(screen.getByText(/2 of 2/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Go to page")).toHaveValue(2);
   fireEvent.change(screen.getByLabelText("Search"), { target: { value: "RSV-A" } });
-  expect(screen.getAllByRole("row")).toHaveLength(2);
+  await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
+});
+
+test("shows search progress, then clears the query", async () => {
+  renderTable({ searchable: true });
+  fireEvent.change(screen.getByLabelText("Search"), { target: { value: "RSV-A" } });
+  expect(screen.getByRole("status", { name: /searching/i })).toBeInTheDocument();
+
+  await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
+  expect(screen.queryByRole("status", { name: /searching/i })).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+  expect(screen.getByLabelText("Search")).toHaveValue("");
+  await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(3));
 });
 
 test("shows the empty state", () => {
@@ -99,6 +114,40 @@ test("renders cards instead of a table on small screens", () => {
   }
 });
 
+test("sorts cards on small screens", () => {
+  const original = window.matchMedia;
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: true,
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+  try {
+    renderTable();
+    const firstCard = () => screen.getAllByRole("listitem")[0].textContent;
+    expect(firstCard()).toContain("RSV-B");
+
+    fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "code" } });
+    expect(firstCard()).toContain("RSV-A");
+
+    fireEvent.click(screen.getByRole("button", { name: "Sort descending" }));
+    expect(firstCard()).toContain("RSV-C");
+  } finally {
+    window.matchMedia = original;
+  }
+});
+
+test("long tables scroll with a sticky header and action bar", () => {
+  renderTable({ selectable: true, pageSize: 10 });
+  const table = screen.getByRole("table");
+  expect(table.parentElement).toHaveClass("overflow-auto");
+  expect(table.querySelector("thead")).toHaveClass("sticky");
+
+  fireEvent.click(screen.getByRole("checkbox", { name: /select all/i }));
+  const actionBar = screen.getByText(/^\d+ selected$/).closest("div");
+  expect(actionBar).toHaveClass("sticky");
+});
+
 test("restores a saved search filter", () => {
   localStorage.clear();
   const { unmount } = renderTable({ searchable: true, storageKey: "test-table" });
@@ -153,7 +202,7 @@ test("delegates pagination to the server when provided", () => {
   const onPageChange = vi.fn();
   renderTable({ serverPagination: { page: 0, pageSize: 2, total: 10, onPageChange } });
   expect(screen.getByText("10 rows")).toBeInTheDocument();
-  expect(screen.getByText(/1 of 5/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Go to page")).toHaveAttribute("max", "5");
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   expect(onPageChange).toHaveBeenCalledWith(1);
 });
@@ -189,6 +238,63 @@ test("saves and reapplies a named view", () => {
   fireEvent.change(screen.getByLabelText("Search"), { target: { value: "" } });
   fireEvent.click(screen.getByRole("button", { name: "Only A" }));
   expect(screen.getByLabelText("Search")).toHaveValue("RSV-A");
+  localStorage.clear();
+});
+
+test("filters rows with predicate options and restores them", () => {
+  localStorage.clear();
+  const filters = [
+    {
+      key: "amount",
+      label: "Amount",
+      options: [{ value: "high", label: "High", match: (row: Row) => Number(row.amount) >= 20 }],
+    },
+  ];
+  const first = renderTable({ filters, storageKey: "match-table", pageSize: 10 });
+  fireEvent.click(screen.getByRole("button", { name: /amount: high/i }));
+  expect(screen.getAllByRole("row")).toHaveLength(3);
+  first.unmount();
+
+  renderTable({ filters, storageKey: "match-table", pageSize: 10 });
+  expect(screen.getByRole("button", { name: /amount: high/i })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getAllByRole("row")).toHaveLength(3);
+  localStorage.clear();
+});
+
+test("restores the sort order", () => {
+  localStorage.clear();
+  const first = renderTable({ storageKey: "sort-table" });
+  fireEvent.click(screen.getByRole("button", { name: "Code" }));
+  expect(screen.getAllByRole("row")[1].textContent).toContain("RSV-A");
+  first.unmount();
+
+  renderTable({ storageKey: "sort-table" });
+  expect(screen.getAllByRole("row")[1].textContent).toContain("RSV-A");
+  localStorage.clear();
+});
+
+test("confirms before deleting a saved view", () => {
+  localStorage.clear();
+  useToastStore.setState({ toasts: [] });
+  renderTable({ searchable: true, storageKey: "confirm-views" });
+  fireEvent.click(screen.getByText("Views"));
+  fireEvent.change(screen.getByLabelText("View name"), { target: { value: "Mine" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save view" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete view Mine" }));
+  expect(screen.getByText("Delete view Mine?")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByRole("button", { name: "Mine" })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete view Mine" }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  expect(screen.queryByRole("button", { name: "Mine" })).not.toBeInTheDocument();
+
+  // The toast offers an undo that restores the view.
+  const undo = useToastStore.getState().toasts.at(-1)?.action;
+  expect(undo?.label).toBe("Undo");
+  act(() => undo?.onClick());
+  expect(screen.getByRole("button", { name: "Mine" })).toBeInTheDocument();
   localStorage.clear();
 });
 
@@ -258,5 +364,110 @@ test("prints the full table", async () => {
     expect(document.getElementById("print-section")).toHaveTextContent("Reservations");
   } finally {
     print.mockRestore();
+  }
+});
+
+test("minimal hides the toolbar controls but keeps the rows", () => {
+  renderTable({ minimal: true });
+  expect(screen.queryByLabelText("Export CSV")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Print table" })).not.toBeInTheDocument();
+  expect(screen.getAllByRole("row")).toHaveLength(3);
+});
+
+test("paginate={false} renders every row", () => {
+  renderTable({ paginate: false });
+  expect(screen.getAllByRole("row")).toHaveLength(4);
+  expect(screen.queryByText(/of 2/)).not.toBeInTheDocument();
+});
+
+test("persists the page size per user", () => {
+  const session = {
+    access_token: "a",
+    refresh_token: "r",
+    token_type: "bearer",
+    expires_in: 0,
+    tenant_id: "tenant",
+    membership_id: "user-a",
+  };
+  localStorage.clear();
+  sessionStorage.clear();
+  try {
+    useSessionStore.setState({ session });
+    const first = renderTable({ storageKey: "sized-table", pageSize: 10 });
+    fireEvent.change(screen.getByLabelText("Rows per page"), { target: { value: "25" } });
+    first.unmount();
+
+    // Another user on the same browser does not inherit user-a's preference.
+    useSessionStore.setState({ session: { ...session, membership_id: "user-b" } });
+    const second = renderTable({ storageKey: "sized-table", pageSize: 10 });
+    expect(screen.getByLabelText("Rows per page")).toHaveValue("10");
+    second.unmount();
+
+    useSessionStore.setState({ session });
+    renderTable({ storageKey: "sized-table", pageSize: 10 });
+    expect(screen.getByLabelText("Rows per page")).toHaveValue("25");
+  } finally {
+    useSessionStore.setState({ session: null });
+    localStorage.clear();
+    sessionStorage.clear();
+  }
+});
+
+test("exports only the selected rows", () => {
+  const createObjectURL = vi.fn(() => "blob:selected");
+  Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  try {
+    renderTable({ selectable: true });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select row 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export selected" }));
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(click).toHaveBeenCalledTimes(1);
+  } finally {
+    click.mockRestore();
+  }
+});
+
+test("shows the visible range and jumps to a page", () => {
+  renderTable();
+  expect(screen.getByText(/showing 1.2 of 3/i)).toBeInTheDocument();
+
+  const input = screen.getByLabelText("Go to page");
+  fireEvent.change(input, { target: { value: "2" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(screen.getByText("RSV-C")).toBeInTheDocument();
+  expect(screen.getByText(/showing 3.3 of 3/i)).toBeInTheDocument();
+
+  const invalid = screen.getByLabelText("Go to page");
+  fireEvent.change(invalid, { target: { value: "99" } });
+  fireEvent.blur(invalid);
+  expect(screen.getByLabelText("Go to page")).toHaveValue(2);
+});
+
+test("CSV export respects the active search and filters", async () => {
+  let captured: Blob | null = null;
+  Object.assign(URL, {
+    createObjectURL: vi.fn((blob: Blob) => {
+      captured = blob;
+      return "blob:filtered";
+    }),
+    revokeObjectURL: vi.fn(),
+  });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  try {
+    renderTable({ searchable: true, pageSize: 10 });
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "RSV-A" } });
+    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    const text = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(captured!);
+    });
+    expect(text.split("\n")[0]).toContain("Code");
+    expect(text).toContain("RSV-A");
+    expect(text).not.toContain("RSV-B");
+  } finally {
+    click.mockRestore();
   }
 });
