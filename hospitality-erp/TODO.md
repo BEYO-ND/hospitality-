@@ -102,7 +102,7 @@ Each item is small enough to become one issue or pull request.
 
 ## E. Quality, security & delivery (86-100)
 
-86. **P1** Replace hand-written demo seeding with a versioned, idempotent seed that can be re-run safely.
+86. **P1** Replace hand-written demo seeding with a versioned, idempotent seed that can be re-run safely. **done**
 87. **P1** Regenerate the OpenAPI spec and frontend client in CI; fail when they drift from the backend.
 88. **P1** Add end-to-end tests (Playwright) for login, create record, table filter, checkout.
 89. **P1** Add a CI pipeline that runs backend lint/tests, frontend lint/test/build and the documentation validator.
