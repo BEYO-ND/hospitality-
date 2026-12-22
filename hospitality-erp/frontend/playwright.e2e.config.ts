@@ -11,7 +11,7 @@ export default defineConfig({
   use: {
     baseURL: APP_URL,
     headless: true,
-    channel: "chrome",
+    channel: process.env.CI ? undefined : "chrome",
     viewport: { width: 1280, height: 800 },
   },
   webServer: {

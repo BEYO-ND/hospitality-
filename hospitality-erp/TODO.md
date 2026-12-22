@@ -105,7 +105,7 @@ Each item is small enough to become one issue or pull request.
 86. **P1** Replace hand-written demo seeding with a versioned, idempotent seed that can be re-run safely. **done**
 87. **P1** Regenerate the OpenAPI spec and frontend client in CI; fail when they drift from the backend. **done**
 88. **P1** Add end-to-end tests (Playwright) for login, create record, table filter, checkout. **done**
-89. **P1** Add a CI pipeline that runs backend lint/tests, frontend lint/test/build and the documentation validator.
+89. **P1** Add a CI pipeline that runs backend lint/tests, frontend lint/test/build and the documentation validator. **done**
 90. **P1** Enforce coverage gates in CI and track trends.
 91. **P1** Audit missing indexes on foreign keys and hot query paths; add them with `EXPLAIN` evidence.
 92. **P1** Audit list endpoints for N+1 queries and add eager loading where needed.
