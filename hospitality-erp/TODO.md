@@ -84,7 +84,7 @@ Each item is small enough to become one issue or pull request.
 71. **P0** Define POS permissions (cashier, supervisor, manager) and enforce them in the API and UI. **done**
 72. **P0** Add terminal authentication (device pairing + short session) so a shared tablet knows who is selling. **done**
 73. **P1** Add near-real-time updates across terminals (stock, held sales, shift state) via WebSocket or polling. **done**
-74. **P0** Write POS tests: money math, split payments, refunds, offline replay, RLS and permission checks.
+74. **P0** Write POS tests: money math, split payments, refunds, offline replay, RLS and permission checks. **done**
 75. **P1** Write the POS operator guide and a shift-closing runbook.
 
 ## D. First-run bootstrap & platform admin (76-85)

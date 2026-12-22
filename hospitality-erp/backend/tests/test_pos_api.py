@@ -65,12 +65,14 @@ async def _scenario() -> None:
     tenant_id = uuid.uuid4()
     user_id = uuid.uuid4()
     outsider_id = uuid.uuid4()
+    limited_id = uuid.uuid4()
     approver_id = uuid.uuid4()
 
     async with get_session_factory()() as session:
         session.add(Tenant(id=tenant_id, code=f"posapi-{suffix}", name="POS API", region_code="eu-west", currency_code="EUR"))
         session.add(User(id=user_id, email=f"posapi-{suffix}@example.com", display_name="POS API User"))
         session.add(User(id=outsider_id, email=f"posapi-out-{suffix}@example.com", display_name="Outsider"))
+        session.add(User(id=limited_id, email=f"posapi-limited-{suffix}@example.com", display_name="Limited"))
         for account in (user_id, outsider_id):
             session.add(
                 UserCredential(
@@ -113,6 +115,12 @@ async def _scenario() -> None:
                 )
             )
             membership_id = membership.id
+            limited_membership = TenantMembership(
+                tenant_id=tenant_id, user_id=limited_id, status="active", created_by=user_id
+            )
+            session.add(limited_membership)
+            await session.flush()
+            limited_membership_id = limited_membership.id
             approver_membership = TenantMembership(
                 tenant_id=tenant_id, user_id=approver_id, status="active", created_by=user_id
             )
@@ -134,6 +142,12 @@ async def _scenario() -> None:
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             anonymous = await client.get("/api/v1/pos/terminals")
             assert anonymous.status_code == 401
+            denied = await client.post(
+                "/api/v1/pos/sales",
+                json={"terminal_id": str(uuid.uuid4()), "shift_id": str(uuid.uuid4()), "property_id": str(uuid.uuid4())},
+                headers={"X-Tenant-Id": str(tenant_id), "X-Membership-Id": str(limited_membership_id)},
+            )
+            assert denied.status_code == 403
 
             terminal = await client.post(
                 "/api/v1/pos/terminals",
@@ -327,7 +341,9 @@ async def _scenario() -> None:
             await session.execute(
                 delete(UserCredential).where(UserCredential.user_id.in_([user_id, approver_id, outsider_id]))
             )
-            await session.execute(delete(User).where(User.id.in_([user_id, approver_id, outsider_id])))
+            await session.execute(
+                delete(User).where(User.id.in_([user_id, approver_id, outsider_id, limited_id]))
+            )
             await session.execute(delete(Tenant).where(Tenant.id == tenant_id))
             await session.commit()
 
