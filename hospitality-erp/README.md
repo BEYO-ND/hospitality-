@@ -1,8 +1,10 @@
-# Hospitality Plus ERP
+# Hospitality ERP
 
-Multi-tenant hospitality management platform: front desk (PMS), restaurant and
-POS, housekeeping and operations, inventory and procurement, laundry, HR and
-payroll, finance, SaaS billing, notifications and platform administration.
+Implementation workspace for the independent Hospitality Management ERP.
+
+The architecture blueprint lives in `../documentations/hospitality-erp-architecture/` and is the source of truth for
+requirements and decisions, logical database models, API conventions, security rules and the development roadmap.
+Setup and conventions: `DEVELOPMENT.md`. Architecture Decision Records: `docs/adr/`.
 
 ## Stack
 
@@ -18,12 +20,14 @@ payroll, finance, SaaS billing, notifications and platform administration.
 ## Layout
 
 ```
-hospitality-erp/
-  backend/        FastAPI app, models, services, API routers, migrations, tests
-  frontend/       React app, shared UI components, pages, unit and E2E tests
-  docs/           deployment, security review, POS guide, runbooks, OpenAPI
-  scripts/        backup/restore, API drift, FK index and N+1 audits
-  TODO.md         the 100-item roadmap (all items delivered)
+docker-compose.yml      PostgreSQL, Redis, API, worker, frontend and backup services
+backend/                FastAPI + SQLAlchemy 2 + Alembic (49 migrations), tests
+frontend/               React + TypeScript + Vite client, unit and E2E tests
+docs/                   deployment, security review, POS guide, runbooks, OpenAPI
+docs/adr/               Architecture Decision Records
+scripts/                backup/restore, API drift, FK index and N+1 audits
+DEVELOPMENT.md          Setup, tests and conventions
+TODO.md                 The 100-item roadmap (all items delivered)
 ```
 
 ## Quick start
@@ -46,8 +50,7 @@ cd backend && .venv/bin/alembic upgrade head
 cd ../frontend && npm install && npm run dev
 ```
 
-Docker alternative: `docker compose up -d` from `hospitality-erp/`
-(Postgres, Redis, API, worker, frontend and the backup loop).
+Docker alternative: `docker compose up -d` from `hospitality-erp/`.
 
 Useful CLI commands (from `backend/`):
 
@@ -56,6 +59,18 @@ Useful CLI commands (from `backend/`):
 .venv/bin/python -m app.cli create-platform-admin  # idempotent bootstrap from .env
 .venv/bin/python -m app.cli seed-demo              # versioned demo tenant
 ```
+
+## Status
+
+- Database: all 18 logical schemas of the blueprint, forced RLS on every tenant-owned table.
+- Backend: permission-guarded APIs for tenancy, identity/RBAC, organization/property, platform and SaaS billing,
+  PMS, guests/folios, restaurant, inventory, procurement, laundry, Finance, HR, housekeeping/maintenance,
+  reporting, integrations, audit and Point of Sale (terminals, shifts, split payments, refunds, X/Z reports,
+  offline replay); transactional outbox, dispatcher and consumers.
+- Frontend: login plus pages for reservations, folios, restaurant, POS, inventory, procurement, HR payroll,
+  billing, housekeeping, laundry, Finance, platform administration, reports, access management and permissions.
+- Tests: 220 backend tests (93% coverage, Ruff clean), 241 frontend tests, 3 Playwright E2E flows.
+- Open blueprint decision: R-23 (module-code taxonomy), recorded in ADR 0006.
 
 ## Testing
 
