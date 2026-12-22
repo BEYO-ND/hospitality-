@@ -20,10 +20,12 @@ from app.schemas.platform import (
     PlatformAdminStatus,
     PlatformModuleCreate,
     PlatformPlanCreate,
+    PlatformTenantAdminCreate,
     PlatformTenantCreate,
     PlatformTenantUpdate,
 )
 from app.services import platform_admin as service
+from app.services.access_admin import ensure_tenant_admin
 from app.services.auth import revoke_all_for_tenant, revoke_all_sessions_for_user
 from app.tenant_context import tenant_session
 
@@ -91,6 +93,32 @@ async def update_tenant(tenant_id: uuid.UUID, payload: PlatformTenantUpdate, adm
         async with tenant_session(row.id) as tenant_db:
             await revoke_all_for_tenant(tenant_db, row.id)
     return {"id": str(row.id), "name": row.name, "status": row.status, "version": row.version}
+
+
+@router.post("/tenants/{tenant_id}/admins", status_code=status.HTTP_201_CREATED)
+async def create_tenant_admin(
+    tenant_id: uuid.UUID,
+    payload: PlatformTenantAdminCreate,
+    admin_id: AdminId,
+) -> dict:
+    """Create (or reuse) a user and make them an administrator of one tenant."""
+    async with get_session_factory()() as session:
+        tenant = await session.get(Tenant, tenant_id)
+        if tenant is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+    async with tenant_session(tenant_id) as session:
+        try:
+            return await ensure_tenant_admin(
+                session,
+                tenant_id=tenant_id,
+                email=payload.email,
+                password=payload.password,
+                display_name=payload.display_name,
+                role_ids=payload.role_ids,
+                actor_id=admin_id,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
 
 
 @router.get("/admins")

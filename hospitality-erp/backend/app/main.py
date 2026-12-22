@@ -44,7 +44,7 @@ from app.errors import (
 from app.health import check_database, check_redis
 from app.logging_config import configure_logging
 from app.middleware import body_size_limit_middleware, request_id_middleware
-from app.models.identity import Role, TenantMembership
+from app.models.identity import Role, TenantMembership, User
 from app.models.tenancy import TenantSetting
 from app.monitoring import collect_metrics, evaluate_alerts
 from app.rate_limit import rate_limit
@@ -56,6 +56,7 @@ from app.schemas.access import (
     MembershipRoleUpdate,
     MembershipStatusUpdate,
     RoleCreate,
+    RoleUpdate,
     SettingValue,
 )
 from app.schemas.auth import ChangePasswordRequest, LoginRequest, LoginResponse, RefreshRequest
@@ -65,6 +66,7 @@ from app.services.access_admin import (
     list_memberships,
     list_permissions,
     set_membership_status,
+    update_role,
 )
 from app.services.audit import record_audit
 from app.services.auth import (
@@ -463,6 +465,34 @@ def create_app() -> FastAPI:
         )
         return {"id": str(role.id), "code": role.code, "name": role.name, "status": role.status}
 
+    @app.put("/api/v1/roles/{role_id}", tags=["identity"])
+    async def update_role_endpoint(
+        role_id: uuid.UUID,
+        payload: RoleUpdate,
+        principal: Annotated[TenantPrincipal, Depends(require_permission("identity.role.update"))],
+        session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    ) -> dict:
+        try:
+            role = await update_role(
+                session,
+                tenant_id=principal.tenant_id,
+                role_id=role_id,
+                name=payload.name,
+                description=payload.description,
+                status_value=payload.status,
+            )
+        except LookupError:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Role not found")
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+        return {
+            "id": str(role.id),
+            "code": role.code,
+            "name": role.name,
+            "description": role.description,
+            "status": role.status,
+        }
+
     @app.get("/api/v1/permissions", tags=["identity"])
     async def list_permissions_endpoint(
         principal: Annotated[TenantPrincipal, Depends(require_permission("identity.permission.read"))],
@@ -477,7 +507,25 @@ def create_app() -> FastAPI:
         session: Annotated[AsyncSession, Depends(get_tenant_session)],
     ) -> list[dict]:
         rows = await list_memberships(session)
-        return [{"id": str(row.id), "user_id": str(row.user_id), "status": row.status} for row in rows]
+        user_ids = [row.user_id for row in rows]
+        users = (
+            {
+                user.id: user
+                for user in (await session.execute(select(User).where(User.id.in_(user_ids)))).scalars()
+            }
+            if user_ids
+            else {}
+        )
+        return [
+            {
+                "id": str(row.id),
+                "user_id": str(row.user_id),
+                "email": users[row.user_id].email if row.user_id in users else None,
+                "display_name": users[row.user_id].display_name if row.user_id in users else None,
+                "status": row.status,
+            }
+            for row in rows
+        ]
 
     @app.put("/api/v1/memberships/{membership_id}/roles", tags=["identity"])
     async def set_membership_roles(
