@@ -865,3 +865,83 @@ async def reprint_receipt(session: AsyncSession, receipt_id: uuid.UUID) -> dict:
     receipt.printed_count += 1
     await session.flush()
     return await receipt_payload(session, receipt.sale_id)
+
+
+async def hold_sale(
+    session: AsyncSession,
+    *,
+    sale_id: uuid.UUID,
+    label: str,
+    held_by: uuid.UUID,
+    note: str | None = None,
+    expires_at: datetime | None = None,
+) -> HeldSale:
+    """Park an open sale so another terminal can resume it."""
+    sale = await _locked_sale(session, sale_id)
+    if sale.status != "held":
+        raise PosError("Only an open sale can be held")
+    existing = (
+        await session.execute(select(HeldSale).where(HeldSale.sale_id == sale_id))
+    ).scalars().first()
+    if existing is not None:
+        return existing
+    row = HeldSale(
+        tenant_id=sale.tenant_id,
+        sale_id=sale.id,
+        terminal_id=sale.terminal_id,
+        label=label,
+        note=note,
+        held_by=held_by,
+        expires_at=expires_at,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def resume_sale(
+    session: AsyncSession, *, held_sale_id: uuid.UUID, terminal_id: uuid.UUID, shift_id: uuid.UUID
+) -> PosSale:
+    """Take a parked sale onto this terminal's open shift."""
+    held = (
+        await session.execute(select(HeldSale).where(HeldSale.id == held_sale_id).with_for_update())
+    ).scalars().first()
+    if held is None:
+        raise LookupError("Held sale not found")
+    if held.resumed_at is not None:
+        raise PosError("Sale was already resumed")
+    sale = await _locked_sale(session, held.sale_id)
+    if sale.status != "held":
+        raise PosError("Sale is no longer open")
+    shift = await session.get(PosShift, shift_id)
+    if shift is None or shift.status != "open" or shift.terminal_id != terminal_id:
+        raise PosError("Resume requires an open shift on this terminal")
+    sale.terminal_id = terminal_id
+    sale.shift_id = shift_id
+    held.terminal_id = terminal_id
+    held.resumed_at = datetime.now(timezone.utc)
+    await session.flush()
+    return sale
+
+
+async def list_held_sales(session: AsyncSession, *, terminal_id: uuid.UUID | None = None) -> list[dict]:
+    query = (
+        select(HeldSale, PosSale)
+        .join(PosSale, PosSale.id == HeldSale.sale_id)
+        .where(HeldSale.resumed_at.is_(None), PosSale.status == "held")
+        .order_by(HeldSale.held_at)
+    )
+    if terminal_id is not None:
+        query = query.where(HeldSale.terminal_id == terminal_id)
+    return [
+        {
+            "held_sale_id": str(held.id),
+            "sale_id": str(sale.id),
+            "sale_number": sale.sale_number,
+            "label": held.label,
+            "note": held.note,
+            "total_amount": str(sale.total_amount),
+            "held_at": held.held_at.isoformat(),
+        }
+        for held, sale in (await session.execute(query)).all()
+    ]

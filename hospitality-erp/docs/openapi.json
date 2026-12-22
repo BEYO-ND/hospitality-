@@ -1703,6 +1703,33 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HoldSaleCreate": {
+        "properties": {
+          "label": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "HoldSaleCreate",
+        "type": "object"
+      },
       "InspectionCreate": {
         "properties": {
           "inspector_employee_id": {
@@ -4399,6 +4426,26 @@
           }
         },
         "title": "ReservationUpdate",
+        "type": "object"
+      },
+      "ResumeSale": {
+        "properties": {
+          "shift_id": {
+            "format": "uuid",
+            "title": "Shift Id",
+            "type": "string"
+          },
+          "terminal_id": {
+            "format": "uuid",
+            "title": "Terminal Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "terminal_id",
+          "shift_id"
+        ],
+        "title": "ResumeSale",
         "type": "object"
       },
       "RoleCreate": {
@@ -15173,6 +15220,148 @@
         ]
       }
     },
+    "/api/v1/pos/held-sales": {
+      "get": {
+        "operationId": "list_held_sales_api_v1_pos_held_sales_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "terminal_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Terminal Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Held Sales Api V1 Pos Held Sales Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Held Sales",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
+    "/api/v1/pos/held-sales/{held_sale_id}/resume": {
+      "post": {
+        "operationId": "resume_sale_api_v1_pos_held_sales__held_sale_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "held_sale_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Held Sale Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeSale"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Resume Sale Api V1 Pos Held Sales  Held Sale Id  Resume Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Sale",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
     "/api/v1/pos/products": {
       "get": {
         "description": "Sellable menu items with their current price (for the product grid).",
@@ -15754,6 +15943,77 @@
           }
         },
         "summary": "Apply Discount",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
+    "/api/v1/pos/sales/{sale_id}/hold": {
+      "post": {
+        "operationId": "hold_sale_api_v1_pos_sales__sale_id__hold_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sale_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sale Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldSaleCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Hold Sale Api V1 Pos Sales  Sale Id  Hold Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hold Sale",
         "tags": [
           "pos"
         ]

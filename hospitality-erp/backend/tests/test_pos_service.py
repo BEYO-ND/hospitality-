@@ -368,6 +368,38 @@ async def _scenario() -> None:
                     idempotency_key="room-pay",
                     created_by=user_id,
                 )
+        async with tenant_session(tenant_id) as session:
+            terminal2 = PosTerminal(
+                tenant_id=tenant_id, property_id=uuid.uuid4(), code="T2", name="Second till", created_by=user_id
+            )
+            session.add(terminal2)
+            await session.flush()
+            shift3 = await pos.open_shift(session, terminal_id=terminal2.id, opened_by=user_id)
+            parked = await pos.open_sale(
+                session, terminal_id=terminal_id, shift_id=shift2_id, property_id=uuid.uuid4(), created_by=user_id
+            )
+            await pos.add_line(
+                session,
+                sale_id=parked.id,
+                description="Parked",
+                quantity=1,
+                unit_price=Decimal("4"),
+                idempotency_key="park-line",
+            )
+            held = await pos.hold_sale(session, sale_id=parked.id, label="Table 4", held_by=user_id)
+            listed = await pos.list_held_sales(session, terminal_id=terminal_id)
+            assert [row["held_sale_id"] for row in listed] == [str(held.id)]
+            resumed = await pos.resume_sale(
+                session, held_sale_id=held.id, terminal_id=terminal2.id, shift_id=shift3.id
+            )
+            assert resumed.terminal_id == terminal2.id
+            assert resumed.shift_id == shift3.id
+            assert await pos.list_held_sales(session) == []
+            with pytest.raises(pos.PosError, match="already resumed"):
+                await pos.resume_sale(
+                    session, held_sale_id=held.id, terminal_id=terminal2.id, shift_id=shift3.id
+                )
+
     finally:
         async with tenant_session(tenant_id) as session:
             for model in TENANT_TABLES:

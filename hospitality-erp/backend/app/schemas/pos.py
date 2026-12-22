@@ -85,3 +85,13 @@ class RefundCreate(ApiModel):
 
 class RefundDecision(ApiModel):
     approve: bool
+
+
+class HoldSaleCreate(ApiModel):
+    label: str = Field(min_length=1, max_length=80)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class ResumeSale(ApiModel):
+    terminal_id: uuid.UUID
+    shift_id: uuid.UUID

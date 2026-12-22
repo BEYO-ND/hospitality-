@@ -5538,6 +5538,8 @@ export interface components {
             code: string;
             /** Device Key */
             device_key?: string | null;
+            /** Inventory Warehouse Id */
+            inventory_warehouse_id?: string | null;
             /** Location Note */
             location_note?: string | null;
             /** Name */

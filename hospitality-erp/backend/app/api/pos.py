@@ -16,9 +16,11 @@ from app.schemas.pos import (
     AdjustmentsApply,
     CashMovementCreate,
     DiscountApply,
+    HoldSaleCreate,
     PaymentCreate,
     RefundCreate,
     RefundDecision,
+    ResumeSale,
     SaleCreate,
     SaleLineCreate,
     ShiftClose,
@@ -301,6 +303,48 @@ async def list_sales(
         }
         for row in rows
     ]
+
+
+@router.get("/held-sales")
+async def list_held_sales(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    terminal_id: uuid.UUID | None = None,
+) -> list[dict]:
+    return await service.list_held_sales(session, terminal_id=terminal_id)
+
+
+@router.post("/sales/{sale_id}/hold", status_code=status.HTTP_201_CREATED)
+async def hold_sale(
+    sale_id: uuid.UUID,
+    payload: HoldSaleCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = await _run(
+        service.hold_sale(
+            session, sale_id=sale_id, label=payload.label, held_by=principal.user_id, note=payload.note
+        )
+    )
+    return {"held_sale_id": str(row.id), "label": row.label}
+
+
+@router.post("/held-sales/{held_sale_id}/resume")
+async def resume_sale(
+    held_sale_id: uuid.UUID,
+    payload: ResumeSale,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    sale = await _run(
+        service.resume_sale(
+            session,
+            held_sale_id=held_sale_id,
+            terminal_id=payload.terminal_id,
+            shift_id=payload.shift_id,
+        )
+    )
+    return _sale(sale)
 
 
 @router.get("/sales/{sale_id}/receipt")

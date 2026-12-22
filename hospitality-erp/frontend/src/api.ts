@@ -1242,3 +1242,55 @@ export function applyPosAdjustments(
     body: JSON.stringify(body),
   });
 }
+
+export interface HeldSaleRow {
+  held_sale_id: string;
+  sale_id: string;
+  sale_number: string;
+  label: string;
+  note: string | null;
+  total_amount: string;
+  held_at: string;
+}
+
+export interface PosSaleDetail extends PosSaleRow {
+  lines: {
+    id: string;
+    line_no: number;
+    description: string;
+    quantity: string;
+    unit_price: string;
+    line_total: string;
+    status: string;
+  }[];
+  payments: { id: string; payment_seq: number; method: string; amount: string; status: string; paid_at: string }[];
+}
+
+export function listHeldSales(token: string, terminalId?: string): Promise<HeldSaleRow[]> {
+  const query = terminalId ? `?terminal_id=${terminalId}` : "";
+  return request<HeldSaleRow[]>(`/held-sales${query}`, { headers: auth(token) });
+}
+
+export function holdPosSale(
+  token: string,
+  saleId: string,
+  body: { label: string; note?: string },
+): Promise<{ held_sale_id: string; label: string }> {
+  return request(`/sales/${saleId}/hold`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function resumePosSale(
+  token: string,
+  heldSaleId: string,
+  body: { terminal_id: string; shift_id: string },
+): Promise<PosSaleRow> {
+  return request<PosSaleRow>(`/held-sales/${heldSaleId}/resume`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
+}
+
+export function getPosSale(token: string, saleId: string): Promise<PosSaleDetail> {
+  return request<PosSaleDetail>(`/pos/sales/${saleId}`, { headers: auth(token) });
+}

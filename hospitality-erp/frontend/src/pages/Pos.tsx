@@ -8,8 +8,11 @@ import {
   ensurePosRoles,
   getPermissions,
   getPosConfig,
+  getPosSale,
   getPosShift,
   getPosShiftReport,
+  holdPosSale,
+  listHeldSales,
   listPosProducts,
   listPosSales,
   listPosTerminals,
@@ -18,7 +21,9 @@ import {
   openPosShift,
   recordPosCashMovement,
   reprintPosReceipt,
+  resumePosSale,
   takePosPayment,
+  type HeldSaleRow,
   type PosProductRow,
   type PosSaleHistoryRow,
   type PosShiftReport,
@@ -140,6 +145,11 @@ export function Pos({ token }: Props) {
     enabled: Boolean(terminal),
   });
   const posConfig = useQuery({ queryKey: ["pos-config"], queryFn: () => getPosConfig(token) });
+  const heldSales = useQuery({
+    queryKey: ["pos-held-sales", terminal?.id],
+    queryFn: () => listHeldSales(token, terminal?.id),
+    enabled: Boolean(terminal),
+  });
 
   const subtotal = useMemo(() => cart.reduce((sum, line) => sum + Number(line.unitPrice) * line.quantity, 0), [cart]);
   const paid = tenders.reduce((sum, tender) => sum + tender.amount, 0);
@@ -391,6 +401,62 @@ export function Pos({ token }: Props) {
     onSuccess: (rows) => toast(t("pos.rolesReady", { count: rows.length }), "success"),
     onError: (error: Error) => toast(error.message, "error"),
   });
+
+  const holdSale = useMutation({
+    mutationFn: async () => {
+      if (!terminal || !shiftId || !propertyId) {
+        throw new Error(t("pos.needShift"));
+      }
+      const sale = await openPosSale(
+        token,
+        { terminal_id: terminal.id, shift_id: shiftId, property_id: propertyId, tax_inclusive: taxInclusive },
+        newClientKey(),
+      );
+      for (const [index, line] of cart.entries()) {
+        await addPosSaleLine(token, sale.id, {
+          description: line.description,
+          quantity: String(line.quantity),
+          unit_price: line.unitPrice,
+          idempotency_key: `${sale.id}-l${index}`,
+          ...(line.inventoryItemId ? { inventory_item_id: line.inventoryItemId } : {}),
+        });
+      }
+      return holdPosSale(token, sale.id, { label: sale.sale_number });
+    },
+    onSuccess: () => {
+      setCart([]);
+      setTenders([]);
+      toast(t("pos.heldSale"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["pos-held-sales"] });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+
+  async function resumeHeld(row: HeldSaleRow) {
+    if (!terminal || !shiftId) {
+      toast(t("pos.needShift"), "error");
+      return;
+    }
+    try {
+      await resumePosSale(token, row.held_sale_id, { terminal_id: terminal.id, shift_id: shiftId });
+      const detail = await getPosSale(token, row.sale_id);
+      setCart(
+        detail.lines
+          .filter((line) => line.status === "active")
+          .map((line) => ({
+            key: line.id,
+            productId: "",
+            description: line.description,
+            quantity: Number(line.quantity),
+            unitPrice: line.unit_price,
+          })),
+      );
+      toast(t("pos.resumed"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["pos-held-sales"] });
+    } catch (error) {
+      toast(error instanceof Error ? error.message : t("ui.somethingWrong"), "error");
+    }
+  }
 
   // Counter-speed keys: F2 scan, Ctrl/Cmd+Enter charge, +/- last line quantity.
   useEffect(() => {
@@ -912,6 +978,14 @@ export function Pos({ token }: Props) {
               ? t("pos.charging")
               : t("pos.charge", { amount: formatMoney(tenders.length > 0 ? paid : due) })}
           </Button>
+          <Button
+            variant="secondary"
+            className="min-h-11"
+            disabled={cart.length === 0 || !shiftId || holdSale.isPending}
+            onClick={() => holdSale.mutate()}
+          >
+            {t("pos.holdSale")}
+          </Button>
           <p className="text-[11px] text-muted">{t("pos.keyboardHint")}</p>
 
           {lastSale && (
@@ -937,6 +1011,25 @@ export function Pos({ token }: Props) {
                   className="flex items-center justify-between rounded-control px-2 py-1.5 text-left text-xs transition-colors hover:bg-canvas disabled:opacity-50"
                 >
                   <span className="font-mono">{row.sale_number}</span>
+                  <span className="tabular-nums text-muted">{formatMoney(row.total_amount)}</span>
+                </button>
+              ))
+            )}
+          </div>
+
+          <div className="grid gap-1 border-t border-line pt-2">
+            <p className="text-xs font-medium text-muted">{t("pos.held")}</p>
+            {(heldSales.data ?? []).length === 0 ? (
+              <p className="px-2 text-xs text-muted">{t("pos.noHeld")}</p>
+            ) : (
+              (heldSales.data ?? []).map((row) => (
+                <button
+                  key={row.held_sale_id}
+                  type="button"
+                  onClick={() => void resumeHeld(row)}
+                  className="flex items-center justify-between rounded-control px-2 py-1.5 text-left text-xs transition-colors hover:bg-canvas"
+                >
+                  <span>{row.label}</span>
                   <span className="tabular-nums text-muted">{formatMoney(row.total_amount)}</span>
                 </button>
               ))

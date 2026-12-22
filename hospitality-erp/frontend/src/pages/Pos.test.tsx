@@ -7,6 +7,9 @@ import {
   closePosShift,
   ensurePosRoles,
   getPermissions,
+  getPosSale,
+  holdPosSale,
+  resumePosSale,
   openPosSale,
   recordPosCashMovement,
   reprintPosReceipt,
@@ -94,6 +97,43 @@ vi.mock("../api", () => ({
     ]),
   ensurePosRoles: vi.fn().mockResolvedValue([{ id: "role-1", code: "pos-cashier", permissions: [] }]),
   getPosConfig: vi.fn().mockResolvedValue({ tip_distribution: "pooled", service_charge_distribution: "house" }),
+  listHeldSales: vi.fn().mockResolvedValue([
+    {
+      held_sale_id: "held-1",
+      sale_id: "sale-1",
+      sale_number: "S-1",
+      label: "S-1",
+      note: null,
+      total_amount: "2.0000",
+      held_at: "2026-12-22T10:00:00Z",
+    },
+  ]),
+  holdPosSale: vi.fn().mockResolvedValue({ held_sale_id: "held-2", label: "S-1" }),
+  resumePosSale: vi.fn().mockResolvedValue({ id: "sale-1", sale_number: "S-1", status: "held" }),
+  getPosSale: vi.fn().mockResolvedValue({
+    id: "sale-1",
+    sale_number: "S-1",
+    status: "held",
+    subtotal_amount: "2.0000",
+    discount_amount: "0.0000",
+    tax_amount: "0.0000",
+    total_amount: "2.0000",
+    held_at: null,
+    completed_at: null,
+    voided_at: null,
+    lines: [
+      {
+        id: "l1",
+        line_no: 1,
+        description: "Tea",
+        quantity: "1.0000",
+        unit_price: "2.0000",
+        line_total: "2.0000",
+        status: "active",
+      },
+    ],
+    payments: [],
+  }),
   applyPosAdjustments: vi.fn().mockResolvedValue({
     id: "sale-1",
     sale_number: "S-1",
@@ -399,4 +439,22 @@ test("adds a tip and service charge before charging", async () => {
   await waitFor(() =>
     expect(vi.mocked(takePosPayment)).toHaveBeenCalledWith("t", "sale-1", expect.objectContaining({ amount: "3.20" })),
   );
+});
+
+test("holds the cart and resumes a parked sale", async () => {
+  renderWithQuery(<Pos token="t" />);
+  const grid = await screen.findByRole("region", { name: "Products" });
+  fireEvent.click(within(grid).getByRole("button", { name: /tea/i }));
+  fireEvent.click(screen.getByRole("button", { name: "Hold sale" }));
+  await waitFor(() => expect(vi.mocked(holdPosSale)).toHaveBeenCalledWith("t", "sale-1", { label: "S-1" }));
+
+  fireEvent.click(await screen.findByRole("button", { name: /^S-1/ }));
+  await waitFor(() =>
+    expect(vi.mocked(resumePosSale)).toHaveBeenCalledWith("t", "held-1", {
+      terminal_id: "term-1",
+      shift_id: "shift-1",
+    }),
+  );
+  await waitFor(() => expect(vi.mocked(getPosSale)).toHaveBeenCalledWith("t", "sale-1"));
+  expect(await screen.findByText(/1 ×/)).toBeInTheDocument();
 });
