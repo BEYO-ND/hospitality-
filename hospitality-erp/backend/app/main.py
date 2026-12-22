@@ -34,6 +34,7 @@ from app.api.subscription import router as subscription_router
 from app.concurrency import VersionConflict, ensure_version
 from app.db import dispose_engine, get_session_factory
 from app.dependencies import TenantPrincipal, get_principal, get_tenant_session, require_permission
+from app.error_monitoring import init_error_monitoring
 from app.errors import (
     database_unavailable_handler,
     http_exception_handler,
@@ -152,6 +153,7 @@ def create_app() -> FastAPI:
     # the service at startup with a readable message, not at the first request.
     settings = get_settings()
     configure_logging()
+    init_error_monitoring()
     app = FastAPI(
         title="Hospitality Management ERP",
         version="0.1.0",

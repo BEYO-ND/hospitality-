@@ -42,6 +42,11 @@ class Settings(BaseSettings):
     check_migrations_on_startup: bool = True
     log_level: str = "INFO"
     log_json: bool = True
+    # Release tag attached to logs and error reports.
+    release: str = "dev"
+    # Optional error monitoring. Without a DSN nothing is sent anywhere.
+    sentry_dsn: str | None = None
+    sentry_traces_sample_rate: float = Field(default=0.0, ge=0, le=1)
     # Reject request bodies above this size before parsing them.
     max_request_body_bytes: int = Field(default=1_048_576, gt=0)
     # Brute-force protection for the public auth endpoints (fixed window per IP).

@@ -12,6 +12,7 @@ _correlation_id: ContextVar[str | None] = ContextVar("correlation_id", default=N
 
 _HANDLER_MARKER = "_hospitality_json_handler"
 _EXTRA_FIELDS = ("method", "path", "status_code", "duration_ms")
+_release: str | None = None
 
 
 def set_request_id(request_id: str):
@@ -54,6 +55,8 @@ class JsonFormatter(logging.Formatter):
         correlation_id = getattr(record, "correlation_id", None) or current_correlation_id()
         if correlation_id:
             payload["correlation_id"] = correlation_id
+        if _release:
+            payload["release"] = _release
         for field in _EXTRA_FIELDS:
             value = getattr(record, field, None)
             if value is not None:
@@ -65,7 +68,9 @@ class JsonFormatter(logging.Formatter):
 
 def configure_logging() -> None:
     """Install one root handler (idempotent) and route uvicorn through it."""
+    global _release
     settings = get_settings()
+    _release = settings.release
     root = logging.getLogger()
     root.setLevel(getattr(logging, settings.log_level, logging.INFO))
     if not any(getattr(handler, _HANDLER_MARKER, False) for handler in root.handlers):

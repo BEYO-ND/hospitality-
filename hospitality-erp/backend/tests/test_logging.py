@@ -97,3 +97,15 @@ def test_json_formatter_includes_correlation_id() -> None:
     finally:
         reset_correlation_id(token)
     assert payload["correlation_id"] == "operation-42"
+
+
+def test_json_formatter_includes_the_release(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(
+        "app.logging_config.get_settings",
+        lambda: SimpleNamespace(log_level="INFO", log_json=True, release="v9.9"),
+    )
+    configure_logging()
+    payload = json.loads(JsonFormatter().format(_record()))
+    assert payload["release"] == "v9.9"
