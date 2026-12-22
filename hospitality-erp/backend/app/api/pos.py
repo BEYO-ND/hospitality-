@@ -1,0 +1,264 @@
+"""Point of Sale endpoints: terminals, shifts, sales, payments, refunds."""
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
+from app.idempotency import IdempotentRoute
+from app.models.pos import PosPayment, PosSale, PosSaleLine, PosShift, PosTerminal
+from app.schemas.pos import (
+    DiscountApply,
+    PaymentCreate,
+    RefundCreate,
+    RefundDecision,
+    SaleCreate,
+    SaleLineCreate,
+    ShiftClose,
+    ShiftOpen,
+    TerminalCreate,
+    VoidRequest,
+)
+from app.services import pos as service
+
+router = APIRouter(prefix="/api/v1/pos", tags=["pos"], route_class=IdempotentRoute)
+
+
+async def _run(operation):
+    """Map service errors onto HTTP: unknown row 404, broken rule 409."""
+    try:
+        return await operation
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except service.PosError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+
+
+def _terminal(row: PosTerminal) -> dict:
+    return {"id": str(row.id), "code": row.code, "name": row.name, "status": row.status}
+
+
+def _shift(row: PosShift) -> dict:
+    return {
+        "id": str(row.id),
+        "terminal_id": str(row.terminal_id),
+        "status": row.status,
+        "opening_float": str(row.opening_float),
+        "expected_cash": str(row.expected_cash),
+        "counted_cash": str(row.counted_cash) if row.counted_cash is not None else None,
+        "cash_variance": str(row.cash_variance) if row.cash_variance is not None else None,
+        "opened_at": row.opened_at.isoformat(),
+        "closed_at": row.closed_at.isoformat() if row.closed_at else None,
+    }
+
+
+def _sale(row: PosSale) -> dict:
+    return {
+        "id": str(row.id),
+        "sale_number": row.sale_number,
+        "status": row.status,
+        "sale_type": row.sale_type,
+        "currency_code": row.currency_code,
+        "subtotal_amount": str(row.subtotal_amount),
+        "discount_amount": str(row.discount_amount),
+        "tax_amount": str(row.tax_amount),
+        "service_charge_amount": str(row.service_charge_amount),
+        "tip_amount": str(row.tip_amount),
+        "total_amount": str(row.total_amount),
+        "held_at": row.held_at.isoformat() if row.held_at else None,
+        "completed_at": row.completed_at.isoformat() if row.completed_at else None,
+        "voided_at": row.voided_at.isoformat() if row.voided_at else None,
+    }
+
+
+def _line(row: PosSaleLine) -> dict:
+    return {
+        "id": str(row.id),
+        "line_no": row.line_no,
+        "description": row.description,
+        "quantity": str(row.quantity),
+        "unit_price": str(row.unit_price),
+        "discount_amount": str(row.discount_amount),
+        "tax_amount": str(row.tax_amount),
+        "line_total": str(row.line_total),
+        "status": row.status,
+    }
+
+
+def _payment(row: PosPayment) -> dict:
+    return {
+        "id": str(row.id),
+        "payment_seq": row.payment_seq,
+        "method": row.method,
+        "amount": str(row.amount),
+        "status": row.status,
+        "paid_at": row.paid_at.isoformat(),
+    }
+
+
+@router.post("/terminals", status_code=status.HTTP_201_CREATED)
+async def create_terminal(
+    payload: TerminalCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.terminal.manage"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    try:
+        row = await service.create_terminal(
+            session,
+            tenant_id=principal.tenant_id,
+            created_by=principal.user_id,
+            **payload.model_dump(),
+        )
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Terminal code or device key already exists")
+    return _terminal(row)
+
+
+@router.get("/terminals")
+async def list_terminals(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(PosTerminal).order_by(PosTerminal.code))).scalars().all()
+    return [_terminal(row) for row in rows]
+
+
+@router.post("/terminals/{terminal_id}/shifts", status_code=status.HTTP_201_CREATED)
+async def open_shift(
+    terminal_id: uuid.UUID,
+    payload: ShiftOpen,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.shift.open"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = await _run(
+        service.open_shift(
+            session, terminal_id=terminal_id, opened_by=principal.user_id, opening_float=payload.opening_float
+        )
+    )
+    return _shift(row)
+
+
+@router.post("/shifts/{shift_id}/close")
+async def close_shift(
+    shift_id: uuid.UUID,
+    payload: ShiftClose,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.shift.close"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = await _run(
+        service.close_shift(
+            session, shift_id=shift_id, closed_by=principal.user_id, counted_cash=payload.counted_cash
+        )
+    )
+    return _shift(row)
+
+
+@router.post("/sales", status_code=status.HTTP_201_CREATED)
+async def open_sale(
+    payload: SaleCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = await _run(
+        service.open_sale(session, created_by=principal.user_id, **payload.model_dump())
+    )
+    return _sale(row)
+
+
+@router.get("/sales/{sale_id}")
+async def get_sale(
+    sale_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    sale = await session.get(PosSale, sale_id)
+    if sale is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sale not found")
+    lines = (
+        await session.execute(
+            select(PosSaleLine).where(PosSaleLine.sale_id == sale_id).order_by(PosSaleLine.line_no)
+        )
+    ).scalars().all()
+    payments = (
+        await session.execute(
+            select(PosPayment).where(PosPayment.sale_id == sale_id).order_by(PosPayment.payment_seq)
+        )
+    ).scalars().all()
+    return {**_sale(sale), "lines": [_line(row) for row in lines], "payments": [_payment(row) for row in payments]}
+
+
+@router.post("/sales/{sale_id}/lines", status_code=status.HTTP_201_CREATED)
+async def add_line(
+    sale_id: uuid.UUID,
+    payload: SaleLineCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = await _run(service.add_line(session, sale_id=sale_id, **payload.model_dump()))
+    return _line(row)
+
+
+@router.post("/sales/{sale_id}/discount")
+async def apply_discount(
+    sale_id: uuid.UUID,
+    payload: DiscountApply,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = await _run(service.apply_discount(session, sale_id=sale_id, discount_amount=payload.discount_amount))
+    return _sale(row)
+
+
+@router.post("/sales/{sale_id}/payments", status_code=status.HTTP_201_CREATED)
+async def take_payment(
+    sale_id: uuid.UUID,
+    payload: PaymentCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.payment.take"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = await _run(
+        service.take_payment(session, sale_id=sale_id, created_by=principal.user_id, **payload.model_dump())
+    )
+    return _payment(row)
+
+
+@router.post("/sales/{sale_id}/void")
+async def void_sale(
+    sale_id: uuid.UUID,
+    payload: VoidRequest,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.void"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = await _run(
+        service.void_sale(session, sale_id=sale_id, voided_by=principal.user_id, reason=payload.reason)
+    )
+    return _sale(row)
+
+
+@router.post("/sales/{sale_id}/refunds", status_code=status.HTTP_201_CREATED)
+async def create_refund(
+    sale_id: uuid.UUID,
+    payload: RefundCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.refund.request"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = await _run(
+        service.create_refund(session, sale_id=sale_id, created_by=principal.user_id, **payload.model_dump())
+    )
+    return {"id": str(row.id), "status": row.status, "amount": str(row.amount)}
+
+
+@router.post("/refunds/{refund_id}/decide")
+async def decide_refund(
+    refund_id: uuid.UUID,
+    payload: RefundDecision,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pos.refund.approve"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = await _run(
+        service.decide_refund(session, refund_id=refund_id, approved_by=principal.user_id, approve=payload.approve)
+    )
+    return {"id": str(row.id), "status": row.status, "amount": str(row.amount)}

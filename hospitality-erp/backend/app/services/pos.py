@@ -61,6 +61,34 @@ async def _recalculate(session: AsyncSession, sale: PosSale) -> None:
     await session.flush()
 
 
+async def create_terminal(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    property_id: uuid.UUID,
+    code: str,
+    name: str,
+    created_by: uuid.UUID,
+    outlet_id: uuid.UUID | None = None,
+    location_note: str | None = None,
+    device_key: str | None = None,
+) -> PosTerminal:
+    """Register a till/tablet for a property."""
+    terminal = PosTerminal(
+        tenant_id=tenant_id,
+        property_id=property_id,
+        outlet_id=outlet_id,
+        code=code,
+        name=name,
+        location_note=location_note,
+        device_key=device_key,
+        created_by=created_by,
+    )
+    session.add(terminal)
+    await session.flush()
+    return terminal
+
+
 async def open_shift(
     session: AsyncSession, *, terminal_id: uuid.UUID, opened_by: uuid.UUID, opening_float=0
 ) -> PosShift:

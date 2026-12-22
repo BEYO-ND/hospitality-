@@ -26,6 +26,7 @@ from app.api.organization import router as organization_router
 from app.api.payroll import router as payroll_router
 from app.api.platform import router as platform_router
 from app.api.pms import router as pms_router
+from app.api.pos import router as pos_router
 from app.api.procurement import router as procurement_router
 from app.api.reporting import router as reporting_router
 from app.api.restaurant import router as restaurant_router
@@ -159,6 +160,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(Exception, unhandled_exception_handler)
     app.include_router(organization_router)
     app.include_router(pms_router)
+    app.include_router(pos_router)
     app.include_router(guests_router)
     app.include_router(reporting_router)
     app.include_router(restaurant_router)

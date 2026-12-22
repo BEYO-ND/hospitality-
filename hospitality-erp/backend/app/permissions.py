@@ -1,4 +1,4 @@
-"""Canonical API permission catalog.
+r"""Canonical API permission catalog.
 
 Regenerate with:
 grep -rhoE 'require_permission\("[a-z_.]+"\)' app | sed 's/require_permission("//; s/")//' | sort -u
@@ -114,6 +114,15 @@ API_PERMISSIONS = [
     "pms.reservation.no_show",
     "pms.reservation.read",
     "pms.reservation.update",
+    "pos.payment.take",
+    "pos.refund.approve",
+    "pos.refund.request",
+    "pos.sale.create",
+    "pos.sale.read",
+    "pos.sale.void",
+    "pos.shift.close",
+    "pos.shift.open",
+    "pos.terminal.manage",
     "procurement.order.create",
     "procurement.order.issue",
     "procurement.order.read",

@@ -5,18 +5,22 @@
         "properties": {
           "email": {
             "format": "email",
+            "maxLength": 10000,
             "title": "Email",
             "type": "string"
           },
           "password": {
+            "maxLength": 10000,
             "title": "Password",
             "type": "string"
           },
           "tenant_code": {
+            "maxLength": 10000,
             "title": "Tenant Code",
             "type": "string"
           },
           "token": {
+            "maxLength": 10000,
             "title": "Token",
             "type": "string"
           }
@@ -34,6 +38,7 @@
         "properties": {
           "email": {
             "format": "email",
+            "maxLength": 10000,
             "title": "Email",
             "type": "string"
           },
@@ -72,6 +77,7 @@
           },
           "category_type": {
             "default": "room",
+            "maxLength": 10000,
             "title": "Category Type",
             "type": "string"
           },
@@ -132,6 +138,7 @@
           "floor": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -143,6 +150,7 @@
           "name": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -168,10 +176,12 @@
       "AccountCreate": {
         "properties": {
           "account_type": {
+            "maxLength": 10000,
             "title": "Account Type",
             "type": "string"
           },
           "code": {
+            "maxLength": 10000,
             "title": "Code",
             "type": "string"
           },
@@ -181,6 +191,7 @@
             "type": "boolean"
           },
           "name": {
+            "maxLength": 10000,
             "title": "Name",
             "type": "string"
           },
@@ -230,6 +241,7 @@
             "type": "string"
           },
           "invoice_number": {
+            "maxLength": 10000,
             "title": "Invoice Number",
             "type": "string"
           },
@@ -310,6 +322,7 @@
             "type": "string"
           },
           "customer_type": {
+            "maxLength": 10000,
             "title": "Customer Type",
             "type": "string"
           },
@@ -343,6 +356,7 @@
             "type": "string"
           },
           "invoice_number": {
+            "maxLength": 10000,
             "title": "Invoice Number",
             "type": "string"
           },
@@ -396,15 +410,18 @@
       "AssetCategoryCreate": {
         "properties": {
           "code": {
+            "maxLength": 10000,
             "title": "Code",
             "type": "string"
           },
           "depreciation_method": {
             "default": "straight_line",
+            "maxLength": 10000,
             "title": "Depreciation Method",
             "type": "string"
           },
           "name": {
+            "maxLength": 10000,
             "title": "Name",
             "type": "string"
           },
@@ -447,6 +464,7 @@
             "type": "string"
           },
           "asset_number": {
+            "maxLength": 10000,
             "title": "Asset Number",
             "type": "string"
           },
@@ -499,6 +517,7 @@
           "notes": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -514,6 +533,7 @@
           },
           "reason": {
             "default": "maintenance",
+            "maxLength": 10000,
             "title": "Reason",
             "type": "string"
           },
@@ -542,6 +562,7 @@
           },
           "account_type": {
             "default": "checking",
+            "maxLength": 10000,
             "title": "Account Type",
             "type": "string"
           },
@@ -591,6 +612,7 @@
           "notes": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -629,6 +651,7 @@
       "BatchCreate": {
         "properties": {
           "batch_number": {
+            "maxLength": 10000,
             "title": "Batch Number",
             "type": "string"
           },
@@ -750,6 +773,27 @@
         "title": "BudgetCreate",
         "type": "object"
       },
+      "ChangePasswordRequest": {
+        "properties": {
+          "current_password": {
+            "maxLength": 10000,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "ChangePasswordRequest",
+        "type": "object"
+      },
       "ClockIn": {
         "properties": {
           "employee_id": {
@@ -847,10 +891,12 @@
       "ConsolidationGroupCreate": {
         "properties": {
           "code": {
+            "maxLength": 10000,
             "title": "Code",
             "type": "string"
           },
           "name": {
+            "maxLength": 10000,
             "title": "Name",
             "type": "string"
           },
@@ -903,11 +949,13 @@
             "title": "Base Salary Amount"
           },
           "contract_number": {
+            "maxLength": 10000,
             "title": "Contract Number",
             "type": "string"
           },
           "contract_type": {
             "default": "full_time",
+            "maxLength": 10000,
             "title": "Contract Type",
             "type": "string"
           },
@@ -925,6 +973,7 @@
           },
           "pay_frequency": {
             "default": "monthly",
+            "maxLength": 10000,
             "title": "Pay Frequency",
             "type": "string"
           },
@@ -947,6 +996,7 @@
           },
           "status": {
             "default": "draft",
+            "maxLength": 10000,
             "title": "Status",
             "type": "string"
           },
@@ -977,6 +1027,7 @@
       "CostCenterCreate": {
         "properties": {
           "code": {
+            "maxLength": 10000,
             "title": "Code",
             "type": "string"
           },
@@ -993,6 +1044,7 @@
             "title": "Department Id"
           },
           "name": {
+            "maxLength": 10000,
             "title": "Name",
             "type": "string"
           },
@@ -1091,6 +1143,7 @@
             "type": "string"
           },
           "department_type": {
+            "maxLength": 10000,
             "title": "Department Type",
             "type": "string"
           },
@@ -1155,6 +1208,27 @@
         "title": "DepreciationRun",
         "type": "object"
       },
+      "DiscountApply": {
+        "properties": {
+          "discount_amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Discount Amount"
+          }
+        },
+        "required": [
+          "discount_amount"
+        ],
+        "title": "DiscountApply",
+        "type": "object"
+      },
       "DiscountCreate": {
         "properties": {
           "amount": {
@@ -1170,11 +1244,13 @@
             "title": "Amount"
           },
           "code": {
+            "maxLength": 10000,
             "title": "Code",
             "type": "string"
           },
           "discount_type": {
             "default": "manual",
+            "maxLength": 10000,
             "title": "Discount Type",
             "type": "string"
           },
@@ -1235,6 +1311,7 @@
           "display_name": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1244,10 +1321,12 @@
             "title": "Display Name"
           },
           "employee_number": {
+            "maxLength": 10000,
             "title": "Employee Number",
             "type": "string"
           },
           "first_name": {
+            "maxLength": 10000,
             "title": "First Name",
             "type": "string"
           },
@@ -1257,6 +1336,7 @@
             "type": "string"
           },
           "last_name": {
+            "maxLength": 10000,
             "title": "Last Name",
             "type": "string"
           },
@@ -1275,6 +1355,7 @@
           "work_email": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1366,16 +1447,19 @@
             "title": "Amount"
           },
           "idempotency_key": {
+            "maxLength": 10000,
             "title": "Idempotency Key",
             "type": "string"
           },
           "method": {
+            "maxLength": 10000,
             "title": "Method",
             "type": "string"
           },
           "reference": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1398,6 +1482,7 @@
           "company_name": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1409,6 +1494,7 @@
           "email": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1420,6 +1506,7 @@
           "first_name": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1430,12 +1517,14 @@
           },
           "guest_type": {
             "default": "individual",
+            "maxLength": 10000,
             "title": "Guest Type",
             "type": "string"
           },
           "id_number": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1447,6 +1536,7 @@
           "id_type": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1458,6 +1548,7 @@
           "last_name": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1469,6 +1560,7 @@
           "phone": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1529,6 +1621,7 @@
             "type": "array"
           },
           "result": {
+            "maxLength": 10000,
             "title": "Result",
             "type": "string"
           },
@@ -1549,12 +1642,14 @@
       "InspectionItem": {
         "properties": {
           "item_name": {
+            "maxLength": 10000,
             "title": "Item Name",
             "type": "string"
           },
           "notes": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1564,6 +1659,7 @@
             "title": "Notes"
           },
           "result": {
+            "maxLength": 10000,
             "title": "Result",
             "type": "string"
           }
@@ -1620,6 +1716,7 @@
           "description": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1669,6 +1766,7 @@
         "properties": {
           "email": {
             "format": "email",
+            "maxLength": 10000,
             "title": "Email",
             "type": "string"
           },
@@ -1704,6 +1802,7 @@
             "type": "string"
           },
           "token": {
+            "maxLength": 10000,
             "title": "Token",
             "type": "string"
           }
@@ -1821,6 +1920,7 @@
           "description": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1835,6 +1935,7 @@
             "type": "string"
           },
           "idempotency_key": {
+            "maxLength": 10000,
             "title": "Idempotency Key",
             "type": "string"
           },
@@ -1852,6 +1953,7 @@
             "type": "string"
           },
           "source_module": {
+            "maxLength": 10000,
             "title": "Source Module",
             "type": "string"
           }
@@ -1915,6 +2017,7 @@
           "description": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1961,6 +2064,7 @@
         "properties": {
           "job_type": {
             "default": "wash",
+            "maxLength": 10000,
             "title": "Job Type",
             "type": "string"
           },
@@ -1983,6 +2087,7 @@
           },
           "service_mode": {
             "default": "internal",
+            "maxLength": 10000,
             "title": "Service Mode",
             "type": "string"
           }
@@ -1996,6 +2101,7 @@
       "LaundryLineCreate": {
         "properties": {
           "condition_code": {
+            "maxLength": 10000,
             "title": "Condition Code",
             "type": "string"
           },
@@ -2063,6 +2169,7 @@
           "rejection_reason": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -2082,6 +2189,7 @@
         "properties": {
           "accrual_rule": {
             "default": "none",
+            "maxLength": 10000,
             "title": "Accrual Rule",
             "type": "string"
           },
@@ -2091,6 +2199,7 @@
             "type": "boolean"
           },
           "code": {
+            "maxLength": 10000,
             "title": "Code",
             "type": "string"
           },
@@ -2112,6 +2221,7 @@
             "type": "boolean"
           },
           "name": {
+            "maxLength": 10000,
             "title": "Name",
             "type": "string"
           },
@@ -2162,6 +2272,7 @@
           "registration_number": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -2173,6 +2284,7 @@
           "tax_id": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -2219,6 +2331,7 @@
           "reason": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -2228,6 +2341,7 @@
             "title": "Reason"
           },
           "to_code": {
+            "maxLength": 10000,
             "title": "To Code",
             "type": "string"
           }
@@ -2250,6 +2364,7 @@
           "name": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -2269,14 +2384,17 @@
         "properties": {
           "email": {
             "format": "email",
+            "maxLength": 10000,
             "title": "Email",
             "type": "string"
           },
           "password": {
+            "maxLength": 10000,
             "title": "Password",
             "type": "string"
           },
           "tenant_code": {
+            "maxLength": 10000,
             "title": "Tenant Code",
             "type": "string"
           }
@@ -2292,6 +2410,7 @@
       "LoginResponse": {
         "properties": {
           "access_token": {
+            "maxLength": 10000,
             "title": "Access Token",
             "type": "string"
           },
@@ -2305,6 +2424,7 @@
             "type": "string"
           },
           "refresh_token": {
+            "maxLength": 10000,
             "title": "Refresh Token",
             "type": "string"
           },
@@ -2315,6 +2435,7 @@
           },
           "token_type": {
             "default": "bearer",
+            "maxLength": 10000,
             "title": "Token Type",
             "type": "string"
           }
@@ -2358,6 +2479,7 @@
           "description": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -2368,6 +2490,7 @@
           },
           "priority": {
             "default": "normal",
+            "maxLength": 10000,
             "title": "Priority",
             "type": "string"
           },
@@ -2399,12 +2522,42 @@
             },
             "title": "Role Ids",
             "type": "array"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "required": [
           "role_ids"
         ],
         "title": "MembershipRoleUpdate",
+        "type": "object"
+      },
+      "MembershipStatusUpdate": {
+        "properties": {
+          "status": {
+            "enum": [
+              "active",
+              "suspended",
+              "removed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "MembershipStatusUpdate",
         "type": "object"
       },
       "MovementCreate": {
@@ -2422,6 +2575,7 @@
             "title": "Batch Id"
           },
           "idempotency_key": {
+            "maxLength": 10000,
             "title": "Idempotency Key",
             "type": "string"
           },
@@ -2455,6 +2609,7 @@
             "title": "Movement Date"
           },
           "movement_type": {
+            "maxLength": 10000,
             "title": "Movement Type",
             "type": "string"
           },
@@ -2476,6 +2631,7 @@
             "title": "Quantity"
           },
           "source_module": {
+            "maxLength": 10000,
             "title": "Source Module",
             "type": "string"
           },
@@ -2560,11 +2716,13 @@
       "NotificationTemplateCreate": {
         "properties": {
           "body_template": {
+            "maxLength": 10000,
             "title": "Body Template",
             "type": "string"
           },
           "channel": {
             "default": "email",
+            "maxLength": 10000,
             "title": "Channel",
             "type": "string"
           },
@@ -2581,6 +2739,7 @@
             "type": "string"
           },
           "subject_template": {
+            "maxLength": 10000,
             "title": "Subject Template",
             "type": "string"
           }
@@ -2598,6 +2757,7 @@
         "properties": {
           "customer_type": {
             "default": "external_customer",
+            "maxLength": 10000,
             "title": "Customer Type",
             "type": "string"
           },
@@ -2627,6 +2787,7 @@
           },
           "order_type": {
             "default": "dine_in",
+            "maxLength": 10000,
             "title": "Order Type",
             "type": "string"
           },
@@ -2685,6 +2846,7 @@
           "description": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -2694,6 +2856,7 @@
             "title": "Description"
           },
           "idempotency_key": {
+            "maxLength": 10000,
             "title": "Idempotency Key",
             "type": "string"
           },
@@ -2738,6 +2901,7 @@
             "type": "string"
           },
           "organization_type": {
+            "maxLength": 10000,
             "title": "Organization Type",
             "type": "string"
           },
@@ -2762,110 +2926,6 @@
         "title": "OrganizationCreate",
         "type": "object"
       },
-      "PaymentCreate": {
-        "properties": {
-          "accounting_book_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Accounting Book Id"
-          },
-          "allocations": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/app__schemas__finance__AllocationCreate"
-            },
-            "title": "Allocations",
-            "type": "array"
-          },
-          "amount": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Amount"
-          },
-          "bank_account_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Bank Account Id"
-          },
-          "folio_payment_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Folio Payment Id"
-          },
-          "idempotency_key": {
-            "title": "Idempotency Key",
-            "type": "string"
-          },
-          "legal_entity_id": {
-            "format": "uuid",
-            "title": "Legal Entity Id",
-            "type": "string"
-          },
-          "paid_at": {
-            "format": "date-time",
-            "title": "Paid At",
-            "type": "string"
-          },
-          "payment_type": {
-            "title": "Payment Type",
-            "type": "string"
-          },
-          "source_module": {
-            "title": "Source Module",
-            "type": "string"
-          },
-          "supplier_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Supplier Id"
-          }
-        },
-        "required": [
-          "legal_entity_id",
-          "payment_type",
-          "amount",
-          "paid_at",
-          "source_module",
-          "idempotency_key"
-        ],
-        "title": "PaymentCreate",
-        "type": "object"
-      },
       "PayrollComponentCreate": {
         "properties": {
           "calculation_type": {
@@ -2879,6 +2939,7 @@
             "type": "string"
           },
           "code": {
+            "maxLength": 10000,
             "title": "Code",
             "type": "string"
           },
@@ -2898,6 +2959,7 @@
             "type": "boolean"
           },
           "name": {
+            "maxLength": 10000,
             "title": "Name",
             "type": "string"
           }
@@ -2952,6 +3014,7 @@
           },
           "run_type": {
             "default": "regular",
+            "maxLength": 10000,
             "title": "Run Type",
             "type": "string"
           }
@@ -3002,8 +3065,21 @@
       "PlatformAdminStatus": {
         "properties": {
           "status": {
+            "maxLength": 10000,
             "title": "Status",
             "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "required": [
@@ -3043,6 +3119,7 @@
         "properties": {
           "billing_interval": {
             "default": "monthly",
+            "maxLength": 10000,
             "title": "Billing Interval",
             "type": "string"
           },
@@ -3066,6 +3143,49 @@
         "title": "PlatformPlanCreate",
         "type": "object"
       },
+      "PlatformTenantAdminCreate": {
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "email": {
+            "format": "email",
+            "maxLength": 10000,
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password",
+            "type": "string"
+          },
+          "role_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Role Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "PlatformTenantAdminCreate",
+        "type": "object"
+      },
       "PlatformTenantCreate": {
         "properties": {
           "code": {
@@ -3087,11 +3207,13 @@
             "type": "string"
           },
           "region_code": {
+            "maxLength": 10000,
             "title": "Region Code",
             "type": "string"
           },
           "timezone": {
             "default": "UTC",
+            "maxLength": 10000,
             "title": "Timezone",
             "type": "string"
           }
@@ -3110,6 +3232,7 @@
           "name": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -3121,6 +3244,7 @@
           "region_code": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -3132,6 +3256,7 @@
           "status": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -3143,6 +3268,7 @@
           "timezone": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -3150,6 +3276,18 @@
               }
             ],
             "title": "Timezone"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "title": "PlatformTenantUpdate",
@@ -3158,12 +3296,14 @@
       "PositionCreate": {
         "properties": {
           "code": {
+            "maxLength": 10000,
             "title": "Code",
             "type": "string"
           },
           "grade": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -3173,6 +3313,7 @@
             "title": "Grade"
           },
           "name": {
+            "maxLength": 10000,
             "title": "Name",
             "type": "string"
           }
@@ -3237,11 +3378,13 @@
             "type": "string"
           },
           "property_type": {
+            "maxLength": 10000,
             "title": "Property Type",
             "type": "string"
           },
           "timezone": {
             "default": "UTC",
+            "maxLength": 10000,
             "title": "Timezone",
             "type": "string"
           }
@@ -3285,6 +3428,7 @@
             "type": "string"
           },
           "relationship_type": {
+            "maxLength": 10000,
             "title": "Relationship Type",
             "type": "string"
           }
@@ -3393,6 +3537,7 @@
           },
           "status": {
             "default": "active",
+            "maxLength": 10000,
             "title": "Status",
             "type": "string"
           }
@@ -3415,6 +3560,7 @@
           "description": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -3476,6 +3622,7 @@
           },
           "status": {
             "default": "draft",
+            "maxLength": 10000,
             "title": "Status",
             "type": "string"
           }
@@ -3497,6 +3644,7 @@
             "type": "array"
           },
           "receipt_number": {
+            "maxLength": 10000,
             "title": "Receipt Number",
             "type": "string"
           },
@@ -3583,10 +3731,12 @@
       "RefreshRequest": {
         "properties": {
           "refresh_token": {
+            "maxLength": 10000,
             "title": "Refresh Token",
             "type": "string"
           },
           "tenant_code": {
+            "maxLength": 10000,
             "title": "Tenant Code",
             "type": "string"
           }
@@ -3596,58 +3746,6 @@
           "tenant_code"
         ],
         "title": "RefreshRequest",
-        "type": "object"
-      },
-      "RefundCreate": {
-        "properties": {
-          "amount": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Amount"
-          },
-          "deposit_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Deposit Id"
-          },
-          "payment_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Payment Id"
-          },
-          "reason": {
-            "maxLength": 160,
-            "minLength": 1,
-            "title": "Reason",
-            "type": "string"
-          }
-        },
-        "required": [
-          "amount",
-          "reason"
-        ],
-        "title": "RefundCreate",
         "type": "object"
       },
       "RefundDecision": {
@@ -3666,6 +3764,7 @@
       "RefundProcess": {
         "properties": {
           "finance_reference": {
+            "maxLength": 10000,
             "title": "Finance Reference",
             "type": "string"
           }
@@ -3790,6 +3889,7 @@
       "RequestLineCreate": {
         "properties": {
           "description": {
+            "maxLength": 10000,
             "title": "Description",
             "type": "string"
           },
@@ -3867,6 +3967,7 @@
           "reason": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -3936,6 +4037,7 @@
           "code": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -3981,11 +4083,13 @@
           },
           "source": {
             "default": "direct",
+            "maxLength": 10000,
             "title": "Source",
             "type": "string"
           },
           "status_code": {
             "default": "tentative",
+            "maxLength": 10000,
             "title": "Status Code",
             "type": "string"
           },
@@ -4063,6 +4167,7 @@
             "type": "string"
           },
           "code": {
+            "maxLength": 10000,
             "title": "Code",
             "type": "string"
           },
@@ -4072,12 +4177,17 @@
             "type": "string"
           },
           "status_code": {
+            "maxLength": 10000,
             "title": "Status Code",
             "type": "string"
           },
           "total_amount": {
             "title": "Total Amount",
             "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -4087,7 +4197,8 @@
           "check_in_date",
           "check_out_date",
           "accommodation_unit_id",
-          "total_amount"
+          "total_amount",
+          "version"
         ],
         "title": "ReservationOut",
         "type": "object"
@@ -4153,6 +4264,18 @@
               }
             ],
             "title": "Children"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "title": "ReservationUpdate",
@@ -4169,6 +4292,7 @@
           "description": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -4191,18 +4315,251 @@
         "title": "RoleCreate",
         "type": "object"
       },
+      "RoleUpdate": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "active",
+                  "inactive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "RoleUpdate",
+        "type": "object"
+      },
+      "SaleCreate": {
+        "properties": {
+          "guest_folio_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guest Folio Id"
+          },
+          "property_id": {
+            "format": "uuid",
+            "title": "Property Id",
+            "type": "string"
+          },
+          "reservation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reservation Id"
+          },
+          "sale_type": {
+            "default": "walk_in",
+            "maxLength": 30,
+            "title": "Sale Type",
+            "type": "string"
+          },
+          "shift_id": {
+            "format": "uuid",
+            "title": "Shift Id",
+            "type": "string"
+          },
+          "terminal_id": {
+            "format": "uuid",
+            "title": "Terminal Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "terminal_id",
+          "shift_id",
+          "property_id"
+        ],
+        "title": "SaleCreate",
+        "type": "object"
+      },
+      "SaleLineCreate": {
+        "properties": {
+          "description": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "discount_amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Discount Amount"
+          },
+          "idempotency_key": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "inventory_item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inventory Item Id"
+          },
+          "menu_item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Menu Item Id"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "tax_amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Tax Amount"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Unit Price"
+          }
+        },
+        "required": [
+          "description",
+          "quantity",
+          "unit_price",
+          "idempotency_key"
+        ],
+        "title": "SaleLineCreate",
+        "type": "object"
+      },
       "SettingValue": {
         "properties": {
           "value": {
             "additionalProperties": true,
             "title": "Value",
             "type": "object"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "required": [
           "value"
         ],
         "title": "SettingValue",
+        "type": "object"
+      },
+      "ShiftClose": {
+        "properties": {
+          "counted_cash": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Counted Cash"
+          }
+        },
+        "required": [
+          "counted_cash"
+        ],
+        "title": "ShiftClose",
         "type": "object"
       },
       "ShiftCreate": {
@@ -4213,6 +4570,7 @@
             "type": "integer"
           },
           "code": {
+            "maxLength": 10000,
             "title": "Code",
             "type": "string"
           },
@@ -4229,6 +4587,7 @@
             "title": "Department Id"
           },
           "end_time": {
+            "maxLength": 10000,
             "title": "End Time",
             "type": "string"
           },
@@ -4238,6 +4597,7 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 10000,
             "title": "Name",
             "type": "string"
           },
@@ -4247,6 +4607,7 @@
             "type": "string"
           },
           "start_time": {
+            "maxLength": 10000,
             "title": "Start Time",
             "type": "string"
           }
@@ -4261,9 +4622,29 @@
         "title": "ShiftCreate",
         "type": "object"
       },
+      "ShiftOpen": {
+        "properties": {
+          "opening_float": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Opening Float"
+          }
+        },
+        "title": "ShiftOpen",
+        "type": "object"
+      },
       "StockCountCreate": {
         "properties": {
           "count_number": {
+            "maxLength": 10000,
             "title": "Count Number",
             "type": "string"
           },
@@ -4312,6 +4693,7 @@
       "SubscriptionChangeCreate": {
         "properties": {
           "change_type": {
+            "maxLength": 10000,
             "title": "Change Type",
             "type": "string"
           },
@@ -4356,6 +4738,7 @@
           },
           "billing_interval": {
             "default": "monthly",
+            "maxLength": 10000,
             "title": "Billing Interval",
             "type": "string"
           },
@@ -4396,6 +4779,7 @@
           "email": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -4412,6 +4796,7 @@
           "phone": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -4423,6 +4808,7 @@
           "role": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -4461,6 +4847,7 @@
           "legal_name": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -4483,12 +4870,14 @@
           },
           "supplier_type": {
             "default": "goods",
+            "maxLength": 10000,
             "title": "Supplier Type",
             "type": "string"
           },
           "tax_id": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -4563,6 +4952,7 @@
           },
           "priority": {
             "default": "normal",
+            "maxLength": 10000,
             "title": "Priority",
             "type": "string"
           },
@@ -4588,12 +4978,14 @@
       "TaxCodeCreate": {
         "properties": {
           "code": {
+            "maxLength": 10000,
             "title": "Code",
             "type": "string"
           },
           "description": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -4603,6 +4995,7 @@
             "title": "Description"
           },
           "name": {
+            "maxLength": 10000,
             "title": "Name",
             "type": "string"
           }
@@ -4684,6 +5077,70 @@
         "title": "TaxRuleCreate",
         "type": "object"
       },
+      "TerminalCreate": {
+        "properties": {
+          "code": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "device_key": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Key"
+          },
+          "location_note": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Note"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "outlet_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outlet Id"
+          },
+          "property_id": {
+            "format": "uuid",
+            "title": "Property Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "property_id",
+          "code",
+          "name"
+        ],
+        "title": "TerminalCreate",
+        "type": "object"
+      },
       "UomConversionCreate": {
         "properties": {
           "effective_from": {
@@ -4745,6 +5202,7 @@
           },
           "dimension": {
             "default": "quantity",
+            "maxLength": 10000,
             "title": "Dimension",
             "type": "string"
           },
@@ -4859,6 +5317,24 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VoidRequest": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "VoidRequest",
+        "type": "object"
+      },
       "WarehouseCreate": {
         "properties": {
           "code": {
@@ -4880,6 +5356,7 @@
           },
           "warehouse_type": {
             "default": "main_store",
+            "maxLength": 10000,
             "title": "Warehouse Type",
             "type": "string"
           }
@@ -4944,6 +5421,7 @@
           },
           "reason": {
             "default": "spoilage",
+            "maxLength": 10000,
             "title": "Reason",
             "type": "string"
           },
@@ -5040,6 +5518,7 @@
           },
           "priority": {
             "default": "normal",
+            "maxLength": 10000,
             "title": "Priority",
             "type": "string"
           },
@@ -5050,6 +5529,7 @@
           },
           "work_order_type": {
             "default": "corrective",
+            "maxLength": 10000,
             "title": "Work Order Type",
             "type": "string"
           }
@@ -5179,6 +5659,7 @@
             "type": "string"
           },
           "kind": {
+            "maxLength": 10000,
             "title": "Kind",
             "type": "string"
           }
@@ -5189,6 +5670,113 @@
           "amount"
         ],
         "title": "AllocationCreate",
+        "type": "object"
+      },
+      "app__schemas__finance__PaymentCreate": {
+        "properties": {
+          "accounting_book_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accounting Book Id"
+          },
+          "allocations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/app__schemas__finance__AllocationCreate"
+            },
+            "title": "Allocations",
+            "type": "array"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "bank_account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Account Id"
+          },
+          "folio_payment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folio Payment Id"
+          },
+          "idempotency_key": {
+            "maxLength": 10000,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "legal_entity_id": {
+            "format": "uuid",
+            "title": "Legal Entity Id",
+            "type": "string"
+          },
+          "paid_at": {
+            "format": "date-time",
+            "title": "Paid At",
+            "type": "string"
+          },
+          "payment_type": {
+            "maxLength": 10000,
+            "title": "Payment Type",
+            "type": "string"
+          },
+          "source_module": {
+            "maxLength": 10000,
+            "title": "Source Module",
+            "type": "string"
+          },
+          "supplier_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Id"
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "payment_type",
+          "amount",
+          "paid_at",
+          "source_module",
+          "idempotency_key"
+        ],
+        "title": "PaymentCreate",
         "type": "object"
       },
       "app__schemas__guests__AllocationCreate": {
@@ -5216,6 +5804,157 @@
           "amount"
         ],
         "title": "AllocationCreate",
+        "type": "object"
+      },
+      "app__schemas__guests__RefundCreate": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "deposit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deposit Id"
+          },
+          "payment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Id"
+          },
+          "reason": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "reason"
+        ],
+        "title": "RefundCreate",
+        "type": "object"
+      },
+      "app__schemas__pos__PaymentCreate": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "idempotency_key": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "method": {
+            "maxLength": 10000,
+            "pattern": "^(cash|card|room_charge|wallet|other)$",
+            "title": "Method",
+            "type": "string"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "required": [
+          "method",
+          "amount",
+          "idempotency_key"
+        ],
+        "title": "PaymentCreate",
+        "type": "object"
+      },
+      "app__schemas__pos__RefundCreate": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "payment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Id"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "reason"
+        ],
+        "title": "RefundCreate",
         "type": "object"
       }
     }
@@ -6410,6 +7149,58 @@
           }
         },
         "summary": "Accept Invitation Endpoint",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/change-password": {
+      "post": {
+        "operationId": "change_password_endpoint_api_v1_auth_change_password_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Password Endpoint",
         "tags": [
           "auth"
         ]
@@ -7969,6 +8760,67 @@
         ]
       }
     },
+    "/api/v1/dead-letters/{dead_letter_id}/retry": {
+      "post": {
+        "operationId": "retry_dead_letter_api_v1_dead_letters__dead_letter_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dead_letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dead Letter Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Retry Dead Letter Api V1 Dead Letters  Dead Letter Id  Retry Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Dead Letter",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
     "/api/v1/deposits/{deposit_id}/apply": {
       "post": {
         "operationId": "apply_deposit_api_v1_deposits__deposit_id__apply_post",
@@ -9308,7 +10160,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RefundCreate"
+                "$ref": "#/components/schemas/app__schemas__guests__RefundCreate"
               }
             }
           },
@@ -11570,6 +12422,77 @@
         ]
       }
     },
+    "/api/v1/memberships/{membership_id}/status": {
+      "put": {
+        "operationId": "set_membership_status_endpoint_api_v1_memberships__membership_id__status_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "membership_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Membership Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembershipStatusUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Set Membership Status Endpoint Api V1 Memberships  Membership Id  Status Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Membership Status Endpoint",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
     "/api/v1/notification-templates": {
       "get": {
         "operationId": "list_notification_templates_api_v1_notification_templates_get",
@@ -12622,6 +13545,57 @@
         ]
       }
     },
+    "/api/v1/outbox-events/summary": {
+      "get": {
+        "operationId": "outbox_summary_api_v1_outbox_events_summary_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Outbox Summary Api V1 Outbox Events Summary Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Outbox Summary",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
     "/api/v1/outbox-events/{event_id}/retry": {
       "post": {
         "operationId": "retry_outbox_event_api_v1_outbox_events__event_id__retry_post",
@@ -12678,6 +13652,67 @@
           }
         },
         "summary": "Retry Outbox Event",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
+    "/api/v1/outbox-events/{event_id}/retry/undo": {
+      "post": {
+        "operationId": "undo_outbox_retry_api_v1_outbox_events__event_id__retry_undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Undo Outbox Retry Api V1 Outbox Events  Event Id  Retry Undo Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Outbox Retry",
         "tags": [
           "integrations"
         ]
@@ -12893,7 +13928,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PaymentCreate"
+                "$ref": "#/components/schemas/app__schemas__finance__PaymentCreate"
               }
             }
           },
@@ -13832,6 +14867,865 @@
         "summary": "Update Tenant",
         "tags": [
           "platform-admin"
+        ]
+      }
+    },
+    "/api/v1/platform/tenants/{tenant_id}/admins": {
+      "post": {
+        "description": "Create (or reuse) a user and make them an administrator of one tenant.",
+        "operationId": "create_tenant_admin_api_v1_platform_tenants__tenant_id__admins_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformTenantAdminCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Tenant Admin Api V1 Platform Tenants  Tenant Id  Admins Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Tenant Admin",
+        "tags": [
+          "platform-admin"
+        ]
+      }
+    },
+    "/api/v1/pos/refunds/{refund_id}/decide": {
+      "post": {
+        "operationId": "decide_refund_api_v1_pos_refunds__refund_id__decide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "refund_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Refund Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Decide Refund Api V1 Pos Refunds  Refund Id  Decide Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Refund",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
+    "/api/v1/pos/sales": {
+      "post": {
+        "operationId": "open_sale_api_v1_pos_sales_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaleCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Open Sale Api V1 Pos Sales Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Sale",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
+    "/api/v1/pos/sales/{sale_id}": {
+      "get": {
+        "operationId": "get_sale_api_v1_pos_sales__sale_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sale_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sale Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Sale Api V1 Pos Sales  Sale Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Sale",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
+    "/api/v1/pos/sales/{sale_id}/discount": {
+      "post": {
+        "operationId": "apply_discount_api_v1_pos_sales__sale_id__discount_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sale_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sale Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscountApply"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Apply Discount Api V1 Pos Sales  Sale Id  Discount Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Discount",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
+    "/api/v1/pos/sales/{sale_id}/lines": {
+      "post": {
+        "operationId": "add_line_api_v1_pos_sales__sale_id__lines_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sale_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sale Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaleLineCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Add Line Api V1 Pos Sales  Sale Id  Lines Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Line",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
+    "/api/v1/pos/sales/{sale_id}/payments": {
+      "post": {
+        "operationId": "take_payment_api_v1_pos_sales__sale_id__payments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sale_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sale Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__schemas__pos__PaymentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Take Payment Api V1 Pos Sales  Sale Id  Payments Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take Payment",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
+    "/api/v1/pos/sales/{sale_id}/refunds": {
+      "post": {
+        "operationId": "create_refund_api_v1_pos_sales__sale_id__refunds_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sale_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sale Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__schemas__pos__RefundCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Refund Api V1 Pos Sales  Sale Id  Refunds Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Refund",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
+    "/api/v1/pos/sales/{sale_id}/void": {
+      "post": {
+        "operationId": "void_sale_api_v1_pos_sales__sale_id__void_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sale_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sale Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Void Sale Api V1 Pos Sales  Sale Id  Void Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Void Sale",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
+    "/api/v1/pos/shifts/{shift_id}/close": {
+      "post": {
+        "operationId": "close_shift_api_v1_pos_shifts__shift_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shift_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shift Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftClose"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Close Shift Api V1 Pos Shifts  Shift Id  Close Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Shift",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
+    "/api/v1/pos/terminals": {
+      "get": {
+        "operationId": "list_terminals_api_v1_pos_terminals_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Terminals Api V1 Pos Terminals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Terminals",
+        "tags": [
+          "pos"
+        ]
+      },
+      "post": {
+        "operationId": "create_terminal_api_v1_pos_terminals_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerminalCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Terminal Api V1 Pos Terminals Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Terminal",
+        "tags": [
+          "pos"
+        ]
+      }
+    },
+    "/api/v1/pos/terminals/{terminal_id}/shifts": {
+      "post": {
+        "operationId": "open_shift_api_v1_pos_terminals__terminal_id__shifts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "terminal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Terminal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftOpen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Open Shift Api V1 Pos Terminals  Terminal Id  Shifts Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Shift",
+        "tags": [
+          "pos"
         ]
       }
     },
@@ -16646,6 +18540,77 @@
         ]
       }
     },
+    "/api/v1/roles/{role_id}": {
+      "put": {
+        "operationId": "update_role_endpoint_api_v1_roles__role_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Role Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Update Role Endpoint Api V1 Roles  Role Id  Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Role Endpoint",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
     "/api/v1/room-inspections": {
       "post": {
         "operationId": "record_inspection_api_v1_room_inspections_post",
@@ -19298,6 +21263,80 @@
           }
         },
         "summary": "Health",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/health/live": {
+      "get": {
+        "description": "Process liveness: no external dependency is touched.",
+        "operationId": "health_live_health_live_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health Live Health Live Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Live",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "description": "Readiness: the process can serve traffic only if its dependencies answer.",
+        "operationId": "health_ready_health_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Health Ready Health Ready Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Ready",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/metrics": {
+      "get": {
+        "description": "Saturation snapshot with threshold alerts (JSON, for scrapers and humans).",
+        "operationId": "metrics_metrics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Metrics Metrics Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Metrics",
         "tags": [
           "system"
         ]

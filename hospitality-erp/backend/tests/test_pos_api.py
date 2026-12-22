@@ -1,0 +1,201 @@
+"""POS API: terminal -> shift -> sale -> payment -> refund -> close.
+
+Needs the local PostgreSQL database with migrations applied.
+"""
+import asyncio
+import uuid
+from datetime import datetime, timezone
+
+import httpx
+import pytest
+from sqlalchemy import delete, text
+
+from app.db import get_engine, get_session_factory
+from app.main import app
+from app.models.identity import Permission, Role, RolePermission, TenantMembership, TenantMembershipRole, User
+from app.models.pos import PosPayment, PosRefund, PosSale, PosSaleLine, PosShift, PosTerminal
+from app.models.tenancy import Tenant
+from app.services.modules import module_code_for
+from app.tenant_context import tenant_session
+
+POS_PERMISSIONS = [
+    "pos.terminal.manage",
+    "pos.sale.read",
+    "pos.shift.open",
+    "pos.shift.close",
+    "pos.sale.create",
+    "pos.payment.take",
+    "pos.refund.request",
+    "pos.refund.approve",
+]
+
+
+async def _db_available() -> bool:
+    try:
+        async with get_session_factory()() as session:
+            await session.execute(text("SELECT 1"))
+        return True
+    except Exception:
+        return False
+
+
+async def _scenario() -> None:
+    suffix = uuid.uuid4().hex[:8]
+    tenant_id = uuid.uuid4()
+    user_id = uuid.uuid4()
+
+    async with get_session_factory()() as session:
+        session.add(Tenant(id=tenant_id, code=f"posapi-{suffix}", name="POS API", region_code="eu-west", currency_code="EUR"))
+        session.add(User(id=user_id, email=f"posapi-{suffix}@example.com", display_name="POS API User"))
+        permission_ids = []
+        for code in POS_PERMISSIONS:
+            existing = (
+                await session.execute(text("SELECT id FROM identity.permission WHERE code = :c"), {"c": code})
+            ).scalar_one_or_none()
+            if existing is None:
+                row = Permission(code=code, module_code=module_code_for(code))
+                session.add(row)
+                await session.flush()
+                existing = row.id
+            permission_ids.append(existing)
+        await session.commit()
+
+    try:
+        async with tenant_session(tenant_id) as session:
+            role = Role(tenant_id=tenant_id, code="pos-clerk", name="POS Clerk", created_by=user_id)
+            membership = TenantMembership(tenant_id=tenant_id, user_id=user_id, status="active", created_by=user_id)
+            session.add_all([role, membership])
+            await session.flush()
+            for permission_id in permission_ids:
+                session.add(
+                    RolePermission(tenant_id=tenant_id, role_id=role.id, permission_id=permission_id, created_by=user_id)
+                )
+            session.add(
+                TenantMembershipRole(
+                    tenant_id=tenant_id,
+                    membership_id=membership.id,
+                    role_id=role.id,
+                    assigned_by=user_id,
+                    assigned_at=datetime.now(timezone.utc),
+                )
+            )
+            membership_id = membership.id
+
+        headers = {"X-Tenant-Id": str(tenant_id), "X-Membership-Id": str(membership_id)}
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            anonymous = await client.get("/api/v1/pos/terminals")
+            assert anonymous.status_code == 401
+
+            terminal = await client.post(
+                "/api/v1/pos/terminals",
+                json={"property_id": str(uuid.uuid4()), "code": "T1", "name": "Front till"},
+                headers=headers,
+            )
+            assert terminal.status_code == 201, terminal.text
+            terminal_id = terminal.json()["id"]
+            listed = await client.get("/api/v1/pos/terminals", headers=headers)
+            assert [row["code"] for row in listed.json()] == ["T1"]
+
+            shift = await client.post(
+                f"/api/v1/pos/terminals/{terminal_id}/shifts", json={"opening_float": "50"}, headers=headers
+            )
+            assert shift.status_code == 201, shift.text
+            shift_id = shift.json()["id"]
+            duplicate_shift = await client.post(
+                f"/api/v1/pos/terminals/{terminal_id}/shifts", json={}, headers=headers
+            )
+            assert duplicate_shift.status_code == 409
+
+            sale = await client.post(
+                "/api/v1/pos/sales",
+                json={"terminal_id": terminal_id, "shift_id": shift_id, "property_id": str(uuid.uuid4())},
+                headers=headers,
+            )
+            assert sale.status_code == 201, sale.text
+            sale_id = sale.json()["id"]
+
+            line = await client.post(
+                f"/api/v1/pos/sales/{sale_id}/lines",
+                json={
+                    "description": "Espresso",
+                    "quantity": "2",
+                    "unit_price": "3.50",
+                    "idempotency_key": "line-1",
+                },
+                headers=headers,
+            )
+            assert line.status_code == 201, line.text
+            repeat = await client.post(
+                f"/api/v1/pos/sales/{sale_id}/lines",
+                json={
+                    "description": "Ignored",
+                    "quantity": "1",
+                    "unit_price": "9",
+                    "idempotency_key": "line-1",
+                },
+                headers=headers,
+            )
+            assert repeat.json()["id"] == line.json()["id"]
+
+            discounted = await client.post(
+                f"/api/v1/pos/sales/{sale_id}/discount", json={"discount_amount": "1"}, headers=headers
+            )
+            assert discounted.status_code == 200
+            assert discounted.json()["total_amount"] == "6.0000"
+
+            payment = await client.post(
+                f"/api/v1/pos/sales/{sale_id}/payments",
+                json={"method": "cash", "amount": "6", "idempotency_key": "pay-1"},
+                headers=headers,
+            )
+            assert payment.status_code == 201, payment.text
+
+            detail = await client.get(f"/api/v1/pos/sales/{sale_id}", headers=headers)
+            assert detail.status_code == 200
+            assert detail.json()["status"] == "completed"
+            assert len(detail.json()["lines"]) == 1
+            assert len(detail.json()["payments"]) == 1
+
+            refund = await client.post(
+                f"/api/v1/pos/sales/{sale_id}/refunds",
+                json={"amount": "2", "reason": "Guest complaint"},
+                headers=headers,
+            )
+            assert refund.status_code == 201, refund.text
+            decided = await client.post(
+                f"/api/v1/pos/refunds/{refund.json()['id']}/decide", json={"approve": True}, headers=headers
+            )
+            assert decided.status_code == 200
+            assert decided.json()["status"] == "processed"
+
+            closed = await client.post(
+                f"/api/v1/pos/shifts/{shift_id}/close", json={"counted_cash": "57"}, headers=headers
+            )
+            assert closed.status_code == 200, closed.text
+            assert closed.json()["expected_cash"] == "56.0000"
+            assert closed.json()["cash_variance"] == "1.0000"
+    finally:
+        async with tenant_session(tenant_id) as session:
+            for model in (PosRefund, PosPayment, PosSaleLine, PosSale, PosShift, PosTerminal):
+                await session.execute(delete(model).where(model.tenant_id == tenant_id))
+        async with tenant_session(tenant_id) as session:
+            for model in (TenantMembershipRole, RolePermission, TenantMembership, Role):
+                await session.execute(delete(model).where(model.tenant_id == tenant_id))
+        async with get_session_factory()() as session:
+            await session.execute(delete(User).where(User.id == user_id))
+            await session.execute(delete(Tenant).where(Tenant.id == tenant_id))
+            await session.commit()
+
+
+async def _run() -> None:
+    try:
+        if not await _db_available():
+            pytest.skip("PostgreSQL is not reachable")
+        await _scenario()
+    finally:
+        await get_engine().dispose()
+
+
+def test_pos_api() -> None:
+    asyncio.run(_run())
