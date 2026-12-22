@@ -743,6 +743,7 @@ export const messages = {
   "pos.noHeld": "No parked sales",
   "pos.heldSale": "Sale held",
   "pos.resumed": "Sale resumed",
+  "pos.live": "Live · refreshes every few seconds",
   "pos.return": "Return",
   "pos.returnTitle": "Return for {number}",
   "pos.soldQuantity": "sold {quantity}",

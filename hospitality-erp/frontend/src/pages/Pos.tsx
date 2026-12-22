@@ -133,8 +133,16 @@ export function Pos({ token }: Props) {
   const debouncedSearch = useDebouncedValue(search, 200);
 
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
-  const terminals = useQuery({ queryKey: ["pos-terminals"], queryFn: () => listPosTerminals(token) });
-  const products = useQuery({ queryKey: ["pos-products"], queryFn: () => listPosProducts(token) });
+  const terminals = useQuery({
+    queryKey: ["pos-terminals"],
+    queryFn: () => listPosTerminals(token),
+    refetchInterval: 30_000,
+  });
+  const products = useQuery({
+    queryKey: ["pos-products"],
+    queryFn: () => listPosProducts(token),
+    refetchInterval: 60_000,
+  });
   const permissions = useQuery({ queryKey: ["permissions"], queryFn: () => getPermissions(token) });
   const can = (code: string) => (permissions.data ?? []).includes(code);
 
@@ -146,22 +154,26 @@ export function Pos({ token }: Props) {
     queryKey: ["pos-shift", shiftId],
     queryFn: () => getPosShift(token, shiftId!),
     enabled: Boolean(shiftId),
+    refetchInterval: 15_000,
   });
 
   const recentSales = useQuery({
     queryKey: ["pos-sales", terminal?.id],
     queryFn: () => listPosSales(token, terminal?.id, 8),
     enabled: Boolean(terminal),
+    refetchInterval: 30_000,
   });
   const posConfig = useQuery({ queryKey: ["pos-config"], queryFn: () => getPosConfig(token) });
   const heldSales = useQuery({
     queryKey: ["pos-held-sales", terminal?.id],
     queryFn: () => listHeldSales(token, terminal?.id),
     enabled: Boolean(terminal),
+    refetchInterval: 15_000,
   });
   const pendingRefunds = useQuery({
     queryKey: ["pos-refunds", "pending"],
     queryFn: () => listPosRefunds(token, "pending"),
+    refetchInterval: 30_000,
   });
 
   const subtotal = useMemo(() => cart.reduce((sum, line) => sum + Number(line.unitPrice) * line.quantity, 0), [cart]);
@@ -637,6 +649,7 @@ export function Pos({ token }: Props) {
             ))}
           </Select>
         </label>
+        <span className="pb-2 text-[11px] text-muted">{t("pos.live")}</span>
         {terminal && !shiftId && (
           <>
             <label className="grid gap-1 text-sm font-medium">

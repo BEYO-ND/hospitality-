@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import {
   addPosSaleLine,
@@ -11,6 +11,7 @@ import {
   getPermissions,
   getPosSale,
   holdPosSale,
+  listHeldSales,
   resumePosSale,
   openPosSale,
   recordPosCashMovement,
@@ -495,4 +496,21 @@ test("requests a refund for returned lines and a manager approves it", async () 
 
   fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
   await waitFor(() => expect(vi.mocked(decidePosRefund)).toHaveBeenCalledWith("t", "refund-1", true));
+});
+
+test("polls held sales so other terminals' updates show up", async () => {
+  vi.useFakeTimers();
+  try {
+    renderWithQuery(<Pos token="t" />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const before = vi.mocked(listHeldSales).mock.calls.length;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+    expect(vi.mocked(listHeldSales).mock.calls.length).toBeGreaterThan(before);
+  } finally {
+    vi.useRealTimers();
+  }
 });
