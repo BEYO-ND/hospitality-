@@ -1034,8 +1034,13 @@ export function closePosShift(token: string, shiftId: string, countedCash: strin
 export function openPosSale(
   token: string,
   body: { terminal_id: string; shift_id: string; property_id: string },
+  idempotencyKey?: string,
 ): Promise<PosSaleRow> {
-  return request<PosSaleRow>("/pos/sales", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+  return request<PosSaleRow>("/pos/sales", {
+    method: "POST",
+    headers: { ...auth(token), ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}) },
+    body: JSON.stringify(body),
+  });
 }
 
 export function addPosSaleLine(

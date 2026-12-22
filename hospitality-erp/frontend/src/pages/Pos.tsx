@@ -35,6 +35,15 @@ import { useDebouncedValue } from "../lib/use-debounced-value";
 import { usePrint } from "../lib/use-print";
 import { PrintSection } from "../components/ui/print-section";
 import { usePropertyStore } from "../store/property";
+import { useSessionStore } from "../store/session";
+import {
+  dequeueSale,
+  enqueueSale,
+  isNetworkError,
+  newClientKey,
+  readQueue,
+  type QueuedSale,
+} from "../lib/pos-offline-queue";
 
 interface Props {
   token: string;
@@ -80,6 +89,7 @@ export function Pos({ token }: Props) {
     total: string;
     method: string;
     lines: CartLine[];
+    queued?: boolean;
   } | null>(null);
   const { printing, print } = usePrint();
   const reportPrint = usePrint();
@@ -92,6 +102,11 @@ export function Pos({ token }: Props) {
   const [cashReason, setCashReason] = useState("");
   const [countedCash, setCountedCash] = useState("");
   const [report, setReport] = useState<PosShiftReport | null>(null);
+  const session = useSessionStore((state) => state.session);
+  const scope = `${session?.tenant_id ?? "anonymous"}:${session?.membership_id ?? "anonymous"}`;
+  const [queue, setQueue] = useState<QueuedSale[]>(() => readQueue(scope));
+  const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
+  const [syncing, setSyncing] = useState(false);
   const scanRef = useRef<HTMLInputElement>(null);
   const debouncedSearch = useDebouncedValue(search, 200);
 
@@ -139,6 +154,39 @@ export function Pos({ token }: Props) {
     onError: (error: Error) => toast(error.message, "error"),
   });
 
+  async function submitSale(sale: QueuedSale): Promise<{ number: string; total: string }> {
+    // The client key makes every replay step idempotent: the sale via the
+    // Idempotency-Key header, lines and payments via their own keys.
+    const created = await openPosSale(
+      token,
+      { terminal_id: sale.terminalId, shift_id: sale.shiftId, property_id: sale.propertyId },
+      sale.clientKey,
+    );
+    for (const [index, line] of sale.lines.entries()) {
+      await addPosSaleLine(token, created.id, {
+        description: line.description,
+        quantity: String(line.quantity),
+        unit_price: line.unitPrice,
+        idempotency_key: `${sale.clientKey}-l${index}`,
+      });
+    }
+    let outstanding = sale.lines.reduce((sum, line) => sum + Number(line.unitPrice) * line.quantity, 0);
+    const total = outstanding.toFixed(2);
+    for (const [index, tender] of sale.tenders.entries()) {
+      const amount = Math.min(tender.amount, outstanding);
+      if (amount <= 0) {
+        break;
+      }
+      await takePosPayment(token, created.id, {
+        method: tender.method,
+        amount: amount.toFixed(2),
+        idempotency_key: `${sale.clientKey}-p${index}`,
+      });
+      outstanding -= amount;
+    }
+    return { number: created.sale_number, total };
+  }
+
   const checkout = useMutation({
     mutationFn: async () => {
       if (!terminal) {
@@ -150,51 +198,98 @@ export function Pos({ token }: Props) {
       if (!propertyId) {
         throw new Error(t("pos.needProperty"));
       }
-      const sale = await openPosSale(token, {
-        terminal_id: terminal.id,
-        shift_id: shiftId,
-        property_id: propertyId,
-      });
-      for (const line of cart) {
-        await addPosSaleLine(token, sale.id, {
+      const sale: QueuedSale = {
+        clientKey: newClientKey(),
+        createdAt: new Date().toISOString(),
+        terminalId: terminal.id,
+        shiftId,
+        propertyId,
+        lines: cart.map((line) => ({
           description: line.description,
-          quantity: String(line.quantity),
-          unit_price: line.unitPrice,
-          idempotency_key: `${sale.id}-${line.key}`,
-        });
-      }
-      // Split payments: use the tenders, or one full tender for a quick sale.
-      const payments: Tender[] =
-        tenders.length > 0 ? tenders : [{ key: "auto", method: paymentMethod, amount: subtotal }];
-      let outstanding = subtotal;
-      for (const [index, tender] of payments.entries()) {
-        const amount = Math.min(tender.amount, outstanding);
-        if (amount <= 0) {
-          break;
-        }
-        await takePosPayment(token, sale.id, {
-          method: tender.method,
-          amount: amount.toFixed(2),
-          idempotency_key: `${sale.id}-pay-${index}`,
-        });
-        outstanding -= amount;
-      }
-      return {
-        number: sale.sale_number,
-        total: subtotal.toFixed(2),
-        method: payments.map((tender) => tender.method).join(" + "),
-        lines: cart,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice,
+        })),
+        tenders:
+          tenders.length > 0
+            ? tenders.map((tender) => ({ method: tender.method, amount: tender.amount }))
+            : [{ method: paymentMethod, amount: subtotal }],
       };
+      const method = sale.tenders.map((tender) => tender.method).join(" + ");
+      const queuedResult = {
+        number: t("pos.queuedLocal"),
+        total: subtotal.toFixed(2),
+        method,
+        lines: cart,
+        queued: true,
+      };
+      if (!online) {
+        setQueue(enqueueSale(scope, sale));
+        return queuedResult;
+      }
+      try {
+        return { ...(await submitSale(sale)), method, lines: cart, queued: false };
+      } catch (error) {
+        if (isNetworkError(error)) {
+          setQueue(enqueueSale(scope, sale));
+          return queuedResult;
+        }
+        throw error;
+      }
     },
     onSuccess: (result) => {
       setCart([]);
       setTenders([]);
       setTenderAmount("");
       setLastSale(result);
-      toast(t("pos.saleComplete", { number: result.number }), "success");
+      toast(
+        result.queued ? t("pos.queuedOffline") : t("pos.saleComplete", { number: result.number }),
+        result.queued ? "info" : "success",
+      );
+      void queryClient.invalidateQueries({ queryKey: ["pos-sales"] });
     },
     onError: (error: Error) => toast(error.message, "error"),
   });
+
+  async function syncQueue() {
+    if (syncing || queue.length === 0) {
+      return;
+    }
+    setSyncing(true);
+    try {
+      for (const sale of [...queue]) {
+        try {
+          await submitSale(sale);
+          setQueue(dequeueSale(scope, sale.clientKey));
+          toast(t("pos.synced", { number: sale.clientKey.slice(0, 8) }), "success");
+        } catch (error) {
+          if (!isNetworkError(error)) {
+            toast(error instanceof Error ? error.message : t("ui.somethingWrong"), "error");
+          }
+          break;
+        }
+      }
+      void queryClient.invalidateQueries({ queryKey: ["pos-sales"] });
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  useEffect(() => {
+    function goOnline() {
+      setOnline(true);
+      void syncQueue();
+    }
+    function goOffline() {
+      setOnline(false);
+    }
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queue, syncing, online]);
 
   const recordCash = useMutation({
     mutationFn: () =>
@@ -345,6 +440,26 @@ export function Pos({ token }: Props) {
   return (
     <div className="grid gap-4">
       <PageHeader title={t("pos.title")} subtitle={t("pos.subtitle")} />
+
+      {(!online || queue.length > 0) && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 rounded-card border border-accent/40 bg-accent-soft px-3 py-2 text-sm text-ink"
+        >
+          <span className="font-medium">{online ? t("pos.online") : t("pos.offline")}</span>
+          <span>{t("pos.queueCount", { count: queue.length })}</span>
+          {queue.length > 0 && (
+            <Button
+              variant="secondary"
+              className="min-h-9"
+              disabled={syncing || !online}
+              onClick={() => void syncQueue()}
+            >
+              {syncing ? t("pos.syncing") : t("pos.syncNow")}
+            </Button>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface p-3 shadow-card">
         <label className="grid gap-1 text-sm font-medium">

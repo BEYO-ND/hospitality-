@@ -143,18 +143,22 @@ test("rings up products and charges the cart", async () => {
   fireEvent.click(screen.getByRole("button", { name: /charge/i }));
 
   await waitFor(() =>
-    expect(vi.mocked(openPosSale)).toHaveBeenCalledWith("t", {
-      terminal_id: "term-1",
-      shift_id: "shift-1",
-      property_id: "prop-1",
-    }),
+    expect(vi.mocked(openPosSale)).toHaveBeenCalledWith(
+      "t",
+      {
+        terminal_id: "term-1",
+        shift_id: "shift-1",
+        property_id: "prop-1",
+      },
+      expect.any(String),
+    ),
   );
   await waitFor(() => expect(vi.mocked(addPosSaleLine)).toHaveBeenCalledTimes(2));
   await waitFor(() =>
     expect(vi.mocked(takePosPayment)).toHaveBeenCalledWith("t", "sale-1", {
       method: "cash",
       amount: "9.00",
-      idempotency_key: "sale-1-pay-0",
+      idempotency_key: expect.any(String),
     }),
   );
   expect(await screen.findByText(/last sale: S-1/i)).toBeInTheDocument();
@@ -235,12 +239,12 @@ test("splits a payment across methods", async () => {
   expect(vi.mocked(takePosPayment)).toHaveBeenNthCalledWith(1, "t", "sale-1", {
     method: "cash",
     amount: "1.00",
-    idempotency_key: "sale-1-pay-0",
+    idempotency_key: expect.any(String),
   });
   expect(vi.mocked(takePosPayment)).toHaveBeenNthCalledWith(2, "t", "sale-1", {
     method: "card",
     amount: "1.00",
-    idempotency_key: "sale-1-pay-1",
+    idempotency_key: expect.any(String),
   });
 });
 
@@ -305,5 +309,35 @@ test("reprints a receipt from sale history", async () => {
     await waitFor(() => expect(print).toHaveBeenCalled());
   } finally {
     print.mockRestore();
+  }
+});
+
+test("queues a sale offline and replays it when back online", async () => {
+  localStorage.clear();
+  const original = Object.getOwnPropertyDescriptor(Navigator.prototype, "onLine");
+  Object.defineProperty(window.navigator, "onLine", { configurable: true, value: false });
+  vi.mocked(openPosSale).mockClear();
+  try {
+    renderWithQuery(<Pos token="t" />);
+    const grid = await screen.findByRole("region", { name: "Products" });
+    fireEvent.click(within(grid).getByRole("button", { name: /tea/i }));
+    fireEvent.click(screen.getByRole("button", { name: /charge/i }));
+
+    expect(await screen.findByText(/1 sale\(s\) queued/i)).toBeInTheDocument();
+    expect(vi.mocked(openPosSale)).not.toHaveBeenCalled();
+
+    Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
+    fireEvent(window, new Event("online"));
+
+    await waitFor(() => expect(vi.mocked(openPosSale)).toHaveBeenCalled());
+    expect(vi.mocked(openPosSale)).toHaveBeenCalledWith(
+      "t",
+      expect.objectContaining({ terminal_id: "term-1", shift_id: "shift-1", property_id: "prop-1" }),
+      expect.any(String),
+    );
+    await waitFor(() => expect(screen.queryByText(/sale\(s\) queued/i)).not.toBeInTheDocument());
+  } finally {
+    Object.defineProperty(window.navigator, "onLine", original ?? { configurable: true, value: true });
+    localStorage.clear();
   }
 });
