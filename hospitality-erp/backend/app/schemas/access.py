@@ -29,6 +29,10 @@ class MembershipStatusUpdate(ApiModel):
     status: Literal["active", "suspended", "removed"]
 
 
+class RolePermissionsUpdate(ApiModel):
+    permission_ids: list[uuid.UUID]
+
+
 class RoleUpdate(ApiModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = None

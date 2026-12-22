@@ -1438,3 +1438,37 @@ export function acceptInvitation(body: {
 }): Promise<{ tenant_id: string; membership_id: string; email: string }> {
   return request("/auth/accept-invitation", { method: "POST", body: JSON.stringify(body) });
 }
+
+export interface PermissionRow {
+  id: string;
+  code: string;
+  module_code: string;
+}
+
+export function listAllPermissions(token: string): Promise<PermissionRow[]> {
+  return request<PermissionRow[]>("/permissions?limit=500", { headers: auth(token) });
+}
+
+export interface RoleDetail {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+  permission_ids: string[];
+}
+
+export function getRole(token: string, roleId: string): Promise<RoleDetail> {
+  return request<RoleDetail>(`/roles/${roleId}`, { headers: auth(token) });
+}
+
+export function setRolePermissions(
+  token: string,
+  roleId: string,
+  permissionIds: string[],
+): Promise<{ role_id: string; permission_ids: string[] }> {
+  return request(`/roles/${roleId}/permissions`, {
+    method: "PUT",
+    headers: auth(token),
+    body: JSON.stringify({ permission_ids: permissionIds }),
+  });
+}

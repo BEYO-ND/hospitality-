@@ -279,6 +279,31 @@ async def _scenario() -> None:
                 async with get_session_factory()() as session:
                     await session.execute(delete(Tenant).where(Tenant.id == other_tenant))
                     await session.commit()
+
+            # Role permission editor: cannot grant what you do not hold.
+            async with tenant_session(tenant_id) as session:
+                extra = Permission(code=f"secret.role.{suffix}", module_code=module_code_for("identity"))
+                session.add(extra)
+                await session.flush()
+                extra_id = extra.id
+            denied_permissions = await client.put(
+                f"/api/v1/roles/{admin_role_id}/permissions",
+                json={"permission_ids": [str(extra_id)]},
+                headers=tenant_headers,
+            )
+            assert denied_permissions.status_code == 403
+
+            async with get_session_factory()() as session:
+                read_permission = (
+                    await session.execute(text("SELECT id FROM identity.permission WHERE code = 'identity.role.read'"))
+                ).scalar_one()
+            updated_permissions = await client.put(
+                f"/api/v1/roles/{admin_role_id}/permissions",
+                json={"permission_ids": [str(read_permission)]},
+                headers=tenant_headers,
+            )
+            assert updated_permissions.status_code == 200, updated_permissions.text
+            assert updated_permissions.json()["permission_ids"] == [str(read_permission)]
     finally:
         async with get_session_factory()() as session:
             await session.execute(text("ALTER TABLE audit.platform_audit_log NO FORCE ROW LEVEL SECURITY"))

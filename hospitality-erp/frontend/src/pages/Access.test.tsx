@@ -8,6 +8,7 @@ import {
   inviteMember,
   setMembershipRoles,
   setMembershipStatus,
+  setRolePermissions,
   updateRole,
   updateTenantUser,
 } from "../api";
@@ -44,6 +45,18 @@ vi.mock("../api", () => ({
   getTenantUserStats: vi
     .fn()
     .mockResolvedValue({ total: 1, active: 1, invited: 0, suspended: 0, removed: 0, with_roles: 1 }),
+  getRole: vi.fn().mockResolvedValue({
+    id: "r1",
+    code: "owner",
+    name: "Owner",
+    status: "active",
+    permission_ids: [],
+  }),
+  listAllPermissions: vi.fn().mockResolvedValue([
+    { id: "perm-1", code: "identity.role.read", module_code: "N" },
+    { id: "perm-2", code: "identity.role.update", module_code: "N" },
+  ]),
+  setRolePermissions: vi.fn().mockResolvedValue({ role_id: "r1", permission_ids: ["perm-2"] }),
   getTenantUser: vi.fn().mockResolvedValue({
     membership_id: "m1",
     user_id: "u1",
@@ -93,6 +106,14 @@ test("creates a user with a department and job title", async () => {
       job_title: "Manager",
     }),
   );
+});
+
+test("edits the permissions of a role", async () => {
+  renderWithQuery(<Access token="t" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Permissions" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: "identity.role.update" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save permissions" }));
+  await waitFor(() => expect(vi.mocked(setRolePermissions)).toHaveBeenCalledWith("t", "r1", ["perm-2"]));
 });
 
 test("opens a user detail drawer and saves the name", async () => {

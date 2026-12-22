@@ -637,6 +637,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tenant Departments */
+        get: operations["list_tenant_departments_api_v1_departments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/deposits/{deposit_id}/apply": {
         parameters: {
             query?: never;
@@ -5005,6 +5022,8 @@ export interface components {
         };
         /** PlatformTenantAdminCreate */
         PlatformTenantAdminCreate: {
+            /** Department Id */
+            department_id?: string | null;
             /** Display Name */
             display_name?: string | null;
             /**
@@ -5012,6 +5031,8 @@ export interface components {
              * Format: email
              */
             email: string;
+            /** Job Title */
+            job_title?: string | null;
             /** Password */
             password: string;
             /**
@@ -5825,6 +5846,8 @@ export interface components {
         };
         /** UserCreate */
         UserCreate: {
+            /** Department Id */
+            department_id?: string | null;
             /** Display Name */
             display_name?: string | null;
             /**
@@ -5832,6 +5855,8 @@ export interface components {
              * Format: email
              */
             email: string;
+            /** Job Title */
+            job_title?: string | null;
             /** Password */
             password: string;
             /**
@@ -5842,8 +5867,12 @@ export interface components {
         };
         /** UserUpdate */
         UserUpdate: {
+            /** Department Id */
+            department_id?: string | null;
             /** Display Name */
-            display_name: string;
+            display_name?: string | null;
+            /** Job Title */
+            job_title?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -7839,6 +7868,39 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tenant_departments_api_v1_departments_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
                 };
             };
             /** @description Validation Error */

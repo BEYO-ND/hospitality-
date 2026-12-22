@@ -66,6 +66,7 @@ from app.schemas.access import (
     MembershipStatusUpdate,
     PasswordReset,
     RoleCreate,
+    RolePermissionsUpdate,
     RoleUpdate,
     SettingValue,
     UserCreate,
@@ -76,11 +77,13 @@ from app.services.access_admin import (
     assign_membership_roles,
     create_role,
     create_tenant_user,
+    get_role,
     get_tenant_user,
     list_memberships,
     list_permissions,
     reset_user_password,
     set_membership_status,
+    set_role_permissions,
     tenant_user_stats,
     update_role,
     update_tenant_user,
@@ -523,6 +526,24 @@ def create_app() -> FastAPI:
     ) -> list[str]:
         return sorted(await effective_permissions(session, principal.membership_id))
 
+    @app.get("/api/v1/roles/{role_id}", tags=["identity"])
+    async def get_role_endpoint(
+        role_id: uuid.UUID,
+        principal: Annotated[TenantPrincipal, Depends(require_permission("identity.role.read"))],
+        session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    ) -> dict:
+        try:
+            role, permission_ids = await get_role(session, tenant_id=principal.tenant_id, role_id=role_id)
+        except LookupError as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+        return {
+            "id": str(role.id),
+            "code": role.code,
+            "name": role.name,
+            "status": role.status,
+            "permission_ids": [str(item) for item in permission_ids],
+        }
+
     @app.get("/api/v1/roles", tags=["identity"])
     async def list_roles(
         principal: Annotated[TenantPrincipal, Depends(require_permission("identity.role.read"))],
@@ -556,6 +577,38 @@ def create_app() -> FastAPI:
             created_by=principal.user_id,
         )
         return {"id": str(role.id), "code": role.code, "name": role.name, "status": role.status}
+
+    @app.put("/api/v1/roles/{role_id}/permissions", tags=["identity"])
+    async def set_role_permissions_endpoint(
+        role_id: uuid.UUID,
+        payload: RolePermissionsUpdate,
+        principal: Annotated[TenantPrincipal, Depends(require_permission("identity.role.update"))],
+        session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    ) -> dict:
+        requested = set(
+            (
+                await session.execute(select(Permission.code).where(Permission.id.in_(payload.permission_ids)))
+            ).scalars().all()
+        )
+        mine = set(await effective_permissions(session, principal.membership_id))
+        if not requested <= mine:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You cannot grant permissions you do not have",
+            )
+        try:
+            granted = await set_role_permissions(
+                session,
+                tenant_id=principal.tenant_id,
+                role_id=role_id,
+                permission_ids=payload.permission_ids,
+                actor_id=principal.user_id,
+            )
+        except LookupError:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Role not found")
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+        return {"role_id": str(role_id), "permission_ids": [str(item) for item in granted]}
 
     @app.put("/api/v1/roles/{role_id}", tags=["identity"])
     async def update_role_endpoint(

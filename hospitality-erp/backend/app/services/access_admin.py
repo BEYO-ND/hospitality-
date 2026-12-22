@@ -2,7 +2,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.identity import (
@@ -552,3 +552,65 @@ async def tenant_user_stats(session: AsyncSession) -> dict:
         "removed": statuses.get("removed", 0),
         "with_roles": with_roles,
     }
+
+
+async def set_role_permissions(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    role_id: uuid.UUID,
+    permission_ids: list[uuid.UUID],
+    actor_id: uuid.UUID,
+) -> list[uuid.UUID]:
+    """Make a role's permission set exactly `permission_ids` (system roles are locked)."""
+    role = await session.get(Role, role_id)
+    if role is None or role.tenant_id != tenant_id:
+        raise LookupError("Role not found in tenant")
+    if role.is_system:
+        raise ValueError("System roles cannot be modified")
+    wanted = set(permission_ids)
+    if wanted:
+        valid = set(
+            (await session.execute(select(Permission.id).where(Permission.id.in_(wanted)))).scalars().all()
+        )
+        if valid != wanted:
+            raise ValueError("Unknown permission")
+    existing = set(
+        (await session.execute(select(RolePermission.permission_id).where(RolePermission.role_id == role_id))).scalars().all()
+    )
+    for permission_id in existing - wanted:
+        await session.execute(
+            delete(RolePermission).where(
+                RolePermission.role_id == role_id, RolePermission.permission_id == permission_id
+            )
+        )
+    for permission_id in wanted - existing:
+        session.add(
+            RolePermission(
+                tenant_id=tenant_id, role_id=role_id, permission_id=permission_id, created_by=actor_id
+            )
+        )
+    await session.flush()
+    await record_audit(
+        session,
+        tenant_id=tenant_id,
+        action_code="identity.role.permissions_updated",
+        actor_id=actor_id,
+        resource_type="role",
+        resource_id=role_id,
+        details={"permission_ids": [str(item) for item in sorted(wanted)]},
+    )
+    return sorted(wanted)
+
+
+async def get_role(session: AsyncSession, *, tenant_id: uuid.UUID, role_id: uuid.UUID) -> tuple[Role, list[uuid.UUID]]:
+    """One role with its granted permission ids (tenant-scoped)."""
+    role = await session.get(Role, role_id)
+    if role is None or role.tenant_id != tenant_id:
+        raise LookupError("Role not found in tenant")
+    granted = list(
+        (
+            await session.execute(select(RolePermission.permission_id).where(RolePermission.role_id == role_id))
+        ).scalars().all()
+    )
+    return role, granted

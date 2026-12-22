@@ -5,15 +5,18 @@ import {
   createTenantUser,
   getTenantUserStats,
   getPermissions,
+  getRole,
   getTenantUser,
   listDepartments,
   inviteMember,
+  listAllPermissions,
   listAuditLog,
   listMemberships,
   listRoles,
   resetTenantUserPassword,
   setMembershipRoles,
   setMembershipStatus,
+  setRolePermissions,
   updateRole,
   updateTenantUser,
 } from "../api";
@@ -50,6 +53,9 @@ export function Access({ token }: Props) {
   const [editName, setEditName] = useState("");
   const [userDepartment, setUserDepartment] = useState("");
   const [userJobTitle, setUserJobTitle] = useState("");
+  const [selectedRole, setSelectedRole] = useState<string | null>(null);
+  const [rolePermissionIds, setRolePermissionIds] = useState<string[]>([]);
+  const [permissionSearch, setPermissionSearch] = useState("");
 
   const roles = useQuery({ queryKey: ["roles"], queryFn: () => listRoles(token) });
   const memberships = useQuery({ queryKey: ["memberships"], queryFn: () => listMemberships(token) });
@@ -60,6 +66,21 @@ export function Access({ token }: Props) {
     enabled: (permissions.data ?? []).includes("property.department.read"),
   });
   const canReadAudit = (permissions.data ?? []).includes("audit.read");
+  const roleDetail = useQuery({
+    queryKey: ["role", selectedRole],
+    queryFn: () => getRole(token, selectedRole!),
+    enabled: selectedRole !== null,
+  });
+  useEffect(() => {
+    if (roleDetail.data) {
+      setRolePermissionIds(roleDetail.data.permission_ids);
+    }
+  }, [roleDetail.data]);
+  const allPermissions = useQuery({
+    queryKey: ["all-permissions"],
+    queryFn: () => listAllPermissions(token),
+    enabled: selectedRole !== null,
+  });
   const userDetail = useQuery({
     queryKey: ["tenant-user", detailMembership],
     queryFn: () => getTenantUser(token, detailMembership!),
@@ -147,6 +168,14 @@ export function Access({ token }: Props) {
     onError: (error: Error) => toast(error.message, "error"),
   });
   const [memberToRemove, setMemberToRemove] = useState<{ id: string; email: string } | null>(null);
+  const saveRolePermissions = useMutation({
+    mutationFn: () => setRolePermissions(token, selectedRole!, rolePermissionIds),
+    onSuccess: () => {
+      toast(t("access.permissionsSaved"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["role", selectedRole] });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
   const saveUser = useMutation({
     mutationFn: () => updateTenantUser(token, detailMembership!, { display_name: editName }),
     onSuccess: () => {
@@ -230,15 +259,26 @@ export function Access({ token }: Props) {
               key: "role_action",
               header: t("common.action"),
               render: (row) => (
-                <Button
-                  variant="ghost"
-                  disabled={roleStatus.isPending}
-                  onClick={() =>
-                    roleStatus.mutate({ id: row.id, status: row.status === "active" ? "inactive" : "active" })
-                  }
-                >
-                  {row.status === "active" ? t("access.deactivateRole") : t("access.activateRole")}
-                </Button>
+                <span className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setSelectedRole(row.id);
+                      setPermissionSearch("");
+                    }}
+                  >
+                    {t("access.permissions")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    disabled={roleStatus.isPending}
+                    onClick={() =>
+                      roleStatus.mutate({ id: row.id, status: row.status === "active" ? "inactive" : "active" })
+                    }
+                  >
+                    {row.status === "active" ? t("access.deactivateRole") : t("access.activateRole")}
+                  </Button>
+                </span>
               ),
             },
           ]}
@@ -255,6 +295,46 @@ export function Access({ token }: Props) {
           }
         />
       </Section>
+
+      {selectedRole && (
+        <Section title={t("access.rolePermissions", { code: roleDetail.data?.code ?? "" })}>
+          <div className="grid max-w-xl gap-2">
+            <Input
+              aria-label={t("access.searchPermissions")}
+              placeholder={t("access.searchPermissions")}
+              value={permissionSearch}
+              onChange={(event) => setPermissionSearch(event.target.value)}
+            />
+            <div className="grid max-h-80 gap-1 overflow-y-auto rounded-control border border-line p-2 text-sm">
+              {(allPermissions.data ?? [])
+                .filter((row) => row.code.includes(permissionSearch.trim().toLowerCase()))
+                .map((row) => (
+                  <label key={row.id} className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="accent-brand"
+                      checked={rolePermissionIds.includes(row.id)}
+                      onChange={() =>
+                        setRolePermissionIds((current) =>
+                          current.includes(row.id) ? current.filter((id) => id !== row.id) : [...current, row.id],
+                        )
+                      }
+                    />
+                    <span className="font-mono text-xs">{row.code}</span>
+                  </label>
+                ))}
+            </div>
+            <Button
+              className="w-40"
+              variant="secondary"
+              disabled={saveRolePermissions.isPending}
+              onClick={() => saveRolePermissions.mutate()}
+            >
+              {t("access.savePermissions")}
+            </Button>
+          </div>
+        </Section>
+      )}
 
       <Section title={t("access.newRole")}>
         <div id="new-role" className="grid max-w-xl gap-3">
