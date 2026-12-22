@@ -22,7 +22,7 @@ python3 -m venv .venv
 .venv/bin/pip install -e '.[dev]'
 ```
 
-The default settings expect PostgreSQL at `localhost:5432` with role/database `hospitality` / `hospitality`. On this machine a local PostgreSQL 16 server is used; the Compose `postgres` service is mapped to host port `5433` so both can run (containers still use `postgres:5432`). The full Compose stack has been verified end to end. Redis runs from Compose:
+The default settings expect PostgreSQL at `localhost:5432` with role/database `hospitality` / `hospitality`. `.env` at the `hospitality-erp/` root overrides those defaults and is loaded from any working directory (app, CLI, Alembic, worker); real environment variables take precedence over it. On this machine a local PostgreSQL 16 server is used; the Compose `postgres` service is mapped to host port `5433` so both can run (containers still use `postgres:5432`). The full Compose stack has been verified end to end. Redis runs from Compose:
 
 ```bash
 cd hospitality-erp
@@ -53,7 +53,7 @@ cd hospitality-erp/backend
 .venv/bin/pytest -q --cov=app --cov-report=term  # coverage (93%)
 ```
 
-Tests need the migrated database. They create and clean up their own tenants, so no fixture data is required.
+Tests need the migrated database. They create and clean up their own tenants, so no fixture data is required. `tests/conftest.py` points the suite at the local database above (not the one in `.env`) unless `HOSPITALITY_DATABASE_URL` is explicitly exported, because the tests mutate data.
 
 ## 4b. Bootstrap a usable tenant
 
@@ -64,16 +64,16 @@ cd hospitality-erp/backend
 
 Creates an admin user, an owner role with every API permission, a property with one unit, a rate plan, an accounting book/period and a trial subscription. Login then uses tenant code `demo`.
 
-To bootstrap a platform administrator (the platform API itself requires one, so this is the only way in), set `HOSPITALITY_PLATFORM_ADMIN_EMAIL` / `HOSPITALITY_PLATFORM_ADMIN_PASSWORD` in `.env` and run:
+To bootstrap a platform administrator (the platform API itself requires one, so this is the only way in), set `HOSPITALITY_PLATFORM_ADMIN_EMAIL` / `HOSPITALITY_PLATFORM_ADMIN_PASSWORD` / `HOSPITALITY_PLATFORM_ADMIN_TENANT_CODE` in `.env` and run:
 
 ```bash
 cd hospitality-erp/backend
 .venv/bin/python -m app.cli create-platform-admin
 # or pass values explicitly:
-.venv/bin/python -m app.cli create-platform-admin --email admin@example.com --password admin-password
+.venv/bin/python -m app.cli create-platform-admin --email admin@example.com --password admin-password --tenant-code demo
 ```
 
-The command is idempotent: it creates the user if the email does not exist yet, then grants (or reports) the platform admin record.
+Login always goes through a tenant, so `--tenant-code` ensures the admin has an active membership there (the tenant is created when missing). The command is idempotent: it creates the user if the email does not exist yet, ensures the membership, then grants (or reports) the platform admin record. The API startup runs the same bootstrap from `.env` on first run, so a fresh deployment gets its first administrator without a manual command.
 
 ## 5. Run the API
 
@@ -119,6 +119,8 @@ python3 scripts/validate-documentation.py                 # required check
 ## 8b. Encryption and hashing
 
 Methods are pluggable and self-describing (`app/security/`): stored ciphertext and password hashes name the method that produced them, so a new method never breaks old data. Register the owner's method at startup and select it with `HOSPITALITY_ENCRYPTION_METHOD` / `HOSPITALITY_PASSWORD_HASH_METHOD`. An optional decrypt observer can feed a method-usage model. See ADR 0007.
+
+Rotating `HOSPITALITY_SECRET_KEY` without downtime: put the new key in `HOSPITALITY_SECRET_KEY` and the old one in `HOSPITALITY_SECRET_KEY_PREVIOUS`, then restart. Access tokens signed with either key verify; new tokens use the new key. Remove the previous key after `HOSPITALITY_ACCESS_TOKEN_MINUTES` has elapsed.
 
 ## 9. Conventions
 
