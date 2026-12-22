@@ -4,13 +4,18 @@ import { useState } from "react";
 import { getFolio, postFolioPayment, requestIdOf } from "../api";
 import { ErrorState } from "../components/feedback/error-state";
 import { PageHeader, Section } from "../components/layout/page";
+import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
+import { DataTable } from "../components/ui/data-table";
 import { Input } from "../components/ui/input";
 import { Select } from "../components/ui/select";
-import { Skeleton } from "../components/ui/skeleton";
+import { DetailSkeleton } from "../components/ui/skeleton";
+import { SubmitButton } from "../components/ui/submit-button";
 import { StatusBadge } from "../components/ui/badge";
 import { formatMoney } from "../lib/format";
 import { t } from "../i18n/messages";
+import { scrollToSection } from "../lib/scroll-to-section";
+import { toast } from "../components/ui/toast";
 
 interface Props {
   token: string;
@@ -46,8 +51,12 @@ export function FolioDetailPage({ token }: Props) {
       if (context?.previous) {
         queryClient.setQueryData(["folio", folioId], context.previous);
       }
+      toast(_error.message, "error");
     },
-    onSuccess: () => setAmount(""),
+    onSuccess: () => {
+      setAmount("");
+      toast(t("folio.paymentRecorded"), "success");
+    },
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ["folio", folioId] }),
   });
 
@@ -73,7 +82,7 @@ export function FolioDetailPage({ token }: Props) {
         </form>
       </Section>
 
-      {folio.isLoading && <Skeleton className="h-24 w-full max-w-md" />}
+      {folio.isLoading && <DetailSkeleton rows={3} />}
       {folio.error && (
         <ErrorState
           message={folio.error.message}
@@ -108,36 +117,59 @@ export function FolioDetailPage({ token }: Props) {
 
               <div>
                 <h3 className="mb-1.5">{t("folio.lines")}</h3>
-                <ul className="divide-y divide-line/60 rounded-card border border-line text-sm">
-                  {folio.data.lines.map((line) => (
-                    <li key={line.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                      <span>{line.line_type}</span>
-                      <span className="flex items-center gap-3">
-                        <span className="tabular-nums text-ink">{formatMoney(line.amount)}</span>
-                        <StatusBadge status={line.status} />
-                      </span>
-                    </li>
-                  ))}
-                  {folio.data.lines.length === 0 && <li className="px-3 py-2 text-muted">{t("folio.noLines")}</li>}
-                </ul>
+                <DataTable
+                  storageKey="folio-lines"
+                  minimal
+                  paginate={false}
+                  caption={t("folio.lines")}
+                  columns={[
+                    { key: "line_type", header: t("folio.lineType"), sortable: true },
+                    {
+                      key: "amount",
+                      header: t("folio.amount"),
+                      sortable: true,
+                      render: (line) => <span className="tabular-nums text-ink">{formatMoney(line.amount)}</span>,
+                    },
+                    { key: "status", header: "Status", render: (line) => <StatusBadge status={line.status} /> },
+                  ]}
+                  rows={folio.data.lines}
+                  rowKey={(line) => line.id}
+                  emptyTitle={t("folio.noLines")}
+                  emptyDescription={t("folio.noLinesDesc")}
+                />
               </div>
 
               <div>
                 <h3 className="mb-1.5">{t("folio.payments")}</h3>
-                <ul className="divide-y divide-line/60 rounded-card border border-line text-sm">
-                  {folio.data.payments.map((payment) => (
-                    <li key={payment.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                      <span>{payment.method}</span>
-                      <span className="flex items-center gap-3">
-                        <span className="tabular-nums text-ink">{formatMoney(payment.amount)}</span>
-                        <StatusBadge status={payment.status} />
-                      </span>
-                    </li>
-                  ))}
-                  {folio.data.payments.length === 0 && (
-                    <li className="px-3 py-2 text-muted">{t("folio.noPayments")}</li>
-                  )}
-                </ul>
+                <DataTable
+                  storageKey="folio-payments"
+                  minimal
+                  paginate={false}
+                  caption={t("folio.payments")}
+                  columns={[
+                    { key: "method", header: t("folio.method"), sortable: true },
+                    {
+                      key: "amount",
+                      header: t("folio.amount"),
+                      sortable: true,
+                      render: (payment) => <span className="tabular-nums text-ink">{formatMoney(payment.amount)}</span>,
+                    },
+                    {
+                      key: "status",
+                      header: "Status",
+                      render: (payment) => <StatusBadge status={payment.status} />,
+                    },
+                  ]}
+                  rows={folio.data.payments}
+                  rowKey={(payment) => payment.id}
+                  emptyTitle={t("folio.noPayments")}
+                  emptyDescription={t("folio.noPaymentsDesc")}
+                  emptyAction={
+                    <Button variant="secondary" onClick={() => scrollToSection("record-payment")}>
+                      {t("folio.recordPayment")}
+                    </Button>
+                  }
+                />
               </div>
 
               <p className="text-right text-sm font-semibold">
@@ -148,10 +180,13 @@ export function FolioDetailPage({ token }: Props) {
 
           <Section title={t("folio.recordPayment")}>
             <form
+              id="record-payment"
               className="no-print grid max-w-md gap-3"
               onSubmit={(event) => {
                 event.preventDefault();
-                pay.mutate();
+                if (!pay.isPending) {
+                  pay.mutate();
+                }
               }}
             >
               <label className="grid gap-1 text-sm font-medium">
@@ -166,10 +201,10 @@ export function FolioDetailPage({ token }: Props) {
                 {t("folio.amount")}
                 <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
               </label>
-              <Button type="submit" disabled={pay.isPending} className="w-32">
-                {pay.isPending ? t("folio.paying") : t("folio.pay")}
-              </Button>
-              {pay.error && <p className="text-sm text-danger">{pay.error.message}</p>}
+              <SubmitButton type="submit" pending={pay.isPending} className="w-32">
+                {t("folio.pay")}
+              </SubmitButton>
+              {pay.error && <InlineError error={pay.error} />}
             </form>
           </Section>
         </>

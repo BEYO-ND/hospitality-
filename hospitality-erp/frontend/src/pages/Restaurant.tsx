@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { addOrderLine, cancelOrder, completeOrder, createOrder, listOrders, submitOrder } from "../api";
 import { Button } from "../components/ui/button";
+import { PageHeader } from "../components/layout/page";
 import { Input } from "../components/ui/input";
 import { DataTable } from "../components/ui/data-table";
 import { StatusBadge } from "../components/ui/badge";
@@ -9,7 +10,9 @@ import { formatMoney } from "../lib/format";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { toast } from "../components/ui/toast";
 import { useUnsavedChanges } from "../lib/use-unsaved-changes";
+import { InlineError } from "../components/feedback/inline-error";
 import { t } from "../i18n/messages";
+import { scrollToSection } from "../lib/scroll-to-section";
 
 interface Props {
   token: string;
@@ -50,7 +53,11 @@ export function Restaurant({ token }: Props) {
       ]);
       return { previous, tempId };
     },
-    onError: (error: Error, _variables: void, context: { previous?: Awaited<ReturnType<typeof listOrders>> } | undefined) => {
+    onError: (
+      error: Error,
+      _variables: void,
+      context: { previous?: Awaited<ReturnType<typeof listOrders>> } | undefined,
+    ) => {
       if (context?.previous) {
         queryClient.setQueryData(["orders"], context.previous);
       }
@@ -118,10 +125,11 @@ export function Restaurant({ token }: Props) {
 
   return (
     <section className="grid gap-6">
-      <h2 className="text-lg font-semibold">{t("restaurant.title")}</h2>
-      {mutationError && <p className="text-sm text-danger">{mutationError.message}</p>}
+      <PageHeader title={t("restaurant.title")} subtitle={t("restaurant.subtitle")} />
+      {mutationError && <InlineError error={mutationError} />}
 
       <DataTable
+        storageKey="restaurant-orders"
         columns={[
           {
             key: "order_number",
@@ -153,10 +161,15 @@ export function Restaurant({ token }: Props) {
         }
         emptyTitle={t("restaurant.emptyTitle")}
         emptyDescription={t("restaurant.emptyDescription")}
+        emptyAction={
+          <Button variant="secondary" onClick={() => scrollToSection("new-order")}>
+            {t("restaurant.createOrder")}
+          </Button>
+        }
       />
 
-      <div className="grid max-w-xl gap-3">
-        <h3 className="text-base font-semibold">{t("restaurant.newOrder")}</h3>
+      <div id="new-order" className="grid max-w-xl gap-3">
+        <h2 className="text-base font-semibold">{t("restaurant.newOrder")}</h2>
         <Input
           placeholder={t("common.propertyId")}
           value={order.property_id}
@@ -174,10 +187,10 @@ export function Restaurant({ token }: Props) {
 
       {selectedOrder && (
         <div className="grid max-w-xl gap-3">
-          <h3 className="text-base font-semibold">
+          <h2 className="text-base font-semibold">
             Selected <code className="rounded bg-canvas px-1">{selectedOrder.order_number}</code> ·{" "}
             {selectedOrder.status_code}
-          </h3>
+          </h2>
           <div className="flex flex-wrap items-end gap-2">
             <Input
               placeholder={t("restaurant.menuItemId")}

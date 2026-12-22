@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { listStockBalances, listStockMovements, postStockMovement } from "../api";
+import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { DataTable } from "../components/ui/data-table";
@@ -8,6 +9,8 @@ import { ErrorState } from "../components/feedback/error-state";
 import { PageHeader, Section } from "../components/layout/page";
 import { formatMoney } from "../lib/format";
 import { t } from "../i18n/messages";
+import { scrollToSection } from "../lib/scroll-to-section";
+import { toast } from "../components/ui/toast";
 
 type MovementRow = Awaited<ReturnType<typeof listStockMovements>>[number];
 
@@ -44,7 +47,12 @@ export function Inventory({ token }: Props) {
       const previous = queryClient.getQueryData<MovementRow[]>(["stock-movements"]);
       const tempId = `pending-${Date.now()}`;
       queryClient.setQueryData<MovementRow[]>(["stock-movements"], (rows = []) => [
-        { id: tempId, movement_type: movement.movement_type, quantity: movement.quantity, unit_cost: movement.unit_cost } as MovementRow,
+        {
+          id: tempId,
+          movement_type: movement.movement_type,
+          quantity: movement.quantity,
+          unit_cost: movement.unit_cost,
+        } as MovementRow,
         ...rows,
       ]);
       return { previous };
@@ -53,8 +61,12 @@ export function Inventory({ token }: Props) {
       if (context?.previous) {
         queryClient.setQueryData(["stock-movements"], context.previous);
       }
+      toast(_error.message, "error");
     },
-    onSuccess: () => setMovement(emptyMovement),
+    onSuccess: () => {
+      setMovement(emptyMovement);
+      toast(t("inventory.posted"), "success");
+    },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["stock-balances"] });
       void queryClient.invalidateQueries({ queryKey: ["stock-movements"] });
@@ -70,6 +82,7 @@ export function Inventory({ token }: Props) {
           <ErrorState message={balances.error.message} onRetry={() => void balances.refetch()} />
         ) : (
           <DataTable
+            storageKey="inventory-balances"
             caption={t("inventory.balancesCaption")}
             columns={[
               {
@@ -100,6 +113,7 @@ export function Inventory({ token }: Props) {
           <ErrorState message={movements.error.message} onRetry={() => void movements.refetch()} />
         ) : (
           <DataTable
+            storageKey="inventory-movements"
             caption={t("inventory.movementsCaption")}
             columns={[
               { key: "movement_type", header: t("inventory.type"), sortable: true },
@@ -117,12 +131,17 @@ export function Inventory({ token }: Props) {
             searchable
             emptyTitle={t("inventory.emptyMovements")}
             emptyDescription={t("inventory.emptyMovementsDesc")}
+            emptyAction={
+              <Button variant="secondary" onClick={() => scrollToSection("post-movement")}>
+                {t("inventory.post")}
+              </Button>
+            }
           />
         )}
       </Section>
 
       <Section title={t("inventory.postMovement")}>
-        <div className="grid max-w-xl gap-3">
+        <div id="post-movement" className="grid max-w-xl gap-3">
           <label className="grid gap-1 text-sm font-medium">
             {t("inventory.type")}
             <select
@@ -171,7 +190,7 @@ export function Inventory({ token }: Props) {
           <Button className="w-40" disabled={post.isPending} onClick={() => post.mutate()}>
             {post.isPending ? t("inventory.posting") : t("inventory.post")}
           </Button>
-          {post.error && <p className="text-sm text-danger">{post.error.message}</p>}
+          {post.error && <InlineError error={post.error} />}
         </div>
       </Section>
     </div>

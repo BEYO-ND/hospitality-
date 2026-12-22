@@ -9,6 +9,7 @@ import {
   postJournalEntry,
   recordFinancePayment,
 } from "../api";
+import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { UuidInput } from "../components/ui/uuid-input";
@@ -16,6 +17,8 @@ import { StatusBadge } from "../components/ui/badge";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
 import { formatMoney } from "../lib/format";
+import { scrollToSection } from "../lib/scroll-to-section";
+import { toast } from "../components/ui/toast";
 import { t } from "../i18n/messages";
 
 type JournalRow = Awaited<ReturnType<typeof listJournalEntries>>[number];
@@ -80,42 +83,64 @@ export function Finance({ token }: Props) {
       await queryClient.cancelQueries({ queryKey: ["journal-entries"] });
       const previous = queryClient.getQueryData<JournalRow[]>(["journal-entries"]);
       const tempId = `pending-${Date.now()}`;
-      queryClient.setQueryData<JournalRow[]>(["journal-entries"], (rows = []) => [{ id: tempId, journal_number: "...", posting_date: journalForm.posting_date, status: "draft" } as JournalRow, ...rows]);
+      queryClient.setQueryData<JournalRow[]>(["journal-entries"], (rows = []) => [
+        { id: tempId, journal_number: "...", posting_date: journalForm.posting_date, status: "draft" } as JournalRow,
+        ...rows,
+      ]);
       return { previous, tempId };
     },
     onError: (_error: Error, _variables: void, context: { previous?: JournalRow[] } | undefined) => {
       if (context?.previous) {
         queryClient.setQueryData(["journal-entries"], context.previous);
       }
+      toast(_error.message, "error");
     },
     onSuccess: (row, _variables, context) => {
       queryClient.setQueryData<JournalRow[]>(["journal-entries"], (rows = []) =>
         rows.map((item) => (item.id === context?.tempId ? ({ ...item, ...row } as JournalRow) : item)),
       );
       setJournalForm(emptyJournal);
+      toast(t("finance.journalCreated"), "success");
     },
     onSettled: invalidate,
   });
-  const postJournal = useMutation({ mutationFn: (id: string) => postJournalEntry(token, id), onSuccess: invalidate });
+  const postJournal = useMutation({
+    mutationFn: (id: string) => postJournalEntry(token, id),
+    onSuccess: () => {
+      invalidate();
+      toast(t("finance.journalPosted"), "success");
+    },
+  });
   const createAp = useMutation({
     mutationFn: () => createApInvoice(token, apForm),
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: ["ap-invoices"] });
       const previous = queryClient.getQueryData<ApRow[]>(["ap-invoices"]);
       const tempId = `pending-${Date.now()}`;
-      queryClient.setQueryData<ApRow[]>(["ap-invoices"], (rows = []) => [{ id: tempId, invoice_number: apForm.invoice_number || "...", total: apForm.total_amount, balance: apForm.total_amount, status: "open" } as ApRow, ...rows]);
+      queryClient.setQueryData<ApRow[]>(["ap-invoices"], (rows = []) => [
+        {
+          id: tempId,
+          invoice_number: apForm.invoice_number || "...",
+          total: apForm.total_amount,
+          balance: apForm.total_amount,
+          status: "open",
+        } as ApRow,
+        ...rows,
+      ]);
       return { previous, tempId };
     },
     onError: (_error: Error, _variables: void, context: { previous?: ApRow[] } | undefined) => {
       if (context?.previous) {
         queryClient.setQueryData(["ap-invoices"], context.previous);
       }
+      toast(_error.message, "error");
     },
     onSuccess: (row, _variables, context) => {
       queryClient.setQueryData<ApRow[]>(["ap-invoices"], (rows = []) =>
         rows.map((item) => (item.id === context?.tempId ? ({ ...item, ...row } as ApRow) : item)),
       );
       setApForm(emptyAp);
+      toast(t("finance.apCreated"), "success");
     },
     onSettled: invalidate,
   });
@@ -134,19 +159,30 @@ export function Finance({ token }: Props) {
       await queryClient.cancelQueries({ queryKey: ["finance-payments"] });
       const previous = queryClient.getQueryData<PaymentRow[]>(["finance-payments"]);
       const tempId = `pending-${Date.now()}`;
-      queryClient.setQueryData<PaymentRow[]>(["finance-payments"], (rows = []) => [{ id: tempId, payment_type: "ap", direction: "outbound", amount: paymentForm.amount, status: "pending" } as PaymentRow, ...rows]);
+      queryClient.setQueryData<PaymentRow[]>(["finance-payments"], (rows = []) => [
+        {
+          id: tempId,
+          payment_type: "ap",
+          direction: "outbound",
+          amount: paymentForm.amount,
+          status: "pending",
+        } as PaymentRow,
+        ...rows,
+      ]);
       return { previous, tempId };
     },
     onError: (_error: Error, _variables: void, context: { previous?: PaymentRow[] } | undefined) => {
       if (context?.previous) {
         queryClient.setQueryData(["finance-payments"], context.previous);
       }
+      toast(_error.message, "error");
     },
     onSuccess: (row, _variables, context) => {
       queryClient.setQueryData<PaymentRow[]>(["finance-payments"], (rows = []) =>
         rows.map((item) => (item.id === context?.tempId ? ({ ...item, ...row } as PaymentRow) : item)),
       );
       setPaymentForm(emptyPayment);
+      toast(t("finance.paymentRecorded"), "success");
     },
     onSettled: invalidate,
   });
@@ -156,10 +192,11 @@ export function Finance({ token }: Props) {
   return (
     <div className="grid gap-6">
       <PageHeader title={t("finance.title")} subtitle={t("finance.subtitle")} />
-      {error && <p className="text-sm text-danger">{error.message}</p>}
+      {error && <InlineError error={error} />}
 
       <Section title={t("finance.journals")}>
         <DataTable
+          storageKey="finance-journals"
           caption={t("finance.captionJournals")}
           columns={[
             {
@@ -187,11 +224,16 @@ export function Finance({ token }: Props) {
           searchable
           emptyTitle={t("finance.emptyJournals")}
           emptyDescription={t("finance.emptyJournalsDesc")}
+          emptyAction={
+            <Button variant="secondary" onClick={() => scrollToSection("new-journal")}>
+              {t("finance.createJournal")}
+            </Button>
+          }
         />
       </Section>
 
       <Section title={t("finance.newJournal")}>
-        <div className="grid max-w-xl gap-3">
+        <div id="new-journal" className="grid max-w-xl gap-3">
           <UuidInput
             placeholder={t("finance.accountingBookId")}
             value={journalForm.accounting_book_id}
@@ -242,6 +284,7 @@ export function Finance({ token }: Props) {
 
       <Section title={t("finance.apInvoices")}>
         <DataTable
+          storageKey="finance-ap-invoices"
           caption={t("finance.captionAp")}
           columns={[
             {
@@ -260,11 +303,16 @@ export function Finance({ token }: Props) {
           searchable
           emptyTitle={t("finance.emptyAp")}
           emptyDescription={t("finance.emptyApDesc")}
+          emptyAction={
+            <Button variant="secondary" onClick={() => scrollToSection("new-ap-invoice")}>
+              {t("finance.createAp")}
+            </Button>
+          }
         />
       </Section>
 
       <Section title={t("finance.newAp")}>
-        <div className="grid max-w-xl gap-3">
+        <div id="new-ap-invoice" className="grid max-w-xl gap-3">
           <UuidInput
             placeholder={t("common.propertyId")}
             value={apForm.property_id}
@@ -309,6 +357,7 @@ export function Finance({ token }: Props) {
 
       <Section title={t("finance.payments")}>
         <DataTable
+          storageKey="finance-payments"
           caption={t("finance.captionPayments")}
           columns={[
             { key: "payment_type", header: t("finance.type"), sortable: true },
@@ -322,11 +371,16 @@ export function Finance({ token }: Props) {
           searchable
           emptyTitle={t("finance.emptyPayments")}
           emptyDescription={t("finance.emptyPaymentsDesc")}
+          emptyAction={
+            <Button variant="secondary" onClick={() => scrollToSection("new-payment")}>
+              {t("finance.recordPaymentButton")}
+            </Button>
+          }
         />
       </Section>
 
       <Section title={t("finance.recordPayment")}>
-        <div className="grid max-w-xl gap-3">
+        <div id="new-payment" className="grid max-w-xl gap-3">
           <UuidInput
             placeholder={t("finance.legalEntityId")}
             value={paymentForm.legal_entity_id}

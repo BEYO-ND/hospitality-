@@ -50,7 +50,7 @@ test("creates and updates a tenant", async () => {
 
   fireEvent.click(await screen.findByRole("button", { name: /^select$/i }));
   fireEvent.change(screen.getAllByPlaceholderText("Name")[1], { target: { value: "Renamed" } });
-  fireEvent.change(screen.getAllByRole("combobox")[0], { target: { value: "suspended" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Tenant status" }), { target: { value: "suspended" } });
   fireEvent.click(screen.getByRole("button", { name: /update tenant/i }));
   await waitFor(() =>
     expect(vi.mocked(updatePlatformTenant)).toHaveBeenCalledWith("t", "tenant-1", {

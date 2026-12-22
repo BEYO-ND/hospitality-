@@ -14,6 +14,8 @@ import { StatusBadge } from "../components/ui/badge";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
 import { t } from "../i18n/messages";
+import { scrollToSection } from "../lib/scroll-to-section";
+import { toast } from "../components/ui/toast";
 
 type TenantRow = Awaited<ReturnType<typeof listPlatformTenants>>[number];
 
@@ -45,7 +47,13 @@ export function PlatformAdmin({ token }: Props) {
       const previous = queryClient.getQueryData<TenantRow[]>(["platform-tenants"]);
       const tempId = `pending-${Date.now()}`;
       queryClient.setQueryData<TenantRow[]>(["platform-tenants"], (rows = []) => [
-        { id: tempId, code: tenantForm.code || "...", name: tenantForm.name || "New tenant", status: "trial", region_code: tenantForm.region_code } as TenantRow,
+        {
+          id: tempId,
+          code: tenantForm.code || "...",
+          name: tenantForm.name || "New tenant",
+          status: "trial",
+          region_code: tenantForm.region_code,
+        } as TenantRow,
         ...rows,
       ]);
       return { previous, tempId };
@@ -54,12 +62,14 @@ export function PlatformAdmin({ token }: Props) {
       if (context?.previous) {
         queryClient.setQueryData(["platform-tenants"], context.previous);
       }
+      toast(_error.message, "error");
     },
     onSuccess: (row, _variables, context) => {
       queryClient.setQueryData<TenantRow[]>(["platform-tenants"], (rows = []) =>
         rows.map((item) => (item.id === context?.tempId ? ({ ...item, ...row } as TenantRow) : item)),
       );
       setTenantForm(emptyTenant);
+      toast(t("platform.tenantCreated"), "success");
     },
     onSettled: invalidate,
   });
@@ -69,19 +79,33 @@ export function PlatformAdmin({ token }: Props) {
         name: tenantName || undefined,
         status: tenantStatus || undefined,
       }),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      invalidate();
+      toast(t("platform.tenantUpdated"), "success");
+    },
   });
   const grantAdmin = useMutation({
     mutationFn: () => grantPlatformAdmin(token, adminUserId),
     onSuccess: () => {
       setAdminUserId("");
       invalidate();
+      toast(t("platform.adminGranted"), "success");
     },
   });
   const setAdminStatus = useMutation({
     mutationFn: ({ userId, status }: { userId: string; status: string }) =>
       setPlatformAdminStatus(token, userId, status),
-    onSuccess: invalidate,
+    onSuccess: (_data, variables) => {
+      invalidate();
+      if (variables.status === "suspended") {
+        toast(t("platform.adminUpdated"), "info", {
+          label: t("ui.undo"),
+          onClick: () => setAdminStatus.mutate({ userId: variables.userId, status: "active" }),
+        });
+      } else {
+        toast(t("platform.adminUpdated"), "success");
+      }
+    },
   });
 
   const error = createTenant.error ?? updateTenant.error ?? grantAdmin.error ?? setAdminStatus.error;
@@ -94,6 +118,7 @@ export function PlatformAdmin({ token }: Props) {
 
       <Section title={t("platform.tenants")}>
         <DataTable
+          storageKey="platform-tenants"
           caption={t("platform.captionTenants")}
           columns={[
             {
@@ -128,11 +153,16 @@ export function PlatformAdmin({ token }: Props) {
           searchable
           emptyTitle={t("platform.emptyTenants")}
           emptyDescription={t("platform.emptyTenantsDesc")}
+          emptyAction={
+            <Button variant="secondary" onClick={() => scrollToSection("new-tenant")}>
+              {t("platform.createTenant")}
+            </Button>
+          }
         />
       </Section>
 
       <Section title={t("platform.newTenant")}>
-        <div className="grid max-w-xl gap-3">
+        <div id="new-tenant" className="grid max-w-xl gap-3">
           <Input
             placeholder={t("common.code")}
             value={tenantForm.code}
@@ -193,6 +223,7 @@ export function PlatformAdmin({ token }: Props) {
 
       <Section title={t("platform.admins")}>
         <DataTable
+          storageKey="platform-admins"
           caption={t("platform.captionAdmins")}
           columns={[
             {
@@ -226,11 +257,16 @@ export function PlatformAdmin({ token }: Props) {
           searchable
           emptyTitle={t("platform.emptyAdmins")}
           emptyDescription={t("platform.emptyAdminsDesc")}
+          emptyAction={
+            <Button variant="secondary" onClick={() => scrollToSection("grant-admin")}>
+              {t("platform.grant")}
+            </Button>
+          }
         />
       </Section>
 
       <Section title={t("platform.grant")}>
-        <div className="flex max-w-xl flex-wrap items-end gap-2">
+        <div id="grant-admin" className="flex max-w-xl flex-wrap items-end gap-2">
           <Input
             placeholder={t("platform.userIdToGrant")}
             value={adminUserId}

@@ -10,6 +10,7 @@ import {
   listSubscriptions,
   lockBillingPeriod,
 } from "../api";
+import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
@@ -17,6 +18,7 @@ import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
 import { formatMoney } from "../lib/format";
 import { t } from "../i18n/messages";
+import { scrollToSection } from "../lib/scroll-to-section";
 
 type SubscriptionRow = Awaited<ReturnType<typeof listSubscriptions>>[number];
 type PeriodRow = Awaited<ReturnType<typeof listBillingPeriods>>[number];
@@ -60,7 +62,12 @@ export function Billing({ token }: Props) {
       const previous = queryClient.getQueryData<SubscriptionRow[]>(["subscriptions"]);
       const tempId = `pending-${Date.now()}`;
       queryClient.setQueryData<SubscriptionRow[]>(["subscriptions"], (rows = []) => [
-        { id: tempId, status: "trial", base_amount: subscriptionForm.base_amount, billing_interval: subscriptionForm.billing_interval } as SubscriptionRow,
+        {
+          id: tempId,
+          status: "trial",
+          base_amount: subscriptionForm.base_amount,
+          billing_interval: subscriptionForm.billing_interval,
+        } as SubscriptionRow,
         ...rows,
       ]);
       return { previous, tempId };
@@ -142,10 +149,11 @@ export function Billing({ token }: Props) {
   return (
     <div className="grid gap-6">
       <PageHeader title={t("billing.title")} subtitle={t("billing.subtitle")} />
-      {error && <p className="text-sm text-danger">{error.message}</p>}
+      {error && <InlineError error={error} />}
 
       <Section title={t("billing.subscriptions")}>
         <DataTable
+          storageKey="billing-subscriptions"
           caption={t("billing.captionSubscriptions")}
           columns={[
             {
@@ -176,11 +184,16 @@ export function Billing({ token }: Props) {
           searchable
           emptyTitle={t("billing.emptySubscriptions")}
           emptyDescription={t("billing.emptySubscriptionsDesc")}
+          emptyAction={
+            <Button variant="secondary" onClick={() => scrollToSection("new-subscription")}>
+              {t("billing.newSubscription")}
+            </Button>
+          }
         />
       </Section>
 
       <Section title={t("billing.newSubscription")}>
-        <div className="grid max-w-xl gap-3">
+        <div id="new-subscription" className="grid max-w-xl gap-3">
           <Input
             placeholder={t("billing.planId")}
             value={subscriptionForm.plan_id}
@@ -247,6 +260,7 @@ export function Billing({ token }: Props) {
 
       <Section title={t("billing.periods")}>
         <DataTable
+          storageKey="billing-periods"
           caption={t("billing.captionPeriods")}
           columns={[
             {
@@ -271,11 +285,16 @@ export function Billing({ token }: Props) {
           searchable
           emptyTitle={t("billing.emptyPeriods")}
           emptyDescription={t("billing.emptyPeriodsDesc")}
+          emptyAction={
+            <Button variant="secondary" onClick={() => scrollToSection("period-actions")}>
+              {t("billing.periodActions")}
+            </Button>
+          }
         />
       </Section>
 
       <Section title={t("billing.periodActions")}>
-        <div className="grid max-w-xl gap-3">
+        <div id="period-actions" className="grid max-w-xl gap-3">
           <div className="flex flex-wrap items-end gap-2">
             <Input
               placeholder={t("billing.year")}

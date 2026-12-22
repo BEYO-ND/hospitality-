@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
-import { createRole, inviteMember, setMembershipRoles } from "../api";
+import { createRole, inviteMember, setMembershipRoles, setMembershipStatus } from "../api";
+import { useToastStore } from "../components/ui/toast";
 import { Access } from "./Access";
 
 vi.mock("../api", () => ({
@@ -10,6 +11,7 @@ vi.mock("../api", () => ({
   listMemberships: vi.fn().mockResolvedValue([{ id: "m1", user_id: "u1", status: "active" }]),
   createRole: vi.fn().mockResolvedValue({ id: "r2", code: "auditor", name: "Auditor", status: "active" }),
   setMembershipRoles: vi.fn().mockResolvedValue([{ role_id: "r1", status: "active" }]),
+  setMembershipStatus: vi.fn().mockResolvedValue({ id: "m1", status: "suspended", revoked_sessions: 1 }),
   inviteMember: vi
     .fn()
     .mockResolvedValue({ invitation_id: "i1", token: "one-time-token", expires_at: "2026-12-25T00:00:00Z" }),
@@ -50,6 +52,18 @@ test("invites a member and shows the one-time token", async () => {
     expect(vi.mocked(inviteMember)).toHaveBeenCalledWith("t", { email: "new@example.com", initial_role_id: undefined }),
   );
   expect(await screen.findByText("one-time-token")).toBeInTheDocument();
+});
+
+test("suspends a membership and can undo it", async () => {
+  useToastStore.setState({ toasts: [] });
+  renderWithQuery(<Access token="t" />);
+  fireEvent.click(await screen.findByRole("button", { name: /^suspend$/i }));
+  await waitFor(() => expect(vi.mocked(setMembershipStatus)).toHaveBeenCalledWith("t", "m1", "suspended"));
+
+  const undo = useToastStore.getState().toasts.at(-1)?.action;
+  expect(undo?.label).toBe("Undo");
+  act(() => undo?.onClick());
+  await waitFor(() => expect(vi.mocked(setMembershipStatus)).toHaveBeenLastCalledWith("t", "m1", "active"));
 });
 
 test("has no detectable accessibility violations", async () => {

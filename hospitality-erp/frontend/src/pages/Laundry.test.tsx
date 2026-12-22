@@ -32,7 +32,7 @@ test("lists jobs and creates an outsourced job with a provider", async () => {
   expect(await screen.findByText("LJ-1")).toBeInTheDocument();
 
   fireEvent.change(screen.getByPlaceholderText("Property ID"), { target: { value: "prop-1" } });
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "outsourced" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Service mode" }), { target: { value: "outsourced" } });
   fireEvent.change(await screen.findByPlaceholderText("Provider ID"), { target: { value: "provider-1" } });
   fireEvent.click(screen.getByRole("button", { name: /create job/i }));
   await waitFor(() =>

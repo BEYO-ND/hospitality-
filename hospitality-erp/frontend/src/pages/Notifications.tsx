@@ -6,9 +6,13 @@ import {
   deliverNotification,
   listNotificationTemplates,
   listNotifications,
+  listOutboxEvents,
   markNotificationRead,
+  retryOutboxEvent,
   sendNotification,
+  undoOutboxRetry,
   type NotificationInboxRow,
+  type OutboxEventRow,
 } from "../api";
 import { Badge } from "../components/ui/badge";
 import { PageHeader, Section } from "../components/layout/page";
@@ -20,6 +24,8 @@ import { StatusBadge } from "../components/ui/badge";
 import { Textarea } from "../components/ui/textarea";
 import { toast } from "../components/ui/toast";
 import { t } from "../i18n/messages";
+import { scrollToSection } from "../lib/scroll-to-section";
+import { todayIso } from "../lib/dates";
 
 type TemplateRow = Awaited<ReturnType<typeof listNotificationTemplates>>[number];
 
@@ -33,12 +39,14 @@ export function Notifications({ token }: Props) {
   const queryClient = useQueryClient();
   const [templateForm, setTemplateForm] = useState(emptyTemplate);
   const [sendForm, setSendForm] = useState({ template_id: "", recipient_code: "" });
+  const [undoableEvent, setUndoableEvent] = useState<string | null>(null);
 
   const templates = useQuery({
     queryKey: ["notification-templates"],
     queryFn: () => listNotificationTemplates(token),
   });
   const inbox = useQuery({ queryKey: ["notifications"], queryFn: () => listNotifications(token) });
+  const outbox = useQuery({ queryKey: ["outbox"], queryFn: () => listOutboxEvents(token) });
 
   const createTemplate = useMutation({
     mutationFn: () => createNotificationTemplate(token, templateForm),
@@ -47,7 +55,13 @@ export function Notifications({ token }: Props) {
       const previous = queryClient.getQueryData<TemplateRow[]>(["notification-templates"]);
       const tempId = `pending-${Date.now()}`;
       queryClient.setQueryData<TemplateRow[]>(["notification-templates"], (rows = []) => [
-        { id: tempId, code: templateForm.code || "...", name: templateForm.name || "New template", channel: templateForm.channel, is_active: true } as TemplateRow,
+        {
+          id: tempId,
+          code: templateForm.code || "...",
+          name: templateForm.name || "New template",
+          channel: templateForm.channel,
+          is_active: true,
+        } as TemplateRow,
         ...rows,
       ]);
       return { previous };
@@ -90,12 +104,62 @@ export function Notifications({ token }: Props) {
     onError: (error: Error) => toast(error.message, "error"),
   });
 
+  const bulkMarkRead = useMutation({
+    mutationFn: async (ids: string[]) => {
+      for (const id of ids) {
+        await markNotificationRead(token, id);
+      }
+    },
+    onSuccess: () => {
+      toast(t("notifications.bulkDone"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+
+  const bulkRetry = useMutation({
+    mutationFn: async (eventIds: string[]) => {
+      for (const id of eventIds) {
+        await retryOutboxEvent(token, id);
+      }
+    },
+    onSuccess: () => {
+      toast(t("notifications.bulkDone"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["outbox"] });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+
+  const retryEvent = useMutation({
+    mutationFn: (eventId: string) => retryOutboxEvent(token, eventId),
+    onSuccess: (data) => {
+      setUndoableEvent(data.event_id);
+      toast(t("notifications.retryQueued"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["outbox"] });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+
+  const undoRetry = useMutation({
+    mutationFn: (eventId: string) => undoOutboxRetry(token, eventId),
+    onSuccess: () => {
+      setUndoableEvent(null);
+      toast(t("notifications.retryUndone"), "info");
+      void queryClient.invalidateQueries({ queryKey: ["outbox"] });
+    },
+    onError: (error: Error) => {
+      setUndoableEvent(null);
+      toast(error.message, "error");
+    },
+  });
+
   return (
     <div className="grid gap-6">
       <PageHeader title={t("notifications.title")} subtitle={t("notifications.subtitle")} />
 
       <Section title={t("notifications.templates")}>
         <DataTable
+          storageKey="notifications-templates"
           caption={t("notifications.captionTemplates")}
           columns={[
             {
@@ -118,11 +182,16 @@ export function Notifications({ token }: Props) {
           searchable
           emptyTitle={t("notifications.emptyTemplates")}
           emptyDescription={t("notifications.emptyTemplatesDesc")}
+          emptyAction={
+            <Button variant="secondary" onClick={() => scrollToSection("new-template")}>
+              {t("notifications.createTemplate")}
+            </Button>
+          }
         />
       </Section>
 
       <Section title={t("notifications.newTemplate")}>
-        <div className="grid max-w-xl gap-3">
+        <div id="new-template" className="grid max-w-xl gap-3">
           <Input
             placeholder={t("notifications.code")}
             value={templateForm.code}
@@ -161,7 +230,7 @@ export function Notifications({ token }: Props) {
       </Section>
 
       <Section title={t("notifications.sendSection")}>
-        <div className="grid max-w-xl gap-3">
+        <div id="send-notification" className="grid max-w-xl gap-3">
           <label className="grid gap-1 text-sm font-medium">
             {t("notifications.template")}
             <Select
@@ -194,6 +263,7 @@ export function Notifications({ token }: Props) {
 
       <Section title={t("notifications.inbox")}>
         <DataTable<NotificationInboxRow>
+          storageKey="notifications-inbox"
           caption={t("notifications.captionInbox")}
           columns={[
             { key: "recipient_code", header: t("notifications.recipient"), sortable: true },
@@ -232,8 +302,121 @@ export function Notifications({ token }: Props) {
           rowKey={(row) => row.id}
           loading={inbox.isLoading}
           searchable
+          selectable
+          bulkActions={(rows, clear) => {
+            const unread = rows.filter((row) => !row.read_at);
+            return (
+              <Button
+                variant="secondary"
+                disabled={unread.length === 0 || bulkMarkRead.isPending}
+                onClick={() =>
+                  bulkMarkRead.mutate(
+                    unread.map((row) => row.id),
+                    { onSuccess: clear },
+                  )
+                }
+              >
+                {t("notifications.markReadCount", { count: unread.length })}
+              </Button>
+            );
+          }}
           emptyTitle={t("notifications.emptyInbox")}
           emptyDescription={t("notifications.emptyInboxDesc")}
+          emptyAction={
+            <Button variant="secondary" onClick={() => scrollToSection("send-notification")}>
+              {t("notifications.send")}
+            </Button>
+          }
+        />
+      </Section>
+
+      <Section title={t("notifications.outbox")}>
+        {undoableEvent && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 py-3 text-sm">
+            <span>{t("notifications.retryQueued")}</span>
+            <Button variant="ghost" disabled={undoRetry.isPending} onClick={() => undoRetry.mutate(undoableEvent)}>
+              {t("notifications.undoRetry")}
+            </Button>
+          </div>
+        )}
+        <DataTable<OutboxEventRow>
+          storageKey="notifications-outbox"
+          caption={t("notifications.captionOutbox")}
+          columns={[
+            {
+              key: "event_type",
+              header: t("notifications.eventType"),
+              sortable: true,
+              render: (row) => <span className="font-mono text-xs">{row.event_type}</span>,
+            },
+            { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
+            { key: "attempts", header: t("notifications.attempts"), sortable: true },
+            { key: "occurred_at", header: t("notifications.occurredAt"), sortable: true },
+            {
+              key: "dead_letter_reason",
+              header: t("notifications.reason"),
+              render: (row) => <span className="text-xs text-muted">{row.dead_letter_reason ?? "—"}</span>,
+            },
+            {
+              key: "action",
+              header: t("notifications.action"),
+              render: (row) =>
+                row.status === "failed" || row.status === "dead_letter" ? (
+                  <Button
+                    variant="ghost"
+                    disabled={retryEvent.isPending}
+                    onClick={() => retryEvent.mutate(row.event_id)}
+                  >
+                    {t("notifications.retry")}
+                  </Button>
+                ) : null,
+            },
+          ]}
+          rows={outbox.data ?? []}
+          rowKey={(row) => row.event_id}
+          loading={outbox.isLoading}
+          searchable
+          filters={[
+            {
+              key: "status",
+              label: t("common.status"),
+              options: [
+                { value: "pending", label: "pending" },
+                { value: "failed", label: "failed" },
+                { value: "dead_letter", label: "dead letter" },
+                {
+                  value: "attention",
+                  label: t("notifications.filterAttention"),
+                  match: (row) => row.status === "failed" || row.status === "dead_letter",
+                },
+                {
+                  value: "today",
+                  label: t("reservations.filterToday"),
+                  match: (row) => row.occurred_at.slice(0, 10) === todayIso(),
+                },
+              ],
+            },
+          ]}
+          selectable
+          bulkActions={(rows, clear) => {
+            const retryable = rows.filter((row) => row.status === "failed" || row.status === "dead_letter");
+            return (
+              <Button
+                variant="secondary"
+                disabled={retryable.length === 0 || bulkRetry.isPending}
+                onClick={() =>
+                  bulkRetry.mutate(
+                    retryable.map((row) => row.event_id),
+                    { onSuccess: clear },
+                  )
+                }
+              >
+                {t("notifications.retryCount", { count: retryable.length })}
+              </Button>
+            );
+          }}
+          emptyTitle={t("notifications.emptyOutbox")}
+          emptyDescription={t("notifications.emptyOutboxDesc")}
         />
       </Section>
     </div>

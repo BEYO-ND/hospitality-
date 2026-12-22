@@ -21,6 +21,7 @@ import { Skeleton } from "../components/ui/skeleton";
 import { StatCard } from "../components/ui/stat-card";
 import { toast } from "../components/ui/toast";
 import { formatDate, formatMoney } from "../lib/format";
+import { addDaysIso, todayIso } from "../lib/dates";
 import { t } from "../i18n/messages";
 
 interface Props {
@@ -28,8 +29,8 @@ interface Props {
   onNavigate?: (id: string) => void;
 }
 
-const today = new Date().toISOString().slice(0, 10);
-const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+const today = todayIso();
+const daysAgo = (days: number) => addDaysIso(-days);
 const lastNDays = (n: number) => Array.from({ length: n }, (_, index) => daysAgo(n - 1 - index));
 
 function sum(values: number[]): number {
@@ -387,54 +388,56 @@ export function Home({ token, onNavigate }: Props) {
             <EmptyState title={t("home.noOccupancy")} description={t("home.noOccupancyDesc")} />
           ) : (
             <>
-              <table className="w-full border-separate border-spacing-1">
-                <caption className="sr-only">{t("home.heatmapCaption")}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col" className="sr-only">
-                      Property
-                    </th>
-                    {heatDates.map((date) => (
-                      <th
-                        key={date}
-                        scope="col"
-                        className="px-0 py-0 text-center text-[10px] font-medium text-muted"
-                        title={date}
-                      >
-                        {date.slice(8)}
+              <div className="overflow-x-auto">
+                <table className="w-full border-separate border-spacing-1">
+                  <caption className="sr-only">{t("home.heatmapCaption")}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" className="sr-only">
+                        Property
                       </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {heatRows.map((row) => (
-                    <tr key={row.id}>
-                      <th scope="row" className="pr-2 text-left text-xs font-medium text-ink">
-                        {row.label}
-                      </th>
-                      {heatDates.map((date) => {
-                        const value = heatCells.get(`${row.id}:${date}`) ?? 0;
-                        const alpha = value === 0 ? 0 : 0.15 + 0.75 * (value / heatMax);
-                        return (
-                          <td
-                            key={date}
-                            className="p-0"
-                            title={t("home.cellTitle", { property: row.label, date, rooms: value })}
-                          >
-                            <div
-                              tabIndex={value > 0 ? 0 : undefined}
-                              className="h-6 w-full rounded-[4px] border border-line/50 outline-none transition-transform duration-150 hover:scale-110 focus-visible:scale-110 focus-visible:ring-2 focus-visible:ring-brand"
-                              style={{ backgroundColor: `rgb(var(--color-brand) / ${alpha})` }}
-                            >
-                              <span className="sr-only">{t("home.cellSr", { date, rooms: value })}</span>
-                            </div>
-                          </td>
-                        );
-                      })}
+                      {heatDates.map((date) => (
+                        <th
+                          key={date}
+                          scope="col"
+                          className="px-0 py-0 text-center text-[10px] font-medium text-muted"
+                          title={date}
+                        >
+                          {date.slice(8)}
+                        </th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {heatRows.map((row) => (
+                      <tr key={row.id}>
+                        <th scope="row" className="pr-2 text-left text-xs font-medium text-ink">
+                          {row.label}
+                        </th>
+                        {heatDates.map((date) => {
+                          const value = heatCells.get(`${row.id}:${date}`) ?? 0;
+                          const alpha = value === 0 ? 0 : 0.15 + 0.75 * (value / heatMax);
+                          return (
+                            <td
+                              key={date}
+                              className="p-0"
+                              title={t("home.cellTitle", { property: row.label, date, rooms: value })}
+                            >
+                              <div
+                                tabIndex={value > 0 ? 0 : undefined}
+                                className="h-6 w-full rounded-[4px] border border-line/50 outline-none transition-transform duration-150 hover:scale-110 focus-visible:scale-110 focus-visible:ring-2 focus-visible:ring-brand"
+                                style={{ backgroundColor: `rgb(var(--color-brand) / ${alpha})` }}
+                              >
+                                <span className="sr-only">{t("home.cellSr", { date, rooms: value })}</span>
+                              </div>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
               <div className="mt-2 flex items-center justify-end gap-2 text-[10px] text-muted">
                 {t("home.fewer")}
                 <span className="flex gap-0.5">

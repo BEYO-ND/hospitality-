@@ -8,14 +8,15 @@ import { StatCard } from "../components/ui/stat-card";
 import { PageHeader, Section } from "../components/layout/page";
 import { ErrorState } from "../components/feedback/error-state";
 import { formatMoney } from "../lib/format";
+import { addDaysIso, todayIso } from "../lib/dates";
 import { t } from "../i18n/messages";
 
 interface Props {
   token: string;
 }
 
-const today = new Date().toISOString().slice(0, 10);
-const monthAgo = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+const today = todayIso();
+const monthAgo = addDaysIso(-30);
 
 export function Reports({ token }: Props) {
   const [range, setRange] = useState({ start: monthAgo, end: today });
@@ -45,6 +46,7 @@ export function Reports({ token }: Props) {
       <DateRangeField
         value={range}
         onChange={setRange}
+        pending={occupancy.isFetching || revenue.isFetching || stock.isFetching}
         onSubmit={(next) => {
           setRange(next);
           setApplied(next);
@@ -82,6 +84,7 @@ export function Reports({ token }: Props) {
           />
         ) : (
           <DataTable
+            storageKey="reports-occupancy"
             columns={[
               {
                 key: "property_id",
@@ -111,6 +114,7 @@ export function Reports({ token }: Props) {
           />
         ) : (
           <DataTable
+            storageKey="reports-revenue"
             columns={[
               { key: "business_date", header: "Date", sortable: true },
               { key: "line_type", header: t("reports.lineType"), sortable: true },
@@ -136,6 +140,7 @@ export function Reports({ token }: Props) {
           />
         ) : (
           <DataTable
+            storageKey="reports-stock"
             columns={[
               {
                 key: "item_id",

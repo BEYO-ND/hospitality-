@@ -8,6 +8,7 @@ import {
   listHousekeepingTasks,
   recordRoomInspection,
 } from "../api";
+import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
@@ -15,6 +16,7 @@ import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
 import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 import { t } from "../i18n/messages";
+import { scrollToSection } from "../lib/scroll-to-section";
 import { cn } from "../lib/utils";
 
 interface Props {
@@ -91,7 +93,7 @@ export function Housekeeping({ token }: Props) {
   return (
     <div className="grid gap-6">
       <PageHeader title={t("housekeeping.title")} subtitle={t("housekeeping.subtitle")} />
-      {error && <p className="text-sm text-danger">{error.message}</p>}
+      {error && <InlineError error={error} />}
 
       <Section title={t("housekeeping.roomLookup")}>
         <div className="flex flex-wrap items-end gap-2">
@@ -108,7 +110,7 @@ export function Housekeeping({ token }: Props) {
               {t("housekeeping.statusLabel")} <strong>{roomStatus.data.status_code}</strong>
             </span>
           )}
-          {roomStatus.error && <span className="text-sm text-danger">{roomStatus.error.message}</span>}
+          {roomStatus.error && <InlineError error={roomStatus.error} onRetry={() => void roomStatus.refetch()} />}
         </div>
       </Section>
 
@@ -184,6 +186,7 @@ export function Housekeeping({ token }: Props) {
           </div>
         ) : (
           <DataTable
+            storageKey="housekeeping-tasks"
             caption={t("housekeeping.tasks")}
             columns={[
               {
@@ -219,12 +222,17 @@ export function Housekeeping({ token }: Props) {
             searchable
             emptyTitle={t("housekeeping.emptyTitle")}
             emptyDescription={t("housekeeping.emptyDescription")}
+            emptyAction={
+              <Button variant="secondary" onClick={() => scrollToSection("new-task")}>
+                {t("housekeeping.createTask")}
+              </Button>
+            }
           />
         )}
       </Section>
 
       <Section title={t("housekeeping.newTask")}>
-        <div className="grid max-w-xl gap-3">
+        <div id="new-task" className="grid max-w-xl gap-3">
           <Input
             placeholder={t("common.propertyId")}
             value={taskForm.property_id}

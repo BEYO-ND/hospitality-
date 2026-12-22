@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { createRole, inviteMember, listMemberships, listRoles, setMembershipRoles } from "../api";
+import { createRole, inviteMember, listMemberships, listRoles, setMembershipRoles, setMembershipStatus } from "../api";
+import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
 import { DataTable } from "../components/ui/data-table";
+import { toast } from "../components/ui/toast";
 import { PageHeader, Section } from "../components/layout/page";
 import { t } from "../i18n/messages";
+import { scrollToSection } from "../lib/scroll-to-section";
 
 type RoleRow = Awaited<ReturnType<typeof listRoles>>[number];
 
@@ -70,6 +73,22 @@ export function Access({ token }: Props) {
       invalidate();
     },
   });
+  const membershipStatus = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: "active" | "suspended" }) =>
+      setMembershipStatus(token, id, status),
+    onSuccess: (_data, variables) => {
+      invalidate();
+      if (variables.status === "active") {
+        toast(t("access.membershipActivated"), "success");
+        return;
+      }
+      toast(t("access.membershipSuspended"), "info", {
+        label: t("ui.undo"),
+        onClick: () => membershipStatus.mutate({ id: variables.id, status: "active" }),
+      });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
 
   const error = createRoleMutation.error ?? assignMutation.error ?? inviteMutation.error;
 
@@ -82,10 +101,11 @@ export function Access({ token }: Props) {
   return (
     <div className="grid gap-6">
       <PageHeader title={t("access.title")} subtitle={t("access.subtitle")} />
-      {error && <p className="text-sm text-danger">{error.message}</p>}
+      {error && <InlineError error={error} />}
 
       <Section title={t("access.roles")}>
         <DataTable
+          storageKey="access-roles"
           caption={t("access.roles")}
           columns={[
             {
@@ -103,11 +123,16 @@ export function Access({ token }: Props) {
           searchable
           emptyTitle={t("access.emptyRoles")}
           emptyDescription={t("access.emptyRolesDesc")}
+          emptyAction={
+            <Button variant="secondary" onClick={() => scrollToSection("new-role")}>
+              {t("access.createRole")}
+            </Button>
+          }
         />
       </Section>
 
       <Section title={t("access.newRole")}>
-        <div className="grid max-w-xl gap-3">
+        <div id="new-role" className="grid max-w-xl gap-3">
           <Input
             placeholder={t("common.code")}
             value={roleForm.code}
@@ -126,6 +151,7 @@ export function Access({ token }: Props) {
 
       <Section title={t("access.memberships")}>
         <DataTable
+          storageKey="access-memberships"
           caption="Memberships"
           columns={[
             {
@@ -149,6 +175,24 @@ export function Access({ token }: Props) {
                 </Button>
               ),
             },
+            {
+              key: "status_action",
+              header: t("common.action"),
+              render: (row) => (
+                <Button
+                  variant="ghost"
+                  disabled={membershipStatus.isPending}
+                  onClick={() =>
+                    membershipStatus.mutate({
+                      id: row.id,
+                      status: row.status === "active" ? "suspended" : "active",
+                    })
+                  }
+                >
+                  {row.status === "active" ? t("access.suspend") : t("access.activate")}
+                </Button>
+              ),
+            },
           ]}
           rows={memberships.data ?? []}
           rowKey={(row) => row.id}
@@ -156,6 +200,11 @@ export function Access({ token }: Props) {
           searchable
           emptyTitle={t("access.emptyMemberships")}
           emptyDescription={t("access.emptyMembershipsDesc")}
+          emptyAction={
+            <Button variant="secondary" onClick={() => scrollToSection("invite-member")}>
+              {t("access.sendInvitation")}
+            </Button>
+          }
         />
       </Section>
 
@@ -188,7 +237,7 @@ export function Access({ token }: Props) {
       )}
 
       <Section title={t("access.invite")}>
-        <div className="grid max-w-xl gap-3">
+        <div id="invite-member" className="grid max-w-xl gap-3">
           <Input
             placeholder={t("common.email")}
             value={invite.email}

@@ -23,3 +23,27 @@ test("toggles password visibility", () => {
   fireEvent.click(screen.getByRole("button", { name: /show password/i }));
   expect(password).toHaveAttribute("type", "text");
 });
+
+test("validates inline, summarizes and focuses the first invalid field", () => {
+  render(<Login onLogin={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+
+  expect(screen.getByText(/3 fields need attention/i)).toBeInTheDocument();
+  expect(screen.getAllByText(/enter your email address/i).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/enter your password/i).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/enter the tenant code/i).length).toBeGreaterThan(0);
+  expect(document.activeElement).toBe(screen.getByLabelText(/email/i));
+});
+
+test("rejects a malformed email and clears the message when edited", () => {
+  render(<Login onLogin={() => {}} />);
+  const email = screen.getByLabelText(/email/i);
+  fireEvent.change(email, { target: { value: "not-an-email" } });
+  fireEvent.change(screen.getByLabelText(/password/i, { selector: "input" }), { target: { value: "x" } });
+  fireEvent.change(screen.getByLabelText(/tenant code/i), { target: { value: "demo" } });
+  fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+
+  expect(screen.getAllByText(/does not look like an email/i).length).toBeGreaterThan(0);
+  fireEvent.change(email, { target: { value: "me@example.com" } });
+  expect(screen.queryAllByText(/does not look like an email/i)).toHaveLength(0);
+});

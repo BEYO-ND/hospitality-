@@ -49,8 +49,10 @@ import { useSessionStore } from "../store/session";
 import { ICON } from "../lib/icons";
 import { decodeExp } from "../lib/jwt";
 import { useHashRoute } from "../lib/use-hash-route";
+import { useGlobalShortcuts } from "../lib/use-global-shortcuts";
 import { usePullToRefresh } from "../lib/use-pull-to-refresh";
 import { cn } from "../lib/utils";
+import { InlineError } from "../components/feedback/inline-error";
 import { t } from "../i18n/messages";
 import { Combobox } from "../components/ui/combobox";
 import { Badge } from "../components/ui/badge";
@@ -199,6 +201,7 @@ const groups: NavGroup[] = [
 
 export function Dashboard({ session, onLogout }: Props) {
   const [view, navigate] = useHashRoute("home");
+  useGlobalShortcuts();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const theme = useThemeStore((state) => state.theme);
   const toggleTheme = useThemeStore((state) => state.toggle);
@@ -592,7 +595,9 @@ export function Dashboard({ session, onLogout }: Props) {
                       {view === "permissions" && (
                         <section className="grid gap-4">
                           <h2 className="text-lg font-semibold">{t("permissions.title")}</h2>
-                          {permissions.error && <p className="text-sm text-danger">{permissions.error.message}</p>}
+                          {permissions.error && (
+                            <InlineError error={permissions.error} onRetry={() => void permissions.refetch()} />
+                          )}
                           {(permissions.data ?? []).length === 0 ? (
                             <EmptyState title={t("permissions.empty")} description={t("permissions.emptyDesc")} />
                           ) : (

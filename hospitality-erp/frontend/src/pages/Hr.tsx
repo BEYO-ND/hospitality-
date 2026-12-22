@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { approvePayrollRun, calculatePayrollRun, createPayrollRun, listPayrollRuns, postPayrollRun } from "../api";
+import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
@@ -8,6 +9,7 @@ import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
 import { formatMoney } from "../lib/format";
 import { t } from "../i18n/messages";
+import { scrollToSection } from "../lib/scroll-to-section";
 
 type PayrollRun = Awaited<ReturnType<typeof listPayrollRuns>>[number];
 
@@ -68,10 +70,11 @@ export function Hr({ token }: Props) {
   return (
     <div className="grid gap-6">
       <PageHeader title={t("hr.title")} subtitle={t("hr.subtitle")} />
-      {error && <p className="text-sm text-danger">{error.message}</p>}
+      {error && <InlineError error={error} />}
 
       <Section title={t("hr.runs")}>
         <DataTable
+          storageKey="hr-runs"
           caption={t("hr.captionRuns")}
           columns={[
             {
@@ -98,11 +101,16 @@ export function Hr({ token }: Props) {
           searchable
           emptyTitle={t("hr.emptyRuns")}
           emptyDescription={t("hr.emptyRunsDesc")}
+          emptyAction={
+            <Button variant="secondary" onClick={() => scrollToSection("new-run")}>
+              {t("hr.createRun")}
+            </Button>
+          }
         />
       </Section>
 
       <Section title={t("hr.newRun")}>
-        <div className="grid max-w-xl gap-3">
+        <div id="new-run" className="grid max-w-xl gap-3">
           <Input
             placeholder={t("hr.legalEntityId")}
             value={run.legal_entity_id}

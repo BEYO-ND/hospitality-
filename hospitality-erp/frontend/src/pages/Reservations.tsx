@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Loader2 } from "lucide-react";
+import { Check, Loader2, Printer } from "lucide-react";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { Controller, useForm } from "react-hook-form";
@@ -30,17 +30,23 @@ import { CopyButton } from "../components/ui/copy-button";
 import { Drawer } from "../components/ui/drawer";
 import { Modal } from "../components/ui/modal";
 import { toast } from "../components/ui/toast";
-import { Skeleton } from "../components/ui/skeleton";
+import { DetailSkeleton } from "../components/ui/skeleton";
+import { PageHeader } from "../components/layout/page";
+import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { Select } from "../components/ui/select";
 import { StatusBadge } from "../components/ui/badge";
 import { MoneyInput } from "../components/ui/money-input";
 import { SubmitButton } from "../components/ui/submit-button";
 import { FormErrorSummary } from "../components/ui/form-error-summary";
 import { ErrorState } from "../components/feedback/error-state";
-import { formatDateTime, formatMoney, normalizeAmount } from "../lib/format";
+import { formatDate, formatDateTime, formatMoney, normalizeAmount } from "../lib/format";
+import { addDaysIso, todayIso } from "../lib/dates";
 import { useDebouncedValue } from "../lib/use-debounced-value";
+import { InlineError } from "../components/feedback/inline-error";
 import { t } from "../i18n/messages";
 import { useUnsavedChanges } from "../lib/use-unsaved-changes";
+import { usePrint } from "../lib/use-print";
+import { PrintSection } from "../components/ui/print-section";
 
 interface Props {
   token: string;
@@ -124,6 +130,8 @@ export function Reservations({ token, defaultPropertyId }: Props) {
     quickCreate.reset();
   }
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<ReservationActionName | null>(null);
+  const { printing, print } = usePrint();
   const reservations = useQuery({ queryKey: ["reservations"], queryFn: () => listReservations(token) });
   const guests = useQuery({ queryKey: ["guest-profiles"], queryFn: () => listGuestProfiles(token) });
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
@@ -355,8 +363,14 @@ export function Reservations({ token, defaultPropertyId }: Props) {
     { title: t("reservations.stepConfirm"), valid: true },
   ];
   const quickReview = [
-    [t("reservations.property"), (properties.data ?? []).find((row) => row.id === quick.property_id)?.name ?? quick.property_id],
-    [t("reservations.guestProfile"), (guests.data ?? []).find((row) => row.id === quick.guest_profile_id)?.name ?? quick.guest_profile_id],
+    [
+      t("reservations.property"),
+      (properties.data ?? []).find((row) => row.id === quick.property_id)?.name ?? quick.property_id,
+    ],
+    [
+      t("reservations.guestProfile"),
+      (guests.data ?? []).find((row) => row.id === quick.guest_profile_id)?.name ?? quick.guest_profile_id,
+    ],
     [
       t("reservations.category"),
       (categories.data ?? []).find((row) => row.id === quick.accommodation_category_id)?.name ??
@@ -373,12 +387,15 @@ export function Reservations({ token, defaultPropertyId }: Props) {
 
   return (
     <section>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">{t("reservations.title")}</h2>
-        <Button variant="secondary" onClick={() => setQuickOpen(true)}>
-          {t("reservations.quickCreate")}
-        </Button>
-      </div>
+      <PageHeader
+        title={t("reservations.title")}
+        subtitle={t("reservations.subtitle")}
+        actions={
+          <Button variant="secondary" onClick={() => setQuickOpen(true)}>
+            {t("reservations.quickCreate")}
+          </Button>
+        }
+      />
 
       {/* Fast path for a new booking: a three-step wizard, bottom sheet on mobile. */}
       <Modal
@@ -560,6 +577,34 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                 { value: "no_show", label: t("reservations.statusNoShow") },
               ],
             },
+            {
+              key: "quick",
+              label: t("reservations.quickFilters"),
+              options: [
+                {
+                  value: "today",
+                  label: t("reservations.filterToday"),
+                  match: (row) => {
+                    const today = todayIso();
+                    return row.check_in_date <= today && row.check_out_date > today;
+                  },
+                },
+                {
+                  value: "week",
+                  label: t("reservations.filterWeek"),
+                  match: (row) => {
+                    const today = todayIso();
+                    const week = addDaysIso(7);
+                    return row.check_in_date >= today && row.check_in_date <= week;
+                  },
+                },
+                {
+                  value: "attention",
+                  label: t("reservations.filterAttention"),
+                  match: (row) => ["tentative", "no_show"].includes(row.status_code),
+                },
+              ],
+            },
           ]}
           emptyTitle={t("reservations.emptyTitle")}
           emptyDescription={t("reservations.emptyDescription")}
@@ -575,94 +620,150 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           }
           onRowClick={openReservation}
           rowStyle={(row) =>
-            transitioningId === row.id && selectedId !== row.id ? { viewTransitionName: "reservation-detail" } : undefined
+            transitioningId === row.id && selectedId !== row.id
+              ? { viewTransitionName: "reservation-detail" }
+              : undefined
           }
         />
       )}
       <Drawer open={selectedId !== null} onClose={() => setSelectedId(null)} title={t("reservations.drawerTitle")}>
-        <div style={{ viewTransitionName: transitioningId ? "reservation-detail" : undefined }}>
-        {detail.isLoading && <Skeleton className="h-24 w-full" />}
-        {detail.error && (
-          <ErrorState
-            message={detail.error.message}
-            onRetry={() => void detail.refetch()}
-            requestId={requestIdOf(detail.error)}
-          />
-        )}
-        {detail.data && (
-          <dl className="grid gap-2">
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted">{t("reservations.code")}</dt>
-              <dd className="font-mono">{detail.data.code}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted">{t("common.status")}</dt>
-              <dd>
-                <StatusBadge status={detail.data.status_code} />
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted">{t("reservations.checkIn")}</dt>
-              <dd>{detail.data.check_in_date}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted">{t("reservations.checkOut")}</dt>
-              <dd>{detail.data.check_out_date}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted">{t("reservations.detailUnit")}</dt>
-              <dd className="flex items-center gap-1 font-mono text-xs">
-                {detail.data.accommodation_unit_id ?? "unassigned"}{" "}
-                {detail.data.accommodation_unit_id && (
-                  <CopyButton value={detail.data.accommodation_unit_id} label="unit id" />
-                )}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted">{t("common.total")}</dt>
-              <dd>{formatMoney(detail.data.total_amount)}</dd>
-            </div>
-          </dl>
-        )}
-        {detail.data && (
-          <div className="mt-4 grid gap-2">
-            <div className="flex flex-wrap gap-2">
-              {(ACTIONS[detail.data.status_code] ?? []).map((item) => (
-                <Button
-                  key={item.action}
-                  variant="secondary"
-                  disabled={action.isPending}
-                  onClick={() => action.mutate(item.action)}
-                >
-                  {item.label}
-                </Button>
-              ))}
-            </div>
-            {action.error && <p className="text-sm text-danger">{action.error.message}</p>}
-          </div>
-        )}
-        <div className="mt-6">
-          <h3 className="mb-2 text-base font-semibold">{t("reservations.history")}</h3>
-          {history.error && <p className="text-sm text-danger">{history.error.message}</p>}
-          <ol className="relative grid gap-3 border-l border-line pl-4">
-            {(history.data ?? []).map((row) => (
-              <li key={row.id} className="relative">
-                <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-brand" aria-hidden="true" />
-                <p className="text-sm font-medium capitalize">{row.change_type.replaceAll("_", " ")}</p>
-                <p className="text-xs text-muted">
-                  {formatDateTime(row.changed_at)} · {row.old_status_code ?? "—"} → {row.new_status_code ?? "—"}
-                </p>
-                {row.reason && <p className="text-xs text-muted">{row.reason}</p>}
-              </li>
-            ))}
-          </ol>
+        <div className="mb-3 flex justify-end">
+          <Button variant="secondary" className="no-print" onClick={print} disabled={!detail.data}>
+            <Printer size={14} aria-hidden="true" className="mr-1" /> {t("reservations.print")}
+          </Button>
         </div>
+        <div style={{ viewTransitionName: transitioningId ? "reservation-detail" : undefined }}>
+          {detail.isLoading && <DetailSkeleton rows={6} />}
+          {detail.error && (
+            <ErrorState
+              message={detail.error.message}
+              onRetry={() => void detail.refetch()}
+              requestId={requestIdOf(detail.error)}
+            />
+          )}
+          {detail.data && (
+            <dl className="grid gap-2">
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted">{t("reservations.code")}</dt>
+                <dd className="font-mono">{detail.data.code}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted">{t("common.status")}</dt>
+                <dd>
+                  <StatusBadge status={detail.data.status_code} />
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted">{t("reservations.checkIn")}</dt>
+                <dd>{detail.data.check_in_date}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted">{t("reservations.checkOut")}</dt>
+                <dd>{detail.data.check_out_date}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted">{t("reservations.detailUnit")}</dt>
+                <dd className="flex items-center gap-1 font-mono text-xs">
+                  {detail.data.accommodation_unit_id ?? "unassigned"}{" "}
+                  {detail.data.accommodation_unit_id && (
+                    <CopyButton value={detail.data.accommodation_unit_id} label="unit id" />
+                  )}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted">{t("common.total")}</dt>
+                <dd>{formatMoney(detail.data.total_amount)}</dd>
+              </div>
+            </dl>
+          )}
+          {detail.data && (
+            <div className="mt-4 grid gap-2">
+              <div className="flex flex-wrap gap-2">
+                {(ACTIONS[detail.data.status_code] ?? []).map((item) => (
+                  <Button
+                    key={item.action}
+                    variant="secondary"
+                    disabled={action.isPending}
+                    onClick={() => {
+                      if (item.action === "cancel" || item.action === "no-show") {
+                        setConfirmAction(item.action);
+                      } else {
+                        action.mutate(item.action);
+                      }
+                    }}
+                  >
+                    {item.label}
+                  </Button>
+                ))}
+              </div>
+              {action.error && <InlineError error={action.error} />}
+            </div>
+          )}
+          <div className="mt-6">
+            <h2 className="mb-2 text-base font-semibold">{t("reservations.history")}</h2>
+            {history.error && <InlineError error={history.error} onRetry={() => void history.refetch()} />}
+            <ol className="relative grid gap-3 border-l border-line pl-4">
+              {(history.data ?? []).map((row) => (
+                <li key={row.id} className="relative">
+                  <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-brand" aria-hidden="true" />
+                  <p className="text-sm font-medium capitalize">{row.change_type.replaceAll("_", " ")}</p>
+                  <p className="text-xs text-muted">
+                    {formatDateTime(row.changed_at)} · {row.old_status_code ?? "—"} → {row.new_status_code ?? "—"}
+                  </p>
+                  {row.reason && <p className="text-xs text-muted">{row.reason}</p>}
+                </li>
+              ))}
+            </ol>
+          </div>
         </div>
       </Drawer>
 
-      <h3 id="new-reservation" className="mb-2 mt-8 text-base font-semibold">
+      {printing && detail.data && (
+        <PrintSection title={t("reservations.printTitle", { code: detail.data.code })}>
+          <dl className="grid gap-1 text-sm">
+            {(
+              [
+                [t("common.status"), detail.data.status_code],
+                [t("reservations.checkIn"), formatDate(detail.data.check_in_date)],
+                [t("reservations.checkOut"), formatDate(detail.data.check_out_date)],
+                [t("reservations.unit"), detail.data.accommodation_unit_id ?? "—"],
+                [t("common.total"), formatMoney(detail.data.total_amount)],
+              ] as [string, string][]
+            ).map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-4 border-b border-line/60 py-1">
+                <dt className="text-muted">{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </PrintSection>
+      )}
+
+      <ConfirmDialog
+        open={confirmAction !== null}
+        title={t("reservations.confirmActionTitle", {
+          action: confirmAction === "cancel" ? t("reservations.actionCancel") : t("reservations.actionNoShow"),
+          code: detail.data?.code ?? "",
+        })}
+        description={
+          confirmAction === "cancel"
+            ? t("reservations.confirmCancelDescription")
+            : t("reservations.confirmNoShowDescription")
+        }
+        confirmLabel={t("reservations.confirmActionButton")}
+        confirmVariant="danger"
+        busy={action.isPending}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => {
+          if (confirmAction) {
+            action.mutate(confirmAction, { onSettled: () => setConfirmAction(null) });
+          }
+        }}
+      />
+
+      <h2 id="new-reservation" className="mb-2 mt-8 text-base font-semibold">
         New reservation
-      </h3>
+      </h2>
       <form onSubmit={handleSubmit((values) => create.mutate(values))} className="grid max-w-xl gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <nav aria-label={t("reservations.formSections")} className="flex flex-wrap items-center gap-1.5">
@@ -786,7 +887,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                   <span className="font-medium text-ink">{quote.data.total}</span>
                 </span>
               )}
-              {quote.error && <span className="text-danger">{quote.error.message}</span>}
+              {quote.error && <InlineError error={quote.error} />}
             </span>
           </Field>
         </div>
@@ -805,7 +906,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                 : t("reservations.create")}
           </SubmitButton>
         </div>
-        {create.error && <p className="text-sm text-danger">{create.error.message}</p>}
+        {create.error && <InlineError error={create.error} />}
       </form>
     </section>
   );

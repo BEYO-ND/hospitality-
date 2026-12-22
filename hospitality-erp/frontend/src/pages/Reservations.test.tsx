@@ -89,6 +89,29 @@ test("runs a status action from the detail drawer", async () => {
   await waitFor(() => expect(vi.mocked(reservationAction)).toHaveBeenCalledWith("test-token", "1", "check-in"));
 });
 
+test("confirms destructive status actions", async () => {
+  renderWithQuery(<Reservations token="test-token" />);
+  fireEvent.click(await screen.findByRole("row", { name: /RSV-1/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+  expect(vi.mocked(reservationAction)).not.toHaveBeenCalledWith("test-token", "1", "cancel");
+  expect(screen.getByText(/cancel RSV-1\?/i)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /yes, continue/i }));
+  await waitFor(() => expect(vi.mocked(reservationAction)).toHaveBeenCalledWith("test-token", "1", "cancel"));
+});
+
+test("prints the reservation detail", async () => {
+  const print = vi.spyOn(window, "print").mockImplementation(() => {});
+  try {
+    renderWithQuery(<Reservations token="test-token" />);
+    fireEvent.click(await screen.findByRole("row", { name: /RSV-1/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^print$/i }));
+    await waitFor(() => expect(print).toHaveBeenCalled());
+    expect(document.getElementById("print-section")).toHaveTextContent("RSV-1");
+  } finally {
+    print.mockRestore();
+  }
+});
+
 test("shows the reservation history timeline in the drawer", async () => {
   renderWithQuery(<Reservations token="test-token" />);
   fireEvent.click(await screen.findByRole("row", { name: /RSV-1/ }));

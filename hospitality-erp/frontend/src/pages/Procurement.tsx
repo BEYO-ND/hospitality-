@@ -9,12 +9,14 @@ import {
   orderFromRequest,
   submitPurchaseRequest,
 } from "../api";
+import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
 import { t } from "../i18n/messages";
+import { scrollToSection } from "../lib/scroll-to-section";
 
 type PurchaseRequest = Awaited<ReturnType<typeof listPurchaseRequests>>[number];
 
@@ -107,40 +109,49 @@ export function Procurement({ token }: Props) {
   return (
     <div className="grid gap-6">
       <PageHeader title={t("procurement.title")} subtitle={t("procurement.subtitle")} />
-      {error && <p className="text-sm text-danger">{error.message}</p>}
+      {error && <InlineError error={error} />}
 
       <Section title={t("procurement.requests")}>
-        <DataTable
-          caption={t("procurement.requests")}
-          columns={[
-            {
-              key: "request_number",
-              header: t("common.number"),
-              sortable: true,
-              render: (row) => <span className="font-mono">{row.request_number}</span>,
-            },
-            { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
-            {
-              key: "select",
-              header: t("common.select"),
-              render: (row) => (
-                <Button variant="ghost" onClick={() => setSelectedRequest(row.id)}>
-                  {selectedRequest === row.id ? t("common.selected") : t("common.select")}
-                </Button>
-              ),
-            },
-          ]}
-          rows={requests.data ?? []}
-          rowKey={(row) => row.id}
-          loading={requests.isLoading}
-          searchable
-          emptyTitle={t("procurement.emptyRequests")}
-          emptyDescription={t("procurement.emptyRequestsDescription")}
-        />
+        <div id="purchase-requests">
+          <DataTable
+            storageKey="procurement-requests"
+            caption={t("procurement.requests")}
+            columns={[
+              {
+                key: "request_number",
+                header: t("common.number"),
+                sortable: true,
+                render: (row) => <span className="font-mono">{row.request_number}</span>,
+              },
+              { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+              {
+                key: "select",
+                header: t("common.select"),
+                render: (row) => (
+                  <Button variant="ghost" onClick={() => setSelectedRequest(row.id)}>
+                    {selectedRequest === row.id ? t("common.selected") : t("common.select")}
+                  </Button>
+                ),
+              },
+            ]}
+            rows={requests.data ?? []}
+            rowKey={(row) => row.id}
+            loading={requests.isLoading}
+            searchable
+            emptyTitle={t("procurement.emptyRequests")}
+            emptyDescription={t("procurement.emptyRequestsDescription")}
+            emptyAction={
+              <Button variant="secondary" onClick={() => scrollToSection("new-request")}>
+                {t("procurement.createRequest")}
+              </Button>
+            }
+          />
+        </div>
       </Section>
 
       <Section title={t("procurement.orders")}>
         <DataTable
+          storageKey="procurement-orders"
           caption={t("procurement.orders")}
           columns={[
             {
@@ -154,7 +165,11 @@ export function Procurement({ token }: Props) {
               key: "issue",
               header: t("common.select"),
               render: (row) => (
-                <Button variant="ghost" onClick={() => issue.mutate(row.id)} disabled={row.status === "issued"}>
+                <Button
+                  variant="ghost"
+                  onClick={() => issue.mutate(row.id)}
+                  disabled={issue.isPending || row.status === "issued"}
+                >
                   {t("procurement.issue")}
                 </Button>
               ),
@@ -166,11 +181,16 @@ export function Procurement({ token }: Props) {
           searchable
           emptyTitle={t("procurement.emptyOrders")}
           emptyDescription={t("procurement.emptyOrdersDescription")}
+          emptyAction={
+            <Button variant="secondary" onClick={() => scrollToSection("purchase-requests")}>
+              {t("procurement.requests")}
+            </Button>
+          }
         />
       </Section>
 
       <Section title={t("procurement.newRequest")}>
-        <div className="grid max-w-xl gap-3">
+        <div id="new-request" className="grid max-w-xl gap-3">
           <Input
             placeholder={t("common.propertyId")}
             value={request.property_id}

@@ -1,7 +1,8 @@
 import { ArrowRight, Eye, EyeOff, Loader2, ShieldCheck, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "../components/ui/button";
 import { Field } from "../components/ui/field";
+import { FormErrorSummary } from "../components/ui/form-error-summary";
 import { Input } from "../components/ui/input";
 import { ApiError, login, type LoginResponse } from "../api";
 import { ICON } from "../lib/icons";
@@ -38,12 +39,62 @@ export function Login({ onLogin }: Props) {
   const [tenantCode, setTenantCode] = useState(() => localStorage.getItem("hospitality-last-tenant") ?? "");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const tenantRef = useRef<HTMLInputElement>(null);
+
+  function validate(): Record<string, string> {
+    const next: Record<string, string> = {};
+    if (!email.trim()) {
+      next.email = t("login.error.emailRequired");
+    } else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) {
+      next.email = t("login.error.emailInvalid");
+    }
+    if (!password) {
+      next.password = t("login.error.passwordRequired");
+    }
+    if (!tenantCode.trim()) {
+      next.tenantCode = t("login.error.tenantRequired");
+    }
+    setFieldErrors(next);
+    return next;
+  }
+
+  function focusField(name: string) {
+    const refs: Record<string, React.RefObject<HTMLInputElement>> = {
+      email: emailRef,
+      password: passwordRef,
+      tenantCode: tenantRef,
+    };
+    refs[name]?.current?.focus();
+  }
+
+  function clearField(name: string) {
+    setFieldErrors((current) => {
+      if (!(name in current)) {
+        return current;
+      }
+      const next = { ...current };
+      delete next[name];
+      return next;
+    });
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    setBusy(true);
+    if (busy) {
+      return;
+    }
     setError(null);
+    const next = validate();
+    const firstInvalid = ["email", "password", "tenantCode"].find((name) => next[name]);
+    if (firstInvalid) {
+      focusField(firstInvalid);
+      return;
+    }
+    setBusy(true);
     try {
       localStorage.setItem("hospitality-last-tenant", tenantCode);
       onLogin(await login(email, password, tenantCode));
@@ -130,26 +181,43 @@ export function Login({ onLogin }: Props) {
             <p className="mt-1.5 text-sm text-muted">{t("login.welcome")}</p>
           </div>
 
-          <form onSubmit={submit} className="grid gap-4">
-            <Field label={t("login.email")}>
+          <form onSubmit={submit} noValidate className="grid gap-4">
+            <FormErrorSummary
+              errors={Object.fromEntries(Object.entries(fieldErrors).map(([name, message]) => [name, { message }]))}
+              labels={{
+                email: t("login.email"),
+                password: t("login.password"),
+                tenantCode: t("login.tenantCode"),
+              }}
+              onJump={focusField}
+            />
+            <Field label={t("login.email")} error={fieldErrors.email}>
               <Input
+                ref={emailRef}
                 type="email"
                 autoComplete="username"
                 placeholder="you@hotel.com"
+                aria-invalid={fieldErrors.email ? true : undefined}
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  clearField("email");
+                }}
               />
             </Field>
-            <Field label={t("login.password")}>
+            <Field label={t("login.password")} error={fieldErrors.password}>
               <div className="relative">
                 <Input
+                  ref={passwordRef}
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   className="pr-12"
+                  aria-invalid={fieldErrors.password ? true : undefined}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    clearField("password");
+                  }}
                 />
                 <button
                   type="button"
@@ -161,13 +229,17 @@ export function Login({ onLogin }: Props) {
                 </button>
               </div>
             </Field>
-            <Field label={t("login.tenantCode")} help={t("login.tenantHint")}>
+            <Field label={t("login.tenantCode")} help={t("login.tenantHint")} error={fieldErrors.tenantCode}>
               <Input
+                ref={tenantRef}
                 autoComplete="organization"
                 placeholder="e.g. grand-hotel"
+                aria-invalid={fieldErrors.tenantCode ? true : undefined}
                 value={tenantCode}
-                onChange={(e) => setTenantCode(e.target.value)}
-                required
+                onChange={(e) => {
+                  setTenantCode(e.target.value);
+                  clearField("tenantCode");
+                }}
               />
             </Field>
             <Button

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { addLaundryLine, createLaundryJob, laundryAction, listLaundryJobs } from "../api";
+import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
@@ -8,6 +9,7 @@ import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
 import { formatMoney } from "../lib/format";
 import { t } from "../i18n/messages";
+import { scrollToSection } from "../lib/scroll-to-section";
 
 type LaundryJob = Awaited<ReturnType<typeof listLaundryJobs>>[number];
 
@@ -40,7 +42,13 @@ export function Laundry({ token }: Props) {
       const previous = queryClient.getQueryData<LaundryJob[]>(["laundry-jobs"]);
       const tempId = `pending-${Date.now()}`;
       queryClient.setQueryData<LaundryJob[]>(["laundry-jobs"], (rows = []) => [
-        { id: tempId, job_number: "LJ-...", service_mode: jobForm.service_mode, status: "draft", total_cost: "0" } as LaundryJob,
+        {
+          id: tempId,
+          job_number: "LJ-...",
+          service_mode: jobForm.service_mode,
+          status: "draft",
+          total_cost: "0",
+        } as LaundryJob,
         ...rows,
       ]);
       return { previous, tempId };
@@ -71,10 +79,11 @@ export function Laundry({ token }: Props) {
   return (
     <div className="grid gap-6">
       <PageHeader title={t("laundry.title")} subtitle={t("laundry.subtitle")} />
-      {error && <p className="text-sm text-danger">{error.message}</p>}
+      {error && <InlineError error={error} />}
 
       <Section title={t("laundry.jobs")}>
         <DataTable
+          storageKey="laundry-jobs"
           caption={t("laundry.jobs")}
           columns={[
             {
@@ -107,11 +116,16 @@ export function Laundry({ token }: Props) {
           searchable
           emptyTitle={t("laundry.emptyTitle")}
           emptyDescription={t("laundry.emptyDescription")}
+          emptyAction={
+            <Button variant="secondary" onClick={() => scrollToSection("new-job")}>
+              {t("laundry.createJob")}
+            </Button>
+          }
         />
       </Section>
 
       <Section title={t("laundry.newJob")}>
-        <div className="grid max-w-xl gap-3">
+        <div id="new-job" className="grid max-w-xl gap-3">
           <Input
             placeholder={t("common.propertyId")}
             value={jobForm.property_id}
