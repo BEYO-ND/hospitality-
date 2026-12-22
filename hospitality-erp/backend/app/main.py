@@ -45,7 +45,7 @@ from app.errors import (
 )
 from app.health import check_database, check_redis
 from app.logging_config import configure_logging
-from app.middleware import body_size_limit_middleware, request_id_middleware
+from app.middleware import body_size_limit_middleware, request_id_middleware, security_headers_middleware
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, User
 from app.models.tenancy import TenantSetting
 from app.monitoring import collect_metrics, evaluate_alerts
@@ -163,6 +163,18 @@ def create_app() -> FastAPI:
     )
     app.middleware("http")(body_size_limit_middleware)
     app.middleware("http")(request_id_middleware)
+    # Outermost: even early rejections get the browser security headers.
+    app.middleware("http")(security_headers_middleware)
+    if settings.cors_origins:
+        from fastapi.middleware.cors import CORSMiddleware
+
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.cors_origins,
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
     app.add_exception_handler(VersionConflict, version_conflict_handler)

@@ -112,7 +112,7 @@ Each item is small enough to become one issue or pull request.
 93. **P1** Add pagination, sorting and filtering to every list endpoint, with stable ordering. **done**
 94. **P0** Add structured logs, request ids and correlation ids across API and worker. **done**
 95. **P1** Wire error monitoring (Sentry or equivalent) with release tags and PII scrubbing. **done**
-96. **P1** Do an OWASP-style security review: authz on every route, injection, headers, CORS, secrets, SSRF.
+96. **P1** Do an OWASP-style security review: authz on every route, injection, headers, CORS, secrets, SSRF. **done**
 97. **P1** Automate dependency updates and scan for known vulnerabilities.
 98. **P1** Harden the Docker image (non-root user, minimal base, no build tools in the final layer).
 99. **P0** Rehearse restore from backup and document the measured recovery time.

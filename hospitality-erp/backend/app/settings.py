@@ -73,6 +73,8 @@ class Settings(BaseSettings):
     queue_backlog_threshold: int = Field(default=1000, ge=0)
     disk_usage_threshold_percent: float = Field(default=90.0, gt=0, le=100)
     disk_usage_path: str = "/"
+    # Extra browser origins allowed to call the API (empty = same origin only).
+    cors_origins: list[str] = []
     # Encryption is pluggable: the owner registers new methods and selects them here.
     encryption_method: str = "none"
     password_hash_method: str = "scrypt"

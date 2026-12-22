@@ -149,4 +149,6 @@ def require_permission(code: str):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"Missing permission: {code}")
         return principal
 
+    # Lets the route-authorization audit find the guard on every route.
+    dependency.permission_code = code
     return dependency

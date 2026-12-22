@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.integrations import OutboxEvent, WebhookDelivery, WebhookEndpoint
 from app.models.notifications import Notification, NotificationDelivery, NotificationTemplate
 from app.resilience import CircuitOpen, call_with_timeout
+from app.security.urls import validate_outbound_url
 from app.settings import get_settings
 
 Sender = Callable[[str, bytes, str], Awaitable[None]]
@@ -244,6 +245,9 @@ async def create_webhook_endpoint(
     created_by: uuid.UUID,
     is_active: bool = True,
 ) -> WebhookEndpoint:
+    endpoint_url = validate_outbound_url(
+        endpoint_url, allow_http=get_settings().environment == "local"
+    )
     row = WebhookEndpoint(
         tenant_id=tenant_id,
         integration_connection_id=integration_connection_id,

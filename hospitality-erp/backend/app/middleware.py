@@ -97,3 +97,28 @@ async def request_id_middleware(request: Request, call_next):
     response.headers[CORRELATION_ID_HEADER] = correlation_id
     _log_request(request, request_id, response.status_code, started)
     return response
+
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    # The API only returns JSON and the docs page; nothing may be embedded.
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+}
+
+
+async def security_headers_middleware(request: Request, call_next):
+    """Apply the baseline browser security headers to every response."""
+    response = await call_next(request)
+    headers = dict(SECURITY_HEADERS)
+    if request.url.path.startswith("/api/v1/docs"):
+        # Swagger UI loads its assets from a CDN; keep it usable.
+        headers.pop("Content-Security-Policy")
+    for header, value in headers.items():
+        response.headers.setdefault(header, value)
+    if get_settings().environment != "local":
+        # Only meaningful over HTTPS; TLS terminates in front of the app.
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
