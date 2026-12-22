@@ -48,6 +48,7 @@ from app.middleware import body_size_limit_middleware, request_id_middleware
 from app.models.identity import Permission, Role, RolePermission, TenantMembership, User
 from app.models.tenancy import TenantSetting
 from app.monitoring import collect_metrics, evaluate_alerts
+from app.pagination import Page, pagination
 from app.rate_limit import rate_limit
 from app.schemas.access import (
     AcceptInvitationRequest,
@@ -450,8 +451,13 @@ def create_app() -> FastAPI:
     async def list_roles(
         principal: Annotated[TenantPrincipal, Depends(require_permission("identity.role.read"))],
         session: Annotated[AsyncSession, Depends(get_tenant_session)],
+        page: Annotated[Page, Depends(pagination(default_limit=500))],
     ) -> list[dict]:
-        rows = (await session.execute(select(Role).order_by(Role.code))).scalars().all()
+        rows = (
+            await session.execute(
+                select(Role).order_by(Role.code, Role.id).limit(page.limit).offset(page.offset)
+            )
+        ).scalars().all()
         return [{"id": str(row.id), "code": row.code, "name": row.name, "status": row.status} for row in rows]
 
     @app.post("/api/v1/roles", status_code=status.HTTP_201_CREATED, tags=["identity"])
@@ -507,16 +513,18 @@ def create_app() -> FastAPI:
     async def list_permissions_endpoint(
         principal: Annotated[TenantPrincipal, Depends(require_permission("identity.permission.read"))],
         session: Annotated[AsyncSession, Depends(get_tenant_session)],
+        page: Annotated[Page, Depends(pagination(default_limit=500))],
     ) -> list[dict]:
-        rows = await list_permissions(session)
+        rows = await list_permissions(session, limit=page.limit, offset=page.offset)
         return [{"id": str(row.id), "code": row.code, "module_code": row.module_code} for row in rows]
 
     @app.get("/api/v1/memberships", tags=["identity"])
     async def list_memberships_endpoint(
         principal: Annotated[TenantPrincipal, Depends(require_permission("identity.membership.read"))],
         session: Annotated[AsyncSession, Depends(get_tenant_session)],
+        page: Annotated[Page, Depends(pagination(default_limit=500))],
     ) -> list[dict]:
-        rows = await list_memberships(session)
+        rows = await list_memberships(session, limit=page.limit, offset=page.offset)
         user_ids = [row.user_id for row in rows]
         users = (
             {

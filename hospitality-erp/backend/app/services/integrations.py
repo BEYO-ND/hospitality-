@@ -12,16 +12,30 @@ class IntegrationError(Exception):
     """Base class for integration administration failures."""
 
 
-async def list_outbox(session: AsyncSession, *, status_value: str | None = None, limit: int = 100) -> list[OutboxEvent]:
-    query = select(OutboxEvent).order_by(OutboxEvent.created_at.desc()).limit(limit)
+async def list_outbox(
+    session: AsyncSession, *, status_value: str | None = None, limit: int = 100, offset: int = 0
+) -> list[OutboxEvent]:
+    query = (
+        select(OutboxEvent)
+        .order_by(OutboxEvent.created_at.desc(), OutboxEvent.event_id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
     if status_value is not None:
         query = query.where(OutboxEvent.status == status_value)
     return list((await session.execute(query)).scalars().all())
 
 
-async def list_dead_letters(session: AsyncSession, *, limit: int = 100) -> list[OutboxDeadLetter]:
+async def list_dead_letters(session: AsyncSession, *, limit: int = 100, offset: int = 0) -> list[OutboxDeadLetter]:
     return list(
-        (await session.execute(select(OutboxDeadLetter).order_by(OutboxDeadLetter.dead_lettered_at.desc()).limit(limit)))
+        (
+            await session.execute(
+                select(OutboxDeadLetter)
+                .order_by(OutboxDeadLetter.dead_lettered_at.desc(), OutboxDeadLetter.id.desc())
+                .limit(limit)
+                .offset(offset)
+            )
+        )
         .scalars()
         .all()
     )

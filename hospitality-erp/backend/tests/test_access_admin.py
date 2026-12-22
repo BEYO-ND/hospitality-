@@ -99,6 +99,12 @@ async def _scenario() -> None:
             roles = await client.get("/api/v1/roles", headers=headers)
             assert {row["code"] for row in roles.json()} == {"admin", "auditor"}
 
+            paged = await client.get("/api/v1/roles?limit=1&offset=1", headers=headers)
+            assert paged.status_code == 200
+            assert [row["code"] for row in paged.json()] == ["auditor"]
+            invalid_page = await client.get("/api/v1/roles?limit=0", headers=headers)
+            assert invalid_page.status_code == 422
+
             permissions = await client.get("/api/v1/permissions", headers=headers)
             assert permissions.status_code == 200
             assert set(PERMISSION_CODES).issubset({row["code"] for row in permissions.json()})

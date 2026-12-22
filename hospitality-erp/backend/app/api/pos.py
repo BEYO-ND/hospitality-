@@ -15,6 +15,7 @@ from app.models.identity import TenantMembership
 from app.models.pos import PosPayment, PosReceipt, PosSale, PosSaleLine, PosShift, PosTerminal
 from app.models.restaurant import MenuItem, MenuItemPrice
 from app.models.tenancy import Tenant
+from app.pagination import Page, pagination
 from app.rate_limit import rate_limit
 from app.schemas.auth import LoginResponse
 from app.schemas.pos import (
@@ -142,8 +143,13 @@ async def create_terminal(
 async def list_terminals(
     principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.read"))],
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    page: Annotated[Page, Depends(pagination(default_limit=500))],
 ) -> list[dict]:
-    rows = (await session.execute(select(PosTerminal).order_by(PosTerminal.code))).scalars().all()
+    rows = (
+        await session.execute(
+            select(PosTerminal).order_by(PosTerminal.code, PosTerminal.id).limit(page.limit).offset(page.offset)
+        )
+    ).scalars().all()
     open_shifts = dict(
         (await session.execute(select(PosShift.terminal_id, PosShift.id).where(PosShift.status == "open"))).all()
     )
@@ -249,10 +255,17 @@ async def create_pos_session(payload: PosSessionCreate, request: Request) -> Log
 async def list_products(
     principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.read"))],
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    page: Annotated[Page, Depends(pagination(default_limit=500))],
 ) -> list[dict]:
     """Sellable menu items with their current price (for the product grid)."""
     items = (
-        await session.execute(select(MenuItem).where(MenuItem.status == "active").order_by(MenuItem.name))
+        await session.execute(
+            select(MenuItem)
+            .where(MenuItem.status == "active")
+            .order_by(MenuItem.name, MenuItem.id)
+            .limit(page.limit)
+            .offset(page.offset)
+        )
     ).scalars().all()
     today = date.today()
     prices = (
@@ -390,10 +403,12 @@ async def get_sale(
 async def list_sales(
     principal: Annotated[TenantPrincipal, Depends(require_permission("pos.sale.read"))],
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    page: Annotated[Page, Depends(pagination())],
     terminal_id: uuid.UUID | None = None,
-    limit: int = 20,
 ) -> list[dict]:
-    rows = await service.list_sales(session, terminal_id=terminal_id, limit=limit)
+    rows = await service.list_sales(
+        session, terminal_id=terminal_id, limit=page.limit, offset=page.offset
+    )
     receipts = dict((await session.execute(select(PosReceipt.sale_id, PosReceipt.id))).all())
     return [
         {

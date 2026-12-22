@@ -865,10 +865,15 @@ async def ensure_standard_roles(session: AsyncSession, *, tenant_id: uuid.UUID, 
 
 
 async def list_sales(
-    session: AsyncSession, *, terminal_id: uuid.UUID | None = None, limit: int = 20
+    session: AsyncSession, *, terminal_id: uuid.UUID | None = None, limit: int = 20, offset: int = 0
 ) -> list[PosSale]:
     """Recent sales for the history/reprint panel (tenant-scoped)."""
-    query = select(PosSale).order_by(PosSale.created_at.desc()).limit(min(max(limit, 1), 100))
+    query = (
+        select(PosSale)
+        .order_by(PosSale.created_at.desc(), PosSale.id.desc())
+        .limit(min(max(limit, 1), 100))
+        .offset(offset)
+    )
     if terminal_id is not None:
         query = query.where(PosSale.terminal_id == terminal_id)
     return list((await session.execute(query)).scalars().all())

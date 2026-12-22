@@ -34,13 +34,24 @@ async def create_role(
     return role
 
 
-async def list_permissions(session: AsyncSession) -> list[Permission]:
-    return list((await session.execute(select(Permission).order_by(Permission.code))).scalars().all())
-
-
-async def list_memberships(session: AsyncSession) -> list[TenantMembership]:
+async def list_permissions(session: AsyncSession, *, limit: int = 100, offset: int = 0) -> list[Permission]:
     return list(
-        (await session.execute(select(TenantMembership).order_by(TenantMembership.created_at)))
+        (await session.execute(select(Permission).order_by(Permission.code).limit(limit).offset(offset)))
+        .scalars()
+        .all()
+    )
+
+
+async def list_memberships(session: AsyncSession, *, limit: int = 100, offset: int = 0) -> list[TenantMembership]:
+    return list(
+        (
+            await session.execute(
+                select(TenantMembership)
+                .order_by(TenantMembership.created_at, TenantMembership.id)
+                .limit(limit)
+                .offset(offset)
+            )
+        )
         .scalars()
         .all()
     )

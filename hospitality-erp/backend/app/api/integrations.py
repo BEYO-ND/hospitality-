@@ -29,8 +29,9 @@ async def list_outbox_events(
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
     status_value: str | None = Query(default=None, alias="status"),
     limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
 ) -> list[dict]:
-    rows = await service.list_outbox(session, status_value=status_value, limit=limit)
+    rows = await service.list_outbox(session, status_value=status_value, limit=limit, offset=offset)
     return [
         {
             "event_id": str(row.event_id),
@@ -49,8 +50,9 @@ async def list_dead_letters(
     principal: Annotated[TenantPrincipal, Depends(require_permission("integrations.outbox.read"))],
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
     limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
 ) -> list[dict]:
-    rows = await service.list_dead_letters(session, limit=limit)
+    rows = await service.list_dead_letters(session, limit=limit, offset=offset)
     return [
         {
             "id": str(row.id),
