@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
+from app.idempotency import IdempotentRoute
 from app.models.procurement import PurchaseOrder, PurchaseRequest, Supplier, SupplierContact, SupplierInvoice
 from app.schemas.procurement import (
     ApprovalDecision,
@@ -19,7 +20,7 @@ from app.schemas.procurement import (
 )
 from app.services import procurement as service
 
-router = APIRouter(prefix="/api/v1", tags=["procurement"])
+router = APIRouter(prefix="/api/v1", tags=["procurement"], route_class=IdempotentRoute)
 
 
 def _error(exc: Exception) -> HTTPException:

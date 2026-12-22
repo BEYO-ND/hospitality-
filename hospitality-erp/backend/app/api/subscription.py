@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
+from app.idempotency import IdempotentRoute
 from app.models.billing import UsageRate
 from app.models.platform import UsageMetric
 from app.schemas.subscription import (
@@ -19,7 +20,7 @@ from app.schemas.subscription import (
 )
 from app.services import subscription as service
 
-router = APIRouter(prefix="/api/v1", tags=["platform"])
+router = APIRouter(prefix="/api/v1", tags=["platform"], route_class=IdempotentRoute)
 
 
 def _error(exc: Exception) -> HTTPException:

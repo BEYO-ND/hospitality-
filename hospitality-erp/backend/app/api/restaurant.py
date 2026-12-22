@@ -8,11 +8,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
+from app.idempotency import IdempotentRoute
 from app.models.restaurant import SalesOrder, WasteRecord
 from app.schemas.restaurant import DiscountCreate, OrderCreate, OrderLineCreate, PreparedUpdate, WasteCreate
 from app.services import restaurant as service
 
-router = APIRouter(prefix="/api/v1", tags=["restaurant"])
+router = APIRouter(prefix="/api/v1", tags=["restaurant"], route_class=IdempotentRoute)
 
 
 def _order(row: SalesOrder) -> dict:

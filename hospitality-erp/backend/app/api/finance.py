@@ -8,6 +8,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
+from app.idempotency import IdempotentRoute
 from app.models.finance import (
     Account,
     Asset,
@@ -48,7 +49,7 @@ from app.schemas.finance import (
 )
 from app.services import finance as service
 
-router = APIRouter(prefix="/api/v1", tags=["finance"])
+router = APIRouter(prefix="/api/v1", tags=["finance"], route_class=IdempotentRoute)
 
 
 def _error(exc: Exception) -> HTTPException:

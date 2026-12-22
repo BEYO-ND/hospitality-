@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
+from app.idempotency import IdempotentRoute
 from app.models.inventory import (
     Batch,
     Item,
@@ -35,7 +36,7 @@ from app.schemas.inventory import (
 )
 from app.services import inventory as service
 
-router = APIRouter(prefix="/api/v1", tags=["inventory"])
+router = APIRouter(prefix="/api/v1", tags=["inventory"], route_class=IdempotentRoute)
 
 ALLOWED_TYPES = {"receipt", "issue", "consumption", "adjustment"}
 

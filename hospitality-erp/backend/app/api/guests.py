@@ -8,12 +8,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
+from app.idempotency import IdempotentRoute
 from app.models.guests import Folio, FolioLine, FolioPayment
 from app.schemas.guests import FolioPaymentCreate, GuestProfileCreate, RefundCreate, RefundDecision, RefundProcess
 from app.services import guests as service
 from app.services.guests import FolioError
 
-router = APIRouter(prefix="/api/v1", tags=["guests"])
+router = APIRouter(prefix="/api/v1", tags=["guests"], route_class=IdempotentRoute)
 
 
 @router.get("/guest-profiles")
