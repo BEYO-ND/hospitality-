@@ -14,6 +14,9 @@ playwright-report/
 # Local environment
 .env
 
+# Database dumps (may contain real data)
+backups/
+
 # OS / editor
 .DS_Store
 .idea/
