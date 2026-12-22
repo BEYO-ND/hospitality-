@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from app.settings import get_settings
 
 _request_id: ContextVar[str | None] = ContextVar("request_id", default=None)
+_correlation_id: ContextVar[str | None] = ContextVar("correlation_id", default=None)
 
 _HANDLER_MARKER = "_hospitality_json_handler"
 _EXTRA_FIELDS = ("method", "path", "status_code", "duration_ms")
@@ -25,6 +26,18 @@ def current_request_id() -> str | None:
     return _request_id.get()
 
 
+def set_correlation_id(correlation_id: str):
+    return _correlation_id.set(correlation_id)
+
+
+def reset_correlation_id(token) -> None:
+    _correlation_id.reset(token)
+
+
+def current_correlation_id() -> str | None:
+    return _correlation_id.get()
+
+
 class JsonFormatter(logging.Formatter):
     """One JSON object per line: easy to ship to any log collector."""
 
@@ -38,6 +51,9 @@ class JsonFormatter(logging.Formatter):
         request_id = getattr(record, "request_id", None) or current_request_id()
         if request_id:
             payload["request_id"] = request_id
+        correlation_id = getattr(record, "correlation_id", None) or current_correlation_id()
+        if correlation_id:
+            payload["correlation_id"] = correlation_id
         for field in _EXTRA_FIELDS:
             value = getattr(record, field, None)
             if value is not None:

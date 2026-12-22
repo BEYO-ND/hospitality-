@@ -9,7 +9,9 @@ from app.logging_config import (
     JsonFormatter,
     configure_logging,
     current_request_id,
+    reset_correlation_id,
     reset_request_id,
+    set_correlation_id,
     set_request_id,
 )
 from app.main import app
@@ -86,3 +88,12 @@ def test_request_is_logged_with_request_id(caplog) -> None:
 def test_request_id_context_is_reset_after_request() -> None:
     TestClient(app).get("/health")
     assert current_request_id() is None
+
+
+def test_json_formatter_includes_correlation_id() -> None:
+    token = set_correlation_id("operation-42")
+    try:
+        payload = json.loads(JsonFormatter().format(_record()))
+    finally:
+        reset_correlation_id(token)
+    assert payload["correlation_id"] == "operation-42"

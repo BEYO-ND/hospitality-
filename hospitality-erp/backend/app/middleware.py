@@ -5,10 +5,17 @@ import time
 from fastapi import Request
 
 from app.errors import REQUEST_ID_HEADER, clean_request_id, error_response, new_request_id
-from app.logging_config import reset_request_id, set_request_id
+from app.logging_config import (
+    reset_correlation_id,
+    reset_request_id,
+    set_correlation_id,
+    set_request_id,
+)
 from app.settings import get_settings
 
 logger = logging.getLogger("app.request")
+
+CORRELATION_ID_HEADER = "X-Correlation-ID"
 
 
 async def body_size_limit_middleware(request: Request, call_next):
@@ -68,10 +75,15 @@ def _log_request(request: Request, request_id: str, status_code: int, started: f
 
 
 async def request_id_middleware(request: Request, call_next):
-    """Accept a safe client request id or generate one, echo it back and log it."""
+    """Accept safe client ids or generate them, echo them back and log them."""
     request_id = clean_request_id(request.headers.get(REQUEST_ID_HEADER)) or new_request_id()
+    # One correlation id spans the whole client operation (e.g. a sale and its
+    # outbox events); the request id is unique per HTTP call.
+    correlation_id = clean_request_id(request.headers.get(CORRELATION_ID_HEADER)) or request_id
     request.state.request_id = request_id
+    request.state.correlation_id = correlation_id
     token = set_request_id(request_id)
+    correlation_token = set_correlation_id(correlation_id)
     started = time.perf_counter()
     try:
         response = await call_next(request)
@@ -79,7 +91,9 @@ async def request_id_middleware(request: Request, call_next):
         _log_request(request, request_id, 500, started)
         raise
     finally:
+        reset_correlation_id(correlation_token)
         reset_request_id(token)
     response.headers[REQUEST_ID_HEADER] = request_id
+    response.headers[CORRELATION_ID_HEADER] = correlation_id
     _log_request(request, request_id, response.status_code, started)
     return response

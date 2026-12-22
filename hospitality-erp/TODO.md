@@ -110,7 +110,7 @@ Each item is small enough to become one issue or pull request.
 91. **P1** Audit missing indexes on foreign keys and hot query paths; add them with `EXPLAIN` evidence. **done**
 92. **P1** Audit list endpoints for N+1 queries and add eager loading where needed. **done**
 93. **P1** Add pagination, sorting and filtering to every list endpoint, with stable ordering. **done**
-94. **P0** Add structured logs, request ids and correlation ids across API and worker.
+94. **P0** Add structured logs, request ids and correlation ids across API and worker. **done**
 95. **P1** Wire error monitoring (Sentry or equivalent) with release tags and PII scrubbing.
 96. **P1** Do an OWASP-style security review: authz on every route, injection, headers, CORS, secrets, SSRF.
 97. **P1** Automate dependency updates and scan for known vulnerabilities.

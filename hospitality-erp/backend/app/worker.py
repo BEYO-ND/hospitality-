@@ -12,6 +12,7 @@ from celery.signals import worker_ready, worker_shutdown, worker_shutting_down
 from sqlalchemy import text
 
 from app.db import dispose_engine, get_session_factory
+from app.logging_config import reset_correlation_id, set_correlation_id
 from app.models.integrations import OutboxEvent
 from app.monitoring import collect_metrics, evaluate_alerts, record_worker_heartbeat
 from app.services.billing import capture_usage
@@ -89,12 +90,19 @@ def _worker_shutdown_handler(**_kwargs) -> None:
 
 async def _dispatch(tenant_id: uuid.UUID) -> dict:
     async with tenant_session(tenant_id) as session:
+
         async def consume(event: OutboxEvent) -> None:
-            stored = await session.get(OutboxEvent, event.event_id)
-            if stored is None:
-                return
-            await capture_usage(session, event=stored)
-            await project_event(session, event=stored)
+            # Workers log under the same correlation id as the request that
+            # produced the event.
+            token = set_correlation_id(str(event.correlation_id or event.event_id))
+            try:
+                stored = await session.get(OutboxEvent, event.event_id)
+                if stored is None:
+                    return
+                await capture_usage(session, event=stored)
+                await project_event(session, event=stored)
+            finally:
+                reset_correlation_id(token)
 
         return await dispatch_due_events(session, consume)
 

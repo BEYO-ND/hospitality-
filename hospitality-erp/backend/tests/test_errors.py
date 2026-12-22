@@ -95,3 +95,11 @@ def test_unhandled_errors_are_generic_and_keep_the_request_id() -> None:
     assert response.headers["X-Request-ID"] == "trace-me"
     assert "request id" in payload["hint"]
     assert "sensitive internals" not in response.text
+
+
+def test_correlation_id_is_echoed_and_sanitized() -> None:
+    client = _client()
+    echoed = client.get("/health", headers={"X-Correlation-ID": "operation-42"})
+    assert echoed.headers["X-Correlation-ID"] == "operation-42"
+    unsafe = client.get("/health", headers={"X-Correlation-ID": "bad id <script>"})
+    assert unsafe.headers["X-Correlation-ID"] != "bad id <script>"
