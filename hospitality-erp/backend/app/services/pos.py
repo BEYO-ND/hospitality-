@@ -179,8 +179,15 @@ async def _expected_cash(session: AsyncSession, shift: PosShift) -> Decimal:
     return _money(shift.opening_float + payments + cash_in - cash_out)
 
 
-async def _issue_sold_stock(session: AsyncSession, *, sale: PosSale, created_by: uuid.UUID) -> None:
-    """Deduct stock through the inventory ledger (never by direct writes)."""
+async def _post_sale_stock(
+    session: AsyncSession,
+    *,
+    sale: PosSale,
+    movement_type: str,
+    key_prefix: str,
+    created_by: uuid.UUID,
+) -> None:
+    """Post ledger movements for a sale's stock lines (items loaded in one query)."""
     terminal = await session.get(PosTerminal, sale.terminal_id)
     if terminal is None or terminal.inventory_warehouse_id is None:
         return
@@ -189,10 +196,14 @@ async def _issue_sold_stock(session: AsyncSession, *, sale: PosSale, created_by:
             select(PosSaleLine).where(PosSaleLine.sale_id == sale.id, PosSaleLine.status == "active")
         )
     ).scalars().all()
+    item_ids = {line.inventory_item_id for line in lines if line.inventory_item_id is not None}
+    items = (
+        {item.id: item for item in (await session.execute(select(Item).where(Item.id.in_(item_ids)))).scalars()}
+        if item_ids
+        else {}
+    )
     for line in lines:
-        if line.inventory_item_id is None:
-            continue
-        item = await session.get(Item, line.inventory_item_id)
+        item = items.get(line.inventory_item_id) if line.inventory_item_id else None
         if item is None:
             continue
         await post_movement(
@@ -202,12 +213,19 @@ async def _issue_sold_stock(session: AsyncSession, *, sale: PosSale, created_by:
             item_id=item.id,
             warehouse_id=terminal.inventory_warehouse_id,
             uom_id=item.base_uom_id,
-            movement_type="issue",
+            movement_type=movement_type,
             quantity=line.quantity,
             source_module="pos",
-            idempotency_key=f"pos:{sale.id}:{line.id}",
+            idempotency_key=f"{key_prefix}:{line.id}",
             created_by=created_by,
         )
+
+
+async def _issue_sold_stock(session: AsyncSession, *, sale: PosSale, created_by: uuid.UUID) -> None:
+    """Deduct stock through the inventory ledger (never by direct writes)."""
+    await _post_sale_stock(
+        session, sale=sale, movement_type="issue", key_prefix=f"pos:{sale.id}", created_by=created_by
+    )
 
 
 async def _reverse_refunded_stock(session: AsyncSession, *, refund: PosRefund, created_by: uuid.UUID) -> None:
@@ -215,33 +233,9 @@ async def _reverse_refunded_stock(session: AsyncSession, *, refund: PosRefund, c
     sale = await session.get(PosSale, refund.sale_id)
     if sale is None or _money(refund.amount) < _money(sale.total_amount):
         return
-    terminal = await session.get(PosTerminal, sale.terminal_id)
-    if terminal is None or terminal.inventory_warehouse_id is None:
-        return
-    lines = (
-        await session.execute(
-            select(PosSaleLine).where(PosSaleLine.sale_id == sale.id, PosSaleLine.status == "active")
-        )
-    ).scalars().all()
-    for line in lines:
-        if line.inventory_item_id is None:
-            continue
-        item = await session.get(Item, line.inventory_item_id)
-        if item is None:
-            continue
-        await post_movement(
-            session,
-            tenant_id=sale.tenant_id,
-            property_id=sale.property_id,
-            item_id=item.id,
-            warehouse_id=terminal.inventory_warehouse_id,
-            uom_id=item.base_uom_id,
-            movement_type="receipt",
-            quantity=line.quantity,
-            source_module="pos",
-            idempotency_key=f"pos-refund:{refund.id}:{line.id}",
-            created_by=created_by,
-        )
+    await _post_sale_stock(
+        session, sale=sale, movement_type="receipt", key_prefix=f"pos-refund:{refund.id}", created_by=created_by
+    )
 
 
 async def record_cash_movement(

@@ -39,20 +39,22 @@ async def enqueue_webhook_deliveries(session: AsyncSession, *, event: OutboxEven
         )
     ).scalars().all()
     created = []
-    for endpoint in endpoints:
-        existing = (
+    existing_endpoint_ids = set(
+        (
             await session.execute(
-                select(WebhookDelivery.id).where(
+                select(WebhookDelivery.endpoint_id).where(
                     WebhookDelivery.tenant_id == event.tenant_id,
                     WebhookDelivery.event_id == event.event_id,
-                    WebhookDelivery.endpoint_id == endpoint.id,
                 )
             )
-        ).first()
-        if existing is None:
-            delivery = WebhookDelivery(tenant_id=event.tenant_id, event_id=event.event_id, endpoint_id=endpoint.id)
-            session.add(delivery)
-            created.append(delivery)
+        ).scalars().all()
+    )
+    for endpoint in endpoints:
+        if endpoint.id in existing_endpoint_ids:
+            continue
+        delivery = WebhookDelivery(tenant_id=event.tenant_id, event_id=event.event_id, endpoint_id=endpoint.id)
+        session.add(delivery)
+        created.append(delivery)
     await session.flush()
     return created
 

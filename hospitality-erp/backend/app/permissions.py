@@ -158,16 +158,23 @@ API_PERMISSIONS = [
 
 
 async def ensure_api_permissions(session: AsyncSession) -> list[uuid.UUID]:
-    """Create any missing catalog permission and return every id."""
-    ids = []
-    for code in API_PERMISSIONS:
-        permission = (await session.execute(select(Permission).where(Permission.code == code))).scalars().first()
-        if permission is None:
-            permission = Permission(code=code, module_code=module_code_for(code))
-            session.add(permission)
-            await session.flush()
-        ids.append(permission.id)
-    return ids
+    """Create any missing catalog permission and return every id (batched)."""
+    rows = (
+        await session.execute(select(Permission.code, Permission.id).where(Permission.code.in_(API_PERMISSIONS)))
+    ).all()
+    ids = {code: permission_id for code, permission_id in rows}
+    missing = [code for code in API_PERMISSIONS if code not in ids]
+    for code in missing:
+        session.add(Permission(code=code, module_code=module_code_for(code)))
+    if missing:
+        await session.flush()
+        rows = (
+            await session.execute(
+                select(Permission.code, Permission.id).where(Permission.code.in_(API_PERMISSIONS))
+            )
+        ).all()
+        ids = {code: permission_id for code, permission_id in rows}
+    return [ids[code] for code in API_PERMISSIONS]
 
 
 # Standard POS roles. Supervisors inherit cashiers, managers inherit supervisors.

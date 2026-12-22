@@ -108,7 +108,7 @@ Each item is small enough to become one issue or pull request.
 89. **P1** Add a CI pipeline that runs backend lint/tests, frontend lint/test/build and the documentation validator. **done**
 90. **P1** Enforce coverage gates in CI and track trends. **done**
 91. **P1** Audit missing indexes on foreign keys and hot query paths; add them with `EXPLAIN` evidence. **done**
-92. **P1** Audit list endpoints for N+1 queries and add eager loading where needed.
+92. **P1** Audit list endpoints for N+1 queries and add eager loading where needed. **done**
 93. **P1** Add pagination, sorting and filtering to every list endpoint, with stable ordering.
 94. **P0** Add structured logs, request ids and correlation ids across API and worker.
 95. **P1** Wire error monitoring (Sentry or equivalent) with release tags and PII scrubbing.
