@@ -332,20 +332,6 @@ export function Dashboard({ session, onLogout }: Props) {
   const pull = usePullToRefresh(() => void queryClient.invalidateQueries());
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
-  // Prefetch lazy routes while the browser is idle, after hover/focus prefetch.
-  const visibleKey = useMemo(() => [...visibleIds].sort().join(","), [visibleIds]);
-  useEffect(() => {
-    if (typeof window.requestIdleCallback !== "function") {
-      return;
-    }
-    const handle = window.requestIdleCallback(() => {
-      for (const id of visibleKey.split(",")) {
-        void pageLoaders[id as LoaderId]?.();
-      }
-    });
-    return () => window.cancelIdleCallback(handle);
-  }, [visibleKey]);
-
   function onTouchStart(event: React.TouchEvent) {
     const touch = event.touches[0];
     if (touch) {

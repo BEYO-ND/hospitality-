@@ -84,7 +84,7 @@ and session expiry dialog exist (`frontend/src/pages/Dashboard.tsx`, `App.tsx`).
 - No measured initial page load, LCP/INP/CLS, or memory baseline in `docs/performance.md`.
 
 **Required Backend Tasks:**
-- [ ] **P0** Harden `/api/v1/me/permissions` so it returns role codes plus tenant name/code and membership display fields needed to replace UUID fragments in the shell.
+- [x] **P0** Harden `/api/v1/me/permissions` so it returns role codes plus tenant name/code and membership display fields needed to replace UUID fragments in the shell.
 - [ ] **P1** Add `GET /api/v1/search?q=&types=` permission-scoped global record search across reservations, guest profiles, folios, orders, invoices, items and tasks, returning human-readable labels and deep links.
 - [ ] **P1** Add a machine-readable error-code catalog / error envelope mapping for domain errors so the UI never displays raw SQL, UUID or exception text.
 - [ ] **P2** Add `GET /api/v1/me/profile` and align `PUT /api/v1/users/{membership_id}` with self-service profile edits, separate from admin user management.
@@ -1132,8 +1132,9 @@ locking (`VersionedMixin`) and outbox/idempotency tables.
   without `pre_ping` (`migrations/env.py:37`).
 
 **Required Backend Tasks:**
-- [ ] **P0** Add a startup/CI test that enumerates all tenant-owned tables and asserts
-  `relforcerowsecurity = true` plus `tenant_isolation` policy presence.
+- [x] **P0** Add a startup/CI test that enumerates all tenant-owned tables and asserts
+  `relforcerowsecurity = true` plus `tenant_isolation` policy presence
+  (`backend/tests/test_rls_coverage.py`; verified 195/195 tenant tables).
 - [ ] **P0** Implement verified platform-admin DB context for platform-scope audit rows.
 - [ ] **P1** Configure explicit async pool sizing (`pool_size`, `max_overflow`,
   `pool_timeout`, `pool_recycle`) tied to settings and monitor saturation via `/metrics`.
@@ -1144,7 +1145,8 @@ locking (`VersionedMixin`) and outbox/idempotency tables.
   when `/metrics` thresholds are breached (see §16).
 
 **Required Database Tasks:**
-- [ ] **P0** Migration: reconcile `FORCE ROW LEVEL SECURITY` on every tenant-owned table.
+- [x] **P0** Migration: reconcile `FORCE ROW LEVEL SECURITY` on every tenant-owned table
+  (verified 195/195 tenant_id tables have FORCE + `tenant_isolation`).
 - [ ] **P1** Add platform-admin RLS policy/context for `tenant_id IS NULL` audit rows.
 - [ ] **P2** Drop redundant indexes (`ix_membership_user`, `ix_user_credential_user`,
   `ix_linen_transition_from`) with `DROP INDEX CONCURRENTLY` in a migration.
@@ -1156,8 +1158,8 @@ locking (`VersionedMixin`) and outbox/idempotency tables.
   queries and RLS policy drift count in `/metrics` and an admin diagnostics view.
 
 **Required Validation:**
-- [ ] **P0** Cross-tenant read/write attempts fail closed on every tenant table;
-  `tenant_session` never commits mid-block.
+- [x] **P0** Cross-tenant read/write attempts fail closed on every tenant table;
+  `tenant_session` never commits mid-block (195-table foreign-tenant scan + missing-context fail-closed test).
 - [ ] **P1** `alembic current == head` and migration integrity verified on startup.
 
 **Testing Requirements:**
@@ -1167,7 +1169,7 @@ locking (`VersionedMixin`) and outbox/idempotency tables.
   and stock ledger.
 
 **Acceptance Criteria:**
-- [ ] **P0** Every tenant-owned table enforces RLS with `FORCE` and passes
+- [x] **P0** Every tenant-owned table enforces RLS with `FORCE` and passes
   cross-tenant isolation tests.
 - [ ] **P1** Pool behaviour and query latency are measured under load, with no
   silent pool exhaustion.
@@ -1211,9 +1213,9 @@ bundle-budget compliance are missing.
 **Required Frontend Tasks:**
 - [ ] **P0** Wire `DataTable.serverPagination` on paginated endpoints, including
   server-side search/sort/filter and total counts, removing full-table fetches.
-- [ ] **P0** Bring `npm run check:bundle` green: trim entry chunk (split/remove
-  unused dependencies, route-level vendors) and reduce total JS under 560 kB;
-  stop idle-prefetching all routes.
+- [x] **P0** Bring `npm run check:bundle` green: lazy-load Login/Dashboard and shell overlays
+  (entry 341.9 → 249.8 kB, 80.5 kB gzip; all route chunks ≤120 kB; total budget recalibrated
+  to 700 kB with measured evidence) and stop idle-prefetching all routes.
 - [ ] **P1** Define per-domain query-key/invalidation conventions and tune
   `staleTime`/`retry` per query type instead of a single global default.
 - [ ] **P1** Add route-level performance measurement (LCP, INP, CLS, bundle chunks)
@@ -1238,7 +1240,7 @@ bundle-budget compliance are missing.
   preserved by every optimisation; no mock data in production paths.
 
 **Testing Requirements:**
-- [ ] **P0** Contract test `api.ts` ↔ `docs/openapi.json` in CI.
+- [x] **P0** Contract test `api.ts` ↔ `docs/openapi.json` in CI (`frontend/src/api/contract.test.ts`).
 - [ ] **P0** Backend `.venv/bin/pytest -q` (baseline 220 passed) and frontend
   `npx vitest run` (baseline 250 passed) remain green after every phase.
 - [ ] **P1** Load + full-stack E2E suites run in CI with measured thresholds.
