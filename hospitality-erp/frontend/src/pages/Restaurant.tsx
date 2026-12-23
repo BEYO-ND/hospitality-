@@ -1,6 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { addOrderLine, cancelOrder, completeOrder, createOrder, listOrders, submitOrder } from "../api";
+import {
+  addOrderLine,
+  cancelOrder,
+  completeOrder,
+  createOrder,
+  listMenuItems,
+  listOrders,
+  listOutlets,
+  listProperties,
+  submitOrder,
+} from "../api";
+import { EntitySelect } from "../components/ui/entity-select";
 import { Button } from "../components/ui/button";
 import { PageHeader } from "../components/layout/page";
 import { Input } from "../components/ui/input";
@@ -33,6 +44,14 @@ export function Restaurant({ token }: Props) {
   const [failedOrder, setFailedOrder] = useState<string | null>(null);
 
   const orders = useQuery({ queryKey: ["orders"], queryFn: () => listOrders(token) });
+  const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
+  const outlets = useQuery({ queryKey: ["outlets"], queryFn: () => listOutlets(token) });
+  const menuItems = useQuery({ queryKey: ["menu-items"], queryFn: () => listMenuItems(token) });
+
+  const menuItemLabel = (id: string) => {
+    const item = (menuItems.data ?? []).find((m) => m.id === id);
+    return item ? item.name : id;
+  };
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["orders"] });
 
   const create = useMutation({
@@ -170,17 +189,27 @@ export function Restaurant({ token }: Props) {
 
       <div id="new-order" className="grid max-w-xl gap-3">
         <h2 className="text-base font-semibold">{t("restaurant.newOrder")}</h2>
-        <Input
-          placeholder={t("common.propertyId")}
+        <EntitySelect
+          label={t("common.property")}
+          options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
           value={order.property_id}
-          onChange={(e) => setOrder({ ...order, property_id: e.target.value })}
+          onChange={(property_id) => setOrder({ ...order, property_id, outlet_id: "" })}
+          disabled={properties.isLoading}
         />
-        <Input
-          placeholder={t("restaurant.outletId")}
+        <EntitySelect
+          label={t("restaurant.outlet")}
+          options={(outlets.data ?? [])
+            .filter((o) => !order.property_id || o.property_id === order.property_id)
+            .map((o) => ({ value: o.id, label: o.name, description: o.code }))}
           value={order.outlet_id}
-          onChange={(e) => setOrder({ ...order, outlet_id: e.target.value })}
+          onChange={(outlet_id) => setOrder({ ...order, outlet_id })}
+          disabled={outlets.isLoading}
         />
-        <Button className="w-40" disabled={create.isPending} onClick={() => create.mutate()}>
+        <Button
+          className="w-40"
+          disabled={create.isPending || !order.property_id || !order.outlet_id}
+          onClick={() => create.mutate()}
+        >
           {t("restaurant.createOrder")}
         </Button>
       </div>
@@ -192,10 +221,16 @@ export function Restaurant({ token }: Props) {
             {selectedOrder.status_code}
           </h2>
           <div className="flex flex-wrap items-end gap-2">
-            <Input
-              placeholder={t("restaurant.menuItemId")}
+            <EntitySelect
+              label={t("restaurant.menuItem")}
+              options={(menuItems.data ?? []).map((m) => ({
+                value: m.id,
+                label: m.name,
+                description: m.code,
+              }))}
               value={line.menu_item_id}
-              onChange={(e) => setLine({ ...line, menu_item_id: e.target.value })}
+              onChange={(menu_item_id) => setLine({ ...line, menu_item_id })}
+              disabled={menuItems.isLoading}
             />
             <Input
               placeholder={t("common.quantity")}
@@ -218,8 +253,8 @@ export function Restaurant({ token }: Props) {
             <ul className="grid gap-1 rounded-control border border-line p-2 text-sm">
               {draftLines.map((item, index) => (
                 <li key={`${item.menu_item_id}-${index}`} className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs">
-                    {item.menu_item_id} × {item.quantity}
+                  <span className="text-xs">
+                    {menuItemLabel(item.menu_item_id)} × {item.quantity}
                   </span>
                   <Button
                     variant="ghost"

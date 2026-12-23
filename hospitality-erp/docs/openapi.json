@@ -13388,6 +13388,60 @@
         ]
       }
     },
+    "/api/v1/menu-items": {
+      "get": {
+        "operationId": "list_menu_items_api_v1_menu_items_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Menu Items Api V1 Menu Items Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Menu Items",
+        "tags": [
+          "restaurant"
+        ]
+      }
+    },
     "/api/v1/notification-templates": {
       "get": {
         "operationId": "list_notification_templates_api_v1_notification_templates_get",
@@ -14621,6 +14675,60 @@
         "summary": "Undo Outbox Retry",
         "tags": [
           "integrations"
+        ]
+      }
+    },
+    "/api/v1/outlets": {
+      "get": {
+        "operationId": "list_outlets_api_v1_outlets_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Outlets Api V1 Outlets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Outlets",
+        "tags": [
+          "restaurant"
         ]
       }
     },

@@ -204,6 +204,29 @@ export interface Order {
   total_amount: string;
 }
 
+export interface OutletRow {
+  id: string;
+  property_id: string;
+  code: string;
+  name: string;
+}
+
+export interface MenuItemRow {
+  id: string;
+  property_id: string;
+  outlet_id: string;
+  code: string;
+  name: string;
+}
+
+export function listOutlets(token: string): Promise<OutletRow[]> {
+  return request<OutletRow[]>("/outlets", { headers: auth(token) });
+}
+
+export function listMenuItems(token: string): Promise<MenuItemRow[]> {
+  return request<MenuItemRow[]>("/menu-items", { headers: auth(token) });
+}
+
 export function listOrders(token: string): Promise<Order[]> {
   return request<Order[]>("/orders", { headers: auth(token) });
 }

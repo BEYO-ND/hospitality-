@@ -277,6 +277,12 @@ async def _scenario() -> None:
             listing = await client.get("/api/v1/orders", headers=headers)
             assert listing.status_code == 200
             assert len(listing.json()) == 2
+            outlets = await client.get("/api/v1/outlets", headers=headers)
+            assert outlets.status_code == 200
+            assert [row["name"] for row in outlets.json()] == ["Main"]
+            menu_items = await client.get("/api/v1/menu-items", headers=headers)
+            assert menu_items.status_code == 200
+            assert [row["name"] for row in menu_items.json()] == ["Soup"]
 
         async with tenant_session(tenant_id) as session:
             events = (await session.execute(text("SELECT event_type FROM integrations.outbox_event"))).scalars().all()

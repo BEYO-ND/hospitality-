@@ -506,7 +506,7 @@ ID fields (`property_id`, `outlet_id`, `menu_item_id`).
   optimistic locking.
 
 **Required Frontend Tasks:**
-- [ ] **P0** Replace manual ID fields (`Restaurant.tsx:174-196`) with searchable
+- [x] **P0** Replace manual ID fields (`Restaurant.tsx:174-196`) with searchable
   Outlet and Menu Item Comboboxes; auto-populate price from selected item.
 - [ ] **P1** Wire order folio charge, discounts and waste logging into the order
   detail view and KDS.

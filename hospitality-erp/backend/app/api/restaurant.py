@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.idempotency import IdempotentRoute
-from app.models.restaurant import SalesOrder, WasteRecord
+from app.models.restaurant import MenuItem, Outlet, SalesOrder, WasteRecord
 from app.schemas.restaurant import DiscountCreate, OrderCreate, OrderLineCreate, PreparedUpdate, WasteCreate
 from app.services import restaurant as service
 
@@ -23,6 +23,38 @@ def _order(row: SalesOrder) -> dict:
         "status_code": row.status_code,
         "total_amount": str(row.total_amount),
     }
+
+
+@router.get("/outlets")
+async def list_outlets(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("restaurant.order.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(Outlet).order_by(Outlet.name))).scalars().all()
+    return [
+        {"id": str(r.id), "property_id": str(r.property_id), "code": r.code, "name": r.name}
+        for r in rows
+        if r.status == "active"
+    ]
+
+
+@router.get("/menu-items")
+async def list_menu_items(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("restaurant.order.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(MenuItem).order_by(MenuItem.name))).scalars().all()
+    return [
+        {
+            "id": str(r.id),
+            "property_id": str(r.property_id),
+            "outlet_id": str(r.outlet_id),
+            "code": r.code,
+            "name": r.name,
+        }
+        for r in rows
+        if r.status == "active"
+    ]
 
 
 @router.get("/orders")
