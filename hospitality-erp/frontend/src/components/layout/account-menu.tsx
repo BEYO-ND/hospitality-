@@ -7,17 +7,15 @@ import { useThemeStore } from "../../store/theme";
 import { toast } from "../ui/toast";
 import { Button } from "../ui/button";
 import { ConfirmDialog } from "../ui/confirm-dialog";
-import { CopyButton } from "../ui/copy-button";
 import { t } from "../../i18n/messages";
 
 interface Props {
   tenantId: string;
-  membershipId: string;
   token: string;
   onLogout: () => void;
 }
 
-export function AccountMenu({ tenantId, membershipId, token, onLogout }: Props) {
+export function AccountMenu({ tenantId, token, onLogout }: Props) {
   const [open, setOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -26,6 +24,7 @@ export function AccountMenu({ tenantId, membershipId, token, onLogout }: Props) 
   const setSession = useSessionStore((state) => state.setSession);
   const queryClient = useQueryClient();
   const tenants = useQuery({ queryKey: ["my-tenants"], queryFn: () => listMyTenants(token), enabled: open });
+  const activeTenant = (tenants.data ?? []).find((row) => row.tenant_id === tenantId);
   const otherTenants = (tenants.data ?? []).filter((row) => row.tenant_id !== tenantId);
 
   async function switchTo(nextTenantId: string) {
@@ -72,7 +71,7 @@ export function AccountMenu({ tenantId, membershipId, token, onLogout }: Props) 
         onClick={() => setOpen((value) => !value)}
       >
         <UserRound size={16} aria-hidden="true" />
-        <span className="ml-2 hidden text-xs sm:inline">{tenantId.slice(0, 8)}</span>
+        <span className="ml-2 hidden text-xs sm:inline">{activeTenant?.tenant_name ?? t("shell.workspace")}</span>
       </Button>
       {open && (
         <div
@@ -80,12 +79,9 @@ export function AccountMenu({ tenantId, membershipId, token, onLogout }: Props) 
           className="absolute right-0 z-20 mt-2 w-72 origin-top-right animate-scale-in rounded-card motion-reduce:animate-none border border-line bg-surface p-3 text-sm shadow-overlay"
         >
           <p className="type-caption uppercase">{t("account.tenant")}</p>
-          <p className="mb-2 flex items-center gap-1 break-all font-mono text-xs text-ink">
-            {tenantId} <CopyButton value={tenantId} label="tenant id" />
-          </p>
-          <p className="type-caption uppercase">{t("account.membership")}</p>
-          <p className="mb-3 flex items-center gap-1 break-all font-mono text-xs text-ink">
-            {membershipId} <CopyButton value={membershipId} label="membership id" />
+          <p className="mb-3 truncate text-xs text-ink">
+            {activeTenant?.tenant_name ?? t("shell.workspace")}
+            {activeTenant?.tenant_code ? ` · ${activeTenant.tenant_code}` : ""}
           </p>
 
           <div className="mb-3 grid gap-0.5 border-t border-line pt-2">

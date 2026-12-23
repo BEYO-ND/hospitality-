@@ -27,7 +27,7 @@ import {
   X,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { listProperties, type LoginResponse } from "../api";
+import { listMyTenants, listProperties, type LoginResponse } from "../api";
 import { api } from "../api/client";
 import { CommandPalette, type PaletteAction } from "../components/layout/command-palette";
 import { NotFound } from "../components/feedback/not-found";
@@ -53,7 +53,6 @@ import { useHashRoute } from "../lib/use-hash-route";
 import { useGlobalShortcuts } from "../lib/use-global-shortcuts";
 import { usePullToRefresh } from "../lib/use-pull-to-refresh";
 import { cn } from "../lib/utils";
-import { InlineError } from "../components/feedback/inline-error";
 import { t } from "../i18n/messages";
 import { Combobox } from "../components/ui/combobox";
 import { Badge } from "../components/ui/badge";
@@ -143,7 +142,7 @@ const groups: NavGroup[] = [
     label: "Sales",
     items: [
       { id: "pos", label: "POS", icon: ShoppingCart, permissions: ["pos.sale.create"] },
-      { id: "restaurant", label: "Restaurant", icon: Utensils },
+      { id: "restaurant", label: "Restaurant", icon: Utensils, permissions: ["restaurant.order.read"] },
       { id: "kitchen", label: "Kitchen", icon: Flame, permissions: ["restaurant.kitchen.update"] },
     ],
   },
@@ -184,7 +183,14 @@ const groups: NavGroup[] = [
   },
   {
     label: "People",
-    items: [{ id: "hr", label: "HR", icon: Users }],
+    items: [
+      {
+        id: "hr",
+        label: "HR",
+        icon: Users,
+        permissions: ["hr.payroll.read", "hr.leave_type.read", "hr.shift.read", "hr.leave.request"],
+      },
+    ],
   },
   {
     label: "Administration",
@@ -201,9 +207,9 @@ const groups: NavGroup[] = [
         icon: BellRing,
         permissions: ["notifications.template.read", "notifications.send"],
       },
-      { id: "platform", label: "Platform Admin", icon: Building2 },
+      { id: "platform", label: "Platform Admin", icon: Building2, permissions: ["platform.admin"] },
       { id: "reports", label: "Reports", icon: BarChart3, permissions: ["reporting.read"] },
-      { id: "permissions", label: "Permissions", icon: KeyRound },
+      { id: "permissions", label: "Permissions", icon: KeyRound, permissions: ["identity.permission.read"] },
     ],
   },
 ];
@@ -226,6 +232,11 @@ export function Dashboard({ session, onLogout }: Props) {
     queryKey: ["properties"],
     queryFn: () => listProperties(session.access_token),
   });
+  const myTenants = useQuery({
+    queryKey: ["my-tenants"],
+    queryFn: () => listMyTenants(session.access_token),
+  });
+  const activeTenant = myTenants.data?.find((row) => row.tenant_id === session.tenant_id);
   const permissions = useQuery({
     queryKey: ["permissions"],
     queryFn: async () => {
@@ -238,25 +249,42 @@ export function Dashboard({ session, onLogout }: Props) {
       return data ?? [];
     },
   });
-  const granted = new Set(permissions.data ?? []);
-  const visibleGroups = permissions.data ? filterNavGroups(groups, granted) : groups;
+  const platformAdmin = useQuery({
+    queryKey: ["platform-admin"],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/v1/platform/me", {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      // Any failure (including 403 for non-admins) means no platform-admin access.
+      return !error && Boolean(data?.is_platform_admin);
+    },
+    retry: false,
+  });
+  // Fail closed until both permission sources have settled.
+  const accessDenied = permissions.isError;
+  const accessLoaded = (permissions.data !== undefined || accessDenied) && platformAdmin.data !== undefined;
+  const accessReady = accessLoaded && !accessDenied;
+  const granted = useMemo(
+    () => new Set([...(permissions.data ?? []), ...(platformAdmin.data ? ["platform.admin"] : [])]),
+    [permissions.data, platformAdmin.data],
+  );
+  const visibleGroups = useMemo(() => (accessReady ? filterNavGroups(groups, granted) : []), [accessReady, granted]);
 
   const knownIds = useMemo(() => new Set(groups.flatMap((group) => group.items.map((item) => item.id))), []);
   const visibleIds = useMemo(
     () => new Set(visibleGroups.flatMap((group) => group.items.map((item) => item.id))),
     [visibleGroups],
   );
+  const visibleTabs = mobileTabs.filter((tab) => visibleIds.has(tab.id));
   const isKnown = knownIds.has(view);
-  const isAllowed = !permissions.data || visibleIds.has(view);
+  const isAllowed = accessReady && visibleIds.has(view);
 
   useEffect(() => {
-    if (!permissions.data || window.location.hash) {
+    if (!accessReady || window.location.hash || visibleIds.has(view)) {
       return;
     }
-    if (!visibleIds.has(view)) {
-      navigate((visibleIds.values().next().value as string | undefined) ?? "permissions");
-    }
-  }, [permissions.data, view, navigate, visibleIds]);
+    navigate((visibleIds.values().next().value as string | undefined) ?? "home");
+  }, [accessReady, view, navigate, visibleIds]);
 
   function select(id: string) {
     visit(id);
@@ -469,9 +497,9 @@ export function Dashboard({ session, onLogout }: Props) {
           <div className="mt-4 shrink-0 space-y-1 px-2.5 text-[11px] leading-relaxed text-white/70">
             <p className="flex items-center gap-1.5">
               <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
-              tenant {session.tenant_id.slice(0, 8)}
+              <span className="truncate">{activeTenant?.tenant_name ?? t("shell.workspace")}</span>
             </p>
-            <p className="pl-3">membership {session.membership_id.slice(0, 8)}</p>
+            {activeTenant?.tenant_code && <p className="pl-3">{activeTenant.tenant_code}</p>}
           </div>
         )}
       </aside>
@@ -571,12 +599,7 @@ export function Dashboard({ session, onLogout }: Props) {
                 {theme === "dark" ? <Sun size={ICON.md} /> : <Moon size={ICON.md} />}
               </Button>
             </Tooltip>
-            <AccountMenu
-              tenantId={session.tenant_id}
-              membershipId={session.membership_id}
-              token={session.access_token}
-              onLogout={onLogout}
-            />
+            <AccountMenu tenantId={session.tenant_id} token={session.access_token} onLogout={onLogout} />
           </div>
         </header>
 
@@ -585,9 +608,15 @@ export function Dashboard({ session, onLogout }: Props) {
             <Suspense fallback={<PageSkeleton />}>
               <ErrorBoundary key={view}>
                 <div className="animate-fade-up motion-reduce:animate-none">
-                  {!isKnown && <NotFound onHome={() => select("home")} />}
-                  {isKnown && !isAllowed && <PermissionDenied onHome={() => select("home")} />}
-                  {isKnown && isAllowed && (
+                  {!accessLoaded && <PageSkeleton />}
+                  {accessLoaded && accessDenied && (
+                    <PermissionDenied onHome={() => select("home")} onRetry={() => void permissions.refetch()} />
+                  )}
+                  {accessLoaded && !accessDenied && !isKnown && <NotFound onHome={() => select("home")} />}
+                  {accessLoaded && !accessDenied && isKnown && !isAllowed && (
+                    <PermissionDenied onHome={() => select("home")} />
+                  )}
+                  {accessLoaded && !accessDenied && isKnown && isAllowed && (
                     <>
                       {view === "home" && <Home token={session.access_token} onNavigate={select} />}
                       {view === "notifications" && <Notifications token={session.access_token} />}
@@ -611,9 +640,6 @@ export function Dashboard({ session, onLogout }: Props) {
                       {view === "permissions" && (
                         <section className="grid gap-4">
                           <h2 className="text-lg font-semibold">{t("permissions.title")}</h2>
-                          {permissions.error && (
-                            <InlineError error={permissions.error} onRetry={() => void permissions.refetch()} />
-                          )}
                           {(permissions.data ?? []).length === 0 ? (
                             <EmptyState title={t("permissions.empty")} description={t("permissions.emptyDesc")} />
                           ) : (
@@ -653,8 +679,11 @@ export function Dashboard({ session, onLogout }: Props) {
         aria-label="Primary"
         className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
-        <ul className="grid grid-cols-4">
-          {mobileTabs.map((tab) => {
+        <ul
+          className="grid"
+          style={{ gridTemplateColumns: `repeat(${Math.max(visibleTabs.length, 1)}, minmax(0, 1fr))` }}
+        >
+          {visibleTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = view === tab.id;
             return (

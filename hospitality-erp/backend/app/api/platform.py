@@ -48,6 +48,12 @@ async def require_platform_admin(
 AdminId = Annotated[uuid.UUID, Depends(require_platform_admin)]
 
 
+@router.get("/me")
+async def platform_admin_me(admin_id: AdminId) -> dict:
+    """Lets the shell gate platform administration without exposing tenant data."""
+    return {"is_platform_admin": True}
+
+
 @router.get("/stats")
 async def platform_stats(admin_id: AdminId) -> dict:
     """Platform-wide counts from the global tables (no tenant scan needed)."""

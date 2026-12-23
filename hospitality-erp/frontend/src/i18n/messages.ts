@@ -8,6 +8,7 @@ export const messages = {
   "app.suite": "ERP Suite",
   "shell.skip": "Skip to content",
   "shell.dashboard": "Dashboard",
+  "shell.workspace": "Workspace",
   "shell.theme.light": "Switch to light mode",
   "shell.theme.dark": "Switch to dark mode",
   "session.expiring": "Your session expires in a minute.",

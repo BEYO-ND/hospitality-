@@ -7,6 +7,12 @@ import { AccountMenu } from "./account-menu";
 vi.mock("../../api", () => ({
   listMyTenants: vi.fn().mockResolvedValue([
     {
+      tenant_id: "11111111-2222-3333-4444-555555555555",
+      tenant_code: "first",
+      tenant_name: "First Hotel",
+      membership_id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    },
+    {
       tenant_id: "99999999-2222-3333-4444-555555555555",
       tenant_code: "second",
       tenant_name: "Second Hotel",
@@ -24,26 +30,26 @@ vi.mock("../../api", () => ({
 }));
 
 const tenantId = "11111111-2222-3333-4444-555555555555";
-const membershipId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 
 function renderMenu(onLogout: () => void = () => {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <AccountMenu tenantId={tenantId} membershipId={membershipId} token="t" onLogout={onLogout} />
+      <AccountMenu tenantId={tenantId} token="t" onLogout={onLogout} />
     </QueryClientProvider>,
   );
 }
 
-test("opens the account menu and signs out after confirmation", () => {
+test("opens the account menu and signs out after confirmation", async () => {
   const onLogout = vi.fn();
   renderMenu(onLogout);
 
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /account menu/i }));
   const menu = screen.getByRole("menu");
-  expect(menu).toHaveTextContent(tenantId);
-  expect(menu).toHaveTextContent(membershipId);
+  await waitFor(() => expect(menu).toHaveTextContent("First Hotel · first"));
+  expect(menu).not.toHaveTextContent(tenantId);
+  expect(menu).not.toHaveTextContent("aaaaaaaa");
   expect(menu).toHaveTextContent(/appearance/i);
 
   fireEvent.click(screen.getByRole("button", { name: /sign out/i }));

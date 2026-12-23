@@ -4,9 +4,10 @@ import { t } from "../../i18n/messages";
 
 interface Props {
   onHome: () => void;
+  onRetry?: () => void;
 }
 
-export function PermissionDenied({ onHome }: Props) {
+export function PermissionDenied({ onHome, onRetry }: Props) {
   return (
     <div className="grid justify-items-center gap-3 py-20 text-center">
       <p
@@ -20,9 +21,14 @@ export function PermissionDenied({ onHome }: Props) {
         <Lock size={14} aria-hidden="true" />
         {t("ui.noAccessDesc")}
       </p>
-      <Button className="mt-1" onClick={onHome}>
-        {t("ui.goHome")}
-      </Button>
+      <div className="mt-1 flex flex-wrap justify-center gap-2">
+        {onRetry && (
+          <Button variant="secondary" onClick={onRetry}>
+            {t("notifications.retry")}
+          </Button>
+        )}
+        <Button onClick={onHome}>{t("ui.goHome")}</Button>
+      </div>
     </div>
   );
 }

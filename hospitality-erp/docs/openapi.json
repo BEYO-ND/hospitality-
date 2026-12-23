@@ -15434,6 +15434,30 @@
         ]
       }
     },
+    "/api/v1/platform/me": {
+      "get": {
+        "description": "Lets the shell gate platform administration without exposing tenant data.",
+        "operationId": "platform_admin_me_api_v1_platform_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Platform Admin Me Api V1 Platform Me Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Platform Admin Me",
+        "tags": [
+          "platform-admin"
+        ]
+      }
+    },
     "/api/v1/platform/modules": {
       "get": {
         "operationId": "list_modules_api_v1_platform_modules_get",

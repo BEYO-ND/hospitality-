@@ -58,6 +58,12 @@ async def _scenario() -> None:
             forbidden = await client.get("/api/v1/platform/tenants", headers=user_headers)
             assert forbidden.status_code == 403
 
+            me = await client.get("/api/v1/platform/me", headers=admin_headers)
+            assert me.status_code == 200
+            assert me.json() == {"is_platform_admin": True}
+            assert (await client.get("/api/v1/platform/me", headers=user_headers)).status_code == 403
+            assert (await client.get("/api/v1/platform/me")).status_code == 401
+
             created = await client.post(
                 "/api/v1/platform/tenants",
                 json={"code": tenant_code, "name": "Platform Tenant", "region_code": "eu-west", "currency_code": "EUR"},

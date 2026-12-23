@@ -1279,7 +1279,7 @@ export interface PosSaleDetail extends PosSaleRow {
 
 export function listHeldSales(token: string, terminalId?: string): Promise<HeldSaleRow[]> {
   const query = terminalId ? `?terminal_id=${terminalId}` : "";
-  return request<HeldSaleRow[]>(`/held-sales${query}`, { headers: auth(token) });
+  return request<HeldSaleRow[]>(`/pos/held-sales${query}`, { headers: auth(token) });
 }
 
 export function holdPosSale(
@@ -1287,7 +1287,7 @@ export function holdPosSale(
   saleId: string,
   body: { label: string; note?: string },
 ): Promise<{ held_sale_id: string; label: string }> {
-  return request(`/sales/${saleId}/hold`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+  return request(`/pos/sales/${saleId}/hold`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
 
 export function resumePosSale(
@@ -1295,7 +1295,7 @@ export function resumePosSale(
   heldSaleId: string,
   body: { terminal_id: string; shift_id: string },
 ): Promise<PosSaleRow> {
-  return request<PosSaleRow>(`/held-sales/${heldSaleId}/resume`, {
+  return request<PosSaleRow>(`/pos/held-sales/${heldSaleId}/resume`, {
     method: "POST",
     headers: auth(token),
     body: JSON.stringify(body),
