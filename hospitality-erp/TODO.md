@@ -117,3 +117,14 @@ Each item is small enough to become one issue or pull request.
 98. **P1** Harden the Docker image (non-root user, minimal base, no build tools in the final layer). **done**
 99. **P0** Rehearse restore from backup and document the measured recovery time. **done**
 100. **P1** Write a release checklist (migrations, env changes, smoke test, rollback) and follow it every deploy. **done**
+
+## Post-roadmap backlog
+
+The 100-item roadmap above is delivered. The production-readiness investigation
+([`docs/gap-analysis.md`](docs/gap-analysis.md)) lists the remaining gaps
+(30 tracked items with priority and status). Highest priority:
+
+- P0: POS → Finance journal posting (needs an account-mapping decision).
+- P0: PMS check-out → housekeeping task automation.
+- P1: front-desk workspace, guest 360, unified approval inbox, property
+  management screen, finance report screens, full-stack E2E.
