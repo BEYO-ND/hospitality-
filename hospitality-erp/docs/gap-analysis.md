@@ -1,7 +1,9 @@
 # Gap analysis (production readiness)
 
 Investigation of the existing implementation against the architecture blueprint
-and the commercial-readiness brief. Status as of 2026-12-23.
+and the commercial-readiness brief. Status as of 2026-12-23. For the full
+code-audited, end-to-end module checklist (backend + DB + UI + analytics +
+validation + tests), see [`comprehensive-todo.md`](comprehensive-todo.md).
 
 Legend: **P0** data integrity / critical, **P1** essential business, **P2**
 workflow, **P3** UI/UX, **P4** advanced. Status: done, partial, missing.

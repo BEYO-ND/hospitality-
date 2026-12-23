@@ -120,7 +120,10 @@ Each item is small enough to become one issue or pull request.
 
 ## Post-roadmap backlog
 
-The 100-item roadmap above is delivered. The production-readiness investigation
+The 100-item roadmap above is delivered. The code-audited, module-by-module
+checklist is [`docs/comprehensive-todo.md`](docs/comprehensive-todo.md) (18
+modules, 319 P0–P3 checkboxes, measured baseline and phased order). The
+production-readiness investigation
 ([`docs/gap-analysis.md`](docs/gap-analysis.md)) lists the remaining gaps
 (30 tracked items with priority and status). Highest priority:
 
