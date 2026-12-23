@@ -407,3 +407,56 @@ async def record_waste(
     session.add(row)
     await session.flush()
     return row
+
+
+async def list_kitchen_tickets(
+    session: AsyncSession, *, station: str | None = None, include_done: bool = False
+) -> list[dict]:
+    """Kitchen Display data: open tickets with their lines and age."""
+    query = (
+        select(KitchenTicket, SalesOrder)
+        .join(SalesOrder, SalesOrder.id == KitchenTicket.sales_order_id)
+        .order_by(KitchenTicket.created_at)
+    )
+    if not include_done:
+        query = query.where(KitchenTicket.status.in_(("pending", "in_progress", "ready")))
+    if station:
+        query = query.where(KitchenTicket.station == station)
+    tickets = (await session.execute(query)).all()
+    if not tickets:
+        return []
+
+    ticket_ids = [ticket.id for ticket, _ in tickets]
+    lines = (
+        await session.execute(
+            select(KitchenTicketLine, OrderLine)
+            .join(OrderLine, OrderLine.id == KitchenTicketLine.order_line_id)
+            .where(KitchenTicketLine.kitchen_ticket_id.in_(ticket_ids))
+            .order_by(KitchenTicketLine.created_at)
+        )
+    ).all()
+    by_ticket: dict[uuid.UUID, list[dict]] = {}
+    for line, order_line in lines:
+        by_ticket.setdefault(line.kitchen_ticket_id, []).append(
+            {
+                "id": str(line.id),
+                "description": order_line.description,
+                "quantity": str(line.quantity),
+                "prepared_quantity": str(line.prepared_quantity),
+                "status": line.status,
+            }
+        )
+
+    now = datetime.now(timezone.utc)
+    return [
+        {
+            "id": str(ticket.id),
+            "order_number": order.order_number,
+            "station": ticket.station,
+            "status": ticket.status,
+            "created_at": ticket.created_at.isoformat(),
+            "age_seconds": int((now - ticket.created_at).total_seconds()),
+            "lines": by_ticket.get(ticket.id, []),
+        }
+        for ticket, order in tickets
+    ]

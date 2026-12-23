@@ -21,6 +21,7 @@ import {
   ShoppingCart,
   Sun,
   Utensils,
+  Flame,
   Users,
   Wallet,
   X,
@@ -73,6 +74,7 @@ const pageLoaders = {
   housekeeping: () => import("./Housekeeping"),
   hr: () => import("./Hr"),
   inventory: () => import("./Inventory"),
+  kitchen: () => import("./Kitchen"),
   laundry: () => import("./Laundry"),
   platform: () => import("./PlatformAdmin"),
   pos: () => import("./Pos"),
@@ -93,6 +95,7 @@ const FolioDetailPage = lazy(() => pageLoaders.folio().then((module) => ({ defau
 const Housekeeping = lazy(() => pageLoaders.housekeeping().then((module) => ({ default: module.Housekeeping })));
 const Hr = lazy(() => pageLoaders.hr().then((module) => ({ default: module.Hr })));
 const Inventory = lazy(() => pageLoaders.inventory().then((module) => ({ default: module.Inventory })));
+const Kitchen = lazy(() => pageLoaders.kitchen().then((module) => ({ default: module.Kitchen })));
 const Laundry = lazy(() => pageLoaders.laundry().then((module) => ({ default: module.Laundry })));
 const PlatformAdmin = lazy(() => pageLoaders.platform().then((module) => ({ default: module.PlatformAdmin })));
 const Pos = lazy(() => pageLoaders.pos().then((module) => ({ default: module.Pos })));
@@ -141,6 +144,7 @@ const groups: NavGroup[] = [
     items: [
       { id: "pos", label: "POS", icon: ShoppingCart, permissions: ["pos.sale.create"] },
       { id: "restaurant", label: "Restaurant", icon: Utensils },
+      { id: "kitchen", label: "Kitchen", icon: Flame, permissions: ["restaurant.kitchen.update"] },
     ],
   },
   {
@@ -593,6 +597,7 @@ export function Dashboard({ session, onLogout }: Props) {
                       {view === "folio" && <FolioDetailPage token={session.access_token} />}
                       {view === "restaurant" && <Restaurant token={session.access_token} />}
                       {view === "pos" && <Pos token={session.access_token} />}
+                      {view === "kitchen" && <Kitchen token={session.access_token} />}
                       {view === "inventory" && <Inventory token={session.access_token} />}
                       {view === "procurement" && <Procurement token={session.access_token} />}
                       {view === "hr" && <Hr token={session.access_token} />}

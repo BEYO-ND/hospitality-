@@ -11880,6 +11880,87 @@
         ]
       }
     },
+    "/api/v1/kitchen-tickets": {
+      "get": {
+        "description": "Kitchen Display board: open tickets, lines and their age.",
+        "operationId": "list_kitchen_tickets_api_v1_kitchen_tickets_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "station",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Station"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_done",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Done",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Kitchen Tickets Api V1 Kitchen Tickets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Kitchen Tickets",
+        "tags": [
+          "restaurant"
+        ]
+      }
+    },
     "/api/v1/laundry-jobs": {
       "get": {
         "operationId": "list_jobs_api_v1_laundry_jobs_get",

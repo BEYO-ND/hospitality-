@@ -25,6 +25,7 @@ from app.models.restaurant import (
     SalesOrder,
 )
 from app.models.tenancy import Tenant
+from app.services import restaurant as restaurant_service
 from app.tenant_context import tenant_session
 
 
@@ -142,6 +143,14 @@ async def _scenario() -> None:
             assert orders == 1
             paid = (await session.execute(text("SELECT amount FROM restaurant.payment"))).scalar_one()
             assert paid == Decimal("17.0000")
+
+        async with tenant_session(t1) as session:
+            board = await restaurant_service.list_kitchen_tickets(session)
+            assert len(board) == 1
+            assert board[0]["station"] == "hot"
+            assert board[0]["lines"][0]["description"] == "Soup"
+            assert board[0]["lines"][0]["quantity"] == "2.0000"
+            assert await restaurant_service.list_kitchen_tickets(session, station="cold") == []
 
         async with tenant_session(t2) as session:
             orders = (await session.execute(text("SELECT count(*) FROM restaurant.sales_order"))).scalar_one()

@@ -1534,3 +1534,38 @@ export function voidPosSale(token: string, saleId: string, reason?: string): Pro
     body: JSON.stringify({ reason }),
   });
 }
+
+export interface KitchenTicketLineRow {
+  id: string;
+  description: string;
+  quantity: string;
+  prepared_quantity: string;
+  status: string;
+}
+
+export interface KitchenTicketRow {
+  id: string;
+  order_number: string;
+  station: string;
+  status: string;
+  created_at: string;
+  age_seconds: number;
+  lines: KitchenTicketLineRow[];
+}
+
+export function listKitchenTickets(token: string, station?: string): Promise<KitchenTicketRow[]> {
+  const query = station ? `?station=${encodeURIComponent(station)}` : "";
+  return request<KitchenTicketRow[]>(`/kitchen-tickets${query}`, { headers: auth(token) });
+}
+
+export function markTicketLinePrepared(
+  token: string,
+  lineId: string,
+  preparedQuantity: string,
+): Promise<{ id: string; prepared_quantity: string; status: string }> {
+  return request(`/kitchen-ticket-lines/${lineId}/prepared`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ prepared_quantity: preparedQuantity }),
+  });
+}

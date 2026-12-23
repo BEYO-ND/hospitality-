@@ -122,6 +122,17 @@ async def cancel_order(
     return _order(order)
 
 
+@router.get("/kitchen-tickets")
+async def list_kitchen_tickets(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("restaurant.kitchen.update"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    station: str | None = None,
+    include_done: bool = False,
+) -> list[dict]:
+    """Kitchen Display board: open tickets, lines and their age."""
+    return await service.list_kitchen_tickets(session, station=station, include_done=include_done)
+
+
 @router.post("/kitchen-ticket-lines/{ticket_line_id}/prepared")
 async def record_prepared(
     ticket_line_id: uuid.UUID,
