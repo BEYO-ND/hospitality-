@@ -52,7 +52,14 @@ from app.errors import (
 from app.health import check_database, check_redis
 from app.logging_config import configure_logging
 from app.middleware import body_size_limit_middleware, request_id_middleware, security_headers_middleware
-from app.models.identity import Permission, Role, RolePermission, TenantMembership, User
+from app.models.identity import (
+    Permission,
+    Role,
+    RolePermission,
+    TenantMembership,
+    TenantMembershipRole,
+    User,
+)
 from app.models.tenancy import TenantSetting
 from app.monitoring import collect_metrics, evaluate_alerts
 from app.pagination import Page, pagination
@@ -666,6 +673,16 @@ def create_app() -> FastAPI:
             if user_ids
             else {}
         )
+        role_rows = (
+            await session.execute(
+                select(TenantMembershipRole.membership_id, Role.code)
+                .join(Role, Role.id == TenantMembershipRole.role_id)
+                .where(TenantMembershipRole.status == "active")
+            )
+        ).all()
+        roles_by_membership: dict[uuid.UUID, list[str]] = {}
+        for row_membership_id, role_code in role_rows:
+            roles_by_membership.setdefault(row_membership_id, []).append(role_code)
         return [
             {
                 "id": str(row.id),
@@ -675,6 +692,7 @@ def create_app() -> FastAPI:
                 "status": row.status,
                 "department_id": str(row.department_id) if row.department_id else None,
                 "job_title": row.job_title,
+                "role_codes": sorted(roles_by_membership.get(row.id, [])),
             }
             for row in rows
         ]

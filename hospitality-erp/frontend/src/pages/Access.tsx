@@ -29,7 +29,7 @@ import { Button } from "../components/ui/button";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { Input } from "../components/ui/input";
 import { Textarea } from "../components/ui/textarea";
-import { StatusBadge } from "../components/ui/badge";
+import { Badge, StatusBadge } from "../components/ui/badge";
 import { DataTable } from "../components/ui/data-table";
 import { Drawer } from "../components/ui/drawer";
 import { toast } from "../components/ui/toast";
@@ -419,6 +419,23 @@ export function Access({ token }: Props) {
               ),
             },
             {
+              key: "role_codes",
+              header: t("access.roles"),
+              render: (row) => (
+                <span className="flex flex-wrap gap-1">
+                  {row.role_codes.length === 0 ? (
+                    <span className="text-muted">—</span>
+                  ) : (
+                    row.role_codes.map((code) => (
+                      <Badge key={code} variant="muted">
+                        {code}
+                      </Badge>
+                    ))
+                  )}
+                </span>
+              ),
+            },
+            {
               key: "status_action",
               header: t("common.action"),
               render: (row) => (
@@ -459,6 +476,14 @@ export function Access({ token }: Props) {
               key: "status",
               label: t("common.status"),
               options: ["active", "invited", "suspended", "removed"].map((value) => ({ value, label: value })),
+            },
+            {
+              key: "role_codes",
+              label: t("access.roles"),
+              options: [...new Set((memberships.data ?? []).flatMap((row) => row.role_codes))].map((code) => ({
+                value: code,
+                label: code,
+              })),
             },
           ]}
           emptyTitle={t("access.emptyMemberships")}

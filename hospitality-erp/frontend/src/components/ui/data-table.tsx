@@ -374,10 +374,12 @@ export function DataTable<T>({
             return true;
           }
           const definition = filters?.find((filter) => filter.key === key);
-          const raw = String((row as Record<string, unknown>)[key] ?? "");
+          const raw = (row as Record<string, unknown>)[key];
+          // List-valued fields (e.g. role codes) match when any value is chosen.
+          const rowValues = Array.isArray(raw) ? raw.map(String) : [String(raw ?? "")];
           return values.some((value) => {
             const option = definition?.options.find((item) => item.value === value);
-            return option?.match ? option.match(row) : raw === value;
+            return option?.match ? option.match(row) : rowValues.includes(value);
           });
         }),
       ),

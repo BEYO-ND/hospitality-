@@ -6,6 +6,7 @@ import {
   createRole,
   createTenantUser,
   inviteMember,
+  listMemberships,
   setMembershipRoles,
   setMembershipStatus,
   setRolePermissions,
@@ -19,11 +20,18 @@ import { Access } from "./Access";
 
 vi.mock("../api", () => ({
   listRoles: vi.fn().mockResolvedValue([{ id: "r1", code: "owner", name: "Owner", status: "active" }]),
-  listMemberships: vi
-    .fn()
-    .mockResolvedValue([
-      { id: "m1", user_id: "u1", email: "u1@example.com", display_name: "User One", status: "active" },
-    ]),
+  listMemberships: vi.fn().mockResolvedValue([
+    {
+      id: "m1",
+      user_id: "u1",
+      email: "u1@example.com",
+      display_name: "User One",
+      status: "active",
+      department_id: null,
+      job_title: null,
+      role_codes: ["owner"],
+    },
+  ]),
   getPermissions: vi
     .fn()
     .mockResolvedValue([
@@ -199,6 +207,36 @@ test("shows member emails and deactivates a role", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: /^deactivate$/i }));
   await waitFor(() => expect(vi.mocked(updateRole)).toHaveBeenCalledWith("t", "r1", { status: "inactive" }));
+});
+
+test("filters members by role", async () => {
+  vi.mocked(listMemberships).mockResolvedValueOnce([
+    {
+      id: "m1",
+      user_id: "u1",
+      email: "u1@example.com",
+      display_name: "User One",
+      status: "active",
+      department_id: null,
+      job_title: null,
+      role_codes: ["owner"],
+    },
+    {
+      id: "m2",
+      user_id: "u2",
+      email: "u2@example.com",
+      display_name: "User Two",
+      status: "active",
+      department_id: null,
+      job_title: null,
+      role_codes: ["auditor"],
+    },
+  ]);
+  renderWithQuery(<Access token="t" />);
+  expect(await screen.findByText("u2@example.com")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /roles: owner/i }));
+  expect(screen.queryByText("u2@example.com")).not.toBeInTheDocument();
+  expect(screen.getByText("u1@example.com")).toBeInTheDocument();
 });
 
 test("creates a tenant user with roles", async () => {

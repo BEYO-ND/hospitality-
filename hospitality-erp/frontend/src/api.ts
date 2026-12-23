@@ -767,6 +767,9 @@ export interface MembershipRow {
   email: string | null;
   display_name: string | null;
   status: string;
+  department_id: string | null;
+  job_title: string | null;
+  role_codes: string[];
 }
 
 export function listRoles(token: string): Promise<RoleRow[]> {
