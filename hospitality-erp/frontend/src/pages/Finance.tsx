@@ -3,16 +3,22 @@ import { useState } from "react";
 import {
   createApInvoice,
   createJournalEntry,
+  listAccountingBooks,
+  listAccounts,
   listApInvoices,
+  listFinancialPeriods,
   listFinancePayments,
   listJournalEntries,
+  listLegalEntities,
+  listProperties,
+  listSuppliers,
   postJournalEntry,
   recordFinancePayment,
 } from "../api";
 import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
+import { EntitySelect } from "../components/ui/entity-select";
 import { Input } from "../components/ui/input";
-import { UuidInput } from "../components/ui/uuid-input";
 import { StatusBadge } from "../components/ui/badge";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
@@ -60,6 +66,55 @@ export function Finance({ token }: Props) {
   const journals = useQuery({ queryKey: ["journal-entries"], queryFn: () => listJournalEntries(token) });
   const aps = useQuery({ queryKey: ["ap-invoices"], queryFn: () => listApInvoices(token) });
   const payments = useQuery({ queryKey: ["finance-payments"], queryFn: () => listFinancePayments(token) });
+  const books = useQuery({ queryKey: ["accounting-books"], queryFn: () => listAccountingBooks(token) });
+  const periods = useQuery({ queryKey: ["financial-periods"], queryFn: () => listFinancialPeriods(token) });
+  const accounts = useQuery({ queryKey: ["accounts"], queryFn: () => listAccounts(token) });
+  const legalEntities = useQuery({ queryKey: ["legal-entities"], queryFn: () => listLegalEntities(token) });
+  const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: () => listSuppliers(token) });
+  const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
+
+  const accountOptions = (accounts.data ?? [])
+    .filter((a) => a.status !== "inactive")
+    .map((a) => ({ value: a.id, label: `${a.code} — ${a.name}` }));
+  const bookOptions = (books.data ?? []).map((b) => ({ value: b.id, label: `${b.code} — ${b.name}` }));
+  const periodOptions = (periods.data ?? [])
+    .filter(
+      (p) =>
+        p.status === "open" &&
+        (!journalForm.accounting_book_id || p.accounting_book_id === journalForm.accounting_book_id),
+    )
+    .map((p) => ({
+      value: p.id,
+      label: `${p.year}-${String(p.month).padStart(2, "0")}${p.start_date && p.end_date ? ` (${p.start_date} → ${p.end_date})` : ""}`,
+    }));
+  const entityOptions = (legalEntities.data ?? []).map((e) => ({
+    value: e.id,
+    label: e.legal_name || e.name || e.code || "",
+    description: e.code,
+  }));
+  const supplierOptions = (suppliers.data ?? [])
+    .filter((s) => s.status !== "inactive")
+    .map((s) => ({ value: s.id, label: s.name || s.code || "", description: s.code }));
+  const apOptions = (aps.data ?? [])
+    .filter((row) => row.status !== "paid")
+    .map((row) => ({ value: row.id, label: row.invoice_number, description: row.balance }));
+
+  const debit = Number(journalForm.debit_amount);
+  const credit = Number(journalForm.credit_amount);
+  const amountsValid =
+    journalForm.debit_amount.trim() !== "" &&
+    journalForm.credit_amount.trim() !== "" &&
+    Number.isFinite(debit) &&
+    Number.isFinite(credit) &&
+    debit > 0 &&
+    Math.abs(debit - credit) < 1e-8;
+  const journalComplete =
+    !!journalForm.accounting_book_id &&
+    !!journalForm.financial_period_id &&
+    !!journalForm.posting_date &&
+    !!journalForm.debit_account_id &&
+    !!journalForm.credit_account_id &&
+    amountsValid;
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["journal-entries"] });
     void queryClient.invalidateQueries({ queryKey: ["ap-invoices"] });
@@ -234,15 +289,21 @@ export function Finance({ token }: Props) {
 
       <Section title={t("finance.newJournal")}>
         <div id="new-journal" className="grid max-w-xl gap-3">
-          <UuidInput
-            placeholder={t("finance.accountingBookId")}
+          <EntitySelect
+            label={t("finance.accountingBook")}
+            options={bookOptions}
             value={journalForm.accounting_book_id}
-            onChange={(e) => setJournalForm({ ...journalForm, accounting_book_id: e.target.value })}
+            onChange={(accounting_book_id) =>
+              setJournalForm({ ...journalForm, accounting_book_id, financial_period_id: "" })
+            }
+            disabled={books.isLoading}
           />
-          <UuidInput
-            placeholder={t("finance.financialPeriodId")}
+          <EntitySelect
+            label={t("finance.financialPeriod")}
+            options={periodOptions}
             value={journalForm.financial_period_id}
-            onChange={(e) => setJournalForm({ ...journalForm, financial_period_id: e.target.value })}
+            onChange={(financial_period_id) => setJournalForm({ ...journalForm, financial_period_id })}
+            disabled={periods.isLoading}
           />
           <Input
             type="date"
@@ -251,32 +312,53 @@ export function Finance({ token }: Props) {
             onChange={(e) => setJournalForm({ ...journalForm, posting_date: e.target.value })}
           />
           <div className="flex flex-wrap items-end gap-2">
-            <UuidInput
-              placeholder={t("finance.debitAccountId")}
-              value={journalForm.debit_account_id}
-              onChange={(e) => setJournalForm({ ...journalForm, debit_account_id: e.target.value })}
-            />
+            <div className="min-w-[14rem] flex-1">
+              <EntitySelect
+                label={t("finance.debitAccount")}
+                options={accountOptions}
+                value={journalForm.debit_account_id}
+                onChange={(debit_account_id) => setJournalForm({ ...journalForm, debit_account_id })}
+                disabled={accounts.isLoading}
+              />
+            </div>
             <Input
               className="w-40"
+              aria-label={t("finance.debitAmount")}
               placeholder={t("finance.debitAmount")}
               value={journalForm.debit_amount}
               onChange={(e) => setJournalForm({ ...journalForm, debit_amount: e.target.value })}
             />
           </div>
           <div className="flex flex-wrap items-end gap-2">
-            <UuidInput
-              placeholder={t("finance.creditAccountId")}
-              value={journalForm.credit_account_id}
-              onChange={(e) => setJournalForm({ ...journalForm, credit_account_id: e.target.value })}
-            />
+            <div className="min-w-[14rem] flex-1">
+              <EntitySelect
+                label={t("finance.creditAccount")}
+                options={accountOptions}
+                value={journalForm.credit_account_id}
+                onChange={(credit_account_id) => setJournalForm({ ...journalForm, credit_account_id })}
+                disabled={accounts.isLoading}
+              />
+            </div>
             <Input
               className="w-40"
+              aria-label={t("finance.creditAmount")}
               placeholder={t("finance.creditAmount")}
               value={journalForm.credit_amount}
               onChange={(e) => setJournalForm({ ...journalForm, credit_amount: e.target.value })}
             />
           </div>
-          <Button className="w-44" disabled={createJournal.isPending} onClick={() => createJournal.mutate()}>
+          <p className={amountsValid ? "text-xs text-muted" : "text-xs text-danger"} role="status">
+            {t("finance.balancePreview", {
+              debit: journalForm.debit_amount || "0",
+              credit: journalForm.credit_amount || "0",
+            })}
+            {!amountsValid ? ` — ${t("finance.balanceMismatch")}` : ` — ${t("finance.balanced")}`}
+          </p>
+          <Button
+            className="w-44"
+            disabled={createJournal.isPending || !journalComplete}
+            onClick={() => createJournal.mutate()}
+          >
             {t("finance.createJournal")}
           </Button>
         </div>
@@ -313,25 +395,33 @@ export function Finance({ token }: Props) {
 
       <Section title={t("finance.newAp")}>
         <div id="new-ap-invoice" className="grid max-w-xl gap-3">
-          <UuidInput
-            placeholder={t("common.propertyId")}
+          <EntitySelect
+            label={t("common.property")}
+            options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
             value={apForm.property_id}
-            onChange={(e) => setApForm({ ...apForm, property_id: e.target.value })}
+            onChange={(property_id) => setApForm({ ...apForm, property_id })}
+            disabled={properties.isLoading}
           />
-          <UuidInput
-            placeholder={t("finance.legalEntityId")}
+          <EntitySelect
+            label={t("finance.legalEntity")}
+            options={entityOptions}
             value={apForm.legal_entity_id}
-            onChange={(e) => setApForm({ ...apForm, legal_entity_id: e.target.value })}
+            onChange={(legal_entity_id) => setApForm({ ...apForm, legal_entity_id })}
+            disabled={legalEntities.isLoading}
           />
-          <UuidInput
-            placeholder={t("finance.accountingBookId")}
+          <EntitySelect
+            label={t("finance.accountingBook")}
+            options={bookOptions}
             value={apForm.accounting_book_id}
-            onChange={(e) => setApForm({ ...apForm, accounting_book_id: e.target.value })}
+            onChange={(accounting_book_id) => setApForm({ ...apForm, accounting_book_id })}
+            disabled={books.isLoading}
           />
-          <UuidInput
-            placeholder={t("finance.supplierId")}
+          <EntitySelect
+            label={t("finance.supplier")}
+            options={supplierOptions}
             value={apForm.supplier_id}
-            onChange={(e) => setApForm({ ...apForm, supplier_id: e.target.value })}
+            onChange={(supplier_id) => setApForm({ ...apForm, supplier_id })}
+            disabled={suppliers.isLoading}
           />
           <Input
             placeholder={t("finance.invoiceNumber")}
@@ -381,15 +471,19 @@ export function Finance({ token }: Props) {
 
       <Section title={t("finance.recordPayment")}>
         <div id="new-payment" className="grid max-w-xl gap-3">
-          <UuidInput
-            placeholder={t("finance.legalEntityId")}
+          <EntitySelect
+            label={t("finance.legalEntity")}
+            options={entityOptions}
             value={paymentForm.legal_entity_id}
-            onChange={(e) => setPaymentForm({ ...paymentForm, legal_entity_id: e.target.value })}
+            onChange={(legal_entity_id) => setPaymentForm({ ...paymentForm, legal_entity_id })}
+            disabled={legalEntities.isLoading}
           />
-          <UuidInput
-            placeholder={t("finance.apInvoiceId")}
+          <EntitySelect
+            label={t("finance.apInvoice")}
+            options={apOptions}
             value={paymentForm.invoice_id}
-            onChange={(e) => setPaymentForm({ ...paymentForm, invoice_id: e.target.value })}
+            onChange={(invoice_id) => setPaymentForm({ ...paymentForm, invoice_id })}
+            disabled={aps.isLoading}
           />
           <Input
             placeholder={t("finance.amount")}

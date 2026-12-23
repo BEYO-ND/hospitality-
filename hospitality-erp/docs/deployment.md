@@ -38,6 +38,25 @@
    cd hospitality-erp/backend && .venv/bin/python -m app.cli admin-status
    ```
 
+## Vercel frontend
+
+The Vite frontend is configured for a Vercel static deployment. Import the
+repository into Vercel and set the project root directory to
+`hospitality-erp/frontend`; `vercel.json` supplies the build command and output
+directory.
+
+Deploy the FastAPI backend separately on a persistent Python/container host
+with PostgreSQL and Redis. The worker must also run there for background jobs;
+Vercel hosts only the frontend in this setup. Set `VITE_API_BASE_URL` in the
+Vercel project to the backend's public origin (for example,
+`https://api.example.com`, without `/api/v1`). Configure
+`HOSPITALITY_CORS_ORIGINS` on the backend to include the exact production
+frontend origin (for example, `https://hospitality.example.com`).
+
+Before exposing the deployment, configure the backend's production secrets and
+bootstrap credentials, apply database migrations, and verify `/health/ready`.
+Do not use the development values from `.env.example` in production.
+
 ## Behavior and safeguards
 
 | Situation | Behavior |

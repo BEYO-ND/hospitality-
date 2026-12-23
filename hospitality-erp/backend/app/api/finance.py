@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.idempotency import IdempotentRoute
 from app.models.finance import (
+    AccountingBook,
     Account,
     Asset,
     AssetCategory,
@@ -287,6 +288,8 @@ async def list_financial_periods(
             "accounting_book_id": str(row.accounting_book_id),
             "year": row.year,
             "month": row.month,
+            "start_date": row.start_date.isoformat(),
+            "end_date": row.end_date.isoformat(),
             "status": row.status,
         }
         for row in rows
@@ -667,6 +670,21 @@ async def create_tax_component(
     except IntegrityError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate component order or invalid tax code")
     return {"id": str(row.id), "calculation_order": row.calculation_order}
+
+
+@router.get("/accounting-books")
+async def list_accounting_books(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.account.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(select(AccountingBook).order_by(AccountingBook.code))
+    ).scalars().all()
+    return [
+        {"id": str(r.id), "code": r.code, "name": r.name, "status": r.status}
+        for r in rows
+        if r.status == "active"
+    ]
 
 
 @router.get("/accounts")

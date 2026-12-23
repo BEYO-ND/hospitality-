@@ -1,4 +1,5 @@
-const BASE = "/api/v1";
+const API_ORIGIN = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, "") ?? "";
+const BASE = `${API_ORIGIN}/api/v1`;
 
 export interface LoginResponse {
   access_token: string;
@@ -630,6 +631,47 @@ export function setPlatformAdminStatus(token: string, userId: string, status: st
     headers: auth(token),
     body: JSON.stringify({ status }),
   });
+}
+
+export interface LookupRow {
+  id: string;
+  code?: string;
+  name?: string;
+  legal_name?: string;
+  account_type?: string;
+  accounting_book_id?: string;
+  year?: number;
+  month?: number;
+  start_date?: string;
+  end_date?: string;
+  status?: string;
+}
+
+export interface ApInvoiceLookupRow {
+  id: string;
+  invoice_number: string;
+  total: string;
+  status: string;
+}
+
+export function listAccountingBooks(token: string): Promise<LookupRow[]> {
+  return request<LookupRow[]>("/accounting-books", { headers: auth(token) });
+}
+
+export function listAccounts(token: string): Promise<LookupRow[]> {
+  return request<LookupRow[]>("/accounts", { headers: auth(token) });
+}
+
+export function listFinancialPeriods(token: string): Promise<LookupRow[]> {
+  return request<LookupRow[]>("/financial-periods", { headers: auth(token) });
+}
+
+export function listLegalEntities(token: string): Promise<LookupRow[]> {
+  return request<LookupRow[]>("/legal-entities", { headers: auth(token) });
+}
+
+export function listSuppliers(token: string): Promise<LookupRow[]> {
+  return request<LookupRow[]>("/suppliers", { headers: auth(token) });
 }
 
 export interface JournalEntry {
