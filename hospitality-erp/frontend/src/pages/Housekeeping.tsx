@@ -5,9 +5,14 @@ import {
   completeHousekeepingTask,
   createHousekeepingTask,
   getRoomStatus,
+  listAccommodationUnits,
+  listEmployees,
+  listHousekeepingTaskTypes,
   listHousekeepingTasks,
+  listProperties,
   recordRoomInspection,
 } from "../api";
+import { EntitySelect } from "../components/ui/entity-select";
 import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -52,6 +57,27 @@ export function Housekeeping({ token }: Props) {
   );
 
   const tasks = useQuery({ queryKey: ["housekeeping-tasks"], queryFn: () => listHousekeepingTasks(token) });
+  const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
+  const units = useQuery({ queryKey: ["accommodation-units"], queryFn: () => listAccommodationUnits(token) });
+  const taskTypes = useQuery({
+    queryKey: ["housekeeping-task-types"],
+    queryFn: () => listHousekeepingTaskTypes(token),
+  });
+  const employees = useQuery({ queryKey: ["employees"], queryFn: () => listEmployees(token) });
+
+  const unitLabel = (id: string | null | undefined) => {
+    if (!id) return "—";
+    const row = (units.data ?? []).find((u) => u.id === id);
+    return row ? row.name || row.code : id;
+  };
+  const employeeLabel = (id: string | null | undefined) => {
+    if (!id) return t("housekeeping.unassigned");
+    const row = (employees.data ?? []).find((e) => e.id === id);
+    return row ? row.display_name || row.employee_number : id;
+  };
+  const unitOptions = (units.data ?? [])
+    .filter((u) => !taskForm.property_id || u.property_id === taskForm.property_id)
+    .map((u) => ({ value: u.id, label: u.name || u.code, description: u.code }));
   const roomStatus = useQuery({
     queryKey: ["room-status", lookedUpUnit],
     queryFn: () => getRoomStatus(token, lookedUpUnit),
@@ -97,12 +123,21 @@ export function Housekeeping({ token }: Props) {
 
       <Section title={t("housekeeping.roomLookup")}>
         <div className="flex flex-wrap items-end gap-2">
-          <Input
-            placeholder={t("housekeeping.unitForStatus")}
+          <EntitySelect
+            label={t("housekeeping.unitForStatus")}
+            options={(units.data ?? []).map((u) => ({
+              value: u.id,
+              label: u.name || u.code,
+              description: u.code,
+            }))}
             value={unitId}
-            onChange={(e) => setUnitId(e.target.value)}
+            onChange={(id) => {
+              setUnitId(id);
+              setLookedUpUnit(id);
+            }}
+            disabled={units.isLoading}
           />
-          <Button variant="secondary" onClick={() => setLookedUpUnit(unitId)}>
+          <Button variant="secondary" onClick={() => setLookedUpUnit(unitId)} disabled={!unitId}>
             {t("housekeeping.lookUp")}
           </Button>
           {roomStatus.data && (
@@ -169,12 +204,10 @@ export function Housekeeping({ token }: Props) {
                             <StatusBadge status={task.status} />
                           </span>
                           <span className="mt-1 block truncate text-xs text-muted">
-                            {t("housekeeping.unit", { id: task.accommodation_unit_id })}
+                            {unitLabel(task.accommodation_unit_id)}
                           </span>
                           <span className="mt-0.5 block truncate text-xs text-muted">
-                            {task.assigned_to_employee_id
-                              ? t("housekeeping.assignee", { id: task.assigned_to_employee_id })
-                              : t("housekeeping.unassigned")}
+                            {employeeLabel(task.assigned_to_employee_id)}
                           </span>
                         </button>
                       </li>
@@ -198,13 +231,13 @@ export function Housekeeping({ token }: Props) {
               { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
               {
                 key: "accommodation_unit_id",
-                header: "Unit",
-                render: (row) => <span className="font-mono text-xs">{row.accommodation_unit_id}</span>,
+                header: t("housekeeping.room"),
+                render: (row) => <span className="text-xs">{unitLabel(row.accommodation_unit_id)}</span>,
               },
               {
                 key: "assigned_to_employee_id",
                 header: t("housekeeping.assigneeColumn"),
-                render: (row) => <span className="font-mono text-xs">{row.assigned_to_employee_id ?? "—"}</span>,
+                render: (row) => <span className="text-xs">{employeeLabel(row.assigned_to_employee_id)}</span>,
               },
               {
                 key: "select",
@@ -233,22 +266,34 @@ export function Housekeeping({ token }: Props) {
 
       <Section title={t("housekeeping.newTask")}>
         <div id="new-task" className="grid max-w-xl gap-3">
-          <Input
-            placeholder={t("common.propertyId")}
+          <EntitySelect
+            label={t("common.property")}
+            options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
             value={taskForm.property_id}
-            onChange={(e) => setTaskForm({ ...taskForm, property_id: e.target.value })}
+            onChange={(property_id) => setTaskForm({ property_id, accommodation_unit_id: "", task_type_id: "" })}
+            disabled={properties.isLoading}
           />
-          <Input
-            placeholder={t("housekeeping.unitId")}
+          <EntitySelect
+            label={t("housekeeping.room")}
+            options={unitOptions}
             value={taskForm.accommodation_unit_id}
-            onChange={(e) => setTaskForm({ ...taskForm, accommodation_unit_id: e.target.value })}
+            onChange={(accommodation_unit_id) => setTaskForm({ ...taskForm, accommodation_unit_id })}
+            disabled={units.isLoading}
           />
-          <Input
-            placeholder={t("housekeeping.taskTypeId")}
+          <EntitySelect
+            label={t("housekeeping.taskType")}
+            options={(taskTypes.data ?? []).map((tt) => ({ value: tt.id, label: tt.name, description: tt.code }))}
             value={taskForm.task_type_id}
-            onChange={(e) => setTaskForm({ ...taskForm, task_type_id: e.target.value })}
+            onChange={(task_type_id) => setTaskForm({ ...taskForm, task_type_id })}
+            disabled={taskTypes.isLoading}
           />
-          <Button className="w-40" disabled={create.isPending} onClick={() => create.mutate()}>
+          <Button
+            className="w-40"
+            disabled={
+              create.isPending || !taskForm.property_id || !taskForm.accommodation_unit_id || !taskForm.task_type_id
+            }
+            onClick={() => create.mutate()}
+          >
             {t("housekeeping.createTask")}
           </Button>
         </div>
@@ -258,12 +303,20 @@ export function Housekeeping({ token }: Props) {
         <Section title={t("housekeeping.selectedActions")}>
           <div className="grid max-w-xl gap-3">
             <div className="flex flex-wrap items-end gap-2">
-              <Input
-                placeholder={t("housekeeping.employeeId")}
+              <EntitySelect
+                label={t("housekeeping.assigneeColumn")}
+                options={(employees.data ?? [])
+                  .filter((e) => e.status === "active")
+                  .map((e) => ({
+                    value: e.id,
+                    label: e.display_name || e.employee_number,
+                    description: e.employee_number,
+                  }))}
                 value={employeeId}
-                onChange={(e) => setEmployeeId(e.target.value)}
+                onChange={setEmployeeId}
+                disabled={employees.isLoading}
               />
-              <Button variant="secondary" onClick={() => assign.mutate()} disabled={assign.isPending}>
+              <Button variant="secondary" onClick={() => assign.mutate()} disabled={assign.isPending || !employeeId}>
                 {t("housekeeping.assign")}
               </Button>
             </div>

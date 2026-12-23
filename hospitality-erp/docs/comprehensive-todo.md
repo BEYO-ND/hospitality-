@@ -435,18 +435,18 @@ routes have no frontend call. PMS checkout does not trigger tasks.
   verification.
 
 **Required Backend Tasks:**
-- [ ] **P0** Create checkout cleaning task + room-status transition inside
-  `transition_reservation` per the agreed task-type decision (see §4).
-- [ ] **P1** Add task-type master endpoint and employee/assignee lookup endpoint
-  to eliminate manual ID entry.
+- [x] **P0** Create checkout cleaning task + room-status transition inside
+  `transition_reservation` (config-driven via active `on_checkout` housekeeping schedules; no hardcoded task-type IDs).
+- [x] **P1** Add task-type master endpoint and employee/assignee lookup endpoint
+  to eliminate manual ID entry (`GET /housekeeping/task-types`; `GET /employees` exposed to the housekeeping form).
 - [ ] **P1** Add server-side filters and pagination to task and work-order lists;
   add automatic room-status update on task completion/inspection pass.
 - [ ] **P1** Add maintenance request → work order → lines → complete workflow with
   proper status transitions and cost capture.
 
 **Required Frontend Tasks:**
-- [ ] **P0** Replace all 4 `*Id` inputs in `Housekeeping.tsx` with searchable
-  property/unit/task-type/employee Comboboxes, defaulting property to the active one.
+- [x] **P0** Replace all 4 `*Id` inputs in `Housekeeping.tsx` with searchable
+  property/unit/task-type/employee selects (`EntitySelect`).
 - [ ] **P0** Build a room-status board (Vacant Ready / Dirty / Occupied / Out of
   Order / Inspection) with filters, task counts and click-through to tasks.
 - [ ] **P1** Wire maintenance requests and work orders (create, assign, add lines,

@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.operations import HousekeepingTask, MaintenanceRequest, RoomStatus, WorkOrder
+from app.models.operations import HousekeepingTask, HousekeepingTaskType, MaintenanceRequest, RoomStatus, WorkOrder
 from app.schemas.operations import (
     InspectionCreate,
     MaintenanceRequestCreate,
@@ -29,6 +29,19 @@ def _error(exc: Exception) -> HTTPException:
     if isinstance(exc, IntegrityError):
         return HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate or invalid reference")
     return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc) or "Conflict")
+
+
+@router.get("/housekeeping/task-types")
+async def list_housekeeping_task_types(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("operations.housekeeping.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(HousekeepingTaskType).order_by(HousekeepingTaskType.name))).scalars().all()
+    return [
+        {"id": str(r.id), "code": r.code, "name": r.name, "status": r.status}
+        for r in rows
+        if r.status == "active"
+    ]
 
 
 @router.get("/room-status/{accommodation_unit_id}")

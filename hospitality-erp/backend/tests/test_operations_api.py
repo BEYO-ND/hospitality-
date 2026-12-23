@@ -128,6 +128,10 @@ async def _scenario() -> None:
             assert status_before.status_code == 200
             assert status_before.json()["status_code"] == "dirty"
 
+            types = await client.get("/api/v1/housekeeping/task-types", headers=headers)
+            assert types.status_code == 200
+            assert [row["name"] for row in types.json()] == ["Cleaning"]
+
             task = await client.post(
                 "/api/v1/housekeeping-tasks",
                 json={"property_id": str(property_id), "accommodation_unit_id": str(unit_id), "task_type_id": str(task_type_id)},

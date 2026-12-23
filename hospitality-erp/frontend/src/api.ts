@@ -476,6 +476,29 @@ export function getRoomStatus(
   return request(`/room-status/${unitId}`, { headers: auth(token) });
 }
 
+export interface HousekeepingTaskTypeRow {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+}
+
+export interface EmployeeRow {
+  id: string;
+  employee_number: string;
+  display_name: string;
+  status: string;
+  property_id: string | null;
+}
+
+export function listHousekeepingTaskTypes(token: string): Promise<HousekeepingTaskTypeRow[]> {
+  return request<HousekeepingTaskTypeRow[]>("/housekeeping/task-types", { headers: auth(token) });
+}
+
+export function listEmployees(token: string): Promise<EmployeeRow[]> {
+  return request<EmployeeRow[]>("/employees", { headers: auth(token) });
+}
+
 export function createHousekeepingTask(
   token: string,
   body: { property_id: string; accommodation_unit_id: string; task_type_id: string },

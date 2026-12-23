@@ -146,6 +146,8 @@ export const messages = {
   "housekeeping.assignee": "Assignee {id}",
   "housekeeping.task": "Task",
   "housekeeping.assigneeColumn": "Assignee",
+  "housekeeping.room": "Room",
+  "housekeeping.taskType": "Task type",
   "housekeeping.emptyTitle": "No cleaning tasks yet",
   "housekeeping.emptyDescription": "Create the first task below.",
   "housekeeping.newTask": "New cleaning task",
@@ -856,6 +858,9 @@ export const messages = {
   "common.balance": "Balance: {amount}",
   "common.action": "Action",
   "common.loading": "Loading...",
+  "common.property": "Property",
+  "entitySelect.choose": "Choose...",
+  "entitySelect.filter": "Filter {label}",
 } as const;
 
 export type MessageKey = keyof typeof messages;

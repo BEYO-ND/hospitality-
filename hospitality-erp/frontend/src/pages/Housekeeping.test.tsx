@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
-import { completeHousekeepingTask, getRoomStatus, recordRoomInspection } from "../api";
+import { completeHousekeepingTask, createHousekeepingTask, getRoomStatus, recordRoomInspection } from "../api";
 import { Housekeeping } from "./Housekeeping";
 
 vi.mock("../api", () => ({
@@ -15,6 +15,18 @@ vi.mock("../api", () => ({
       assigned_to_employee_id: "emp-1",
     },
   ]),
+  listProperties: vi.fn().mockResolvedValue([{ id: "prop-1", code: "P1", name: "Grand Horizon" }]),
+  listAccommodationUnits: vi
+    .fn()
+    .mockResolvedValue([{ id: "unit-1", property_id: "prop-1", code: "101", name: "Room 101", status: "active" }]),
+  listHousekeepingTaskTypes: vi
+    .fn()
+    .mockResolvedValue([{ id: "type-1", code: "CHKOUT", name: "Checkout clean", status: "active" }]),
+  listEmployees: vi
+    .fn()
+    .mockResolvedValue([
+      { id: "emp-1", employee_number: "E-1", display_name: "Maria House", status: "active", property_id: "prop-1" },
+    ]),
   getRoomStatus: vi.fn().mockResolvedValue({ accommodation_unit_id: "unit-1", status_code: "dirty" }),
   createHousekeepingTask: vi.fn().mockResolvedValue({ id: "task-2", task_number: "HK-2", status: "pending" }),
   assignHousekeepingTask: vi.fn().mockResolvedValue({ id: "task-1", status: "assigned" }),
@@ -27,14 +39,36 @@ function renderWithQuery(ui: React.ReactElement) {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
-test("lists tasks and looks up the room status", async () => {
+test("lists tasks with human-readable names and looks up the room status", async () => {
   renderWithQuery(<Housekeeping token="t" />);
   expect(await screen.findByText("HK-1")).toBeInTheDocument();
+  expect(screen.getAllByText("Room 101").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("Maria House").length).toBeGreaterThan(0);
 
-  fireEvent.change(screen.getByPlaceholderText("Unit ID for room status"), { target: { value: "unit-1" } });
-  fireEvent.click(screen.getByRole("button", { name: /look up/i }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Unit ID for room status" }), {
+    target: { value: "unit-1" },
+  });
   await waitFor(() => expect(vi.mocked(getRoomStatus)).toHaveBeenCalledWith("t", "unit-1"));
   expect(await screen.findByText("dirty")).toBeInTheDocument();
+});
+
+test("creates a task using searchable dropdowns with readable options", async () => {
+  renderWithQuery(<Housekeeping token="t" />);
+  await screen.findByText("HK-1");
+
+  expect(screen.getByRole("option", { name: "Grand Horizon — P1" })).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("combobox", { name: "Property" }), { target: { value: "prop-1" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Room" }), { target: { value: "unit-1" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Task type" }), { target: { value: "type-1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+
+  await waitFor(() =>
+    expect(vi.mocked(createHousekeepingTask)).toHaveBeenCalledWith("t", {
+      property_id: "prop-1",
+      accommodation_unit_id: "unit-1",
+      task_type_id: "type-1",
+    }),
+  );
 });
 
 test("completes the selected task and records an inspection", async () => {

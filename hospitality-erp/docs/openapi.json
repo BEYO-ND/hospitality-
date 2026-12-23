@@ -11171,6 +11171,60 @@
         ]
       }
     },
+    "/api/v1/housekeeping/task-types": {
+      "get": {
+        "operationId": "list_housekeeping_task_types_api_v1_housekeeping_task_types_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Housekeeping Task Types Api V1 Housekeeping Task Types Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Housekeeping Task Types",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
     "/api/v1/integration-connections": {
       "get": {
         "operationId": "list_integration_connections_api_v1_integration_connections_get",
