@@ -122,6 +122,18 @@ async def _scenario() -> None:
             assert body["membership_id"] == str(membership1_id)
             headers = {"Authorization": f"Bearer {body['access_token']}"}
 
+            # Performance budget: a warm login must stay far from the old
+            # multi-second path (scrypt + one pooled connection + few queries).
+            import time
+
+            start = time.perf_counter()
+            warm = await client.post(
+                "/api/v1/auth/login", json={"email": email, "password": "secret-password", "tenant_code": code1}
+            )
+            elapsed = time.perf_counter() - start
+            assert warm.status_code == 200
+            assert elapsed < 2.5, f"login took {elapsed:.2f}s"
+
             permissions = await client.get("/api/v1/me/permissions", headers=headers)
             assert permissions.status_code == 200
             assert "identity.role.read" in permissions.json()

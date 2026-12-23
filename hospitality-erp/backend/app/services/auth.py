@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_session_factory
 from app.models.identity import TenantMembership, User, UserCredential, UserSession
 from app.models.tenancy import Tenant
-from app.security.passwords import hash_password, verify_password
+from app.security.passwords import hash_password, verify_password, verify_password_async
 from app.settings import get_settings
 from app.tenant_context import tenant_session
 
@@ -33,20 +33,23 @@ class InvalidPassword(Exception):
 async def authenticate(session: AsyncSession, *, email: str, password: str) -> User | None:
     """Verify credentials. Resets counters on success, increments and locks on failure."""
     settings = get_settings()
-    user = (
-        await session.execute(select(User).where(func.lower(User.email) == email.strip().lower()))
-    ).scalar_one_or_none()
-    if user is None or user.status != "active":
+    # One round trip: user + credential together.
+    row = (
+        await session.execute(
+            select(User, UserCredential)
+            .join(UserCredential, UserCredential.user_id == User.id)
+            .where(func.lower(User.email) == email.strip().lower())
+        )
+    ).first()
+    if row is None:
         return None
-    credential = (
-        await session.execute(select(UserCredential).where(UserCredential.user_id == user.id))
-    ).scalar_one_or_none()
-    if credential is None:
+    user, credential = row
+    if user.status != "active":
         return None
     now = datetime.now(timezone.utc)
     if credential.locked_until is not None and credential.locked_until > now:
         return None
-    if not verify_password(password, credential.password_hash):
+    if not await verify_password_async(password, credential.password_hash):
         credential.failed_attempts += 1
         if credential.failed_attempts >= settings.max_failed_attempts:
             credential.locked_until = now + timedelta(minutes=settings.lockout_minutes)

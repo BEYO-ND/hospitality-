@@ -253,6 +253,11 @@ def create_app() -> FastAPI:
     )
     async def login(payload: LoginRequest, request: Request) -> LoginResponse:
         now = datetime.now(timezone.utc)
+        ip_address = request.client.host if request.client else None
+        user_agent = request.headers.get("user-agent")
+        # One connection and one transaction for the whole login: after the
+        # global credential check we switch the same transaction to the tenant
+        # context instead of opening a second session.
         async with get_session_factory()() as session:
             user = await authenticate(session, email=payload.email, password=payload.password)
             tenant = (
@@ -261,7 +266,11 @@ def create_app() -> FastAPI:
                     {"code": payload.tenant_code},
                 )
             ).first()
-            credential = None
+            if tenant is not None:
+                await session.execute(
+                    text("SELECT set_config('app.tenant_id', :tid, true)"), {"tid": str(tenant.id)}
+                )
+
             if user is None:
                 credential = (
                     await session.execute(
@@ -273,40 +282,40 @@ def create_app() -> FastAPI:
                         {"email": payload.email.strip().lower()},
                     )
                 ).first()
-            await session.commit()
-
-        if user is None:
-            locked = credential is not None and credential.locked_until is not None and credential.locked_until > now
-            if tenant is not None:
-                # The audit log is tenant-scoped; record the failure in its
-                # context. Auditing must never turn a 401 into a 500.
-                try:
-                    async with tenant_session(tenant.id) as audit_session:
-                        await record_audit(
-                            audit_session,
-                            tenant_id=tenant.id,
-                            action_code="auth.login.locked" if locked else "auth.login.failed",
-                            resource_type="user_session",
-                            result="failure",
-                            details={
-                                "email": payload.email.strip().lower(),
-                                "ip_address": request.client.host if request.client else None,
-                            },
-                        )
-                except Exception as exc:  # noqa: BLE001 - best-effort audit
-                    logger.warning("Could not record failed login (%s)", type(exc).__name__)
-            else:
-                logger.warning(
-                    "Failed login for unknown tenant code %r", payload.tenant_code
+                locked = (
+                    credential is not None
+                    and credential.locked_until is not None
+                    and credential.locked_until > now
                 )
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+                if tenant is not None:
+                    # Best-effort audit in a savepoint: it must never turn a
+                    # 401 into a 500 or discard the lockout counter.
+                    try:
+                        async with session.begin_nested():
+                            await record_audit(
+                                session,
+                                tenant_id=tenant.id,
+                                action_code="auth.login.locked" if locked else "auth.login.failed",
+                                resource_type="user_session",
+                                result="failure",
+                                details={
+                                    "email": payload.email.strip().lower(),
+                                    "ip_address": ip_address,
+                                },
+                            )
+                    except Exception as exc:  # noqa: BLE001 - best-effort audit
+                        logger.warning("Could not record failed login (%s)", type(exc).__name__)
+                else:
+                    logger.warning("Failed login for unknown tenant code %r", payload.tenant_code)
+                await session.commit()
+                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
-        if tenant is None:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials or tenant")
+            if tenant is None:
+                await session.commit()
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials or tenant"
+                )
 
-        ip_address = request.client.host if request.client else None
-        user_agent = request.headers.get("user-agent")
-        async with tenant_session(tenant.id) as session:
             membership_id = (
                 await session.execute(
                     text(
@@ -317,7 +326,10 @@ def create_app() -> FastAPI:
                 )
             ).scalar_one_or_none()
             if membership_id is None:
-                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No active membership in this tenant")
+                await session.commit()
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN, detail="No active membership in this tenant"
+                )
             row, refresh_token = await create_session(
                 session,
                 tenant_id=tenant.id,
@@ -333,7 +345,7 @@ def create_app() -> FastAPI:
                 session_id=row.id,
             )
             row.access_token_jti = jti
-            await session.flush()
+            await session.commit()
 
         return LoginResponse(
             access_token=access_token,

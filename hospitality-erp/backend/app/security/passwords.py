@@ -4,6 +4,7 @@ The stored value starts with the hasher name (`scrypt$...`), so verification alw
 dispatches on the scheme that produced it and a new hasher never breaks old hashes.
 `HOSPITALITY_PASSWORD_HASH_METHOD` selects the hasher for new hashes.
 """
+import asyncio
 import hashlib
 import hmac
 import secrets
@@ -90,3 +91,13 @@ def verify_password(password: str, stored: str) -> bool:
     except UnknownHasher:
         return False
     return hasher.verify(password, stored)
+
+
+async def hash_password_async(password: str, *, method: str | None = None) -> str:
+    """Hash off the event loop: scrypt is CPU-bound and would block every request."""
+    return await asyncio.to_thread(hash_password, password, method=method)
+
+
+async def verify_password_async(password: str, stored: str) -> bool:
+    """Verify off the event loop (see hash_password_async)."""
+    return await asyncio.to_thread(verify_password, password, stored)
