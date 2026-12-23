@@ -1,13 +1,14 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { OfflineBanner } from "./components/feedback/offline-banner";
 import { toast } from "./components/ui/toast";
 import { setUnauthorizedHandler } from "./api";
 import { Toaster } from "./components/ui/toast";
 import { applyTheme, useThemeStore } from "./store/theme";
-import { Dashboard } from "./pages/Dashboard";
-import { Login } from "./pages/Login";
 import { useSessionStore } from "./store/session";
 import { t } from "./i18n/messages";
+
+const Login = lazy(() => import("./pages/Login").then((m) => ({ default: m.Login })));
+const DashboardPage = lazy(() => import("./pages/Dashboard").then((m) => ({ default: m.Dashboard })));
 
 export default function App() {
   const session = useSessionStore((state) => state.session);
@@ -41,7 +42,9 @@ export default function App() {
       >
         Skip to navigation
       </a>
-      {session ? <Dashboard session={session} onLogout={clear} /> : <Login onLogin={setSession} />}
+      <Suspense fallback={null}>
+        {session ? <DashboardPage session={session} onLogout={clear} /> : <Login onLogin={setSession} />}
+      </Suspense>
       <OfflineBanner />
       <Toaster />
     </>

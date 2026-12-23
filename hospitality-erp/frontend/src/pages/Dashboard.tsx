@@ -29,16 +29,26 @@ import {
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { listMyTenants, listProperties, type LoginResponse } from "../api";
 import { api } from "../api/client";
-import { CommandPalette, type PaletteAction } from "../components/layout/command-palette";
+import type { PaletteAction } from "../components/layout/command-palette";
 import { NotFound } from "../components/feedback/not-found";
 import { PermissionDenied } from "../components/feedback/permission-denied";
-import { AccountMenu } from "../components/layout/account-menu";
-import { NotificationInbox } from "../components/layout/notification-inbox";
-import { SessionExpiryDialog } from "../components/layout/session-expiry-dialog";
 import { RetryStatusBar } from "../components/feedback/retry-status-bar";
 import { Breadcrumbs } from "../components/layout/breadcrumbs";
 import { ErrorBoundary } from "../components/feedback/error-boundary";
-import { ShortcutsHelp } from "../components/layout/shortcuts-help";
+
+const CommandPalette = lazy(() =>
+  import("../components/layout/command-palette").then((m) => ({ default: m.CommandPalette })),
+);
+const AccountMenu = lazy(() => import("../components/layout/account-menu").then((m) => ({ default: m.AccountMenu })));
+const NotificationInbox = lazy(() =>
+  import("../components/layout/notification-inbox").then((m) => ({ default: m.NotificationInbox })),
+);
+const SessionExpiryDialog = lazy(() =>
+  import("../components/layout/session-expiry-dialog").then((m) => ({ default: m.SessionExpiryDialog })),
+);
+const ShortcutsHelp = lazy(() =>
+  import("../components/layout/shortcuts-help").then((m) => ({ default: m.ShortcutsHelp })),
+);
 import { filterNavGroups, SidebarNav, type NavGroup } from "../components/layout/sidebar";
 import { PageSkeleton } from "../components/feedback/page-skeleton";
 import { Button } from "../components/ui/button";
@@ -592,14 +602,18 @@ export function Dashboard({ session, onLogout }: Props) {
               </div>
             </details>
             {visibleIds.has("notifications") && (
-              <NotificationInbox token={session.access_token} onViewAll={() => select("notifications")} />
+              <Suspense fallback={null}>
+                <NotificationInbox token={session.access_token} onViewAll={() => select("notifications")} />
+              </Suspense>
             )}
             <Tooltip label={theme === "dark" ? t("shell.theme.light") : t("shell.theme.dark")}>
               <Button variant="secondary" aria-label="Toggle theme" onClick={toggleTheme}>
                 {theme === "dark" ? <Sun size={ICON.md} /> : <Moon size={ICON.md} />}
               </Button>
             </Tooltip>
-            <AccountMenu tenantId={session.tenant_id} token={session.access_token} onLogout={onLogout} />
+            <Suspense fallback={null}>
+              <AccountMenu tenantId={session.tenant_id} token={session.access_token} onLogout={onLogout} />
+            </Suspense>
           </div>
         </header>
 
@@ -708,10 +722,11 @@ export function Dashboard({ session, onLogout }: Props) {
       </nav>
 
       <RetryStatusBar />
-      <SessionExpiryDialog expiresAt={expiresAt} session={session} onRefreshed={setSession} onSignOut={onLogout} />
-
-      <CommandPalette groups={visibleGroups} onSelect={select} actions={paletteActions} />
-      <ShortcutsHelp />
+      <Suspense fallback={null}>
+        <SessionExpiryDialog expiresAt={expiresAt} session={session} onRefreshed={setSession} onSignOut={onLogout} />
+        <CommandPalette groups={visibleGroups} onSelect={select} actions={paletteActions} />
+        <ShortcutsHelp />
+      </Suspense>
     </div>
   );
 }

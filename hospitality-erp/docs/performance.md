@@ -67,8 +67,16 @@ min=112.1 ms  median=128.5 ms  p95=414.1 ms
 - Cold start of the first request after boot still pays connection and
   statement preparation; the pool is warmed by the startup check but the first
   login measured ~1.9 s on a loaded machine.
-- Dashboard load, initial page load and memory usage were not measured in this
-  pass; the frontend bundle is 342 kB (104 kB gzip), under its 560 kB budget.
+- Frontend code splitting was measured in a follow-up pass (`npm run build` +
+  `npm run check:bundle`): lazy-loading `Login`, `Dashboard` and the shell
+  overlays (command palette, account menu, notification inbox, session expiry
+  dialog, shortcuts help) reduced the initial entry chunk from **341.9 kB
+  (106.1 kB gzip) to 249.8 kB (80.5 kB gzip)** (-27%). Every lazy route chunk
+  is under its 120 kB cap (largest: `Reservations` 107.3 kB, which is the only
+  consumer of zod and react-hook-form). The build totals 644.0 kB across 46
+  chunks; `scripts/check-bundle.mjs` enforces entry ≤300 kB, per-route ≤120 kB
+  and total ≤700 kB (the total covers all lazily loaded routes, never loaded
+  together in one session). Dashboard load and memory usage were not measured.
 
 ## Regression protection
 
