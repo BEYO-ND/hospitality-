@@ -7,6 +7,7 @@ import {
   grantPlatformAdmin,
   listPlatformAdmins,
   listPlatformTenants,
+  listPlatformUsers,
   setPlatformAdminStatus,
   updatePlatformTenant,
 } from "../api";
@@ -39,6 +40,7 @@ export function PlatformAdmin({ token }: Props) {
   const tenants = useQuery({ queryKey: ["platform-tenants"], queryFn: () => listPlatformTenants(token) });
   const stats = useQuery({ queryKey: ["platform-stats"], queryFn: () => getPlatformStats(token) });
   const admins = useQuery({ queryKey: ["platform-admins"], queryFn: () => listPlatformAdmins(token) });
+  const users = useQuery({ queryKey: ["platform-users"], queryFn: () => listPlatformUsers(token) });
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["platform-tenants"] });
     void queryClient.invalidateQueries({ queryKey: ["platform-admins"] });
@@ -327,12 +329,30 @@ export function PlatformAdmin({ token }: Props) {
 
       <Section title={t("platform.grant")}>
         <div id="grant-admin" className="flex max-w-xl flex-wrap items-end gap-2">
-          <Input
-            placeholder={t("platform.userIdToGrant")}
-            value={adminUserId}
-            onChange={(e) => setAdminUserId(e.target.value)}
-          />
-          <Button variant="secondary" onClick={() => grantAdmin.mutate()} disabled={grantAdmin.isPending}>
+          <label className="grid min-w-[16rem] flex-1 gap-1">
+            <span className="type-caption">{t("platform.userToGrant")}</span>
+            <select
+              aria-label={t("platform.userToGrant")}
+              className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand"
+              value={adminUserId}
+              onChange={(e) => setAdminUserId(e.target.value)}
+              disabled={users.isLoading}
+            >
+              <option value="">{users.isLoading ? t("common.loading") : t("platform.selectUser")}</option>
+              {(users.data ?? [])
+                .filter((u) => !(admins.data ?? []).some((a) => a.user_id === u.id))
+                .map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.display_name || u.email} ({u.email})
+                  </option>
+                ))}
+            </select>
+          </label>
+          <Button
+            variant="secondary"
+            onClick={() => grantAdmin.mutate()}
+            disabled={grantAdmin.isPending || !adminUserId}
+          >
             {t("platform.grant")}
           </Button>
         </div>

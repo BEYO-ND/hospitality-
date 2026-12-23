@@ -528,6 +528,13 @@ export interface PlatformAdminRow {
   status: string;
 }
 
+export interface PlatformUserRow {
+  id: string;
+  email: string;
+  display_name: string;
+  status: string;
+}
+
 export function listPlatformTenants(token: string): Promise<PlatformTenant[]> {
   return request<PlatformTenant[]>("/platform/tenants", { headers: auth(token) });
 }
@@ -557,6 +564,10 @@ export function updatePlatformTenant(
 
 export function listPlatformAdmins(token: string): Promise<PlatformAdminRow[]> {
   return request<PlatformAdminRow[]>("/platform/admins", { headers: auth(token) });
+}
+
+export function listPlatformUsers(token: string): Promise<PlatformUserRow[]> {
+  return request<PlatformUserRow[]>("/platform/users", { headers: auth(token) });
 }
 
 export function grantPlatformAdmin(token: string, userId: string): Promise<PlatformAdminRow> {

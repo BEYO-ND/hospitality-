@@ -140,7 +140,7 @@ test("creates a user with a department and job title", async () => {
 test("edits a tenant setting", async () => {
   renderWithQuery(<Access token="t" />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
-  fireEvent.change(screen.getByLabelText("Setting JSON"), { target: { value: '{"mode":"light"}' } });
+  fireEvent.change(screen.getAllByLabelText("Value")[0], { target: { value: "light" } });
   fireEvent.click(screen.getByRole("button", { name: "Save setting" }));
   await waitFor(() => expect(vi.mocked(setTenantSetting)).toHaveBeenCalledWith("t", "theme", { mode: "light" }));
 });

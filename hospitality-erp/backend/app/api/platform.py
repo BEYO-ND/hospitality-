@@ -193,6 +193,16 @@ async def set_admin_status(user_id: uuid.UUID, payload: PlatformAdminStatus, adm
     return {"user_id": str(row.user_id), "status": row.status, "version": row.version}
 
 
+@router.get("/users")
+async def list_users(admin_id: AdminId) -> list[dict]:
+    async with get_session_factory()() as session:
+        rows = (await session.execute(select(User).order_by(User.display_name, User.email))).scalars().all()
+    return [
+        {"id": str(r.id), "email": r.email, "display_name": r.display_name, "status": r.status}
+        for r in rows
+    ]
+
+
 @router.get("/plans")
 async def list_plans(admin_id: AdminId) -> list[dict]:
     async with get_session_factory()() as session:

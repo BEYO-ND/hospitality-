@@ -16,6 +16,10 @@ vi.mock("../api", () => ({
     .fn()
     .mockResolvedValue([{ id: "tenant-1", code: "demo", name: "Demo", status: "active", region_code: "eu-west" }]),
   listPlatformAdmins: vi.fn().mockResolvedValue([{ id: "admin-1", user_id: "user-1", status: "active" }]),
+  listPlatformUsers: vi.fn().mockResolvedValue([
+    { id: "user-1", email: "admin@example.com", display_name: "Admin One", status: "active" },
+    { id: "user-2", email: "sam@example.com", display_name: "Sam Guest", status: "active" },
+  ]),
   createPlatformTenant: vi
     .fn()
     .mockResolvedValue({ id: "tenant-2", code: "new", name: "New", status: "trial", region_code: "eu-west" }),
@@ -109,7 +113,9 @@ test("grants and suspends a platform admin", async () => {
   renderWithQuery(<PlatformAdmin token="t" />);
   await screen.findByText("user-1");
 
-  fireEvent.change(screen.getByPlaceholderText("User ID to grant"), { target: { value: "user-2" } });
+  const userSelect = await screen.findByLabelText("Select a user to grant platform administration");
+  expect(within(userSelect).queryByText(/Admin One/)).not.toBeInTheDocument();
+  fireEvent.change(userSelect, { target: { value: "user-2" } });
   fireEvent.click(screen.getByRole("button", { name: /grant platform admin/i }));
   await waitFor(() => expect(vi.mocked(grantPlatformAdmin)).toHaveBeenCalledWith("t", "user-2"));
 

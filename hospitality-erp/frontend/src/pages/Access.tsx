@@ -28,7 +28,7 @@ import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { Input } from "../components/ui/input";
-import { Textarea } from "../components/ui/textarea";
+import { SettingEditor } from "../components/ui/setting-editor";
 import { Badge, StatusBadge } from "../components/ui/badge";
 import { DataTable } from "../components/ui/data-table";
 import { Drawer } from "../components/ui/drawer";
@@ -61,7 +61,11 @@ export function Access({ token }: Props) {
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
   const [rolePermissionIds, setRolePermissionIds] = useState<string[]>([]);
   const [permissionSearch, setPermissionSearch] = useState("");
-  const [settingForm, setSettingForm] = useState({ key: "", value: "{}" });
+  const [settingForm, setSettingForm] = useState<{
+    key: string;
+    value: Record<string, unknown>;
+    valid: boolean;
+  }>({ key: "", value: {}, valid: true });
 
   const roles = useQuery({ queryKey: ["roles"], queryFn: () => listRoles(token) });
   const tenantSettings = useQuery({ queryKey: ["tenant-settings"], queryFn: () => listTenantSettings(token) });
@@ -191,10 +195,10 @@ export function Access({ token }: Props) {
   });
   const [memberToRemove, setMemberToRemove] = useState<{ id: string; email: string } | null>(null);
   const saveSetting = useMutation({
-    mutationFn: () => setTenantSetting(token, settingForm.key, JSON.parse(settingForm.value)),
+    mutationFn: () => setTenantSetting(token, settingForm.key, settingForm.value),
     onSuccess: () => {
       toast(t("access.settingSaved"), "success");
-      setSettingForm({ key: "", value: "{}" });
+      setSettingForm({ key: "", value: {}, valid: true });
       void queryClient.invalidateQueries({ queryKey: ["tenant-settings"] });
     },
     onError: (error: Error) => toast(error.message, "error"),
@@ -681,7 +685,15 @@ export function Access({ token }: Props) {
               {
                 key: "value",
                 header: t("access.settingValue"),
-                render: (row) => <code className="break-all text-xs text-muted">{JSON.stringify(row.value)}</code>,
+                render: (row) => (
+                  <span className="text-xs text-muted">
+                    {row.value && typeof row.value === "object" && !Array.isArray(row.value)
+                      ? Object.entries(row.value as Record<string, unknown>)
+                          .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : String(v)}`)
+                          .join(" · ")
+                      : String(row.value ?? "")}
+                  </span>
+                ),
               },
               { key: "version", header: t("access.settingVersion"), sortable: true },
               {
@@ -690,7 +702,16 @@ export function Access({ token }: Props) {
                 render: (row) => (
                   <Button
                     variant="ghost"
-                    onClick={() => setSettingForm({ key: row.key, value: JSON.stringify(row.value) })}
+                    onClick={() =>
+                      setSettingForm({
+                        key: row.key,
+                        value:
+                          row.value && typeof row.value === "object" && !Array.isArray(row.value)
+                            ? (row.value as Record<string, unknown>)
+                            : { value: row.value },
+                        valid: true,
+                      })
+                    }
                   >
                     {t("access.editSetting")}
                   </Button>
@@ -711,17 +732,16 @@ export function Access({ token }: Props) {
               value={settingForm.key}
               onChange={(event) => setSettingForm({ ...settingForm, key: event.target.value })}
             />
-            <Textarea
-              aria-label={t("access.settingJson")}
-              rows={3}
+            <SettingEditor
               value={settingForm.value}
-              onChange={(event) => setSettingForm({ ...settingForm, value: event.target.value })}
+              onChange={(value, valid) => setSettingForm((s) => ({ ...s, value, valid }))}
             />
             <Button
               className="w-40"
               variant="secondary"
               disabled={
                 !settingForm.key ||
+                !settingForm.valid ||
                 saveSetting.isPending ||
                 !(permissions.data ?? []).includes("tenancy.setting.update")
               }

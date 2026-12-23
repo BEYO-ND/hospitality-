@@ -64,6 +64,11 @@ async def _scenario() -> None:
             assert (await client.get("/api/v1/platform/me", headers=user_headers)).status_code == 403
             assert (await client.get("/api/v1/platform/me")).status_code == 401
 
+            users = await client.get("/api/v1/platform/users", headers=admin_headers)
+            assert users.status_code == 200
+            assert {row["id"] for row in users.json()} >= {str(admin_user), str(ordinary_user)}
+            assert (await client.get("/api/v1/platform/users", headers=user_headers)).status_code == 403
+
             created = await client.post(
                 "/api/v1/platform/tenants",
                 json={"code": tenant_code, "name": "Platform Tenant", "region_code": "eu-west", "currency_code": "EUR"},

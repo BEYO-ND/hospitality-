@@ -15849,6 +15849,32 @@
         ]
       }
     },
+    "/api/v1/platform/users": {
+      "get": {
+        "operationId": "list_users_api_v1_platform_users_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Users Api V1 Platform Users Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Users",
+        "tags": [
+          "platform-admin"
+        ]
+      }
+    },
     "/api/v1/pos/config": {
       "get": {
         "description": "Distribution settings the POS screen shows to cashiers.",

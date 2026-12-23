@@ -155,9 +155,9 @@ invitations, user creation/reset-password and audit-log reads exist
 - [ ] **P2** Support temporary/delegated approvals and expiring role assignments with an outbox-driven expiry job.
 
 **Required Frontend Tasks:**
-- [ ] **P0** Replace raw JSON `Textarea` (`Access.tsx:693`) with typed setting editors
+- [x] **P0** Replace raw JSON `Textarea` (`Access.tsx:693`) with typed setting editors
   (toggle, number, select, currency, account Combobox, secret input with reveal-on-demand).
-- [ ] **P0** Replace raw `userIdToGrant` (`PlatformAdmin.tsx:331`) with a searchable
+- [x] **P0** Replace raw `userIdToGrant` (`PlatformAdmin.tsx:331`) with a searchable
   user Combobox backed by `GET /api/v1/users`.
 - [ ] **P1** Build a guided "Invite member → assign roles → review effective
   permissions" wizard with inline validation and human-readable role descriptions.
