@@ -169,3 +169,148 @@ async def _run() -> None:
 
 def test_reservation_overlap_and_lifecycle() -> None:
     asyncio.run(_run())
+
+
+async def _checkout_housekeeping_scenario() -> None:
+    from app.models.operations import HousekeepingSchedule, HousekeepingTask, HousekeepingTaskType, RoomStatus
+    from app.services import pms as pms_service
+
+    suffix = uuid.uuid4().hex[:8]
+    tenant_id = uuid.uuid4()
+    user_id = uuid.uuid4()
+
+    async with get_session_factory()() as session:
+        session.add(Tenant(id=tenant_id, code=f"cohk-{suffix}", name="Checkout HK", region_code="eu-west", currency_code="EUR"))
+        session.add(User(id=user_id, email=f"cohk-{suffix}@example.com", display_name="Checkout HK"))
+        await session.commit()
+
+    try:
+        async with tenant_session(tenant_id) as session:
+            org = Organization(tenant_id=tenant_id, code="org", name="Org", organization_type="operating", created_by=user_id)
+            session.add(org)
+            await session.flush()
+            prop = Property(tenant_id=tenant_id, organization_id=org.id, code="P1", name="P1", property_type="hotel", created_by=user_id)
+            session.add(prop)
+            await session.flush()
+            category = AccommodationCategory(tenant_id=tenant_id, property_id=prop.id, code="DLX", name="Deluxe", category_type="room", created_by=user_id)
+            session.add(category)
+            await session.flush()
+            unit = AccommodationUnit(tenant_id=tenant_id, property_id=prop.id, accommodation_category_id=category.id, code="101", created_by=user_id)
+            session.add(unit)
+            await session.flush()
+            guest = GuestProfile(tenant_id=tenant_id, guest_type="individual", first_name="Test", last_name="Guest", created_by=user_id)
+            session.add(guest)
+            await session.flush()
+            task_type = HousekeepingTaskType(tenant_id=tenant_id, code="CHKOUT", name="Checkout clean", created_by=user_id)
+            session.add(task_type)
+            await session.flush()
+            session.add(
+                RoomStatus(
+                    tenant_id=tenant_id,
+                    property_id=prop.id,
+                    accommodation_unit_id=unit.id,
+                    status_code="clean",
+                    status_changed_at=datetime.now(timezone.utc),
+                    source="housekeeping",
+                    created_by=user_id,
+                )
+            )
+            session.add(
+                HousekeepingSchedule(
+                    tenant_id=tenant_id,
+                    property_id=prop.id,
+                    accommodation_unit_id=unit.id,
+                    task_type_id=task_type.id,
+                    schedule_number=f"S-{suffix}",
+                    recurrence_rule="on_checkout",
+                    effective_from=date(2026, 1, 1),
+                    status="active",
+                    created_by=user_id,
+                )
+            )
+            reservation = Reservation(
+                tenant_id=tenant_id,
+                property_id=prop.id,
+                code=f"RCO-{suffix}",
+                guest_profile_id=guest.id,
+                accommodation_category_id=category.id,
+                accommodation_unit_id=unit.id,
+                status_code="checked_in",
+                check_in_date=date(2026, 12, 10),
+                check_out_date=date(2026, 12, 12),
+                source="direct",
+                base_amount=Decimal("200.0000"),
+                total_amount=Decimal("200.0000"),
+                created_by=user_id,
+                checked_in_at=datetime.now(timezone.utc),
+            )
+            session.add(reservation)
+            await session.flush()
+            reservation_id = reservation.id
+            property_id = prop.id
+            unit_id = unit.id
+            task_type_id = task_type.id
+
+        async with tenant_session(tenant_id) as session:
+            await pms_service.transition_reservation(
+                session,
+                reservation_id=reservation_id,
+                to_code="checked_out",
+                changed_by=user_id,
+            )
+
+        async with tenant_session(tenant_id) as session:
+            room = (
+                await session.execute(
+                    text("SELECT status_code FROM operations.room_status WHERE tenant_id = :t AND accommodation_unit_id = :u"),
+                    {"t": tenant_id, "u": unit_id},
+                )
+            ).scalar_one()
+            assert room == "dirty"
+            task = (
+                await session.execute(
+                    text(
+                        "SELECT source, source_id, task_type_id, status FROM operations.housekeeping_task "
+                        "WHERE tenant_id = :t AND accommodation_unit_id = :u"
+                    ),
+                    {"t": tenant_id, "u": unit_id},
+                )
+            ).one()
+            assert task.source == "checkout"
+            assert str(task.source_id) == str(reservation_id)
+            assert str(task.task_type_id) == str(task_type_id)
+            assert task.status == "pending"
+    finally:
+        from app.models.operations import HousekeepingSchedule, HousekeepingTask, HousekeepingTaskType, RoomStatus, RoomStatusLog
+        from app.models.integrations import OutboxEvent
+        for tid in (tenant_id,):
+            async with tenant_session(tid) as session:
+                await session.execute(delete(OutboxEvent).where(OutboxEvent.tenant_id == tid))
+                await session.execute(delete(HousekeepingTask).where(HousekeepingTask.tenant_id == tid))
+                await session.execute(delete(HousekeepingSchedule).where(HousekeepingSchedule.tenant_id == tid))
+                await session.execute(delete(RoomStatusLog).where(RoomStatusLog.tenant_id == tid))
+                await session.execute(delete(RoomStatus).where(RoomStatus.tenant_id == tid))
+                await session.execute(delete(HousekeepingTaskType).where(HousekeepingTaskType.tenant_id == tid))
+                await session.execute(delete(ReservationChange).where(ReservationChange.tenant_id == tid))
+                await session.execute(delete(ReservationNightlyRate).where(ReservationNightlyRate.tenant_id == tid))
+                await session.execute(delete(Reservation).where(Reservation.tenant_id == tid))
+                await session.execute(delete(GuestProfile).where(GuestProfile.tenant_id == tid))
+                await session.execute(delete(AccommodationUnit).where(AccommodationUnit.tenant_id == tid))
+                await session.execute(delete(AccommodationCategory).where(AccommodationCategory.tenant_id == tid))
+                await session.execute(delete(Property).where(Property.tenant_id == tid))
+                await session.execute(delete(Organization).where(Organization.tenant_id == tid))
+        async with get_session_factory()() as session:
+            await session.execute(delete(User).where(User.id == user_id))
+            await session.execute(delete(Tenant).where(Tenant.id == tenant_id))
+            await session.commit()
+
+
+def test_checkout_marks_room_dirty_and_creates_checkout_task() -> None:
+    async def _run_checkout() -> None:
+        try:
+            if not await _db_available():
+                pytest.skip("PostgreSQL is not reachable")
+            await _checkout_housekeeping_scenario()
+        finally:
+            await get_engine().dispose()
+    asyncio.run(_run_checkout())

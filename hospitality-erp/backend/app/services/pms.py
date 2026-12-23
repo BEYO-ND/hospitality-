@@ -12,6 +12,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.pms import AccommodationCategory, AccommodationUnit, Rate, RatePlan, RatePlanVersion
+from app.models.operations import HousekeepingTask
 from app.models.pms_reservation import AvailabilityBlock, Reservation, ReservationChange, ReservationNightlyRate
 from app.services.outbox import emit_event
 
@@ -153,6 +154,101 @@ async def create_reservation(
     return reservation
 
 
+async def _apply_checkout_housekeeping(
+    session: AsyncSession,
+    *,
+    reservation: Reservation,
+    changed_by: uuid.UUID,
+    occurred_at: datetime,
+) -> None:
+    """Best-effort operational side effects for checkout.
+
+    - Marks the room dirty when a room-status row exists (idempotent if already dirty).
+    - Creates cleaning task(s) from active checkout schedules when configured.
+    This is intentionally config-driven (no hardcoded task type IDs).
+    """
+    if reservation.accommodation_unit_id is None:
+        return
+
+    from app.models.operations import HousekeepingSchedule, RoomStatus
+    from app.services.operations import RoomStatusError, create_task, update_room_status
+
+    room_status = (
+        await session.execute(
+            select(RoomStatus).where(
+                RoomStatus.tenant_id == reservation.tenant_id,
+                RoomStatus.property_id == reservation.property_id,
+                RoomStatus.accommodation_unit_id == reservation.accommodation_unit_id,
+            )
+        )
+    ).scalars().first()
+    if room_status is not None and room_status.status_code != "dirty":
+        try:
+            await update_room_status(
+                session,
+                tenant_id=reservation.tenant_id,
+                property_id=reservation.property_id,
+                accommodation_unit_id=reservation.accommodation_unit_id,
+                to_code="dirty",
+                changed_by=changed_by,
+                source="pms",
+                reason="Reservation checked out",
+            )
+        except RoomStatusError:
+            # Status may have changed concurrently; checkout should not fail after folio closure.
+            pass
+
+    schedules = (
+        await session.execute(
+            select(HousekeepingSchedule).where(
+                HousekeepingSchedule.tenant_id == reservation.tenant_id,
+                HousekeepingSchedule.property_id == reservation.property_id,
+                HousekeepingSchedule.recurrence_rule == "on_checkout",
+                HousekeepingSchedule.status == "active",
+                HousekeepingSchedule.effective_from <= occurred_at.date(),
+                (
+                    (HousekeepingSchedule.effective_to.is_(None))
+                    | (HousekeepingSchedule.effective_to >= occurred_at.date())
+                ),
+            )
+        )
+    ).scalars().all()
+
+    for schedule in schedules:
+        if schedule.accommodation_unit_id and schedule.accommodation_unit_id != reservation.accommodation_unit_id:
+            continue
+        if (
+            schedule.accommodation_category_id
+            and schedule.accommodation_category_id != reservation.accommodation_category_id
+        ):
+            continue
+        existing = (
+            await session.execute(
+                select(HousekeepingTask.id).where(
+                    HousekeepingTask.tenant_id == reservation.tenant_id,
+                    HousekeepingTask.property_id == reservation.property_id,
+                    HousekeepingTask.accommodation_unit_id == reservation.accommodation_unit_id,
+                    HousekeepingTask.source == "checkout",
+                    HousekeepingTask.source_id == reservation.id,
+                    HousekeepingTask.task_type_id == schedule.task_type_id,
+                    HousekeepingTask.status.in_(["pending", "assigned", "in_progress"]),
+                )
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            continue
+        await create_task(
+            session,
+            tenant_id=reservation.tenant_id,
+            property_id=reservation.property_id,
+            accommodation_unit_id=reservation.accommodation_unit_id,
+            task_type_id=schedule.task_type_id,
+            created_by=changed_by,
+            source="checkout",
+            source_id=reservation.id,
+        )
+
+
 async def transition_reservation(
     session: AsyncSession,
     *,
@@ -217,10 +313,17 @@ async def transition_reservation(
     if to_code == "checked_in":
         folio = await guests_service.ensure_reservation_folio(session, reservation=reservation, created_by=changed_by)
         await guests_service.post_room_charge(session, folio=folio, reservation=reservation, created_by=changed_by)
-    elif to_code == "checked_out" and folio is not None:
-        folio.status = "closed"
-        folio.closed_at = now
-        await session.flush()
+    elif to_code == "checked_out":
+        if folio is not None:
+            folio.status = "closed"
+            folio.closed_at = now
+            await session.flush()
+        await _apply_checkout_housekeeping(
+            session,
+            reservation=reservation,
+            changed_by=changed_by,
+            occurred_at=now,
+        )
 
     await emit_event(
         session,

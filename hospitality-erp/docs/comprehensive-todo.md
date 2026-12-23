@@ -90,8 +90,8 @@ and session expiry dialog exist (`frontend/src/pages/Dashboard.tsx`, `App.tsx`).
 - [ ] **P2** Add `GET /api/v1/me/profile` and align `PUT /api/v1/users/{membership_id}` with self-service profile edits, separate from admin user management.
 
 **Required Frontend Tasks:**
-- [ ] **P0** Fix broken POS API paths `/held-sales`, `/sales/*/hold`, `/held-sales/*/resume` in `frontend/src/api.ts:1280-1300` by adding the `/pos` prefix; add a contract test comparing every `api.ts` path to `docs/openapi.json`.
-- [ ] **P0** Gate every nav group and item with explicit `permissions` arrays, default to fail-closed while `/me/permissions` is loading, and honour permission gates for direct hash-route navigation.
+- [x] **P0** Fix broken POS API paths `/held-sales`, `/sales/*/hold`, `/held-sales/*/resume` in `frontend/src/api.ts:1280-1300` by adding the `/pos` prefix; add a contract test comparing every `api.ts` path to `docs/openapi.json`.
+- [x] **P0** Gate every nav group and item with explicit `permissions` arrays, default to fail-closed while `/me/permissions` is loading, and honour permission gates for direct hash-route navigation.
 - [ ] **P1** Replace `tenant_id.slice(0,8)` in `Dashboard.tsx:472` and full UUID copy widgets in `account-menu.tsx` with tenant name/code and user display name.
 - [ ] **P1** Wire quick-create actions to open prefilled create forms/drawers with the active property preselected.
 - [ ] **P1** Extend `CommandPalette` with debounced global record search results that navigate to the selected record's detail view.
@@ -108,17 +108,17 @@ and session expiry dialog exist (`frontend/src/pages/Dashboard.tsx`, `App.tsx`).
 - [ ] **P3** Add an authenticated session/activity report with Today/Yesterday/Week/Month/Year/custom ranges, property filter and CSV export.
 
 **Required Validation:**
-- [ ] **P0** Direct hash navigation to a module without permission must show `PermissionDenied` even during initial permissions fetch.
+- [x] **P0** Direct hash navigation to a module without permission must show `PermissionDenied` even during initial permissions fetch.
 - [ ] **P1** Global search must apply the caller's tenant RLS and permission scope; no cross-tenant labels or counts.
 
 **Testing Requirements:**
-- [ ] **P0** Contract test: every `api.ts` request path+method matches a route in `docs/openapi.json`.
-- [ ] **P0** Navigation gating tests for all 5 currently ungated items and for the loading state.
+- [x] **P0** Contract test: every `api.ts` request path+method matches a route in `docs/openapi.json`.
+- [x] **P0** Navigation gating tests for all 5 currently ungated items and for the loading state.
 - [ ] **P1** Full-stack E2E for login → tenant switch → profile update → change password → logout.
 
 **Acceptance Criteria:**
-- [ ] **P0** No user sees or can open a module for which they lack permission, including on cold load and deep links.
-- [ ] **P0** Held-sale list, hold and resume work against the real API (no 404).
+- [x] **P0** No user sees or can open a module for which they lack permission, including on cold load and deep links.
+- [x] **P0** Held-sale list, hold and resume work against the real API (no 404).
 - [ ] **P1** A non-technical user can find any record by name/code within 3 interactions without knowing IDs.
 
 ---
@@ -287,7 +287,7 @@ drive room status on checkout.
   `tentative_expires_at IS NOT NULL`.
 
 **Required Backend Tasks:**
-- [ ] **P0** In `transition_reservation` checkout, atomically create the cleaning
+- [x] **P0** In `transition_reservation` checkout, atomically create the cleaning (config-driven: dirty room status + `on_checkout` housekeeping schedules create tasks; no hardcoded IDs)
   task and update `operations.room_status` per the agreed task-type decision, emit
   the corresponding outbox event, and make the operation idempotent under retries.
 - [ ] **P0** Add `POST /reservations/{id}/room-change` with availability-block
@@ -572,7 +572,7 @@ POS payments post to folios and stock but **not** to the finance GL.
   in UI flows, and printable receipt payload endpoint wiring.
 
 **Required Frontend Tasks:**
-- [ ] **P0** Fix the 3 broken `/pos` paths in `api.ts` and add a contract test.
+- [x] **P0** Fix the 3 broken `/pos` paths in `api.ts` and add a contract test.
 - [ ] **P0** Build POS → Finance account-mapping settings screen using account
   Comboboxes (no hardcoded codes) with balance/preview validation.
 - [ ] **P1** Add terminal management UI (create terminal, generate pairing token,
