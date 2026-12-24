@@ -33,6 +33,7 @@ import { api } from "../api/client";
 import type { PaletteAction } from "../components/layout/command-palette";
 import { NotFound } from "../components/feedback/not-found";
 import { PermissionDenied } from "../components/feedback/permission-denied";
+import { BrandMark, BrandWordmark } from "../components/layout/brand";
 import { RetryStatusBar } from "../components/feedback/retry-status-bar";
 import { Breadcrumbs } from "../components/layout/breadcrumbs";
 import { ErrorBoundary } from "../components/feedback/error-boundary";
@@ -374,7 +375,7 @@ export function Dashboard({ session, onLogout }: Props) {
   }
 
   useEffect(() => {
-    document.title = `${activeLabel} · Hospitality ERP`;
+    document.title = `${activeLabel} · Hospitality Plus`;
   }, [activeLabel]);
 
   // Countdown prompt a minute before the access token expires.
@@ -466,14 +467,10 @@ export function Dashboard({ session, onLogout }: Props) {
         <div
           className={cn("mb-6 flex items-center gap-2.5", collapsed ? "flex-col justify-center gap-2 px-0" : "px-1")}
         >
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-soft font-display text-lg font-semibold text-brand-strong shadow-[0_4px_14px_-4px_rgba(0,0,0,0.4)]">
-            H
-          </span>
+          <BrandMark size="md" />
           {!collapsed && (
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-display text-[15px] font-semibold leading-tight text-white">
-                Hospitality <span className="text-brand-soft dark:text-brand">Plus</span>
-              </span>
+              <BrandWordmark className="max-h-12 max-w-[180px]" />
               <span className="block text-[10px] uppercase tracking-[0.18em] text-white/60">ERP Suite</span>
             </span>
           )}
@@ -529,9 +526,7 @@ export function Dashboard({ session, onLogout }: Props) {
             className="on-deep relative z-10 h-full w-72 animate-[slide-in-left_250ms_ease-out] overflow-y-auto bg-deep p-4 text-paper shadow-overlay"
           >
             <div className="mb-4 flex items-center justify-between">
-              <p className="font-display text-lg font-semibold text-white">
-                Hospitality <span className="text-brand-soft dark:text-brand">Plus</span>
-              </p>
+              <BrandMark size="lg" />
               <Button
                 variant="ghost"
                 className="text-white hover:bg-surface/10"

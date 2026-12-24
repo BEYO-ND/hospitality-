@@ -8,6 +8,7 @@ import { acceptInvitation, ApiError, login, type LoginResponse } from "../api";
 import { ICON } from "../lib/icons";
 import { toast } from "../components/ui/toast";
 import { t } from "../i18n/messages";
+import { BrandMark, BrandWordmark } from "../components/layout/brand";
 
 interface Props {
   onLogin: (session: LoginResponse) => void;
@@ -129,17 +130,7 @@ export function Login({ onLogin }: Props) {
           <div className="absolute right-24 top-[calc(50%+3rem)] h-56 w-56 animate-[float-slow_11s_ease-in-out_infinite_reverse] rounded-full border border-brand-soft/30 motion-reduce:animate-none" />
         </div>
 
-        <div className="relative flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-brand-soft font-display text-xl font-semibold text-brand-strong shadow-[0_6px_18px_-6px_rgba(0,0,0,0.45)]">
-            H
-          </span>
-          <span>
-            <span className="block font-display text-lg font-semibold leading-tight text-white">
-              Hospitality <span className="text-brand-soft dark:text-brand">Plus</span>
-            </span>
-            <span className="block text-[10px] uppercase tracking-[0.22em] text-white/60">{t("app.suite")}</span>
-          </span>
-        </div>
+        <BrandWordmark className="relative max-w-[260px]" />
 
         <div className="relative max-w-lg">
           <p className="mb-4 text-[10px] font-semibold uppercase tracking-[0.3em] text-brand-soft/90">
@@ -176,11 +167,9 @@ export function Login({ onLogin }: Props) {
         </div>
 
         <div className="relative w-full max-w-md animate-fade-up motion-reduce:animate-none">
-          <div className="mb-8 flex items-center gap-2.5 md:hidden">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-soft font-display text-lg font-semibold text-brand-strong">
-              H
-            </span>
-            <span className="font-display text-base font-semibold">
+          <div className="mb-8 flex items-center md:hidden">
+            <BrandMark size="lg" />
+            <span className="ml-2.5 font-display text-base font-semibold">
               Hospitality <span className="text-brand-strong">Plus</span>
             </span>
           </div>

@@ -4,7 +4,7 @@
  * dictionary without touching the components.
  */
 export const messages = {
-  "app.name": "Hospitality ERP",
+  "app.name": "Hospitality Plus",
   "app.suite": "ERP Suite",
   "shell.skip": "Skip to content",
   "shell.dashboard": "Dashboard",
