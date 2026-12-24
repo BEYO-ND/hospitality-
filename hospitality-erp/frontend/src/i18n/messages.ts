@@ -704,6 +704,7 @@ export const messages = {
   "reservations.confirmActionTitle": "{action} {code}?",
   "reservations.confirmCancelDescription":
     "The reservation will be cancelled and its room released. This cannot be undone from here.",
+  "reservations.confirmCheckOutDescription": "This closes the stay, checks the folio balance, and marks the room dirty for cleaning.",
   "reservations.confirmNoShowDescription":
     "The reservation will be marked as a no-show. This cannot be undone from here.",
   "reservations.confirmActionButton": "Yes, continue",
@@ -763,6 +764,9 @@ export const messages = {
   "frontdesk.arrivals": "Arrivals",
   "frontdesk.inHouse": "In-house",
   "frontdesk.departures": "Departures",
+  "frontdesk.checkoutConfirmTitle": "Check out {code}?",
+  "frontdesk.checkoutConfirmDescription": "Check out {guest} from {room}. This closes the stay and marks the room ready for cleaning.",
+  "frontdesk.checkoutConfirmButton": "Check out guest",
   "frontdesk.filters": "Filters",
   "frontdesk.allProperties": "All properties",
   "inbox.label": "Notifications",

@@ -18,6 +18,7 @@ import { t } from "../i18n/messages";
 import { EmptyState } from "../components/feedback/empty-state";
 import { ErrorState } from "../components/feedback/error-state";
 import { Skeleton } from "../components/ui/skeleton";
+import { ConfirmDialog } from "../components/ui/confirm-dialog";
 
 interface Props {
   token: string;
@@ -30,6 +31,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
   const queryClient = useQueryClient();
   const [selectedDate, setSelectedDate] = useState(today);
   const [selectedProperty, setSelectedProperty] = useState<string>("");
+  const [checkoutReservation, setCheckoutReservation] = useState<Reservation | null>(null);
 
   const properties = useQuery({
     queryKey: ["properties"],
@@ -116,7 +118,10 @@ export function FrontDesk({ token, onNavigate }: Props) {
             variant={isArrival ? "default" : "secondary"}
             className="w-full"
             disabled={transition.isPending}
-            onClick={() => transition.mutate({ id: reservation.id, action: isArrival ? "check-in" : "check-out" })}
+            onClick={() => {
+              if (isDeparture) setCheckoutReservation(reservation);
+              else transition.mutate({ id: reservation.id, action: "check-in" });
+            }}
           >
             {isArrival ? t("home.checkIn") : t("home.checkOut")}
           </Button>
@@ -191,6 +196,26 @@ export function FrontDesk({ token, onNavigate }: Props) {
       </Section>
 
       {/* Stats */}
+      <ConfirmDialog
+        open={checkoutReservation !== null}
+        title={t("frontdesk.checkoutConfirmTitle", { code: checkoutReservation?.code ?? "" })}
+        description={t("frontdesk.checkoutConfirmDescription", {
+          guest: checkoutReservation?.guest_name || t("guests.name"),
+          room: checkoutReservation?.accommodation_unit_name || t("reservations.noUnit"),
+        })}
+        confirmLabel={t("frontdesk.checkoutConfirmButton")}
+        busy={transition.isPending}
+        onCancel={() => setCheckoutReservation(null)}
+        onConfirm={() => {
+          if (checkoutReservation) {
+            transition.mutate(
+              { id: checkoutReservation.id, action: "check-out" },
+              { onSettled: () => setCheckoutReservation(null) },
+            );
+          }
+        }}
+      />
+
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2 rounded-full bg-brand-soft px-4 py-2">
           <LogIn size={16} aria-hidden="true" className="text-brand-strong" />

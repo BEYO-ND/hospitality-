@@ -726,7 +726,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                     variant="secondary"
                     disabled={action.isPending}
                     onClick={() => {
-                      if (item.action === "cancel" || item.action === "no-show") {
+                      if (item.action === "cancel" || item.action === "no-show" || item.action === "check-out") {
                         setConfirmAction(item.action);
                       } else {
                         action.mutate(item.action);
@@ -803,13 +803,20 @@ export function Reservations({ token, defaultPropertyId }: Props) {
       <ConfirmDialog
         open={confirmAction !== null}
         title={t("reservations.confirmActionTitle", {
-          action: confirmAction === "cancel" ? t("reservations.actionCancel") : t("reservations.actionNoShow"),
+          action:
+            confirmAction === "cancel"
+              ? t("reservations.actionCancel")
+              : confirmAction === "no-show"
+                ? t("reservations.actionNoShow")
+                : t("reservations.actionCheckOut"),
           code: detail.data?.code ?? "",
         })}
         description={
           confirmAction === "cancel"
             ? t("reservations.confirmCancelDescription")
-            : t("reservations.confirmNoShowDescription")
+            : confirmAction === "no-show"
+              ? t("reservations.confirmNoShowDescription")
+              : t("reservations.confirmCheckOutDescription")
         }
         confirmLabel={t("reservations.confirmActionButton")}
         confirmVariant="danger"
