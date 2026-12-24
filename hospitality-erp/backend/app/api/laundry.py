@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
-from app.models.laundry import Job, ProviderPrice
+from app.models.laundry import Job, LinenCondition, LinenType, Provider, ProviderPrice
 from app.schemas.laundry import LaundryJobCreate, LaundryLineCreate, LinenConditionChange, ProviderPriceCreate
 from app.services import laundry as service
 
@@ -25,6 +25,46 @@ def _error(exc: Exception) -> HTTPException:
 
 def _job(row: Job) -> dict:
     return {"id": str(row.id), "job_number": row.job_number, "status": row.status, "total_cost": str(row.total_cost)}
+
+
+@router.get("/laundry/linen-types")
+async def list_linen_types(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("laundry.job.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(LinenType).order_by(LinenType.name))).scalars().all()
+    return [
+        {"id": str(r.id), "code": r.code, "name": r.name, "status": r.status}
+        for r in rows
+        if r.status == "active"
+    ]
+
+
+@router.get("/laundry/providers")
+async def list_providers(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("laundry.job.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(Provider).order_by(Provider.name))).scalars().all()
+    return [
+        {"id": str(r.id), "code": r.code, "name": r.name, "status": r.status}
+        for r in rows
+        if r.status == "active"
+    ]
+
+
+@router.get("/laundry/linen-conditions")
+async def list_linen_conditions(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("laundry.job.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(select(LinenCondition).order_by(LinenCondition.sort_order))
+    ).scalars().all()
+    return [
+        {"code": r.code, "name": r.name, "is_terminal": r.is_terminal, "sort_order": r.sort_order}
+        for r in rows
+    ]
 
 
 @router.get("/laundry-jobs")

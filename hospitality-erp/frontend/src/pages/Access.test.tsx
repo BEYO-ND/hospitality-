@@ -170,9 +170,11 @@ test("opens a user detail drawer and saves the name", async () => {
   await waitFor(() => expect(vi.mocked(updateTenantUser)).toHaveBeenCalledWith("t", "m1", { display_name: "Renamed" }));
 });
 
-test("shows the tenant activity history", async () => {
+test("shows the tenant activity history with a readable actor name", async () => {
   renderWithQuery(<Access token="t" />);
-  expect(await screen.findByText("identity.user.created")).toBeInTheDocument();
+  const activity = await screen.findByRole("table", { name: "Activity" });
+  expect(await within(activity).findByText("identity.user.created")).toBeInTheDocument();
+  expect(await within(activity).findByText("User One")).toBeInTheDocument();
 });
 
 test("creates a role", async () => {

@@ -46,13 +46,29 @@ async def list_balances(
     principal: Annotated[TenantPrincipal, Depends(require_permission("inventory.balance.read"))],
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
 ) -> list[dict]:
-    rows = (await session.execute(select(StockBalance).order_by(StockBalance.item_id))).scalars().all()
+    stmt = (
+        select(
+            StockBalance,
+            Item.code.label("item_code"),
+            Item.name.label("item_name"),
+            Warehouse.code.label("warehouse_code"),
+            Warehouse.name.label("warehouse_name"),
+        )
+        .outerjoin(Item, Item.id == StockBalance.item_id)
+        .outerjoin(Warehouse, Warehouse.id == StockBalance.warehouse_id)
+        .order_by(Item.code, Warehouse.code)
+    )
+    rows = (await session.execute(stmt)).all()
     return [
         {
-            "item_id": str(row.item_id),
-            "warehouse_id": str(row.warehouse_id),
-            "quantity": str(row.quantity),
-            "average_cost": str(row.average_cost),
+            "item_id": str(row.StockBalance.item_id),
+            "warehouse_id": str(row.StockBalance.warehouse_id),
+            "item_code": row.item_code or "",
+            "item_name": row.item_name or "",
+            "warehouse_code": row.warehouse_code or "",
+            "warehouse_name": row.warehouse_name or "",
+            "quantity": str(row.StockBalance.quantity),
+            "average_cost": str(row.StockBalance.average_cost),
         }
         for row in rows
     ]
@@ -63,15 +79,30 @@ async def list_movements(
     principal: Annotated[TenantPrincipal, Depends(require_permission("inventory.movement.read"))],
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
 ) -> list[dict]:
-    rows = (
-        await session.execute(select(StockMovement).order_by(StockMovement.posted_at.desc()).limit(100))
-    ).scalars().all()
+    stmt = (
+        select(
+            StockMovement,
+            Item.code.label("item_code"),
+            Item.name.label("item_name"),
+            Warehouse.name.label("warehouse_name"),
+        )
+        .outerjoin(Item, Item.id == StockMovement.item_id)
+        .outerjoin(Warehouse, Warehouse.id == StockMovement.warehouse_id)
+        .order_by(StockMovement.posted_at.desc())
+        .limit(100)
+    )
+    rows = (await session.execute(stmt)).all()
     return [
         {
-            "id": str(row.id),
-            "movement_type": row.movement_type,
-            "quantity": str(row.quantity),
-            "unit_cost": str(row.unit_cost),
+            "id": str(row.StockMovement.id),
+            "movement_type": row.StockMovement.movement_type,
+            "quantity": str(row.StockMovement.quantity),
+            "unit_cost": str(row.StockMovement.unit_cost),
+            "item_id": str(row.StockMovement.item_id),
+            "item_code": row.item_code or "",
+            "item_name": row.item_name or "",
+            "warehouse_name": row.warehouse_name or "",
+            "posted_at": row.StockMovement.posted_at.isoformat(),
         }
         for row in rows
     ]
@@ -207,7 +238,17 @@ async def list_items(
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
 ) -> list[dict]:
     rows = (await session.execute(select(Item).order_by(Item.code))).scalars().all()
-    return [{"id": str(r.id), "code": r.code, "name": r.name, "status": r.status} for r in rows]
+    return [
+        {
+            "id": str(r.id),
+            "code": r.code,
+            "name": r.name,
+            "status": r.status,
+            "property_id": str(r.property_id) if r.property_id else None,
+            "base_uom_id": str(r.base_uom_id),
+        }
+        for r in rows
+    ]
 
 
 @router.post("/items", status_code=status.HTTP_201_CREATED)

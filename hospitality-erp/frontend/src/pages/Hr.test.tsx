@@ -2,13 +2,34 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
-import { approvePayrollRun, calculatePayrollRun, postPayrollRun } from "../api";
+import { approvePayrollRun, calculatePayrollRun, createPayrollRun, postPayrollRun } from "../api";
 import { Hr } from "./Hr";
 
 vi.mock("../api", () => ({
   listPayrollRuns: vi
     .fn()
-    .mockResolvedValue([{ id: "run-1", run_number: "PAY-1", status: "calculated", total_net: "3100.0000" }]),
+    .mockResolvedValue([{ id: "run-1", run_number: "PAY-1", status: "approved", total_net: "3100.0000" }]),
+  listLegalEntities: vi
+    .fn()
+    .mockResolvedValue([{ id: "entity-1", code: "LE1", legal_name: "Horizon Resorts Ltd", status: "active" }]),
+  listAccountingBooks: vi
+    .fn()
+    .mockResolvedValue([{ id: "book-1", code: "MAIN", name: "Main ledger", status: "active" }]),
+  listFinancialPeriods: vi.fn().mockResolvedValue([
+    {
+      id: "period-1",
+      accounting_book_id: "book-1",
+      year: 2026,
+      month: 12,
+      start_date: "2026-12-01",
+      end_date: "2026-12-31",
+      status: "open",
+    },
+  ]),
+  listJournalEntries: vi.fn().mockResolvedValue([
+    { id: "j1", journal_number: "JE-1", posting_date: "2026-12-20", status: "posted", source_module: "payroll" },
+    { id: "j2", journal_number: "JE-2", posting_date: "2026-12-21", status: "draft", source_module: "payroll" },
+  ]),
   createPayrollRun: vi
     .fn()
     .mockResolvedValue({ id: "run-2", run_number: "PAY-2", status: "draft", total_net: "0.0000" }),
@@ -33,7 +54,7 @@ function renderWithQuery(ui: React.ReactElement) {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
-test("lists payroll runs and drives calculate, approve and post", async () => {
+test("lists payroll runs and drives calculate, approve and post via a named journal", async () => {
   renderWithQuery(<Hr token="t" />);
   expect(await screen.findByText("PAY-1")).toBeInTheDocument();
   expect(screen.getByText(/3,100\.00/)).toBeInTheDocument();
@@ -45,9 +66,36 @@ test("lists payroll runs and drives calculate, approve and post", async () => {
   fireEvent.click(screen.getByRole("button", { name: /approve/i }));
   await waitFor(() => expect(vi.mocked(approvePayrollRun)).toHaveBeenCalledWith("t", "run-1"));
 
-  fireEvent.change(screen.getByPlaceholderText("Posted journal entry ID"), { target: { value: "journal-1" } });
+  expect(await screen.findByRole("option", { name: "JE-1 · 2026-12-20" })).toBeInTheDocument();
+  expect(screen.queryByRole("option", { name: /JE-2/ })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^post$/i })).toBeDisabled();
+  fireEvent.change(screen.getByRole("combobox", { name: "Posted journal entry" }), { target: { value: "j1" } });
   fireEvent.click(screen.getByRole("button", { name: /^post$/i }));
-  await waitFor(() => expect(vi.mocked(postPayrollRun)).toHaveBeenCalledWith("t", "run-1", "journal-1"));
+  await waitFor(() => expect(vi.mocked(postPayrollRun)).toHaveBeenCalledWith("t", "run-1", "j1"));
+});
+
+test("creates a payroll run using named entity, book and period with auto-filled dates", async () => {
+  renderWithQuery(<Hr token="t" />);
+  expect(await screen.findByRole("option", { name: "Horizon Resorts Ltd — LE1" })).toBeInTheDocument();
+
+  fireEvent.change(screen.getByRole("combobox", { name: "Legal entity" }), { target: { value: "entity-1" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Accounting book" }), { target: { value: "book-1" } });
+  expect(await screen.findByRole("option", { name: /2026-12 \(2026-12-01 → 2026-12-31\)/ })).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("combobox", { name: "Financial period" }), {
+    target: { value: "period-1" },
+  });
+  expect(screen.getByLabelText("Period start")).toHaveValue("2026-12-01");
+  expect(screen.getByLabelText("Period end")).toHaveValue("2026-12-31");
+
+  fireEvent.click(screen.getByRole("button", { name: /create run/i }));
+  await waitFor(() => expect(vi.mocked(createPayrollRun)).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(createPayrollRun).mock.calls[0][1]).toEqual({
+    legal_entity_id: "entity-1",
+    accounting_book_id: "book-1",
+    financial_period_id: "period-1",
+    period_start: "2026-12-01",
+    period_end: "2026-12-31",
+  });
 });
 
 test("has no detectable accessibility violations", async () => {

@@ -6,12 +6,16 @@ import {
   createBillingPeriod,
   createSubscription,
   issueSaasInvoice,
+  listBillingModules,
   listBillingPeriods,
+  listBillingPlans,
+  listProperties,
   listSubscriptions,
   lockBillingPeriod,
 } from "../api";
 import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
+import { EntitySelect } from "../components/ui/entity-select";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
 import { DataTable } from "../components/ui/data-table";
@@ -27,12 +31,17 @@ interface Props {
   token: string;
 }
 
+const today = new Date().toISOString().slice(0, 10);
+const monthNames = Array.from({ length: 12 }, (_, i) =>
+  new Intl.DateTimeFormat("en", { month: "long" }).format(new Date(2000, i, 1)),
+);
+
 const emptySubscription = {
   plan_id: "",
   billing_interval: "monthly",
   base_amount: "0",
   currency_code: "EUR",
-  start_date: "",
+  start_date: today,
 };
 const emptyPeriod = { year: String(new Date().getFullYear()), month: String(new Date().getMonth() + 1) };
 const emptyModule = { module_id: "", fee_amount: "0" };
@@ -50,10 +59,26 @@ export function Billing({ token }: Props) {
 
   const subscriptions = useQuery({ queryKey: ["subscriptions"], queryFn: () => listSubscriptions(token) });
   const periods = useQuery({ queryKey: ["billing-periods"], queryFn: () => listBillingPeriods(token) });
+  const plans = useQuery({ queryKey: ["billing-plans"], queryFn: () => listBillingPlans(token) });
+  const modules = useQuery({ queryKey: ["billing-modules"], queryFn: () => listBillingModules(token) });
+  const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["subscriptions"] });
     void queryClient.invalidateQueries({ queryKey: ["billing-periods"] });
   };
+
+  const selectedSubscriptionRow = (subscriptions.data ?? []).find((row) => row.id === selectedSubscription);
+  const selectedPeriodRow = (periods.data ?? []).find((row) => row.id === selectedPeriod);
+  const subscriptionValid =
+    !!subscriptionForm.plan_id &&
+    Number(subscriptionForm.base_amount) >= 0 &&
+    subscriptionForm.currency_code.trim().length === 3 &&
+    !!subscriptionForm.start_date;
+  const periodValid =
+    Number.isInteger(Number(periodForm.year)) &&
+    Number(periodForm.year) >= 2000 &&
+    Number(periodForm.month) >= 1 &&
+    Number(periodForm.month) <= 12;
 
   const createSub = useMutation({
     mutationFn: () => createSubscription(token, subscriptionForm),
@@ -157,9 +182,19 @@ export function Billing({ token }: Props) {
           caption={t("billing.captionSubscriptions")}
           columns={[
             {
-              key: "id",
-              header: t("billing.id"),
-              render: (row) => <span className="font-mono text-xs">{row.id}</span>,
+              key: "plan_name",
+              header: t("billing.plan"),
+              render: (row) => (
+                <span>
+                  {row.plan_name || row.plan_code || t("billing.unknownPlan")}
+                  {row.plan_code && <span className="ml-1 text-xs text-muted">({row.plan_code})</span>}
+                </span>
+              ),
+            },
+            {
+              key: "billing_interval",
+              header: t("billing.billingInterval"),
+              render: (row) => <span className="capitalize">{row.billing_interval}</span>,
             },
             { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
             {
@@ -194,20 +229,44 @@ export function Billing({ token }: Props) {
 
       <Section title={t("billing.newSubscription")}>
         <div id="new-subscription" className="grid max-w-xl gap-3">
-          <Input
-            placeholder={t("billing.planId")}
+          <EntitySelect
+            label={t("billing.plan")}
+            options={(plans.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
             value={subscriptionForm.plan_id}
-            onChange={(e) => setSubscriptionForm({ ...subscriptionForm, plan_id: e.target.value })}
+            onChange={(plan_id) => {
+              const plan = (plans.data ?? []).find((p) => p.id === plan_id);
+              setSubscriptionForm({
+                ...subscriptionForm,
+                plan_id,
+                billing_interval: plan?.billing_interval ?? subscriptionForm.billing_interval,
+              });
+            }}
+            disabled={plans.isLoading}
           />
+          <label className="grid gap-1 text-sm font-medium">
+            {t("billing.billingInterval")}
+            <select
+              aria-label={t("billing.billingInterval")}
+              className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm focus:outline-none focus:ring-2 focus:ring-brand"
+              value={subscriptionForm.billing_interval}
+              onChange={(e) => setSubscriptionForm({ ...subscriptionForm, billing_interval: e.target.value })}
+            >
+              <option value="monthly">{t("billing.monthly")}</option>
+              <option value="annual">{t("billing.annual")}</option>
+            </select>
+          </label>
           <Input
+            aria-label={t("billing.baseAmount")}
             placeholder={t("billing.baseAmount")}
             value={subscriptionForm.base_amount}
             onChange={(e) => setSubscriptionForm({ ...subscriptionForm, base_amount: e.target.value })}
           />
           <Input
+            aria-label={t("billing.currency")}
             placeholder={t("billing.currency")}
+            maxLength={3}
             value={subscriptionForm.currency_code}
-            onChange={(e) => setSubscriptionForm({ ...subscriptionForm, currency_code: e.target.value })}
+            onChange={(e) => setSubscriptionForm({ ...subscriptionForm, currency_code: e.target.value.toUpperCase() })}
           />
           <Input
             type="date"
@@ -215,42 +274,67 @@ export function Billing({ token }: Props) {
             value={subscriptionForm.start_date}
             onChange={(e) => setSubscriptionForm({ ...subscriptionForm, start_date: e.target.value })}
           />
-          <Button className="w-44" disabled={createSub.isPending} onClick={() => createSub.mutate()}>
+          <Button
+            className="w-44"
+            disabled={createSub.isPending || !subscriptionValid}
+            onClick={() => createSub.mutate()}
+          >
             {t("billing.createSubscription")}
           </Button>
         </div>
       </Section>
 
       {selectedSubscription && (
-        <Section title={t("billing.selectedChanges")}>
+        <Section
+          title={
+            <span>
+              {t("billing.selectedChanges")} ·{" "}
+              {selectedSubscriptionRow?.plan_name || selectedSubscriptionRow?.plan_code || t("billing.unknownPlan")}
+            </span>
+          }
+        >
           <div className="grid max-w-xl gap-3">
             <div className="flex flex-wrap items-end gap-2">
-              <Input
-                placeholder={t("billing.moduleId")}
+              <EntitySelect
+                label={t("billing.module")}
+                options={(modules.data ?? []).map((m) => ({ value: m.id, label: m.name, description: m.code }))}
                 value={moduleForm.module_id}
-                onChange={(e) => setModuleForm({ ...moduleForm, module_id: e.target.value })}
+                onChange={(module_id) => setModuleForm({ ...moduleForm, module_id })}
+                disabled={modules.isLoading}
               />
               <Input
+                aria-label={t("billing.moduleFee")}
                 placeholder={t("billing.moduleFee")}
                 value={moduleForm.fee_amount}
                 onChange={(e) => setModuleForm({ ...moduleForm, fee_amount: e.target.value })}
               />
-              <Button variant="secondary" onClick={() => toggleModule.mutate()} disabled={toggleModule.isPending}>
+              <Button
+                variant="secondary"
+                onClick={() => toggleModule.mutate()}
+                disabled={toggleModule.isPending || !moduleForm.module_id || Number(moduleForm.fee_amount) < 0}
+              >
                 {t("billing.enableModule")}
               </Button>
             </div>
             <div className="flex flex-wrap items-end gap-2">
-              <Input
-                placeholder={t("billing.propertyId")}
+              <EntitySelect
+                label={t("billing.property")}
+                options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
                 value={propertyForm.property_id}
-                onChange={(e) => setPropertyForm({ ...propertyForm, property_id: e.target.value })}
+                onChange={(property_id) => setPropertyForm({ ...propertyForm, property_id })}
+                disabled={properties.isLoading}
               />
               <Input
+                aria-label={t("billing.propertyFee")}
                 placeholder={t("billing.propertyFee")}
                 value={propertyForm.amount}
                 onChange={(e) => setPropertyForm({ ...propertyForm, amount: e.target.value })}
               />
-              <Button variant="secondary" onClick={() => addProperty.mutate()} disabled={addProperty.isPending}>
+              <Button
+                variant="secondary"
+                onClick={() => addProperty.mutate()}
+                disabled={addProperty.isPending || !propertyForm.property_id || Number(propertyForm.amount) < 0}
+              >
                 {t("billing.addPropertyFee")}
               </Button>
             </div>
@@ -268,10 +352,10 @@ export function Billing({ token }: Props) {
               header: t("billing.period"),
               render: (row) => `${row.year}-${String(row.month).padStart(2, "0")}`,
             },
-            { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
+            { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
             {
               key: "select",
-              header: "Select",
+              header: t("common.select"),
               render: (row) => (
                 <Button variant="ghost" onClick={() => setSelectedPeriod(row.id)}>
                   {selectedPeriod === row.id ? t("common.selected") : t("common.select")}
@@ -295,18 +379,44 @@ export function Billing({ token }: Props) {
 
       <Section title={t("billing.periodActions")}>
         <div id="period-actions" className="grid max-w-xl gap-3">
+          {(selectedPeriodRow || selectedSubscriptionRow) && (
+            <p className="text-sm text-muted">
+              {selectedPeriodRow &&
+                `${t("billing.period")}: ${selectedPeriodRow.year}-${String(selectedPeriodRow.month).padStart(2, "0")}`}
+              {selectedPeriodRow && selectedSubscriptionRow && " · "}
+              {selectedSubscriptionRow &&
+                `${t("billing.subscription")}: ${
+                  selectedSubscriptionRow.plan_name || selectedSubscriptionRow.plan_code || t("billing.unknownPlan")
+                }`}
+            </p>
+          )}
           <div className="flex flex-wrap items-end gap-2">
             <Input
+              aria-label={t("billing.year")}
               placeholder={t("billing.year")}
               value={periodForm.year}
               onChange={(e) => setPeriodForm({ ...periodForm, year: e.target.value })}
             />
-            <Input
-              placeholder={t("billing.month")}
-              value={periodForm.month}
-              onChange={(e) => setPeriodForm({ ...periodForm, month: e.target.value })}
-            />
-            <Button variant="secondary" onClick={() => createPeriod.mutate()} disabled={createPeriod.isPending}>
+            <label className="grid gap-1 text-sm font-medium">
+              {t("billing.month")}
+              <select
+                aria-label={t("billing.month")}
+                className="rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm focus:outline-none focus:ring-2 focus:ring-brand"
+                value={periodForm.month}
+                onChange={(e) => setPeriodForm({ ...periodForm, month: e.target.value })}
+              >
+                {monthNames.map((name, index) => (
+                  <option key={name} value={String(index + 1)}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button
+              variant="secondary"
+              onClick={() => createPeriod.mutate()}
+              disabled={createPeriod.isPending || !periodValid}
+            >
               {t("billing.createPeriod")}
             </Button>
           </div>
@@ -314,21 +424,32 @@ export function Billing({ token }: Props) {
             <Button
               variant="secondary"
               onClick={() => lockPeriod.mutate()}
-              disabled={!selectedPeriod || lockPeriod.isPending}
+              disabled={!selectedPeriod || selectedPeriodRow?.status !== "open" || lockPeriod.isPending}
             >
               {t("billing.lock")}
             </Button>
             <Button
               variant="secondary"
               onClick={() => closePeriod.mutate()}
-              disabled={!selectedPeriod || closePeriod.isPending}
+              disabled={!selectedPeriod || selectedPeriodRow?.status !== "locked" || closePeriod.isPending}
             >
               {t("billing.close")}
             </Button>
-            <Input placeholder={t("billing.taxRate")} value={taxRate} onChange={(e) => setTaxRate(e.target.value)} />
+            <Input
+              aria-label={t("billing.taxRate")}
+              placeholder={t("billing.taxRate")}
+              value={taxRate}
+              onChange={(e) => setTaxRate(e.target.value)}
+            />
             <Button
               onClick={() => issueInvoice.mutate()}
-              disabled={!selectedPeriod || !selectedSubscription || issueInvoice.isPending}
+              disabled={
+                !selectedPeriod ||
+                selectedPeriodRow?.status !== "open" ||
+                !selectedSubscription ||
+                Number(taxRate) < 0 ||
+                issueInvoice.isPending
+              }
             >
               {t("billing.issueInvoice")}
             </Button>

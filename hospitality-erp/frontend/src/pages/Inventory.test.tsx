@@ -1,17 +1,46 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
 import { postStockMovement } from "../api";
 import { Inventory } from "./Inventory";
 
 vi.mock("../api", () => ({
-  listStockBalances: vi
+  listStockBalances: vi.fn().mockResolvedValue([
+    {
+      item_id: "item-1",
+      warehouse_id: "wh-1",
+      item_code: "BEER",
+      item_name: "House Beer",
+      warehouse_code: "MAIN",
+      warehouse_name: "Main Store",
+      quantity: "5.0000",
+      average_cost: "2.0000",
+    },
+  ]),
+  listStockMovements: vi.fn().mockResolvedValue([
+    {
+      id: "m1",
+      movement_type: "receipt",
+      quantity: "5.0000",
+      unit_cost: "2.0000",
+      item_id: "item-1",
+      item_code: "BEER",
+      item_name: "House Beer",
+      warehouse_name: "Main Store",
+      posted_at: "2026-12-23T10:00:00Z",
+    },
+  ]),
+  listProperties: vi.fn().mockResolvedValue([{ id: "prop-1", code: "P1", name: "Grand Horizon" }]),
+  listInventoryItems: vi
     .fn()
-    .mockResolvedValue([{ item_id: "item-1", warehouse_id: "wh-1", quantity: "5.0000", average_cost: "2.0000" }]),
-  listStockMovements: vi
+    .mockResolvedValue([
+      { id: "item-1", code: "BEER", name: "House Beer", status: "active", property_id: "prop-1", base_uom_id: "uom-1" },
+    ]),
+  listWarehouses: vi
     .fn()
-    .mockResolvedValue([{ id: "m1", movement_type: "receipt", quantity: "5.0000", unit_cost: "2.0000" }]),
+    .mockResolvedValue([{ id: "wh-1", code: "MAIN", name: "Main Store", warehouse_type: "central" }]),
+  listUoms: vi.fn().mockResolvedValue([{ id: "uom-1", code: "BTL", name: "Bottle", dimension: "count" }]),
   postStockMovement: vi.fn().mockResolvedValue({ id: "m2", quantity: "1.0000", unit_cost: "3.0000" }),
 }));
 
@@ -20,25 +49,27 @@ function renderWithQuery(ui: React.ReactElement) {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
-test("shows balances and posts a movement", async () => {
+test("shows human-readable balances and posts a movement via named selectors", async () => {
   renderWithQuery(<Inventory token="t" />);
 
-  expect((await screen.findAllByText("5.0000")).length).toBeGreaterThan(0);
-  expect(screen.getAllByText("2.0000").length).toBeGreaterThan(0);
+  expect((await screen.findAllByText("House Beer")).length).toBeGreaterThan(0);
+  expect(screen.getAllByText("Main Store").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("5.0000").length).toBeGreaterThan(0);
 
-  fireEvent.change(screen.getByPlaceholderText("Property ID"), {
-    target: { value: "11111111-1111-1111-1111-111111111111" },
-  });
-  fireEvent.change(screen.getByPlaceholderText("Item ID"), { target: { value: "item-1" } });
-  fireEvent.change(screen.getByPlaceholderText("Warehouse ID"), { target: { value: "wh-1" } });
-  fireEvent.change(screen.getByPlaceholderText("UoM ID"), { target: { value: "uom-1" } });
-  fireEvent.change(screen.getByPlaceholderText("Quantity"), { target: { value: "3" } });
-  fireEvent.change(screen.getByPlaceholderText("Unit cost"), { target: { value: "4" } });
-  fireEvent.click(screen.getByRole("button", { name: /^post$/i }));
+  const form = within(document.getElementById("post-movement")!);
+  fireEvent.change(form.getByRole("combobox", { name: "Property" }), { target: { value: "prop-1" } });
+  fireEvent.change(form.getByRole("combobox", { name: "Item" }), { target: { value: "item-1" } });
+  fireEvent.change(form.getByRole("combobox", { name: "Warehouse" }), { target: { value: "wh-1" } });
+  // Selecting the item defaults its base unit of measure.
+  expect(form.getByRole("combobox", { name: "Unit of measure" })).toHaveValue("uom-1");
+  fireEvent.change(form.getByLabelText("Quantity"), { target: { value: "3" } });
+  fireEvent.change(form.getByLabelText("Unit cost"), { target: { value: "4" } });
+  fireEvent.click(form.getByRole("button", { name: /^post$/i }));
 
   await waitFor(() => expect(vi.mocked(postStockMovement)).toHaveBeenCalledTimes(1));
   const payload = vi.mocked(postStockMovement).mock.calls[0][1];
   expect(payload.item_id).toBe("item-1");
+  expect(payload.uom_id).toBe("uom-1");
   expect(payload.quantity).toBe("3");
   expect(payload.unit_cost).toBe("4");
 });

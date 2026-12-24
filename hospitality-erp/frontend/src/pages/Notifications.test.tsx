@@ -63,7 +63,7 @@ test("lists templates and the inbox, sends a notification and delivers it", asyn
 
 test("retries a failed outbox event and can undo the retry", async () => {
   renderWithQuery(<Notifications token="t" />);
-  expect(await screen.findByText("reservation.confirmed")).toBeInTheDocument();
+  expect(await screen.findByText("Reservation Confirmed")).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: /^retry$/i }));
   await waitFor(() => expect(vi.mocked(retryOutboxEvent)).toHaveBeenCalledWith("t", "e-1"));

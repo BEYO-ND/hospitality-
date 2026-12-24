@@ -81,6 +81,14 @@ export function formatPercent(value: number, fractionDigits = 1): string {
   }).format(value / 100);
 }
 
+/** Turns a system code such as "reservation.confirmed" into "Reservation Confirmed". */
+export function humanizeCode(value: string): string {
+  return value
+    .replace(/[._-]+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
 /** The locale's symbol for a currency ("€", "$", ...). */
 export function currencySymbol(currency: string = DEFAULT_CURRENCY): string {
   const parts = new Intl.NumberFormat(undefined, { style: "currency", currency }).formatToParts(0);

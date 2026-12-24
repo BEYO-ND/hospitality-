@@ -23,6 +23,7 @@ import { Select } from "../components/ui/select";
 import { StatusBadge } from "../components/ui/badge";
 import { Textarea } from "../components/ui/textarea";
 import { toast } from "../components/ui/toast";
+import { humanizeCode } from "../lib/format";
 import { t } from "../i18n/messages";
 import { scrollToSection } from "../lib/scroll-to-section";
 import { todayIso } from "../lib/dates";
@@ -347,7 +348,7 @@ export function Notifications({ token }: Props) {
               key: "event_type",
               header: t("notifications.eventType"),
               sortable: true,
-              render: (row) => <span className="font-mono text-xs">{row.event_type}</span>,
+              render: (row) => <span>{humanizeCode(row.event_type)}</span>,
             },
             { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
             { key: "attempts", header: t("notifications.attempts"), sortable: true },

@@ -144,10 +144,15 @@ export function Home({ token, onNavigate }: Props) {
     heatCells.set(key, (heatCells.get(key) ?? 0) + row.rooms_occupied);
   }
   const heatMax = Math.max(1, ...heatCells.values());
-  const propertyNames = new Map((properties.data ?? []).map((property) => [property.id, property.code]));
+  const propertyNames = new Map(
+    (properties.data ?? []).map((property) => [
+      property.id,
+      property.name || property.code || t("home.unknownProperty"),
+    ]),
+  );
   const heatRows = [...new Set(occupancyRows.map((row) => row.property_id))].map((id) => ({
     id,
-    label: propertyNames.get(id) ?? id.slice(0, 8),
+    label: propertyNames.get(id) ?? t("home.unknownProperty"),
   }));
 
   /* --------------------------- Check-in/out -------------------------- */

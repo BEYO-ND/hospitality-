@@ -114,6 +114,13 @@ export function Access({ token }: Props) {
     enabled: canReadAudit,
   });
   const stats = useQuery({ queryKey: ["user-stats"], queryFn: () => getTenantUserStats(token) });
+  const actorLabel = (actorId: string | null) => {
+    if (!actorId) {
+      return t("access.systemActor");
+    }
+    const membership = (memberships.data ?? []).find((row) => row.user_id === actorId);
+    return membership?.display_name || membership?.email || t("access.unknownActor");
+  };
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["roles"] });
     void queryClient.invalidateQueries({ queryKey: ["invitations"] });
@@ -774,7 +781,7 @@ export function Access({ token }: Props) {
               {
                 key: "actor_id",
                 header: t("access.actor"),
-                render: (row) => <span className="font-mono text-xs">{row.actor_id ?? "—"}</span>,
+                render: (row) => <span>{actorLabel(row.actor_id)}</span>,
               },
             ]}
             rows={auditLog.data ?? []}

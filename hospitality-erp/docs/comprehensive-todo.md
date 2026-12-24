@@ -25,20 +25,20 @@ scale, performance; **P3** = UX polish.
 
 | Area | Measured finding | Evidence |
 |---|---|---|
-| Backend routes | 288 total: 257 in 18 `backend/app/api/*.py` routers + 31 in `backend/app/main.py` | `@router.*` / `@app.*` decorator count |
-| Authorization | 141 codes in `backend/app/permissions.py`; 243/257 router routes use `require_permission`, 13 `platform.py` routes use `require_platform_admin`, 1 `audit.py` route uses `require_permission` | route block scan |
-| Frontend API surface | `frontend/src/api.ts`: 134 exported functions, 130 path patterns, 1 unused export (`createPosTerminal`) | static scan |
-| Backend→UI gap | **147 of 257** router routes have no matching `api.ts` call; ~100+ are real backend-only capabilities (finance masters, HR masters/leave/expenses, folio refunds/deposits, inventory masters/counts, maintenance/work orders, org/property/departments, rate plans/blocks, supplier contacts/invoices, webhooks/dead letters, usage rates) | method+path comparison |
+| Backend routes | 299 total: 268 in 18 `backend/app/api/*.py` routers + 31 in `backend/app/main.py` | `@router.*` / `@app.*` decorator count |
+| Authorization | 141 codes in `backend/app/permissions.py`; 252 router handlers use `require_permission`, 15 `platform.py` routes are guarded by the platform-admin dependency alias | route block scan |
+| Frontend API surface | `frontend/src/api.ts`: 152 exported functions, 1 unused export (`createPosTerminal`) | static scan |
+| Backend→UI gap | Baseline scan found **147 of 257** router routes without a matching `api.ts` call; since then Finance accounting books, inventory item/warehouse/UoM lookups, supplier/legal-entity lookups, laundry lookup endpoints, billing plans/modules and enriched reporting were wired. Remaining gap is dominated by backend-only capabilities (finance masters, HR masters/leave/expenses, folio refunds/deposits, inventory masters/counts, maintenance/work orders, org/property/departments, rate plans/blocks, supplier contacts/invoices, webhooks/dead letters, usage rates); full re-scan tracked in §17 | method+path comparison |
 | Broken production paths | `listHeldSales`, `holdPosSale`, `resumePosSale` (`frontend/src/api.ts:1280-1300`) omit the `/pos` prefix and call `/held-sales...`, `/sales/*/hold`, `/held-sales/*/resume` → 404; used by `frontend/src/pages/Pos.tsx` and mocked in `Pos.test.tsx`, so tests did not catch it | `api.ts` vs `backend/app/api/pos.py` |
-| Manual UUID entry | ~40+ `*Id` / `UuidInput` fields across `Finance.tsx` (10), `Hr.tsx` (6), `Procurement.tsx` (5), `Inventory.tsx` (4), `Housekeeping.tsx` (4), `Restaurant.tsx` (3), `Billing.tsx` (3), `Laundry.tsx` (3), `PlatformAdmin.tsx` (1); tenant settings raw JSON `Textarea` in `Access.tsx:693`; full UUIDs + copy buttons in `account-menu.tsx` | page scans |
-| Searchable pickers | `Combobox` (`frontend/src/components/ui/combobox.tsx`) exists with local/remote search, used only in `Reservations.tsx` (4) and `Dashboard.tsx` (1) | `<Combobox` occurrences |
+| Manual UUID entry | 0 raw `*Id` inputs remain in pages: Finance (10), HR (6), Procurement (5), Inventory (4), Housekeeping (4), Restaurant (3), Billing (3), Laundry (3) now use named `EntitySelect` dropdowns; `UuidInput` and its test deleted. Raw UUID display cells removed from Reports, Access audit actor, Notifications outbox, Home heatmap, Reservations unit, PlatformAdmin admins, Inventory and Billing; `PlatformAdmin` grants by user picker; tenant settings JSON replaced by `SettingEditor` | page scans |
+| Searchable pickers | `EntitySelect` (`frontend/src/components/ui/entity-select.tsx`) used in Finance, Inventory, Procurement, Laundry, Hr, Billing, Housekeeping and Restaurant; `Combobox` used in Reservations and Dashboard | `<EntitySelect` / `<Combobox` occurrences |
 | Pagination | Only **7 of 101** GET routes accept `limit`/`offset`/`page`; `DataTable.serverPagination` prop is unused in production. Roadmap item 93 is marked **done** despite this | route signature scan, `data-table.tsx` |
-| Form validation | Only `Login.tsx` (Zod + `fieldErrors`) and `Reservations.tsx` (Zod + `fieldErrors`) validate client-side; other forms submit raw values and surface `"<status>: <backend detail>"` strings via `error-copy.ts` | page scan |
-| Reporting | 3 projection endpoints (`/reports/occupancy`, `/revenue`, `/stock`) with `start_date`/`end_date` only, raw UUID columns, no property filter, no date validation, no server-side export; `DataTable` provides client-side CSV/XLS HTML/print of loaded rows only (no PDF) | `backend/app/api/reporting.py`, `frontend/src/pages/Reports.tsx`, `data-table.tsx` |
-| i18n | Single English `messages.ts` with 829 keys, 825 used, 0 missing; no locale switch; `error-copy.ts` hints are hardcoded English | i18n scan |
-| Bundle | `npm run build` succeeds; `npm run check:bundle` **fails**: entry 341.1 kB > 300 kB budget, total JS 626.7 kB > 560 kB budget, `Reservations` chunk 109.6 kB; `Dashboard.tsx:299-310` idle-prefetches all visible route chunks | build + check-bundle |
+| Form validation | Only `Login.tsx` (Zod + `fieldErrors`) and `Reservations.tsx` (Zod + `fieldErrors`) validate client-side; other forms submit raw values and surface `"<status>: <backend detail>"` strings via `error-copy.ts`; several newer forms now gate submit on required fields and show inline hints | page scan |
+| Reporting | 3 projection endpoints (`/reports/occupancy`, `/revenue`, `/stock`) with `start_date`/`end_date` only, now returning human-readable property/item/warehouse codes and names; no property filter, no date validation, no server-side export; `DataTable` provides client-side CSV/XLS HTML/print of loaded rows only (no PDF) | `backend/app/api/reporting.py`, `frontend/src/pages/Reports.tsx`, `data-table.tsx` |
+| i18n | Single English `messages.ts` with 895 keys, all used, 0 missing; no locale switch; `error-copy.ts` hints are hardcoded English | i18n scan |
+| Bundle | `npm run build` succeeds; `npm run check:bundle` **passes**: entry 258.4 kB (budget 300 kB), largest route `Reservations` 109.9 kB (budget 120 kB), total JS 656.3 kB across 46 chunks (budget 700 kB); shell overlays and login/dashboard lazy-loaded | build + check-bundle |
 | Login performance | Warm local login min 112 ms / median 128 ms / p95 414 ms (was 1.14–3.32 s); remote DB remains WAN-bound (3.23 s warm) | `docs/performance.md`, `scripts/bench-login.py` |
-| Test baseline | Backend `.venv/bin/pytest -q`: **220 passed**; Frontend `npx vitest run`: **250 passed (65 files)** | executed 2026-12-23 |
+| Test baseline | Backend `.venv/bin/pytest -q`: **224 passed**; Frontend `npx vitest run`: **258 passed (66 files)** | executed 2026-12-24 |
 
 ### Business decisions required before implementation
 
@@ -621,16 +621,17 @@ POS payments post to folios and stock but **not** to the finance GL.
 
 **Current Status:** Partially Implemented. 21 `inventory.py` routes cover balances,
 movements, items, UoMs, warehouses, locations, reorder rules, batches, UoM
-conversions and stock counts; `Inventory.tsx` wires only balances/movements and
-uses 4 manual ID fields.
+conversions and stock counts; `Inventory.tsx` wires balances/movements with named
+property/item/warehouse/UoM selectors (auto-filling the item base UoM) and human-readable
+item/warehouse columns; the master-data and stock-count screens remain missing.
 
 **Identified Issues:**
 - 18 of 21 routes have no frontend call, including the entire stock-count lifecycle
   (`POST /stock-counts`, `GET /stock-counts/{id}`, `POST /stock-counts/{id}/lines`,
   `POST /stock-counts/{id}/post`) and all masters (`items`, `uoms`, `warehouses`,
   `locations`, `reorder-rules`, `batches`, `uom-conversions`).
-- Manual ID entry in `Inventory.tsx:159-174`: `property_id`, `item_id`,
-  `warehouse_id`, `uom_id`.
+- Resolved: manual ID entry in `Inventory.tsx` replaced with named selectors;
+  balances/movements now return item/warehouse names and posting timestamps.
 - No transfer/adjustment UI, no low-stock/expiry alerts, no valuation/slow-moving
   reports, no batch/expiry-aware movement selection.
 - `NO FORCE` toggles on `inventory.batch` and ledger tables in `0017`/`0018`
@@ -645,8 +646,8 @@ uses 4 manual ID fields.
   (no direct `stock_balance` writes).
 
 **Required Frontend Tasks:**
-- [ ] **P0** Replace all 4 manual `*Id` fields (`Inventory.tsx:159-174`) with
-  searchable property/item/warehouse/UoM Comboboxes.
+- [x] **P0** Replace all 4 manual `*Id` fields (`Inventory.tsx`) with
+  searchable property/item/warehouse/UoM selectors (named `EntitySelect`).
 - [ ] **P0** Build stock-count workflow (create → add lines → variance review →
   post) and master-data screens for items, UoMs, warehouses/locations, reorder
   rules, batches and UoM conversions.
@@ -685,13 +686,14 @@ uses 4 manual ID fields.
 
 **Current Status:** Partially Implemented. 13 `procurement.py` routes cover
 requests, approvals, orders, receipts, suppliers and supplier invoices;
-`Procurement.tsx` wires request/order basics and uses 5 manual ID fields.
+`Procurement.tsx` wires request/order basics with named property/item/UoM/supplier/
+legal-entity selectors (item selection auto-fills the base UoM) and gated create/order
+actions; supplier directory, receipts and invoice matching remain missing.
 
 **Identified Issues:**
 - 6 unused routes: `POST /purchase-orders/{id}/receipts`, `GET/POST /suppliers`,
   `GET/POST /suppliers/{id}/contacts`, `GET /supplier-invoices`.
-- Manual ID entry in `Procurement.tsx:195-256`: `property_id`,
-  `inventory_item_id`, `uom_id`, `supplier_id`, `legal_entity_id`.
+- Resolved: manual ID entry in `Procurement.tsx` replaced with named selectors.
 - No supplier directory, contact management, supplier invoice matching, quotation
   comparison, partial-delivery receipts UI or returns workflow.
 - `NO FORCE` toggles in `0018`/`0019` require final RLS verification.
@@ -703,8 +705,9 @@ requests, approvals, orders, receipts, suppliers and supplier invoices;
   partial-receipt quantity limits.
 
 **Required Frontend Tasks:**
-- [ ] **P0** Replace all 5 manual ID fields with searchable Comboboxes; default
-  property/legal entity to the active tenant context.
+- [x] **P0** Replace all 5 manual ID fields with searchable named selectors.
+- [ ] **P1** Default property and legal entity from the active tenant context where
+  unambiguous.
 - [ ] **P0** Build supplier/contact directory and goods-receipt workflow (partial
   deliveries, returned quantities) wired to unused endpoints.
 - [ ] **P1** Build supplier-invoice matching screen with variance highlighting and
@@ -735,14 +738,14 @@ requests, approvals, orders, receipts, suppliers and supplier invoices;
 
 ## 11. Laundry & linen
 
-**Current Status:** Partially Implemented. 9 `laundry.py` routes exist for jobs,
+**Current Status:** Partially Implemented. 12 `laundry.py` routes exist for jobs,
 lines, lifecycle actions, linen batches, providers and condition transitions;
-`Laundry.tsx` wires job basics and uses 3 manual ID fields; 3 routes have no
-frontend call.
+`Laundry.tsx` wires job basics with named property/provider/linen-type selectors,
+a condition dropdown and gated actions; provider price management and condition
+logging remain unwired.
 
 **Identified Issues:**
-- Manual ID entry in `Laundry.tsx:130-180`: `property_id`, `provider_id`,
-  `linen_type_id`.
+- Resolved: manual ID entry in `Laundry.tsx` replaced with named selectors.
 - 3 unused routes: `POST /linen-batches/{id}/condition`,
   `GET/POST /providers/{id}/prices`.
 - No housekeeping collection workflow, damage/loss dashboard, provider price
@@ -751,13 +754,13 @@ frontend call.
   constraint index.
 
 **Required Backend Tasks:**
-- [ ] **P1** Add pagination/filtering to job and batch lists and expose linen-type
-  and provider lookup endpoints for pickers.
+- [ ] **P1** Add pagination/filtering to job and batch lists.
+- [x] **P1** Expose linen-type, provider and linen-condition lookup endpoints for pickers.
 - [ ] **P1** Add cost calculation per job/batch from provider prices and condition
   transition rules.
 
 **Required Frontend Tasks:**
-- [ ] **P0** Replace all 3 manual ID fields with searchable Comboboxes.
+- [x] **P0** Replace all 3 manual ID fields with named selectors.
 - [ ] **P1** Wire condition logging and provider price management; add collection/
   dispatch/receive board with damage/loss exceptions.
 - [ ] **P1** Add linen inventory reconciliation linked to housekeeping.
@@ -787,15 +790,16 @@ frontend call.
 
 **Current Status:** Partially Implemented/Possibly Incomplete — `hr.py` has 22
 routes and `payroll.py` 5 routes, **all 22 `hr.py` routes have no matching
-frontend API call**; `Hr.tsx` only displays payroll runs and posts payroll journals
-using 6 manual ID fields (`legal_entity_id`, `accounting_book_id`,
-`financial_period_id`, `journal_id`, plus related).
+frontend API call**; `Hr.tsx` covers payroll runs with named legal-entity/book/period
+selectors (dates auto-filled from the chosen period) and a posted-journal picker;
+the `hr.py` employee/leave/attendance/expense surface has no UI.
 
 **Identified Issues:**
 - No UI for employees, contracts, compensation, leave types/requests/approval,
   shifts, attendance clock-in/out, positions, payroll components or employee
   expenses and their submit/approve/reimburse workflows.
-- 6 manual ID inputs in `Hr.tsx:115-164`.
+- Resolved: the 6 manual ID inputs in `Hr.tsx` were replaced with named selectors;
+  posting is gated on an approved run plus a chosen posted journal.
 - No payslips, leave calendar, attendance corrections or department availability view.
 - Employee expense → approval → reimbursement → finance posting chain unverified.
 
@@ -808,7 +812,7 @@ using 6 manual ID fields (`legal_entity_id`, `accounting_book_id`,
 **Required Frontend Tasks:**
 - [ ] **P0** Build employee directory + detail (contracts, compensation, leave
   balances, documents) and wire all 22 `hr.py` endpoints.
-- [ ] **P0** Replace all 6 manual ID fields in `Hr.tsx` with searchable Comboboxes.
+- [x] **P0** Replace all 6 manual ID fields in `Hr.tsx` with searchable named selectors.
 - [ ] **P1** Build leave request/approval calendar, shift/attendance clock-in/out
   with correction workflow, and employee expense submit/approve/reimburse inbox.
 - [ ] **P1** Add payslip viewer and payroll run approval/posting workflow with
@@ -845,16 +849,18 @@ using 6 manual ID fields (`legal_entity_id`, `accounting_book_id`,
 **Current Status:** Partially Implemented. 44 `finance.py` routes exist (journal
 entries, AP/AR, payments, bank accounts/reconciliations, periods, assets,
 depreciation, budgets/variance, consolidation, intercompany, tax codes/rules,
-accounts, cost centers); `Finance.tsx` wires only journal entries, AP invoices
-and payments and uses **10 `UuidInput` fields**. 37 of 44 routes have no frontend call.
-POS → Finance posting is missing.
+accounts, cost centers); `Finance.tsx` wires journal entries, AP invoices and
+payments with named accounting-book/period/account/entity/supplier selectors,
+debit/credit balance preview and posting disabled until balanced; `UuidInput` was
+deleted. 37 of 44 routes remain unwired; POS → Finance posting is missing.
 
 **Identified Issues:**
 - **P0** POS revenue/tax/cash is not posted to the GL (`pos.py:465-557`).
-- 10 `UuidInput` fields in `Finance.tsx:237-390` (`accounting_book_id`,
-  `financial_period_id`, `debit_account_id`, `credit_account_id`, `property_id`,
-  `legal_entity_id`, `supplier_id`, `ap_invoice_id`) with only a regex check
-  ("Not a valid UUID"); no human-readable account/code/entity pickers.
+- Resolved: the 10 `UuidInput` fields in `Finance.tsx` were replaced with named
+  selectors (accounting books, open periods filtered by book, accounts,
+  legal entities, suppliers, properties, AP invoices) and `UuidInput` was deleted.
+- Resolved: journal form now previews debit vs credit totals, explains imbalance
+  inline and disables submit until balanced.
 - 37 unused finance routes: AR invoices, bank accounts/reconciliations, financial
   periods (close/lock/reopen), assets/categories/depreciation, budgets/variance,
   consolidation groups, intercompany transactions/eliminations, tax codes/rules/
@@ -874,11 +880,12 @@ POS → Finance posting is missing.
   pending approvals) and enforce period lock on all postings.
 
 **Required Frontend Tasks:**
-- [ ] **P0** Replace all 10 `UuidInput` fields (`Finance.tsx:237-390`) with
-  searchable account/book/period/entity/supplier/invoice Comboboxes showing
-  human-readable codes and names; delete `UuidInput` from the codebase once unused.
-- [ ] **P0** Build guided journal entry form with debit/credit balance preview,
-  inline validation and posting confirmation.
+- [x] **P0** Replace all 10 `UuidInput` fields (`Finance.tsx`) with searchable
+  named selectors showing human-readable codes and names; delete `UuidInput` once unused.
+- [x] **P0** Guided journal entry form with debit/credit balance preview, inline
+  validation and submit disabled until balanced.
+- [ ] **P1** Add a posting confirmation step and a post-success link to the created
+  journal entry.
 - [ ] **P0** Wire AR invoices, bank accounts/reconciliations and financial-period
   management (close/lock/reopen with checklist).
 - [ ] **P1** Build master-data screens for chart of accounts, cost centers, tax
@@ -920,16 +927,18 @@ POS → Finance posting is missing.
 
 **Current Status:** Partially Implemented. `backend/app/api/reporting.py` exposes 3
 read-model endpoints over outbox projections (`OccupancyDaily`, `RevenueDaily`,
-`StockValue`) wired via `worker.py`; `Home.tsx` renders real-data 7/30-day KPIs;
-`Reports.tsx` renders 3 tables with a custom date range and DataTable CSV/XLS/print
-of loaded rows.
+`StockValue`) wired via `worker.py`, now returning human-readable property/item/
+warehouse codes and names; `Home.tsx` renders real-data 7/30-day KPIs with named
+properties in the occupancy heatmap; `Reports.tsx` renders 3 tables with a custom
+date range and DataTable CSV/XLS/print of loaded rows.
 
 **Identified Issues:**
 - Only 3 report types; no P&L, balance sheet, cash flow, AP/AR aging,
   budget variance, housekeeping productivity, POS shift, procurement spend or
   consolidated multi-property reports.
-- `Reports.tsx` occupancy/stock columns render raw `property_id`, `item_id`,
-  `warehouse_id` UUIDs; revenue omits `property_id` entirely.
+- Resolved: occupancy/stock/revenue payloads and columns now show human-readable
+  property, item and warehouse names/codes; revenue also shows a property column
+  and humanized line types.
 - No property filter; all 3 endpoints ignore `property_id`, no preset ranges
   (Today/Yesterday/Week/Month/Year/custom), no `start_date <= end_date` validation,
   no pagination or row cap.
@@ -942,7 +951,7 @@ of loaded rows.
 **Required Backend Tasks:**
 - [ ] **P1** Add `property_id`, `status`, `category` and preset-range support plus
   date validation and pagination/limits to all reporting endpoints.
-- [ ] **P1** Replace raw UUIDs in report payloads with `property_code`/`property_name`,
+- [x] **P1** Replace raw UUIDs in report payloads with `property_code`/`property_name`,
   `item_code`/`item_name`, `warehouse_code`/`warehouse_name` (keep IDs for links).
 - [ ] **P1** Add permission-scoped server-side report export endpoints (PDF, XLSX,
   CSV) with an explicit "generate report" contract and audit trail of exports.
@@ -950,8 +959,8 @@ of loaded rows.
   plus scheduled report generation via Celery with outbox-backed delivery.
 
 **Required Frontend Tasks:**
-- [ ] **P0** Replace raw UUID columns in `Reports.tsx` with human-readable names/code
-  and click-through to the underlying records.
+- [x] **P0** Replace raw UUID columns in `Reports.tsx` with human-readable names/codes.
+- [ ] **P1** Add click-through from report rows to the underlying records.
 - [ ] **P0** Add Today/Yesterday/Week/Month/Year/custom range presets, `DateRangeField`
   validation (`start <= end`, max span), and property/Outlet/Warehouse filters.
 - [ ] **P1** Build a report catalog with categories, search, preview → generate →
@@ -995,17 +1004,22 @@ of loaded rows.
 
 ## 15. Platform administration & SaaS billing
 
-**Current Status:** Partially Implemented. 13 platform routes (10 guarded by
-`require_platform_admin`, 3 requiring system-admin banner handling) plus 11
-`subscription.py` routes; `PlatformAdmin.tsx` and `Billing.tsx` provide basic
-management. 5 platform and 3 subscription routes have no frontend call;
-`Billing.tsx` uses 3 manual ID fields.
+**Current Status:** Partially Implemented. 15 platform routes (guarded by
+`require_platform_admin` via the admin dependency alias) plus 13 `subscription.py`
+routes; `PlatformAdmin.tsx` and `Billing.tsx` provide basic management. 5 platform
+and 3 subscription routes have no frontend call; `Billing.tsx` now uses named
+plan/module/property selectors with plan-name columns and gated period transitions,
+and `PlatformAdmin.tsx` grants by user picker and shows user names.
 
 **Identified Issues:**
-- `Billing.tsx:198,229,244`: `planId`, `moduleId`, `propertyId` typed manually.
-- `PlatformAdmin.tsx:331`: `userIdToGrant` typed manually.
+- Resolved: `Billing.tsx` plan/module/property raw ID inputs replaced with named
+  selectors; plan selection auto-fills billing interval; period lock/close/invoice
+  buttons disabled for invalid statuses; subscription table shows plan names.
+- Resolved: `PlatformAdmin.tsx` admin table shows user names/emails instead of user
+  UUIDs; grant uses an already-selected user picker.
 - Unused routes: `GET/POST /platform/plans`, `GET/POST /platform/modules`,
   `POST /platform/plans/{id}/modules`, `GET /usage-metrics`, `GET/POST /usage-rates`.
+  (New `/billing/plans` and `/billing/modules` read lookups power the tenant pickers.)
 - `PlatformAdmin.tsx` shows tenant/admin/user chips only; no MRR, module adoption,
   onboarding status, outbox/dead-letter queue widgets or tenant detail drill-down.
 - `Billing.tsx` lacks upgrade/downgrade guidance, grace periods, dunning and
@@ -1021,8 +1035,8 @@ management. 5 platform and 3 subscription routes have no frontend call;
 - [ ] **P2** Add grace-period and dunning state transitions with outbox notifications.
 
 **Required Frontend Tasks:**
-- [ ] **P0** Replace raw IDs in `Billing.tsx` and `PlatformAdmin.tsx` with searchable
-  Comboboxes by name/code/email.
+- [x] **P0** Replace raw IDs in `Billing.tsx` and `PlatformAdmin.tsx` with searchable
+  named selectors by name/code/email. (Platform admin lists now show user names.)
 - [ ] **P1** Wire plan/module catalogs, plan-module linking, usage rates/metrics and
   subscription change wizards with impact preview.
 - [ ] **P1** Build platform dashboard widgets (MRR, module adoption, onboarding,

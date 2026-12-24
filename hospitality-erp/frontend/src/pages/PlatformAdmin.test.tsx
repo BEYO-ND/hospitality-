@@ -56,10 +56,10 @@ test("shows platform-wide statistics", async () => {
   expect(chip("Tenants")).toHaveTextContent("2");
 });
 
-test("lists tenants and admins", async () => {
+test("lists tenants and admins with readable user names", async () => {
   renderWithQuery(<PlatformAdmin token="t" />);
   expect(await screen.findByText("demo")).toBeInTheDocument();
-  expect(await screen.findByText("user-1")).toBeInTheDocument();
+  expect(await screen.findByText("Admin One (admin@example.com)")).toBeInTheDocument();
 });
 
 test("creates and updates a tenant", async () => {
@@ -111,7 +111,7 @@ test("creates a tenant administrator for the selected tenant", async () => {
 
 test("grants and suspends a platform admin", async () => {
   renderWithQuery(<PlatformAdmin token="t" />);
-  await screen.findByText("user-1");
+  await screen.findByText("Admin One (admin@example.com)");
 
   const userSelect = await screen.findByLabelText("Select a user to grant platform administration");
   expect(within(userSelect).queryByText(/Admin One/)).not.toBeInTheDocument();

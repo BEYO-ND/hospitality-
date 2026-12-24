@@ -291,7 +291,13 @@ export function PlatformAdmin({ token }: Props) {
             {
               key: "user_id",
               header: t("platform.user"),
-              render: (row) => <span className="font-mono text-xs">{row.user_id}</span>,
+              render: (row) => {
+                const user = (users.data ?? []).find((candidate) => candidate.id === row.user_id);
+                if (!user) {
+                  return <span>{t("platform.unknownUser")}</span>;
+                }
+                return <span>{user.display_name ? `${user.display_name} (${user.email})` : user.email}</span>;
+              },
             },
             { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
             {

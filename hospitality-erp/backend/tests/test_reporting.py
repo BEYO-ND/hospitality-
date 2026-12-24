@@ -185,9 +185,16 @@ async def _scenario() -> None:
             report = await client.get("/api/v1/reports/occupancy?start_date=2027-03-01&end_date=2027-03-31", headers=headers)
             assert report.status_code == 200
             assert [row["rooms_occupied"] for row in report.json()] == [1, 1]
+            assert report.json()[0]["property_name"]
+            revenue_report = await client.get(
+                "/api/v1/reports/revenue?start_date=2026-01-01&end_date=2027-12-31", headers=headers
+            )
+            assert revenue_report.status_code == 200
+            assert revenue_report.json()[0]["property_code"]
             stock_report = await client.get("/api/v1/reports/stock", headers=headers)
             assert stock_report.status_code == 200
             assert len(stock_report.json()) == 1
+            assert stock_report.json()[0]["item_name"] and stock_report.json()[0]["warehouse_name"]
     finally:
         async with tenant_session(tenant_id) as session:
             for table in ("reporting.occupancy_daily", "reporting.revenue_daily", "reporting.stock_value", "reporting.projection_checkpoint"):

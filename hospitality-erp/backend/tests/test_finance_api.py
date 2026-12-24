@@ -403,6 +403,11 @@ async def _scenario() -> None:
             assert reopened.json()["status"] == "open"
             periods = await client.get("/api/v1/financial-periods", headers=headers)
             assert len(periods.json()) == 2
+            assert all(p["start_date"] <= p["end_date"] and p["accounting_book_id"] for p in periods.json())
+            books = await client.get("/api/v1/accounting-books", headers=headers)
+            assert books.status_code == 200
+            assert [b["code"] for b in books.json()] == ["MAIN"]
+            assert {"id", "code", "name", "status"} <= set(books.json()[0])
 
             category = await client.post(
                 "/api/v1/asset-categories",

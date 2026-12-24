@@ -164,12 +164,16 @@ export function postFolioPayment(
 
 export interface OccupancyRow {
   property_id: string;
+  property_code?: string;
+  property_name?: string;
   stay_date: string;
   rooms_occupied: number;
 }
 
 export interface RevenueRow {
   property_id: string;
+  property_code?: string;
+  property_name?: string;
   business_date: string;
   line_type: string;
   amount: string;
@@ -177,7 +181,11 @@ export interface RevenueRow {
 
 export interface StockRow {
   item_id: string;
+  item_code?: string;
+  item_name?: string;
   warehouse_id: string;
+  warehouse_code?: string;
+  warehouse_name?: string;
   quantity: string;
   value_amount: string;
 }
@@ -262,6 +270,10 @@ export function cancelOrder(token: string, orderId: string): Promise<Order> {
 export interface StockBalance {
   item_id: string;
   warehouse_id: string;
+  item_code: string;
+  item_name: string;
+  warehouse_code: string;
+  warehouse_name: string;
   quantity: string;
   average_cost: string;
 }
@@ -271,6 +283,34 @@ export interface StockMovement {
   movement_type: string;
   quantity: string;
   unit_cost: string;
+  item_id: string;
+  item_code: string;
+  item_name: string;
+  warehouse_name: string;
+  posted_at: string;
+}
+
+export interface InventoryItemRow {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+  property_id: string | null;
+  base_uom_id: string;
+}
+
+export interface InventoryWarehouseRow {
+  id: string;
+  code: string;
+  name: string;
+  warehouse_type: string;
+}
+
+export interface UomRow {
+  id: string;
+  code: string;
+  name: string;
+  dimension: string;
 }
 
 export function listStockBalances(token: string): Promise<StockBalance[]> {
@@ -279,6 +319,18 @@ export function listStockBalances(token: string): Promise<StockBalance[]> {
 
 export function listStockMovements(token: string): Promise<StockMovement[]> {
   return request<StockMovement[]>("/stock-movements", { headers: auth(token) });
+}
+
+export function listInventoryItems(token: string): Promise<InventoryItemRow[]> {
+  return request<InventoryItemRow[]>("/items", { headers: auth(token) });
+}
+
+export function listWarehouses(token: string): Promise<InventoryWarehouseRow[]> {
+  return request<InventoryWarehouseRow[]>("/warehouses", { headers: auth(token) });
+}
+
+export function listUoms(token: string): Promise<UomRow[]> {
+  return request<UomRow[]>("/uoms", { headers: auth(token) });
 }
 
 export interface MovementCreate {
@@ -420,6 +472,28 @@ export interface Subscription {
   status: string;
   base_amount: string;
   billing_interval: string;
+  plan_id?: string;
+  plan_name?: string;
+  plan_code?: string;
+  currency_code?: string;
+  start_date?: string;
+  end_date?: string | null;
+}
+
+export interface BillingPlanRow {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  billing_interval: string;
+}
+
+export interface BillingModuleRow {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  is_core: boolean;
 }
 
 export interface BillingPeriod {
@@ -431,6 +505,14 @@ export interface BillingPeriod {
 
 export function listSubscriptions(token: string): Promise<Subscription[]> {
   return request<Subscription[]>("/subscriptions", { headers: auth(token) });
+}
+
+export function listBillingPlans(token: string): Promise<BillingPlanRow[]> {
+  return request<BillingPlanRow[]>("/billing/plans", { headers: auth(token) });
+}
+
+export function listBillingModules(token: string): Promise<BillingModuleRow[]> {
+  return request<BillingModuleRow[]>("/billing/modules", { headers: auth(token) });
 }
 
 export function createSubscription(
@@ -768,6 +850,39 @@ export interface LaundryJob {
   status: string;
   service_mode: string;
   total_cost: string;
+}
+
+export interface LinenTypeRow {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+}
+
+export interface LaundryProviderRow {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+}
+
+export interface LinenConditionRow {
+  code: string;
+  name: string;
+  is_terminal: boolean;
+  sort_order: number;
+}
+
+export function listLinenTypes(token: string): Promise<LinenTypeRow[]> {
+  return request<LinenTypeRow[]>("/laundry/linen-types", { headers: auth(token) });
+}
+
+export function listLaundryProviders(token: string): Promise<LaundryProviderRow[]> {
+  return request<LaundryProviderRow[]>("/laundry/providers", { headers: auth(token) });
+}
+
+export function listLinenConditions(token: string): Promise<LinenConditionRow[]> {
+  return request<LinenConditionRow[]>("/laundry/linen-conditions", { headers: auth(token) });
 }
 
 export function listLaundryJobs(token: string): Promise<LaundryJob[]> {

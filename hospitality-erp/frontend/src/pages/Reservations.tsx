@@ -26,7 +26,6 @@ import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { Combobox } from "../components/ui/combobox";
 import { DataTable } from "../components/ui/data-table";
-import { CopyButton } from "../components/ui/copy-button";
 import { Drawer } from "../components/ui/drawer";
 import { Modal } from "../components/ui/modal";
 import { toast } from "../components/ui/toast";
@@ -191,6 +190,16 @@ export function Reservations({ token, defaultPropertyId }: Props) {
     queryFn: () => listAccommodationCategories(token),
   });
   const units = useQuery({ queryKey: ["accommodation-units"], queryFn: () => listAccommodationUnits(token) });
+  const unitLabel = (unitId: string | null) => {
+    if (!unitId) {
+      return t("reservations.noUnit");
+    }
+    const unit = (units.data ?? []).find((row) => row.id === unitId);
+    if (!unit) {
+      return t("reservations.unknownUnit");
+    }
+    return unit.name ? `${unit.code} - ${unit.name}` : unit.code;
+  };
   const {
     register,
     handleSubmit,
@@ -663,12 +672,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">{t("reservations.detailUnit")}</dt>
-                <dd className="flex items-center gap-1 font-mono text-xs">
-                  {detail.data.accommodation_unit_id ?? "unassigned"}{" "}
-                  {detail.data.accommodation_unit_id && (
-                    <CopyButton value={detail.data.accommodation_unit_id} label="unit id" />
-                  )}
-                </dd>
+                <dd>{unitLabel(detail.data.accommodation_unit_id)}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">{t("common.total")}</dt>
@@ -726,7 +730,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                 [t("common.status"), detail.data.status_code],
                 [t("reservations.checkIn"), formatDate(detail.data.check_in_date)],
                 [t("reservations.checkOut"), formatDate(detail.data.check_out_date)],
-                [t("reservations.unit"), detail.data.accommodation_unit_id ?? "—"],
+                [t("reservations.unit"), unitLabel(detail.data.accommodation_unit_id)],
                 [t("common.total"), formatMoney(detail.data.total_amount)],
               ] as [string, string][]
             ).map(([label, value]) => (

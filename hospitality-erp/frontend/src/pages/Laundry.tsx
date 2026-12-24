@@ -1,8 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { addLaundryLine, createLaundryJob, laundryAction, listLaundryJobs } from "../api";
+import {
+  addLaundryLine,
+  createLaundryJob,
+  laundryAction,
+  listLaundryJobs,
+  listLaundryProviders,
+  listLinenConditions,
+  listLinenTypes,
+  listProperties,
+} from "../api";
 import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
+import { EntitySelect } from "../components/ui/entity-select";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
 import { DataTable } from "../components/ui/data-table";
@@ -27,6 +37,10 @@ export function Laundry({ token }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
 
   const jobs = useQuery({ queryKey: ["laundry-jobs"], queryFn: () => listLaundryJobs(token) });
+  const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
+  const providers = useQuery({ queryKey: ["laundry-providers"], queryFn: () => listLaundryProviders(token) });
+  const linenTypes = useQuery({ queryKey: ["linen-types"], queryFn: () => listLinenTypes(token) });
+  const conditions = useQuery({ queryKey: ["linen-conditions"], queryFn: () => listLinenConditions(token) });
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["laundry-jobs"] });
 
   const create = useMutation({
@@ -126,10 +140,12 @@ export function Laundry({ token }: Props) {
 
       <Section title={t("laundry.newJob")}>
         <div id="new-job" className="grid max-w-xl gap-3">
-          <Input
-            placeholder={t("common.propertyId")}
+          <EntitySelect
+            label={t("common.property")}
+            options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
             value={jobForm.property_id}
-            onChange={(e) => setJobForm({ ...jobForm, property_id: e.target.value })}
+            onChange={(property_id) => setJobForm({ ...jobForm, property_id })}
+            disabled={properties.isLoading}
           />
           <label className="grid gap-1 text-sm font-medium">
             {t("laundry.serviceMode")}
@@ -143,13 +159,23 @@ export function Laundry({ token }: Props) {
             </select>
           </label>
           {jobForm.service_mode === "outsourced" && (
-            <Input
-              placeholder={t("laundry.providerId")}
+            <EntitySelect
+              label={t("laundry.provider")}
+              options={(providers.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
               value={jobForm.provider_id}
-              onChange={(e) => setJobForm({ ...jobForm, provider_id: e.target.value })}
+              onChange={(provider_id) => setJobForm({ ...jobForm, provider_id })}
+              disabled={providers.isLoading}
             />
           )}
-          <Button className="w-40" disabled={create.isPending} onClick={() => create.mutate()}>
+          <Button
+            className="w-40"
+            disabled={
+              create.isPending ||
+              !jobForm.property_id ||
+              (jobForm.service_mode === "outsourced" && !jobForm.provider_id)
+            }
+            onClick={() => create.mutate()}
+          >
             {t("laundry.createJob")}
           </Button>
         </div>
@@ -176,27 +202,46 @@ export function Laundry({ token }: Props) {
               </Button>
             </div>
             <h3 className="mt-2">{t("laundry.addLine")}</h3>
-            <Input
-              placeholder={t("laundry.linenTypeId")}
+            <EntitySelect
+              label={t("laundry.linenType")}
+              options={(linenTypes.data ?? []).map((lt) => ({ value: lt.id, label: lt.name, description: lt.code }))}
               value={lineForm.linen_type_id}
-              onChange={(e) => setLineForm({ ...lineForm, linen_type_id: e.target.value })}
+              onChange={(linen_type_id) => setLineForm({ ...lineForm, linen_type_id })}
+              disabled={linenTypes.isLoading}
             />
+            <label className="grid gap-1 text-sm font-medium">
+              {t("laundry.conditionCode")}
+              <select
+                aria-label={t("laundry.conditionCode")}
+                className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
+                value={lineForm.condition_code}
+                onChange={(e) => setLineForm({ ...lineForm, condition_code: e.target.value })}
+              >
+                {(conditions.data ?? []).map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
             <Input
-              placeholder={t("laundry.conditionCode")}
-              value={lineForm.condition_code}
-              onChange={(e) => setLineForm({ ...lineForm, condition_code: e.target.value })}
-            />
-            <Input
+              aria-label={t("common.quantity")}
               placeholder={t("common.quantity")}
               value={lineForm.quantity}
               onChange={(e) => setLineForm({ ...lineForm, quantity: e.target.value })}
             />
             <Input
+              aria-label={t("common.unitCost")}
               placeholder={t("common.unitCost")}
               value={lineForm.unit_cost}
               onChange={(e) => setLineForm({ ...lineForm, unit_cost: e.target.value })}
             />
-            <Button className="w-32" variant="secondary" disabled={addLine.isPending} onClick={() => addLine.mutate()}>
+            <Button
+              className="w-32"
+              variant="secondary"
+              disabled={addLine.isPending || !lineForm.linen_type_id || Number(lineForm.quantity) <= 0}
+              onClick={() => addLine.mutate()}
+            >
               {t("laundry.addLine")}
             </Button>
           </div>

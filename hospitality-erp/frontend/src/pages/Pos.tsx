@@ -340,9 +340,9 @@ export function Pos({ token }: Props) {
     try {
       for (const sale of [...queue]) {
         try {
-          await submitSale(sale);
+          const result = await submitSale(sale);
           setQueue(dequeueSale(scope, sale.clientKey));
-          toast(t("pos.synced", { number: sale.clientKey.slice(0, 8) }), "success");
+          toast(t("pos.synced", { number: result.number }), "success");
         } catch (error) {
           if (!isNetworkError(error)) {
             toast(error instanceof Error ? error.message : t("ui.somethingWrong"), "error");

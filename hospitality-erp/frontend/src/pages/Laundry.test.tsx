@@ -11,6 +11,16 @@ vi.mock("../api", () => ({
     .mockResolvedValue([
       { id: "job-1", job_number: "LJ-1", status: "draft", service_mode: "internal", total_cost: "10.0000" },
     ]),
+  listProperties: vi.fn().mockResolvedValue([{ id: "prop-1", code: "P1", name: "Grand Horizon" }]),
+  listLaundryProviders: vi
+    .fn()
+    .mockResolvedValue([{ id: "provider-1", code: "CLEAN", name: "City Linen Co", status: "active" }]),
+  listLinenTypes: vi.fn().mockResolvedValue([{ id: "linen-1", code: "SHEET", name: "Queen sheet", status: "active" }]),
+  listLinenConditions: vi.fn().mockResolvedValue([
+    { code: "clean", name: "Clean", is_terminal: false, sort_order: 1 },
+    { code: "used", name: "Used", is_terminal: false, sort_order: 2 },
+    { code: "discarded", name: "Discarded", is_terminal: true, sort_order: 3 },
+  ]),
   createLaundryJob: vi.fn().mockResolvedValue({ id: "job-2", job_number: "LJ-2", status: "draft" }),
   addLaundryLine: vi.fn().mockResolvedValue({ id: "line-1", total_cost: "10.0000" }),
   laundryAction: vi.fn().mockResolvedValue({
@@ -27,13 +37,15 @@ function renderWithQuery(ui: React.ReactElement) {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
-test("lists jobs and creates an outsourced job with a provider", async () => {
+test("lists jobs and creates an outsourced job using a named provider", async () => {
   renderWithQuery(<Laundry token="t" />);
   expect(await screen.findByText("LJ-1")).toBeInTheDocument();
+  expect(await screen.findByRole("option", { name: "Grand Horizon — P1" })).toBeInTheDocument();
 
-  fireEvent.change(screen.getByPlaceholderText("Property ID"), { target: { value: "prop-1" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Property" }), { target: { value: "prop-1" } });
   fireEvent.change(screen.getByRole("combobox", { name: "Service mode" }), { target: { value: "outsourced" } });
-  fireEvent.change(await screen.findByPlaceholderText("Provider ID"), { target: { value: "provider-1" } });
+  expect(await screen.findByRole("option", { name: "City Linen Co — CLEAN" })).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("combobox", { name: "Laundry provider" }), { target: { value: "provider-1" } });
   fireEvent.click(screen.getByRole("button", { name: /create job/i }));
   await waitFor(() =>
     expect(vi.mocked(createLaundryJob)).toHaveBeenCalledWith("t", {
@@ -45,18 +57,21 @@ test("lists jobs and creates an outsourced job with a provider", async () => {
   );
 });
 
-test("adds a line and dispatches the selected job", async () => {
+test("adds a line with a readable linen type and condition, then dispatches", async () => {
   renderWithQuery(<Laundry token="t" />);
   fireEvent.click(await screen.findByRole("button", { name: /^select$/i }));
 
-  fireEvent.change(screen.getByPlaceholderText("Linen type ID"), { target: { value: "linen-1" } });
+  expect(await screen.findByRole("option", { name: "Queen sheet — SHEET" })).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: "Used" })).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("combobox", { name: "Linen type" }), { target: { value: "linen-1" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Condition code" }), { target: { value: "clean" } });
   fireEvent.change(screen.getByPlaceholderText("Quantity"), { target: { value: "5" } });
   fireEvent.change(screen.getByPlaceholderText("Unit cost"), { target: { value: "2" } });
   fireEvent.click(screen.getByRole("button", { name: /add line/i }));
   await waitFor(() =>
     expect(vi.mocked(addLaundryLine)).toHaveBeenCalledWith("t", "job-1", {
       linen_type_id: "linen-1",
-      condition_code: "used",
+      condition_code: "clean",
       quantity: "5",
       unit_cost: "2",
     }),

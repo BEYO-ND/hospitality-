@@ -4,13 +4,19 @@ import {
   approvePurchaseRequest,
   createPurchaseRequest,
   issuePurchaseOrder,
+  listInventoryItems,
+  listLegalEntities,
+  listProperties,
   listPurchaseOrders,
   listPurchaseRequests,
+  listSuppliers,
+  listUoms,
   orderFromRequest,
   submitPurchaseRequest,
 } from "../api";
 import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
+import { EntitySelect } from "../components/ui/entity-select";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
 import { DataTable } from "../components/ui/data-table";
@@ -43,6 +49,18 @@ export function Procurement({ token }: Props) {
 
   const requests = useQuery({ queryKey: ["purchase-requests"], queryFn: () => listPurchaseRequests(token) });
   const orders = useQuery({ queryKey: ["purchase-orders"], queryFn: () => listPurchaseOrders(token) });
+  const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
+  const items = useQuery({ queryKey: ["inventory-items"], queryFn: () => listInventoryItems(token) });
+  const uoms = useQuery({ queryKey: ["uoms"], queryFn: () => listUoms(token) });
+  const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: () => listSuppliers(token) });
+  const legalEntities = useQuery({ queryKey: ["legal-entities"], queryFn: () => listLegalEntities(token) });
+
+  const requestComplete =
+    !!request.property_id &&
+    request.description.trim() !== "" &&
+    Number(request.quantity) > 0 &&
+    Number(request.estimated_unit_cost) >= 0;
+  const orderComplete = !!order.supplier_id && !!order.legal_entity_id;
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["purchase-requests"] });
     void queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
@@ -191,37 +209,55 @@ export function Procurement({ token }: Props) {
 
       <Section title={t("procurement.newRequest")}>
         <div id="new-request" className="grid max-w-xl gap-3">
-          <Input
-            placeholder={t("common.propertyId")}
+          <EntitySelect
+            label={t("common.property")}
+            options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
             value={request.property_id}
-            onChange={(e) => setRequest({ ...request, property_id: e.target.value })}
+            onChange={(property_id) => setRequest({ ...request, property_id })}
+            disabled={properties.isLoading}
           />
           <Input
+            aria-label={t("procurement.lineDescription")}
             placeholder={t("procurement.lineDescription")}
             value={request.description}
             onChange={(e) => setRequest({ ...request, description: e.target.value })}
           />
           <Input
+            aria-label={t("common.quantity")}
             placeholder={t("common.quantity")}
             value={request.quantity}
             onChange={(e) => setRequest({ ...request, quantity: e.target.value })}
           />
           <Input
+            aria-label={t("procurement.estimatedUnitCost")}
             placeholder={t("procurement.estimatedUnitCost")}
             value={request.estimated_unit_cost}
             onChange={(e) => setRequest({ ...request, estimated_unit_cost: e.target.value })}
           />
-          <Input
-            placeholder={t("procurement.inventoryItemId")}
+          <EntitySelect
+            label={t("procurement.inventoryItem")}
+            options={(items.data ?? [])
+              .filter((i) => i.status !== "inactive")
+              .map((i) => ({ value: i.id, label: i.name, description: i.code }))}
             value={request.inventory_item_id}
-            onChange={(e) => setRequest({ ...request, inventory_item_id: e.target.value })}
+            onChange={(inventory_item_id) => {
+              const item = (items.data ?? []).find((i) => i.id === inventory_item_id);
+              setRequest({
+                ...request,
+                inventory_item_id,
+                uom_id: item?.base_uom_id ?? request.uom_id,
+              });
+            }}
+            disabled={items.isLoading}
           />
-          <Input
-            placeholder={t("procurement.uomId")}
+          <EntitySelect
+            label={t("procurement.uom")}
+            options={(uoms.data ?? []).map((u) => ({ value: u.id, label: u.name, description: u.code }))}
             value={request.uom_id}
-            onChange={(e) => setRequest({ ...request, uom_id: e.target.value })}
+            onChange={(uom_id) => setRequest({ ...request, uom_id })}
+            disabled={uoms.isLoading}
           />
-          <Button className="w-40" disabled={create.isPending} onClick={() => create.mutate()}>
+          <Button className="w-40" disabled={create.isPending || !requestComplete} onClick={() => create.mutate()}>
             {t("procurement.createRequest")}
           </Button>
         </div>
@@ -247,17 +283,27 @@ export function Procurement({ token }: Props) {
                 {t("procurement.reject")}
               </Button>
             </div>
-            <Input
-              placeholder={t("procurement.supplierId")}
+            <EntitySelect
+              label={t("procurement.supplier")}
+              options={(suppliers.data ?? [])
+                .filter((s) => s.status !== "inactive")
+                .map((s) => ({ value: s.id, label: s.name || s.code || "", description: s.code }))}
               value={order.supplier_id}
-              onChange={(e) => setOrder({ ...order, supplier_id: e.target.value })}
+              onChange={(supplier_id) => setOrder({ ...order, supplier_id })}
+              disabled={suppliers.isLoading}
             />
-            <Input
-              placeholder={t("procurement.legalEntityId")}
+            <EntitySelect
+              label={t("procurement.legalEntity")}
+              options={(legalEntities.data ?? []).map((e) => ({
+                value: e.id,
+                label: e.legal_name || e.name || e.code || "",
+                description: e.code,
+              }))}
               value={order.legal_entity_id}
-              onChange={(e) => setOrder({ ...order, legal_entity_id: e.target.value })}
+              onChange={(legal_entity_id) => setOrder({ ...order, legal_entity_id })}
+              disabled={legalEntities.isLoading}
             />
-            <Button className="w-52" onClick={() => toOrder.mutate()} disabled={toOrder.isPending}>
+            <Button className="w-52" onClick={() => toOrder.mutate()} disabled={toOrder.isPending || !orderComplete}>
               {t("procurement.createOrder")}
             </Button>
           </div>

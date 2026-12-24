@@ -18,6 +18,17 @@ interface Props {
 const today = todayIso();
 const monthAgo = addDaysIso(-30);
 
+function namedWithCode(name?: string, code?: string, fallback = ""): string {
+  const cleanName = name?.trim();
+  const cleanCode = code?.trim();
+  if (cleanName && cleanCode && cleanName !== cleanCode) return `${cleanName} (${cleanCode})`;
+  return cleanName || cleanCode || fallback;
+}
+
+function humanizeLineType(value: string): string {
+  return value.replaceAll("_", " ").replace(/^\w/, (char) => char.toUpperCase());
+}
+
 export function Reports({ token }: Props) {
   const [range, setRange] = useState({ start: monthAgo, end: today });
   const [applied, setApplied] = useState(range);
@@ -87,9 +98,11 @@ export function Reports({ token }: Props) {
             storageKey="reports-occupancy"
             columns={[
               {
-                key: "property_id",
+                key: "property_name",
                 header: t("reports.property"),
-                render: (row) => <span className="font-mono text-xs">{row.property_id}</span>,
+                render: (row) => (
+                  <span>{namedWithCode(row.property_name, row.property_code, t("reports.unknownProperty"))}</span>
+                ),
               },
               { key: "stay_date", header: t("reports.date"), sortable: true },
               { key: "rooms_occupied", header: t("reports.roomsOccupied"), sortable: true },
@@ -116,13 +129,25 @@ export function Reports({ token }: Props) {
           <DataTable
             storageKey="reports-revenue"
             columns={[
-              { key: "business_date", header: "Date", sortable: true },
-              { key: "line_type", header: t("reports.lineType"), sortable: true },
+              {
+                key: "property_name",
+                header: t("reports.property"),
+                render: (row) => (
+                  <span>{namedWithCode(row.property_name, row.property_code, t("reports.unknownProperty"))}</span>
+                ),
+              },
+              { key: "business_date", header: t("reports.date"), sortable: true },
+              {
+                key: "line_type",
+                header: t("reports.lineType"),
+                sortable: true,
+                render: (row) => humanizeLineType(row.line_type),
+              },
               { key: "amount", header: t("reports.amount"), sortable: true },
             ]}
             caption={t("reports.revenueCaption")}
             rows={revenue.data ?? []}
-            rowKey={(row) => `${row.business_date}-${row.line_type}`}
+            rowKey={(row) => `${row.property_id}-${row.business_date}-${row.line_type}`}
             loading={revenue.isLoading}
             searchable
             emptyTitle={t("reports.emptyRevenue")}
@@ -143,14 +168,16 @@ export function Reports({ token }: Props) {
             storageKey="reports-stock"
             columns={[
               {
-                key: "item_id",
+                key: "item_name",
                 header: t("reports.item"),
-                render: (row) => <span className="font-mono text-xs">{row.item_id}</span>,
+                render: (row) => <span>{namedWithCode(row.item_name, row.item_code, t("reports.unknownItem"))}</span>,
               },
               {
-                key: "warehouse_id",
+                key: "warehouse_name",
                 header: t("reports.warehouse"),
-                render: (row) => <span className="font-mono text-xs">{row.warehouse_id}</span>,
+                render: (row) => (
+                  <span>{namedWithCode(row.warehouse_name, row.warehouse_code, t("reports.unknownWarehouse"))}</span>
+                ),
               },
               { key: "quantity", header: t("reports.quantity"), sortable: true },
               { key: "value_amount", header: t("reports.value"), sortable: true },

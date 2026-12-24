@@ -243,10 +243,13 @@ async def _scenario() -> None:
             assert balances.status_code == 200
             row = balances.json()[0]
             assert row["quantity"] == "16.0000"
+            assert row["item_name"] and row["warehouse_name"]
 
             movements = await client.get("/api/v1/stock-movements", headers=headers)
             assert movements.status_code == 200
             assert len(movements.json()) == 4
+            assert all(m["item_name"] and "posted_at" in m for m in movements.json())
+            assert all(item.get("base_uom_id") for item in items.json())
 
             count = await client.post(
                 "/api/v1/stock-counts",

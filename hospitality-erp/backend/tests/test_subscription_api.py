@@ -182,6 +182,15 @@ async def _scenario() -> None:
             listing = await client.get("/api/v1/subscriptions", headers=headers)
             assert listing.status_code == 200
             assert len(listing.json()) == 1
+            assert listing.json()[0]["plan_name"] == "Plan"
+            assert listing.json()[0]["plan_code"] == f"plan-{suffix}"
+
+            plans = await client.get("/api/v1/billing/plans", headers=headers)
+            assert plans.status_code == 200
+            assert any(p["name"] == "Plan" and p["billing_interval"] == "monthly" for p in plans.json())
+            modules = await client.get("/api/v1/billing/modules", headers=headers)
+            assert modules.status_code == 200
+            assert any(m["name"] == "Module" and m["code"] == f"mod-{suffix}" for m in modules.json())
 
             rate = await client.post(
                 "/api/v1/usage-rates",

@@ -1,8 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { approvePayrollRun, calculatePayrollRun, createPayrollRun, listPayrollRuns, postPayrollRun } from "../api";
+import {
+  approvePayrollRun,
+  calculatePayrollRun,
+  createPayrollRun,
+  listAccountingBooks,
+  listFinancialPeriods,
+  listJournalEntries,
+  listLegalEntities,
+  listPayrollRuns,
+  postPayrollRun,
+} from "../api";
 import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
+import { EntitySelect } from "../components/ui/entity-select";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
 import { DataTable } from "../components/ui/data-table";
@@ -32,7 +43,25 @@ export function Hr({ token }: Props) {
   const [journalId, setJournalId] = useState("");
 
   const runs = useQuery({ queryKey: ["payroll-runs"], queryFn: () => listPayrollRuns(token) });
+  const legalEntities = useQuery({ queryKey: ["legal-entities"], queryFn: () => listLegalEntities(token) });
+  const accountingBooks = useQuery({ queryKey: ["accounting-books"], queryFn: () => listAccountingBooks(token) });
+  const periods = useQuery({ queryKey: ["financial-periods"], queryFn: () => listFinancialPeriods(token) });
+  const journals = useQuery({ queryKey: ["journal-entries"], queryFn: () => listJournalEntries(token) });
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["payroll-runs"] });
+
+  const bookPeriods = (periods.data ?? []).filter(
+    (p) =>
+      (!run.accounting_book_id || p.accounting_book_id === run.accounting_book_id) &&
+      (!p.status || p.status === "open"),
+  );
+  const postedJournals = (journals.data ?? []).filter((j) => j.status === "posted");
+  const runComplete =
+    !!run.legal_entity_id &&
+    !!run.accounting_book_id &&
+    !!run.financial_period_id &&
+    !!run.period_start &&
+    !!run.period_end &&
+    run.period_end >= run.period_start;
 
   const create = useMutation({
     mutationFn: () => createPayrollRun(token, run),
@@ -111,20 +140,48 @@ export function Hr({ token }: Props) {
 
       <Section title={t("hr.newRun")}>
         <div id="new-run" className="grid max-w-xl gap-3">
-          <Input
-            placeholder={t("hr.legalEntityId")}
+          <EntitySelect
+            label={t("hr.legalEntity")}
+            options={(legalEntities.data ?? []).map((e) => ({
+              value: e.id,
+              label: e.legal_name || e.name || e.code || "",
+              description: e.code,
+            }))}
             value={run.legal_entity_id}
-            onChange={(e) => setRun({ ...run, legal_entity_id: e.target.value })}
+            onChange={(legal_entity_id) => setRun({ ...run, legal_entity_id })}
+            disabled={legalEntities.isLoading}
           />
-          <Input
-            placeholder={t("hr.accountingBookId")}
+          <EntitySelect
+            label={t("hr.accountingBook")}
+            options={(accountingBooks.data ?? []).map((b) => ({
+              value: b.id,
+              label: b.name || b.code || "",
+              description: b.code,
+            }))}
             value={run.accounting_book_id}
-            onChange={(e) => setRun({ ...run, accounting_book_id: e.target.value })}
+            onChange={(accounting_book_id) =>
+              setRun({ ...run, accounting_book_id, financial_period_id: "", period_start: "", period_end: "" })
+            }
+            disabled={accountingBooks.isLoading}
           />
-          <Input
-            placeholder={t("hr.financialPeriodId")}
+          <EntitySelect
+            label={t("hr.financialPeriod")}
+            options={bookPeriods.map((p) => ({
+              value: p.id,
+              label: `${p.year}-${String(p.month).padStart(2, "0")} (${p.start_date} → ${p.end_date})`,
+            }))}
             value={run.financial_period_id}
-            onChange={(e) => setRun({ ...run, financial_period_id: e.target.value })}
+            onChange={(financial_period_id) => {
+              const period = bookPeriods.find((p) => p.id === financial_period_id);
+              setRun({
+                ...run,
+                financial_period_id,
+                period_start: period?.start_date ?? run.period_start,
+                period_end: period?.end_date ?? run.period_end,
+              });
+            }}
+            disabled={periods.isLoading || !run.accounting_book_id}
+            placeholder={run.accounting_book_id ? t("hr.choosePeriod") : t("hr.chooseBookFirst")}
           />
           <Input
             type="date"
@@ -138,7 +195,12 @@ export function Hr({ token }: Props) {
             value={run.period_end}
             onChange={(e) => setRun({ ...run, period_end: e.target.value })}
           />
-          <Button className="w-40" disabled={create.isPending} onClick={() => create.mutate()}>
+          {run.period_start && run.period_end && run.period_end < run.period_start && (
+            <p className="text-sm text-danger" role="alert">
+              {t("hr.periodOrderError")}
+            </p>
+          )}
+          <Button className="w-40" disabled={create.isPending || !runComplete} onClick={() => create.mutate()}>
             {t("hr.createRun")}
           </Button>
         </div>
@@ -148,7 +210,7 @@ export function Hr({ token }: Props) {
         <Section
           title={
             <span className="flex flex-wrap items-center gap-2">
-              {t("common.selected")} <code>{selectedRun.run_number}</code> · {selectedRun.status}
+              {t("common.selected")} <code>{selectedRun.run_number}</code> · <StatusBadge status={selectedRun.status} />
             </span>
           }
         >
@@ -161,8 +223,22 @@ export function Hr({ token }: Props) {
                 {t("hr.approve")}
               </Button>
             </div>
-            <Input placeholder={t("hr.journalId")} value={journalId} onChange={(e) => setJournalId(e.target.value)} />
-            <Button className="w-40" onClick={() => post.mutate()} disabled={post.isPending}>
+            <EntitySelect
+              label={t("hr.journalEntry")}
+              options={postedJournals.map((j) => ({
+                value: j.id,
+                label: `${j.journal_number} · ${j.posting_date}`,
+              }))}
+              value={journalId}
+              onChange={setJournalId}
+              disabled={journals.isLoading}
+              placeholder={postedJournals.length ? t("hr.chooseJournal") : t("hr.noPostedJournals")}
+            />
+            <Button
+              className="w-40"
+              onClick={() => post.mutate()}
+              disabled={post.isPending || !journalId || selectedRun.status !== "approved"}
+            >
               {t("hr.post")}
             </Button>
           </div>

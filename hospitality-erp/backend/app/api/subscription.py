@@ -10,7 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.idempotency import IdempotentRoute
 from app.models.billing import UsageRate
-from app.models.platform import UsageMetric
+from app.models.platform import Module, Plan, UsageMetric
+from app.models.tenancy import Subscription
 from app.schemas.subscription import (
     BillingPeriodCreate,
     InvoiceIssue,
@@ -36,8 +37,66 @@ async def list_subscriptions(
     principal: Annotated[TenantPrincipal, Depends(require_permission("platform.subscription.read"))],
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
 ) -> list[dict]:
-    rows = await service.list_subscriptions(session)
-    return [{"id": str(r.id), "status": r.status, "base_amount": str(r.base_amount), "billing_interval": r.billing_interval} for r in rows]
+    rows = (
+        await session.execute(
+            select(Subscription, Plan.name, Plan.code)
+            .outerjoin(Plan, Plan.id == Subscription.plan_id)
+            .order_by(Subscription.created_at)
+        )
+    ).all()
+    return [
+        {
+            "id": str(r.Subscription.id),
+            "status": r.Subscription.status,
+            "base_amount": str(r.Subscription.base_amount),
+            "billing_interval": r.Subscription.billing_interval,
+            "plan_id": str(r.Subscription.plan_id),
+            "plan_name": r.name or "",
+            "plan_code": r.code or "",
+            "currency_code": r.Subscription.currency_code,
+            "start_date": r.Subscription.start_date.isoformat(),
+            "end_date": r.Subscription.end_date.isoformat() if r.Subscription.end_date else None,
+        }
+        for r in rows
+    ]
+
+
+@router.get("/billing/plans")
+async def list_billing_plans(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("platform.subscription.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (
+        await session.execute(select(Plan).where(Plan.is_active.is_(True)).order_by(Plan.code))
+    ).scalars().all()
+    return [
+        {
+            "id": str(r.id),
+            "code": r.code,
+            "name": r.name,
+            "description": r.description or "",
+            "billing_interval": r.billing_interval,
+        }
+        for r in rows
+    ]
+
+
+@router.get("/billing/modules")
+async def list_billing_modules(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("platform.subscription.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(Module).order_by(Module.code))).scalars().all()
+    return [
+        {
+            "id": str(r.id),
+            "code": r.code,
+            "name": r.name,
+            "description": r.description or "",
+            "is_core": r.is_core,
+        }
+        for r in rows
+    ]
 
 
 @router.post("/subscriptions", status_code=status.HTTP_201_CREATED)

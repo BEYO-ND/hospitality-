@@ -1,8 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { listStockBalances, listStockMovements, postStockMovement } from "../api";
+import {
+  listInventoryItems,
+  listProperties,
+  listStockBalances,
+  listStockMovements,
+  listUoms,
+  listWarehouses,
+  postStockMovement,
+} from "../api";
 import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
+import { EntitySelect } from "../components/ui/entity-select";
 import { Input } from "../components/ui/input";
 import { DataTable } from "../components/ui/data-table";
 import { ErrorState } from "../components/feedback/error-state";
@@ -34,6 +43,18 @@ export function Inventory({ token }: Props) {
 
   const balances = useQuery({ queryKey: ["stock-balances"], queryFn: () => listStockBalances(token) });
   const movements = useQuery({ queryKey: ["stock-movements"], queryFn: () => listStockMovements(token) });
+  const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
+  const items = useQuery({ queryKey: ["inventory-items"], queryFn: () => listInventoryItems(token) });
+  const warehouses = useQuery({ queryKey: ["warehouses"], queryFn: () => listWarehouses(token) });
+  const uoms = useQuery({ queryKey: ["uoms"], queryFn: () => listUoms(token) });
+
+  const canPost =
+    !!movement.property_id &&
+    !!movement.item_id &&
+    !!movement.warehouse_id &&
+    !!movement.uom_id &&
+    movement.quantity.trim() !== "" &&
+    Number(movement.quantity) > 0;
   const post = useMutation({
     mutationFn: () =>
       postStockMovement(token, {
@@ -86,14 +107,21 @@ export function Inventory({ token }: Props) {
             caption={t("inventory.balancesCaption")}
             columns={[
               {
-                key: "item_id",
+                key: "item_name",
                 header: t("inventory.item"),
-                render: (row) => <span className="font-mono text-xs">{row.item_id}</span>,
+                sortable: true,
+                render: (row) => (
+                  <span>
+                    {row.item_name || row.item_id}
+                    {row.item_code && <span className="ml-1 text-xs text-muted">({row.item_code})</span>}
+                  </span>
+                ),
               },
               {
-                key: "warehouse_id",
+                key: "warehouse_name",
                 header: t("inventory.warehouse"),
-                render: (row) => <span className="font-mono text-xs">{row.warehouse_id}</span>,
+                sortable: true,
+                render: (row) => <span>{row.warehouse_name || row.warehouse_id}</span>,
               },
               { key: "quantity", header: t("inventory.quantity"), sortable: true },
               { key: "average_cost", header: t("inventory.averageCost"), sortable: true },
@@ -117,6 +145,17 @@ export function Inventory({ token }: Props) {
             caption={t("inventory.movementsCaption")}
             columns={[
               { key: "movement_type", header: t("inventory.type"), sortable: true },
+              {
+                key: "item_name",
+                header: t("inventory.item"),
+                sortable: true,
+                render: (row) => <span>{row.item_name || row.item_id}</span>,
+              },
+              {
+                key: "warehouse_name",
+                header: t("inventory.warehouse"),
+                render: (row) => <span>{row.warehouse_name || "—"}</span>,
+              },
               { key: "quantity", header: "Quantity", sortable: true },
               {
                 key: "unit_cost",
@@ -155,39 +194,59 @@ export function Inventory({ token }: Props) {
               <option value="adjustment">adjustment</option>
             </select>
           </label>
-          <Input
-            placeholder={t("common.propertyId")}
+          <EntitySelect
+            label={t("common.property")}
+            options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
             value={movement.property_id}
-            onChange={(e) => setMovement({ ...movement, property_id: e.target.value })}
+            onChange={(property_id) => setMovement({ ...movement, property_id, warehouse_id: "" })}
+            disabled={properties.isLoading}
           />
-          <Input
-            placeholder={t("inventory.itemId")}
+          <EntitySelect
+            label={t("inventory.item")}
+            options={(items.data ?? [])
+              .filter((i) => i.status !== "inactive")
+              .map((i) => ({ value: i.id, label: i.name, description: i.code }))}
             value={movement.item_id}
-            onChange={(e) => setMovement({ ...movement, item_id: e.target.value })}
+            onChange={(item_id) => {
+              const item = (items.data ?? []).find((i) => i.id === item_id);
+              setMovement({
+                ...movement,
+                item_id,
+                uom_id: item?.base_uom_id ?? movement.uom_id,
+                property_id: movement.property_id || item?.property_id || "",
+              });
+            }}
+            disabled={items.isLoading}
           />
-          <Input
-            placeholder={t("inventory.warehouseId")}
+          <EntitySelect
+            label={t("inventory.warehouse")}
+            options={(warehouses.data ?? []).map((w) => ({ value: w.id, label: w.name, description: w.code }))}
             value={movement.warehouse_id}
-            onChange={(e) => setMovement({ ...movement, warehouse_id: e.target.value })}
+            onChange={(warehouse_id) => setMovement({ ...movement, warehouse_id })}
+            disabled={warehouses.isLoading}
           />
-          <Input
-            placeholder={t("inventory.uomId")}
+          <EntitySelect
+            label={t("inventory.uom")}
+            options={(uoms.data ?? []).map((u) => ({ value: u.id, label: u.name, description: u.code }))}
             value={movement.uom_id}
-            onChange={(e) => setMovement({ ...movement, uom_id: e.target.value })}
+            onChange={(uom_id) => setMovement({ ...movement, uom_id })}
+            disabled={uoms.isLoading}
           />
           <Input
+            aria-label={t("common.quantity")}
             placeholder={t("common.quantity")}
             value={movement.quantity}
             onChange={(e) => setMovement({ ...movement, quantity: e.target.value })}
           />
           {movement.movement_type === "receipt" && (
             <Input
+              aria-label={t("common.unitCost")}
               placeholder={t("common.unitCost")}
               value={movement.unit_cost}
               onChange={(e) => setMovement({ ...movement, unit_cost: e.target.value })}
             />
           )}
-          <Button className="w-40" disabled={post.isPending} onClick={() => post.mutate()}>
+          <Button className="w-40" disabled={post.isPending || !canPost} onClick={() => post.mutate()}>
             {post.isPending ? t("inventory.posting") : t("inventory.post")}
           </Button>
           {post.error && <InlineError error={post.error} />}
