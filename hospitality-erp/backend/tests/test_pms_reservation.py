@@ -247,7 +247,6 @@ async def _checkout_housekeeping_scenario() -> None:
             session.add(reservation)
             await session.flush()
             reservation_id = reservation.id
-            property_id = prop.id
             unit_id = unit.id
             task_type_id = task_type.id
 
@@ -281,8 +280,14 @@ async def _checkout_housekeeping_scenario() -> None:
             assert str(task.task_type_id) == str(task_type_id)
             assert task.status == "pending"
     finally:
-        from app.models.operations import HousekeepingSchedule, HousekeepingTask, HousekeepingTaskType, RoomStatus, RoomStatusLog
         from app.models.integrations import OutboxEvent
+        from app.models.operations import (
+            HousekeepingSchedule,
+            HousekeepingTask,
+            HousekeepingTaskType,
+            RoomStatus,
+            RoomStatusLog,
+        )
         for tid in (tenant_id,):
             async with tenant_session(tid) as session:
                 await session.execute(delete(OutboxEvent).where(OutboxEvent.tenant_id == tid))

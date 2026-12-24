@@ -10,8 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.idempotency import IdempotentRoute
 from app.models.finance import (
-    AccountingBook,
     Account,
+    AccountingBook,
     Asset,
     AssetCategory,
     BankAccount,
