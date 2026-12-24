@@ -1,86 +1,505 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Printer } from "lucide-react";
-import { useState } from "react";
-import { getFolio, postFolioPayment, requestIdOf } from "../api";
+import { useEffect, useMemo, useState } from "react";
+import {
+  applyDeposit,
+  approveRefund,
+  getFolio,
+  getPermissions,
+  listFolios,
+  postFolioPayment,
+  processRefund,
+  recordFolioDeposit,
+  requestFolioRefund,
+  requestIdOf,
+  voidFolioLine,
+  type FolioDepositDetail,
+  type FolioDetail,
+  type FolioLineDetail,
+  type FolioRefundDetail,
+} from "../api";
+import { EmptyState } from "../components/feedback/empty-state";
 import { ErrorState } from "../components/feedback/error-state";
-import { PageHeader, Section } from "../components/layout/page";
 import { InlineError } from "../components/feedback/inline-error";
+import { PageHeader, Section } from "../components/layout/page";
+import { Badge, StatusBadge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
-import { DataTable } from "../components/ui/data-table";
+import { ConfirmDialog } from "../components/ui/confirm-dialog";
+import { Column, DataTable } from "../components/ui/data-table";
+import { EntitySelect } from "../components/ui/entity-select";
+import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
+import { Modal } from "../components/ui/modal";
 import { Select } from "../components/ui/select";
 import { DetailSkeleton } from "../components/ui/skeleton";
 import { SubmitButton } from "../components/ui/submit-button";
-import { StatusBadge } from "../components/ui/badge";
-import { formatMoney } from "../lib/format";
-import { t } from "../i18n/messages";
-import { scrollToSection } from "../lib/scroll-to-section";
 import { toast } from "../components/ui/toast";
+import { t } from "../i18n/messages";
+import { formatDateTime, formatMoney, humanizeCode } from "../lib/format";
 
 interface Props {
   token: string;
 }
 
+const emptyPayment = { method: "cash", amount: "" };
+const emptyDeposit = { method: "cash", amount: "", reference: "" };
+const emptyRefund = { source: "", amount: "", reason: "" };
+
 export function FolioDetailPage({ token }: Props) {
   const queryClient = useQueryClient();
-  const [folioInput, setFolioInput] = useState("");
   const [folioId, setFolioId] = useState("");
-  const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState("cash");
+  const [paymentForm, setPaymentForm] = useState(emptyPayment);
+  const [depositForm, setDepositForm] = useState(emptyDeposit);
+  const [refundForm, setRefundForm] = useState(emptyRefund);
+  const [lineToVoid, setLineToVoid] = useState<FolioLineDetail | null>(null);
+  const [depositToApply, setDepositToApply] = useState<FolioDepositDetail | null>(null);
+  const [refundDecision, setRefundDecision] = useState<{ refund: FolioRefundDetail; approve: boolean } | null>(null);
+  const [refundToProcess, setRefundToProcess] = useState<FolioRefundDetail | null>(null);
+  const [financeReference, setFinanceReference] = useState("");
+
+  const permissions = useQuery({ queryKey: ["permissions"], queryFn: () => getPermissions(token) });
+  const can = (code: string) => (permissions.data ?? []).includes(code);
+
+  const folios = useQuery({ queryKey: ["folios"], queryFn: () => listFolios(token) });
+
+  useEffect(() => {
+    if (folioId || !folios.data?.length) {
+      return;
+    }
+    const firstOpen = folios.data.find((row) => row.status === "open");
+    if (firstOpen) {
+      setFolioId(firstOpen.id);
+    }
+  }, [folios.data, folioId]);
 
   const folio = useQuery({
     queryKey: ["folio", folioId],
     queryFn: () => getFolio(token, folioId),
     enabled: folioId !== "",
   });
+
+  function refresh(folioKey = folioId) {
+    void queryClient.invalidateQueries({ queryKey: ["folios"] });
+    if (folioKey) {
+      void queryClient.invalidateQueries({ queryKey: ["folio", folioKey] });
+    }
+  }
+
   const pay = useMutation({
-    mutationFn: () => postFolioPayment(token, folioId, { method, amount, idempotency_key: `ui-${Date.now()}` }),
-    onMutate: async () => {
+    mutationFn: (input: { method: string; amount: string }) =>
+      postFolioPayment(token, folioId, { ...input, idempotency_key: `ui-${Date.now()}` }),
+    onMutate: async (input) => {
       await queryClient.cancelQueries({ queryKey: ["folio", folioId] });
-      const previous = queryClient.getQueryData<Awaited<ReturnType<typeof getFolio>>>(["folio", folioId]);
+      const previous = queryClient.getQueryData<FolioDetail>(["folio", folioId]);
       if (previous) {
-        queryClient.setQueryData(["folio", folioId], {
+        queryClient.setQueryData<FolioDetail>(["folio", folioId], {
           ...previous,
-          balance: (Number(previous.balance) - Number(amount || 0)).toFixed(4),
-          payments: [...previous.payments, { id: `pending-${Date.now()}`, method, amount, status: "pending" }],
+          balance: (Number(previous.balance) - Number(input.amount || 0)).toFixed(4),
+          payments: [
+            ...previous.payments,
+            {
+              id: `pending-${Date.now()}`,
+              method: input.method,
+              amount: input.amount,
+              status: "pending",
+              paid_at: new Date().toISOString(),
+              reference: null,
+              deposit_id: null,
+            },
+          ],
         });
       }
       return { previous };
     },
-    onError: (_error, _variables, context) => {
+    onError: (error, _input, context) => {
       if (context?.previous) {
         queryClient.setQueryData(["folio", folioId], context.previous);
       }
-      toast(_error.message, "error");
+      toast(error.message, "error");
     },
     onSuccess: () => {
-      setAmount("");
+      setPaymentForm(emptyPayment);
       toast(t("folio.paymentRecorded"), "success");
     },
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["folio", folioId] }),
+    onSettled: () => refresh(),
   });
+
+  const recordDeposit = useMutation({
+    mutationFn: (input: { method: string; amount: string; reference?: string }) =>
+      recordFolioDeposit(token, folioId, input),
+    onSuccess: () => {
+      setDepositForm(emptyDeposit);
+      toast(t("folio.depositRecorded"), "success");
+      refresh();
+    },
+    onError: (error) => toast(error.message, "error"),
+  });
+
+  const applyDepositMutation = useMutation({
+    mutationFn: (deposit: FolioDepositDetail) => applyDeposit(token, deposit.id),
+    onSuccess: () => {
+      setDepositToApply(null);
+      toast(t("folio.depositAppliedToast"), "success");
+      refresh();
+    },
+    onError: (error) => {
+      setDepositToApply(null);
+      toast(error.message, "error");
+    },
+  });
+
+  const voidLineMutation = useMutation({
+    mutationFn: (line: FolioLineDetail) => voidFolioLine(token, folioId, line.id),
+    onSuccess: () => {
+      setLineToVoid(null);
+      toast(t("folio.lineVoided"), "success");
+      refresh();
+    },
+    onError: (error) => {
+      setLineToVoid(null);
+      toast(error.message, "error");
+    },
+  });
+
+  const requestRefund = useMutation({
+    mutationFn: (body: { payment_id?: string; deposit_id?: string; amount: string; reason: string }) =>
+      requestFolioRefund(token, folioId, body),
+    onSuccess: () => {
+      setRefundForm(emptyRefund);
+      toast(t("folio.refundRequested"), "success");
+      refresh();
+    },
+    onError: (error) => toast(error.message, "error"),
+  });
+
+  const decideRefund = useMutation({
+    mutationFn: (input: { refund: FolioRefundDetail; approve: boolean }) =>
+      approveRefund(token, input.refund.id, input.approve),
+    onSuccess: (_result, input) => {
+      setRefundDecision(null);
+      toast(t(input.approve ? "folio.refundApproved" : "folio.refundRejected"), "success");
+      refresh();
+    },
+    onError: (error) => {
+      setRefundDecision(null);
+      toast(error.message, "error");
+    },
+  });
+
+  const processRefundMutation = useMutation({
+    mutationFn: (input: { refund: FolioRefundDetail; financeReference: string }) =>
+      processRefund(token, input.refund.id, input.financeReference),
+    onSuccess: () => {
+      setRefundToProcess(null);
+      setFinanceReference("");
+      toast(t("folio.refundProcessed"), "success");
+      refresh();
+    },
+    onError: (error) => toast(error.message, "error"),
+  });
+
+  const detail = folio.data;
+
+  const reversedLineIds = useMemo(
+    () =>
+      new Set(
+        (detail?.lines ?? [])
+          .map((line) => line.reversal_of_line_id)
+          .filter((lineId): lineId is string => Boolean(lineId)),
+      ),
+    [detail],
+  );
+
+  const refundSources = useMemo(() => {
+    if (!detail) {
+      return [];
+    }
+    const alreadyRefunded = (paymentId?: string, depositId?: string) =>
+      detail.refunds
+        .filter((refund) =>
+          paymentId ? refund.payment_id === paymentId : depositId ? refund.deposit_id === depositId : false,
+        )
+        .filter((refund) => refund.status === "approved" || refund.status === "processed")
+        .reduce((sum, refund) => sum + Number(refund.amount), 0);
+
+    const rows: { key: string; label: string; description: string; max: number }[] = [];
+    for (const payment of detail.payments) {
+      if (payment.status !== "captured" || payment.deposit_id) {
+        continue;
+      }
+      const remaining = Number(payment.amount) - alreadyRefunded(payment.id);
+      if (remaining > 0) {
+        rows.push({
+          key: `payment:${payment.id}`,
+          label: t("folio.sourcePayment", {
+            method: humanizeCode(payment.method),
+            amount: formatMoney(payment.amount),
+          }),
+          description: t("folio.refundable", { amount: formatMoney(remaining) }),
+          max: remaining,
+        });
+      }
+    }
+    for (const deposit of detail.deposits) {
+      if (deposit.status !== "held") {
+        continue;
+      }
+      const remaining = Number(deposit.amount) - alreadyRefunded(undefined, deposit.id);
+      if (remaining > 0) {
+        rows.push({
+          key: `deposit:${deposit.id}`,
+          label: t("folio.sourceDeposit", { amount: formatMoney(deposit.amount) }),
+          description: t("folio.refundable", { amount: formatMoney(remaining) }),
+          max: remaining,
+        });
+      }
+    }
+    return rows;
+  }, [detail]);
+
+  const selectedRefundSource = refundSources.find((source) => source.key === refundForm.source);
+  const refundAmountValue = Number(refundForm.amount);
+  let refundAmountError: string | undefined;
+  if (refundForm.amount.trim() !== "" && (!Number.isFinite(refundAmountValue) || refundAmountValue <= 0)) {
+    refundAmountError = t("folio.invalidAmount");
+  } else if (selectedRefundSource && refundAmountValue > selectedRefundSource.max) {
+    refundAmountError = t("folio.refundTooHigh", { amount: formatMoney(selectedRefundSource.max) });
+  }
+  const paymentAmountValid = Number(paymentForm.amount) > 0;
+  const depositAmountValid = Number(depositForm.amount) > 0;
+  const refundFormValid = Boolean(
+    selectedRefundSource && refundForm.reason.trim() !== "" && refundAmountValue > 0 && !refundAmountError,
+  );
+
+  const refundSourceLabel = (refund: FolioRefundDetail): string => {
+    if (!detail) {
+      return "—";
+    }
+    if (refund.payment_id) {
+      const payment = detail.payments.find((row) => row.id === refund.payment_id);
+      return payment
+        ? t("folio.sourcePayment", { method: humanizeCode(payment.method), amount: formatMoney(payment.amount) })
+        : t("folio.payments");
+    }
+    if (refund.deposit_id) {
+      const deposit = detail.deposits.find((row) => row.id === refund.deposit_id);
+      return deposit ? t("folio.sourceDeposit", { amount: formatMoney(deposit.amount) }) : t("folio.deposits");
+    }
+    return "—";
+  };
+
+  const lineColumns: Column<FolioLineDetail>[] = [
+    { key: "description", header: t("folio.description") },
+    {
+      key: "line_type",
+      header: t("folio.lineType"),
+      sortable: true,
+      render: (line) => humanizeCode(line.line_type),
+    },
+    {
+      key: "quantity",
+      header: t("folio.quantity"),
+      render: (line) => <span className="tabular-nums">{Number(line.quantity)}</span>,
+    },
+    {
+      key: "amount",
+      header: t("folio.amount"),
+      sortable: true,
+      render: (line) => <span className="tabular-nums text-ink">{formatMoney(line.amount)}</span>,
+    },
+    {
+      key: "status",
+      header: t("common.status"),
+      render: (line) => (
+        <span className="flex flex-wrap items-center gap-1">
+          <StatusBadge status={line.status} />
+          {reversedLineIds.has(line.id) ? <Badge variant="muted">{t("folio.reversed")}</Badge> : null}
+        </span>
+      ),
+    },
+    {
+      key: "created_at",
+      header: t("folio.postedAt"),
+      render: (line) => formatDateTime(line.created_at),
+    },
+  ];
+  if (detail?.folio.status === "open" && can("guests.folio.void_line")) {
+    lineColumns.push({
+      key: "actions",
+      header: t("common.actions"),
+      render: (line) => {
+        const reversible = line.status === "active" && line.line_type !== "reversal" && !reversedLineIds.has(line.id);
+        if (!reversible) {
+          return <span className="text-muted">—</span>;
+        }
+        return (
+          <Button
+            variant="ghost"
+            className="min-h-8 px-3 text-xs"
+            aria-label={t("folio.voidLineAria", { description: line.description })}
+            onClick={() => setLineToVoid(line)}
+          >
+            {t("folio.voidLine")}
+          </Button>
+        );
+      },
+    });
+  }
+
+  const depositColumns: Column<FolioDepositDetail>[] = [
+    {
+      key: "amount",
+      header: t("folio.amount"),
+      sortable: true,
+      render: (deposit) => <span className="tabular-nums text-ink">{formatMoney(deposit.amount)}</span>,
+    },
+    { key: "method", header: t("folio.method"), render: (deposit) => humanizeCode(deposit.method) },
+    { key: "status", header: t("common.status"), render: (deposit) => <StatusBadge status={deposit.status} /> },
+    { key: "deposit_policy_code", header: t("folio.depositPolicy"), render: (deposit) => deposit.deposit_policy_code },
+    {
+      key: "received_at",
+      header: t("folio.depositReceived"),
+      render: (deposit) => formatDateTime(deposit.received_at),
+    },
+    { key: "reference", header: t("folio.reference"), render: (deposit) => deposit.reference || "—" },
+    {
+      key: "applied_at",
+      header: t("folio.depositApplied"),
+      render: (deposit) => (deposit.applied_at ? formatDateTime(deposit.applied_at) : "—"),
+    },
+  ];
+  if (detail?.folio.status === "open" && can("guests.deposit.apply")) {
+    depositColumns.push({
+      key: "actions",
+      header: t("common.actions"),
+      render: (deposit) => {
+        if (deposit.status !== "held") {
+          return <span className="text-muted">—</span>;
+        }
+        return (
+          <Button
+            variant="secondary"
+            className="min-h-8 px-3 text-xs"
+            aria-label={t("folio.depositApplyAria", { amount: formatMoney(deposit.amount) })}
+            onClick={() => setDepositToApply(deposit)}
+          >
+            {t("folio.depositApply")}
+          </Button>
+        );
+      },
+    });
+  }
+
+  const canDecideRefund = can("guests.refund.approve");
+  const canProcessRefund = can("finance.refund.process");
+  const refundColumns: Column<FolioRefundDetail>[] = [
+    {
+      key: "amount",
+      header: t("folio.amount"),
+      sortable: true,
+      render: (refund) => <span className="tabular-nums text-ink">{formatMoney(refund.amount)}</span>,
+    },
+    { key: "reason", header: t("folio.refundReason") },
+    { key: "source", header: t("folio.refundSource"), render: refundSourceLabel },
+    { key: "status", header: t("common.status"), render: (refund) => <StatusBadge status={refund.status} /> },
+    {
+      key: "created_at",
+      header: t("folio.requestedAt"),
+      render: (refund) => formatDateTime(refund.created_at),
+    },
+    {
+      key: "processed_at",
+      header: t("folio.refundProcessedAt"),
+      render: (refund) =>
+        refund.processed_at
+          ? `${formatDateTime(refund.processed_at)}${refund.finance_reference ? ` · ${refund.finance_reference}` : ""}`
+          : "—",
+    },
+  ];
+  if (canDecideRefund || canProcessRefund) {
+    refundColumns.push({
+      key: "actions",
+      header: t("common.actions"),
+      render: (refund) => {
+        if (refund.status === "pending" && canDecideRefund) {
+          return (
+            <div className="flex flex-wrap gap-1">
+              <Button
+                variant="secondary"
+                className="min-h-8 px-3 text-xs"
+                aria-label={t("folio.approveRefundAria", { amount: formatMoney(refund.amount) })}
+                onClick={() => setRefundDecision({ refund, approve: true })}
+              >
+                {t("folio.approve")}
+              </Button>
+              <Button
+                variant="ghost"
+                className="min-h-8 px-3 text-xs text-danger"
+                aria-label={t("folio.rejectRefundAria", { amount: formatMoney(refund.amount) })}
+                onClick={() => setRefundDecision({ refund, approve: false })}
+              >
+                {t("folio.reject")}
+              </Button>
+            </div>
+          );
+        }
+        if (refund.status === "approved" && canProcessRefund) {
+          return (
+            <Button
+              variant="secondary"
+              className="min-h-8 px-3 text-xs"
+              aria-label={t("folio.processRefundAria", { amount: formatMoney(refund.amount) })}
+              onClick={() => {
+                processRefundMutation.reset();
+                setFinanceReference("");
+                setRefundToProcess(refund);
+              }}
+            >
+              {t("folio.process")}
+            </Button>
+          );
+        }
+        return <span className="text-muted">—</span>;
+      },
+    });
+  }
 
   return (
     <div className="grid gap-6">
       <PageHeader title={t("folio.title")} subtitle={t("folio.subtitle")} />
 
-      <Section title={t("folio.open")}>
-        <form
-          className="no-print flex max-w-md flex-wrap items-end gap-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setFolioId(folioInput);
-          }}
-        >
-          <label className="grid flex-1 gap-1 text-sm font-medium">
-            {t("folio.id")}
-            <Input value={folioInput} onChange={(e) => setFolioInput(e.target.value)} required />
-          </label>
-          <Button type="submit" className="w-32">
-            {t("folio.load")}
-          </Button>
-        </form>
+      <Section title={t("folio.select")}>
+        {folios.isLoading && (
+          <p role="status" className="text-sm text-muted">
+            {t("folio.listLoading")}
+          </p>
+        )}
+        {folios.error && <InlineError error={folios.error} onRetry={() => void folios.refetch()} />}
+        {folios.data && folios.data.length === 0 && (
+          <EmptyState title={t("folio.listEmpty")} description={t("folio.listEmptyDesc")} />
+        )}
+        {folios.data && folios.data.length > 0 && (
+          <div className="max-w-xl">
+            <EntitySelect
+              label={t("folio.select")}
+              options={folios.data.map((row) => ({
+                value: row.id,
+                label: `${row.code} · ${row.guest_name}`,
+                description: `${humanizeCode(row.status)} · ${formatMoney(row.balance)}${
+                  row.reservation_code ? ` · ${row.reservation_code}` : ""
+                }`,
+              }))}
+              value={folioId}
+              onChange={setFolioId}
+              placeholder={t("folio.selectPlaceholder")}
+            />
+          </div>
+        )}
       </Section>
+
+      {!folioId && folios.data && folios.data.length > 0 && (
+        <p className="text-sm text-muted">{t("folio.noSelection")}</p>
+      )}
 
       {folio.isLoading && <DetailSkeleton rows={3} />}
       {folio.error && (
@@ -91,29 +510,54 @@ export function FolioDetailPage({ token }: Props) {
         />
       )}
 
-      {folio.data && (
+      {detail && (
         <>
           <Section
             title={t("folio.details")}
             actions={
-              <>
-                <Button variant="secondary" className="no-print" onClick={() => window.print()}>
-                  <Printer size={14} className="mr-1" aria-hidden="true" /> {t("folio.print")}
-                </Button>
-              </>
+              <Button variant="secondary" className="no-print" onClick={() => window.print()}>
+                <Printer size={14} className="mr-1" aria-hidden="true" /> {t("folio.print")}
+              </Button>
             }
           >
-            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-              <code>{folio.data.folio.code}</code>
-              <StatusBadge status={folio.data.folio.status} />
-              <span className="text-muted">{t("folio.balance")}</span>
-              <strong className="font-display text-lg">{formatMoney(folio.data.balance)}</strong>
-            </div>
-
             <div id="print-section" className="grid gap-5">
-              <h1 className="hidden text-xl font-semibold print:block">
-                {t("folio.printTitle", { code: folio.data.folio.code })}
-              </h1>
+              <p className="hidden text-xl font-semibold print:block">
+                {t("folio.printTitle", { code: detail.folio.code })}
+              </p>
+
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="grid gap-2">
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="font-mono font-semibold text-ink">{detail.folio.code}</span>
+                    <StatusBadge status={detail.folio.status} />
+                    <span className="text-muted">{detail.guest_name}</span>
+                    {detail.reservation_code && (
+                      <span className="text-muted">
+                        · {t("folio.reservation")} {detail.reservation_code}
+                      </span>
+                    )}
+                    {detail.property_name && <span className="text-muted">· {detail.property_name}</span>}
+                  </div>
+                  <p className="text-xs text-muted">
+                    {t("folio.openedAt")}: {formatDateTime(detail.folio.opened_at)}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs uppercase tracking-wide text-muted">{t("folio.balance")}</p>
+                  <p className="font-display text-2xl font-semibold tabular-nums text-ink">
+                    {formatMoney(detail.balance)}
+                  </p>
+                </div>
+              </div>
+
+              {detail.folio.status !== "open" && (
+                <p
+                  role="status"
+                  className="rounded-control border border-line bg-canvas/50 px-3 py-2 text-sm text-muted"
+                >
+                  {t("folio.closedNotice")}
+                </p>
+              )}
 
               <div>
                 <h3 className="mb-1.5">{t("folio.lines")}</h3>
@@ -122,17 +566,8 @@ export function FolioDetailPage({ token }: Props) {
                   minimal
                   paginate={false}
                   caption={t("folio.lines")}
-                  columns={[
-                    { key: "line_type", header: t("folio.lineType"), sortable: true },
-                    {
-                      key: "amount",
-                      header: t("folio.amount"),
-                      sortable: true,
-                      render: (line) => <span className="tabular-nums text-ink">{formatMoney(line.amount)}</span>,
-                    },
-                    { key: "status", header: "Status", render: (line) => <StatusBadge status={line.status} /> },
-                  ]}
-                  rows={folio.data.lines}
+                  columns={lineColumns}
+                  rows={detail.lines}
                   rowKey={(line) => line.id}
                   emptyTitle={t("folio.noLines")}
                   emptyDescription={t("folio.noLinesDesc")}
@@ -147,7 +582,12 @@ export function FolioDetailPage({ token }: Props) {
                   paginate={false}
                   caption={t("folio.payments")}
                   columns={[
-                    { key: "method", header: t("folio.method"), sortable: true },
+                    {
+                      key: "method",
+                      header: t("folio.method"),
+                      sortable: true,
+                      render: (payment) => humanizeCode(payment.method),
+                    },
                     {
                       key: "amount",
                       header: t("folio.amount"),
@@ -156,59 +596,369 @@ export function FolioDetailPage({ token }: Props) {
                     },
                     {
                       key: "status",
-                      header: "Status",
+                      header: t("common.status"),
                       render: (payment) => <StatusBadge status={payment.status} />,
                     },
+                    {
+                      key: "paid_at",
+                      header: t("folio.paidAt"),
+                      render: (payment) => formatDateTime(payment.paid_at),
+                    },
+                    {
+                      key: "reference",
+                      header: t("folio.reference"),
+                      render: (payment) => payment.reference || "—",
+                    },
                   ]}
-                  rows={folio.data.payments}
+                  rows={detail.payments}
                   rowKey={(payment) => payment.id}
                   emptyTitle={t("folio.noPayments")}
                   emptyDescription={t("folio.noPaymentsDesc")}
-                  emptyAction={
-                    <Button variant="secondary" onClick={() => scrollToSection("record-payment")}>
-                      {t("folio.recordPayment")}
-                    </Button>
-                  }
+                />
+              </div>
+
+              <div>
+                <h3 className="mb-1.5">{t("folio.deposits")}</h3>
+                <DataTable
+                  storageKey="folio-deposits"
+                  minimal
+                  paginate={false}
+                  caption={t("folio.deposits")}
+                  columns={depositColumns}
+                  rows={detail.deposits}
+                  rowKey={(deposit) => deposit.id}
+                  emptyTitle={t("folio.noDeposits")}
+                  emptyDescription={t("folio.noDepositsDesc")}
+                />
+              </div>
+
+              <div>
+                <h3 className="mb-1.5">{t("folio.refunds")}</h3>
+                <DataTable
+                  storageKey="folio-refunds"
+                  minimal
+                  paginate={false}
+                  caption={t("folio.refunds")}
+                  columns={refundColumns}
+                  rows={detail.refunds}
+                  rowKey={(refund) => refund.id}
+                  emptyTitle={t("folio.noRefunds")}
+                  emptyDescription={t("folio.noRefundsDesc")}
                 />
               </div>
 
               <p className="text-right text-sm font-semibold">
-                {t("folio.balanceLine", { amount: formatMoney(folio.data.balance) })}
+                {t("folio.balanceLine", { amount: formatMoney(detail.balance) })}
               </p>
             </div>
           </Section>
 
-          <Section title={t("folio.recordPayment")}>
-            <form
-              id="record-payment"
-              className="no-print grid max-w-md gap-3"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!pay.isPending) {
-                  pay.mutate();
-                }
-              }}
-            >
-              <label className="grid gap-1 text-sm font-medium">
-                {t("folio.method")}
-                <Select value={method} onChange={(e) => setMethod(e.target.value)}>
-                  <option value="cash">cash</option>
-                  <option value="card">card</option>
-                  <option value="bank_transfer">{t("folio.bankTransfer")}</option>
-                </Select>
-              </label>
-              <label className="grid gap-1 text-sm font-medium">
-                {t("folio.amount")}
-                <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
-              </label>
-              <SubmitButton type="submit" pending={pay.isPending} className="w-32">
-                {t("folio.pay")}
-              </SubmitButton>
-              {pay.error && <InlineError error={pay.error} />}
-            </form>
-          </Section>
+          {detail.folio.status === "open" && can("guests.payment.record") && (
+            <>
+              <Section title={t("folio.recordPayment")}>
+                <form
+                  id="record-payment"
+                  className="grid max-w-md gap-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (paymentAmountValid && !pay.isPending) {
+                      pay.mutate({ method: paymentForm.method, amount: paymentForm.amount.trim() });
+                    }
+                  }}
+                >
+                  <Field label={t("folio.method")}>
+                    <Select
+                      value={paymentForm.method}
+                      onChange={(event) => setPaymentForm({ ...paymentForm, method: event.target.value })}
+                      disabled={pay.isPending}
+                    >
+                      <option value="cash">{t("folio.cash")}</option>
+                      <option value="card">{t("folio.card")}</option>
+                      <option value="bank_transfer">{t("folio.bankTransfer")}</option>
+                    </Select>
+                  </Field>
+                  <Field label={t("folio.paymentAmount")}>
+                    <Input
+                      inputMode="decimal"
+                      value={paymentForm.amount}
+                      onChange={(event) => setPaymentForm({ ...paymentForm, amount: event.target.value })}
+                      required
+                      disabled={pay.isPending}
+                    />
+                  </Field>
+                  <SubmitButton type="submit" pending={pay.isPending} disabled={!paymentAmountValid} className="w-36">
+                    {pay.isPending ? t("folio.paying") : t("folio.pay")}
+                  </SubmitButton>
+                  {pay.error && <InlineError error={pay.error} />}
+                </form>
+              </Section>
+
+              <Section title={t("folio.recordDeposit")}>
+                <form
+                  id="record-deposit"
+                  className="grid max-w-md gap-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (depositAmountValid && !recordDeposit.isPending) {
+                      const reference = depositForm.reference.trim();
+                      recordDeposit.mutate({
+                        method: depositForm.method,
+                        amount: depositForm.amount.trim(),
+                        ...(reference ? { reference } : {}),
+                      });
+                    }
+                  }}
+                >
+                  <Field label={t("folio.method")}>
+                    <Select
+                      value={depositForm.method}
+                      onChange={(event) => setDepositForm({ ...depositForm, method: event.target.value })}
+                      disabled={recordDeposit.isPending}
+                    >
+                      <option value="cash">{t("folio.cash")}</option>
+                      <option value="card">{t("folio.card")}</option>
+                      <option value="bank_transfer">{t("folio.bankTransfer")}</option>
+                    </Select>
+                  </Field>
+                  <Field label={t("folio.depositAmount")}>
+                    <Input
+                      inputMode="decimal"
+                      value={depositForm.amount}
+                      onChange={(event) => setDepositForm({ ...depositForm, amount: event.target.value })}
+                      required
+                      disabled={recordDeposit.isPending}
+                    />
+                  </Field>
+                  <Field label={t("folio.depositReference")}>
+                    <Input
+                      value={depositForm.reference}
+                      onChange={(event) => setDepositForm({ ...depositForm, reference: event.target.value })}
+                      maxLength={120}
+                      disabled={recordDeposit.isPending}
+                    />
+                  </Field>
+                  <SubmitButton
+                    type="submit"
+                    pending={recordDeposit.isPending}
+                    disabled={!depositAmountValid}
+                    className="w-40"
+                  >
+                    {t("folio.recordDeposit")}
+                  </SubmitButton>
+                  {recordDeposit.error && <InlineError error={recordDeposit.error} />}
+                </form>
+              </Section>
+            </>
+          )}
+
+          {can("guests.refund.request") && (
+            <Section title={t("folio.requestRefund")}>
+              <div id="request-refund" className="grid max-w-md gap-3">
+                {refundSources.length === 0 ? (
+                  <p className="text-sm text-muted">{t("folio.noRefundSources")}</p>
+                ) : (
+                  <form
+                    className="grid gap-3"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      if (!refundFormValid || !selectedRefundSource || requestRefund.isPending) {
+                        return;
+                      }
+                      const [kind, id] = selectedRefundSource.key.split(":");
+                      requestRefund.mutate({
+                        ...(kind === "payment" ? { payment_id: id } : { deposit_id: id }),
+                        amount: refundForm.amount.trim(),
+                        reason: refundForm.reason.trim(),
+                      });
+                    }}
+                  >
+                    <div className="grid gap-1">
+                      <span className="text-sm font-medium">{t("folio.refundSource")}</span>
+                      <EntitySelect
+                        label={t("folio.refundSource")}
+                        options={refundSources.map((source) => ({
+                          value: source.key,
+                          label: source.label,
+                          description: source.description,
+                        }))}
+                        value={refundForm.source}
+                        onChange={(source) => setRefundForm({ ...refundForm, source })}
+                        placeholder={t("folio.selectRefundSource")}
+                      />
+                    </div>
+                    <Field
+                      label={t("folio.refundAmount")}
+                      hint={
+                        selectedRefundSource
+                          ? t("folio.refundable", { amount: formatMoney(selectedRefundSource.max) })
+                          : undefined
+                      }
+                      error={refundAmountError}
+                    >
+                      <Input
+                        inputMode="decimal"
+                        value={refundForm.amount}
+                        onChange={(event) => setRefundForm({ ...refundForm, amount: event.target.value })}
+                        required
+                        disabled={requestRefund.isPending}
+                      />
+                    </Field>
+                    <Field label={t("folio.refundReason")}>
+                      <Input
+                        value={refundForm.reason}
+                        onChange={(event) => setRefundForm({ ...refundForm, reason: event.target.value })}
+                        maxLength={160}
+                        required
+                        disabled={requestRefund.isPending}
+                      />
+                    </Field>
+                    <SubmitButton
+                      type="submit"
+                      pending={requestRefund.isPending}
+                      disabled={!refundFormValid}
+                      className="w-40"
+                    >
+                      {t("folio.requestRefundAction")}
+                    </SubmitButton>
+                    {requestRefund.error && <InlineError error={requestRefund.error} />}
+                  </form>
+                )}
+              </div>
+            </Section>
+          )}
         </>
       )}
+
+      <ConfirmDialog
+        open={lineToVoid !== null}
+        title={t("folio.voidLineTitle")}
+        description={
+          lineToVoid
+            ? t("folio.voidLineDesc", {
+                amount: formatMoney(lineToVoid.amount),
+              })
+            : undefined
+        }
+        confirmLabel={t("folio.voidLineConfirm")}
+        confirmVariant="danger"
+        busy={voidLineMutation.isPending}
+        onConfirm={() => {
+          if (lineToVoid) {
+            voidLineMutation.mutate(lineToVoid);
+          }
+        }}
+        onCancel={() => setLineToVoid(null)}
+      />
+
+      <ConfirmDialog
+        open={depositToApply !== null}
+        title={t("folio.depositApplyTitle")}
+        description={
+          depositToApply
+            ? t("folio.depositApplyDesc", {
+                amount: formatMoney(depositToApply.amount),
+              })
+            : undefined
+        }
+        confirmLabel={t("folio.depositApply")}
+        busy={applyDepositMutation.isPending}
+        onConfirm={() => {
+          if (depositToApply) {
+            applyDepositMutation.mutate(depositToApply);
+          }
+        }}
+        onCancel={() => setDepositToApply(null)}
+      />
+
+      <ConfirmDialog
+        open={refundDecision !== null}
+        title={refundDecision?.approve ? t("folio.refundApproveTitle") : t("folio.refundRejectTitle")}
+        description={
+          refundDecision
+            ? t("folio.refundDecisionDesc", {
+                amount: formatMoney(refundDecision.refund.amount),
+                action: refundDecision.approve ? t("folio.actionApprove") : t("folio.actionReject"),
+                reason: refundDecision.refund.reason,
+              })
+            : undefined
+        }
+        confirmLabel={refundDecision?.approve ? t("folio.refundApprove") : t("folio.refundReject")}
+        confirmVariant={refundDecision?.approve ? "default" : "danger"}
+        busy={decideRefund.isPending}
+        onConfirm={() => {
+          if (refundDecision) {
+            decideRefund.mutate(refundDecision);
+          }
+        }}
+        onCancel={() => setRefundDecision(null)}
+      />
+
+      <Modal
+        open={refundToProcess !== null}
+        onClose={() => {
+          if (!processRefundMutation.isPending) {
+            setRefundToProcess(null);
+            setFinanceReference("");
+          }
+        }}
+        title={t("folio.refundProcessTitle")}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setRefundToProcess(null);
+                setFinanceReference("");
+              }}
+              disabled={processRefundMutation.isPending}
+            >
+              {t("common.cancel")}
+            </Button>
+            <SubmitButton
+              type="submit"
+              form="process-refund-form"
+              pending={processRefundMutation.isPending}
+              disabled={financeReference.trim() === ""}
+            >
+              {t("folio.refundProcess")}
+            </SubmitButton>
+          </>
+        }
+      >
+        {refundToProcess && (
+          <form
+            id="process-refund-form"
+            className="grid gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (financeReference.trim() === "" || processRefundMutation.isPending) {
+                return;
+              }
+              processRefundMutation.mutate({
+                refund: refundToProcess,
+                financeReference: financeReference.trim(),
+              });
+            }}
+          >
+            <p className="text-sm text-muted">
+              {t("folio.refundProcessDesc", {
+                amount: formatMoney(refundToProcess.amount),
+                reason: refundToProcess.reason,
+              })}
+            </p>
+            <Field label={t("folio.financeReference")}>
+              <Input
+                value={financeReference}
+                onChange={(event) => setFinanceReference(event.target.value)}
+                maxLength={120}
+                required
+                disabled={processRefundMutation.isPending}
+              />
+            </Field>
+            {processRefundMutation.error && <InlineError error={processRefundMutation.error} />}
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -16,6 +16,7 @@ import {
   getPosShiftReport,
   holdPosSale,
   listPosRefunds,
+  listFolios,
   listHeldSales,
   listPosProducts,
   listPosSales,
@@ -37,6 +38,7 @@ import {
 } from "../api";
 import { PageHeader } from "../components/layout/page";
 import { Button } from "../components/ui/button";
+import { EntitySelect } from "../components/ui/entity-select";
 import { InlineError } from "../components/feedback/inline-error";
 import { EmptyState } from "../components/feedback/empty-state";
 import { Input } from "../components/ui/input";
@@ -175,11 +177,31 @@ export function Pos({ token }: Props) {
     enabled: Boolean(terminal),
     refetchInterval: 15_000,
   });
+  const canReadFolios = (permissions.data ?? []).includes("guests.folio.read");
+  const folios = useQuery({
+    queryKey: ["folios"],
+    queryFn: () => listFolios(token),
+    enabled: canReadFolios,
+    refetchInterval: 60_000,
+  });
+  const openFolios = useMemo(
+    () => (folios.data ?? []).filter((row) => row.status === "open" && (!propertyId || row.property_id === propertyId)),
+    [folios.data, propertyId],
+  );
   const pendingRefunds = useQuery({
     queryKey: ["pos-refunds", "pending"],
     queryFn: () => listPosRefunds(token, "pending"),
     refetchInterval: 30_000,
   });
+
+  useEffect(() => {
+    if (!folioId || !folios.data) {
+      return;
+    }
+    if (!openFolios.some((row) => row.id === folioId)) {
+      setFolioId("");
+    }
+  }, [openFolios, folios.data, folioId]);
 
   const subtotal = useMemo(() => cart.reduce((sum, line) => sum + Number(line.unitPrice) * line.quantity, 0), [cart]);
   const paid = tenders.reduce((sum, tender) => sum + tender.amount, 0);
@@ -188,6 +210,9 @@ export function Pos({ token }: Props) {
     subtotal + (Number(tipAmount) || 0) + (Number(serviceCharge) || 0) - (Number(discountAmount) || 0),
   );
   const remaining = Math.max(0, due - paid);
+  const roomChargeNeedsFolio =
+    tenders.length > 0 ? tenders.some((tender) => tender.method === "room_charge") : paymentMethod === "room_charge";
+  const roomChargeBlocked = roomChargeNeedsFolio && !folioId;
 
   const filteredProducts = useMemo(() => {
     const needle = debouncedSearch.trim().toLowerCase();
@@ -319,6 +344,7 @@ export function Pos({ token }: Props) {
     onSuccess: (result) => {
       setCart([]);
       setTenders([]);
+      setFolioId("");
       setTenderAmount("");
       setTipAmount("");
       setServiceCharge("");
@@ -1049,20 +1075,49 @@ export function Pos({ token }: Props) {
               <option value="wallet">{t("pos.wallet")}</option>
             </Select>
           </div>
-          <label className="grid gap-1 text-sm font-medium">
-            {t("pos.guestFolio")}
-            <Input
-              aria-label={t("pos.guestFolio")}
-              placeholder={t("pos.guestFolioHint")}
-              className="min-h-11"
-              value={folioId}
-              onChange={(event) => setFolioId(event.target.value)}
-            />
-          </label>
+          <div className="grid gap-1">
+            <span className="text-sm font-medium">{t("pos.guestFolio")}</span>
+            {canReadFolios ? (
+              <>
+                {folios.isLoading && (
+                  <p role="status" className="text-[11px] text-muted">
+                    {t("pos.guestFolioLoading")}
+                  </p>
+                )}
+                {folios.error && <InlineError error={folios.error} onRetry={() => void folios.refetch()} />}
+                {folios.data && openFolios.length === 0 && (
+                  <p className="text-xs text-muted">{t("pos.guestFolioEmpty")}</p>
+                )}
+                {openFolios.length > 0 && (
+                  <EntitySelect
+                    label={t("pos.guestFolio")}
+                    options={openFolios.map((row) => ({
+                      value: row.id,
+                      label: `${row.code} · ${row.guest_name}`,
+                      description: `${row.reservation_code ? `${row.reservation_code} · ` : ""}${t("common.balance", {
+                        amount: formatMoney(row.balance),
+                      })}`,
+                    }))}
+                    value={folioId}
+                    onChange={setFolioId}
+                    placeholder={t("pos.guestFolioPlaceholder")}
+                  />
+                )}
+              </>
+            ) : (
+              <p className="text-xs text-muted">{t("pos.guestFolioNoAccess")}</p>
+            )}
+            <p className="text-[11px] text-muted">{t("pos.guestFolioHint")}</p>
+            {roomChargeBlocked && (
+              <p role="alert" className="text-xs text-danger">
+                {t("pos.guestFolioRequired")}
+              </p>
+            )}
+          </div>
           <Button
             variant="secondary"
             className="min-h-11"
-            disabled={remaining <= 0 || !can("pos.payment.take")}
+            disabled={remaining <= 0 || !can("pos.payment.take") || (paymentMethod === "room_charge" && !folioId)}
             onClick={addTender}
           >
             {t("pos.addTender")}
@@ -1075,6 +1130,7 @@ export function Pos({ token }: Props) {
               checkout.isPending ||
               !can("pos.sale.create") ||
               !can("pos.payment.take") ||
+              roomChargeBlocked ||
               (tenders.length > 0 && remaining > 0.0001)
             }
             onClick={() => checkout.mutate()}

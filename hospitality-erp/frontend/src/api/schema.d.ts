@@ -964,6 +964,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/folios/{folio_id}/deposits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record Deposit */
+        post: operations["record_deposit_api_v1_folios__folio_id__deposits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/folios/{folio_id}/lines/{line_id}/void": {
         parameters: {
             query?: never;
@@ -4480,6 +4497,15 @@ export interface components {
             name: string;
             /** Parent Department Id */
             parent_department_id?: string | null;
+        };
+        /** DepositCreate */
+        DepositCreate: {
+            /** Amount */
+            amount: number | string;
+            /** Method */
+            method: string;
+            /** Reference */
+            reference?: string | null;
         };
         /** DepreciationPost */
         DepreciationPost: {
@@ -8917,6 +8943,45 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_deposit_api_v1_folios__folio_id__deposits_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                folio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepositCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

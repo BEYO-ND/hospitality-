@@ -20,6 +20,12 @@ class FolioPaymentCreate(ApiModel):
     allocations: list[AllocationCreate] | None = None
 
 
+class DepositCreate(ApiModel):
+    amount: Decimal = Field(gt=0)
+    method: str = Field(min_length=1, max_length=30)
+    reference: str | None = Field(default=None, max_length=120)
+
+
 class GuestProfileCreate(ApiModel):
     guest_type: str = "individual"
     first_name: str | None = None

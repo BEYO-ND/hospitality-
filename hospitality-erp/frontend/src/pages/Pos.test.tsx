@@ -29,6 +29,22 @@ vi.mock("../api", () => ({
   listPosTerminals: vi
     .fn()
     .mockResolvedValue([{ id: "term-1", code: "T1", name: "Front till", status: "active", open_shift_id: "shift-1" }]),
+  listFolios: vi.fn().mockResolvedValue([
+    {
+      id: "folio-1",
+      code: "FOL-1",
+      status: "open",
+      guest_profile_id: "guest-1",
+      guest_name: "Ada Guest",
+      reservation_id: "res-1",
+      reservation_code: "RES-100",
+      property_id: "prop-1",
+      property_code: "P1",
+      property_name: "Hotel",
+      balance: "100.0000",
+      opened_at: "2026-12-22T09:00:00Z",
+    },
+  ]),
   listPosProducts: vi.fn().mockResolvedValue([
     { id: "prod-1", code: "ESP", name: "Espresso", item_type: "beverage", price: "3.5000" },
     { id: "prod-2", code: "TEA", name: "Tea", item_type: "beverage", price: "2.0000" },
@@ -90,6 +106,7 @@ vi.mock("../api", () => ({
   getPermissions: vi
     .fn()
     .mockResolvedValue([
+      "guests.folio.read",
       "pos.discount.apply",
       "pos.payment.take",
       "pos.refund.approve",
@@ -436,11 +453,12 @@ test("queues a sale offline and replays it when back online", async () => {
   }
 });
 
-test("charges a sale to a guest folio", async () => {
+test("charges a sale to a named open guest folio", async () => {
   vi.mocked(openPosSale).mockClear();
   renderWithQuery(<Pos token="t" />);
   const grid = await screen.findByRole("region", { name: "Products" });
   fireEvent.click(within(grid).getByRole("button", { name: /tea/i }));
+  expect(await screen.findByRole("option", { name: /FOL-1 · Ada Guest/ })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Guest folio"), { target: { value: "folio-1" } });
   fireEvent.click(screen.getByRole("button", { name: /charge/i }));
 
@@ -451,6 +469,22 @@ test("charges a sale to a guest folio", async () => {
       expect.any(String),
     ),
   );
+});
+
+test("requires a guest folio before taking a room charge", async () => {
+  renderWithQuery(<Pos token="t" />);
+  const grid = await screen.findByRole("region", { name: "Products" });
+  fireEvent.click(within(grid).getByRole("button", { name: /tea/i }));
+  fireEvent.change(screen.getByLabelText("Payment method"), { target: { value: "room_charge" } });
+
+  expect(screen.getByText("Choose a guest folio to take a room charge.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Add payment" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: /charge/i })).toBeDisabled();
+
+  fireEvent.change(screen.getByLabelText("Guest folio"), { target: { value: "folio-1" } });
+  expect(screen.queryByText("Choose a guest folio to take a room charge.")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Add payment" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: /charge/i })).toBeEnabled();
 });
 
 test("adds a tip and service charge before charging", async () => {

@@ -10,6 +10,7 @@ from decimal import Decimal
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.finance import DepositPolicy
 from app.models.guests import Deposit, Folio, FolioLine, FolioPayment, GuestProfile, PaymentAllocation, Refund
 from app.models.identity import SensitiveActionApproval
 from app.models.pms_reservation import Reservation
@@ -253,6 +254,7 @@ async def record_payment(
                 take = min(open_amount, remaining)
                 planned.append((line.id, take))
                 remaining -= take
+        remaining = amount
 
     for line_id, allocated in planned:
         if line_id not in by_id:
@@ -431,6 +433,46 @@ async def process_refund(
     return refund
 
 
+async def record_deposit(
+    session: AsyncSession,
+    *,
+    folio: Folio,
+    amount: Decimal,
+    method: str,
+    created_by: uuid.UUID,
+    reference: str | None = None,
+) -> Deposit:
+    """Record a held guest deposit against an open folio using an active policy."""
+    if folio.status != "open":
+        raise FolioError("Folio is not open")
+    if amount <= 0:
+        raise FolioError("Deposit amount must be positive")
+    policy = (
+        await session.execute(
+            select(DepositPolicy).where(DepositPolicy.status == "active").order_by(DepositPolicy.code).limit(1)
+        )
+    ).scalars().first()
+    if policy is None:
+        raise FolioError("No active deposit policy configured")
+    deposit = Deposit(
+        tenant_id=folio.tenant_id,
+        property_id=folio.property_id,
+        guest_profile_id=folio.guest_profile_id,
+        reservation_id=folio.reservation_id,
+        folio_id=folio.id,
+        amount=amount,
+        deposit_policy_code=policy.code,
+        received_at=datetime.now(timezone.utc),
+        method=method,
+        reference=reference,
+        status="held",
+        created_by=created_by,
+    )
+    session.add(deposit)
+    await session.flush()
+    return deposit
+
+
 async def apply_deposit(session: AsyncSession, *, deposit_id: uuid.UUID) -> Deposit:
     deposit = await session.get(Deposit, deposit_id)
     if deposit is None:
@@ -439,8 +481,26 @@ async def apply_deposit(session: AsyncSession, *, deposit_id: uuid.UUID) -> Depo
         raise FolioError("Only a held deposit can be applied")
     if deposit.folio_id is None:
         raise FolioError("Deposit has no folio to apply to")
+    folio = await session.get(Folio, deposit.folio_id)
+    if folio is None:
+        raise FolioError("Folio not found")
+    if folio.status != "open":
+        raise FolioError("Folio is not open")
     deposit.status = "applied"
     deposit.applied_at = datetime.now(timezone.utc)
+    existing_payment = (
+        await session.execute(select(FolioPayment).where(FolioPayment.deposit_id == deposit.id))
+    ).scalars().first()
+    if existing_payment is None:
+        await record_payment(
+            session,
+            folio=folio,
+            method="deposit",
+            amount=deposit.amount,
+            idempotency_key=f"deposit:{deposit.id}",
+            created_by=deposit.created_by,
+            reference=deposit.reference,
+        )
     await session.flush()
     return deposit
 
@@ -468,7 +528,7 @@ async def void_folio_line(session: AsyncSession, *, line_id: uuid.UUID, created_
         line_type="reversal",
         source_module="manual",
         source_id=line.id,
-        description=f"Reversal of line {line.id}",
+        description=f"Reversal of {line.description[:200]}",
         quantity=Decimal("1.0000"),
         unit_amount=line.amount,
         discount_amount=Decimal("0"),

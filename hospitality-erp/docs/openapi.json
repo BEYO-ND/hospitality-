@@ -1279,6 +1279,46 @@
         "title": "DepartmentCreate",
         "type": "object"
       },
+      "DepositCreate": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "method": {
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Method",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "required": [
+          "amount",
+          "method"
+        ],
+        "title": "DepositCreate",
+        "type": "object"
+      },
       "DepreciationPost": {
         "properties": {
           "journal_entry_id": {
@@ -10747,6 +10787,77 @@
           }
         },
         "summary": "Get Folio",
+        "tags": [
+          "guests"
+        ]
+      }
+    },
+    "/api/v1/folios/{folio_id}/deposits": {
+      "post": {
+        "operationId": "record_deposit_api_v1_folios__folio_id__deposits_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "folio_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Folio Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepositCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Record Deposit Api V1 Folios  Folio Id  Deposits Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Deposit",
         "tags": [
           "guests"
         ]

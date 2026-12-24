@@ -40,6 +40,17 @@ const STATUS_VARIANTS: Record<string, Variant> = {
   closed: "muted",
   posted: "success",
   completed: "success",
+  pending: "warning",
+  approved: "success",
+  processed: "success",
+  rejected: "danger",
+  held: "warning",
+  applied: "success",
+  refunded: "muted",
+  captured: "success",
+  voided: "muted",
+  active: "info",
+  draft: "muted",
 };
 
 /** Statuses that represent something happening right now get a live dot. */

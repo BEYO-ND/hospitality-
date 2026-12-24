@@ -20,11 +20,77 @@ export interface Reservation {
   total_amount: string;
 }
 
-export interface FolioDetail {
-  folio: { id: string; code: string; status: string };
+export interface FolioLineDetail {
+  id: string;
+  line_type: string;
+  description: string;
+  quantity: string;
+  unit_amount: string;
+  amount: string;
+  status: string;
+  reversal_of_line_id: string | null;
+  created_at: string;
+}
+
+export interface FolioPaymentDetail {
+  id: string;
+  method: string;
+  amount: string;
+  status: string;
+  paid_at: string;
+  reference: string | null;
+  deposit_id: string | null;
+}
+
+export interface FolioDepositDetail {
+  id: string;
+  amount: string;
+  method: string;
+  status: string;
+  received_at: string;
+  reference: string | null;
+  deposit_policy_code: string;
+  applied_at: string | null;
+}
+
+export interface FolioRefundDetail {
+  id: string;
+  amount: string;
+  reason: string;
+  status: string;
+  payment_id: string | null;
+  deposit_id: string | null;
+  created_at: string;
+  finance_reference: string | null;
+  processed_at: string | null;
+}
+
+export interface FolioSummaryRow {
+  id: string;
+  code: string;
+  status: string;
+  guest_profile_id: string;
+  guest_name: string;
+  reservation_id: string | null;
+  reservation_code: string | null;
+  property_id: string;
+  property_code: string;
+  property_name: string;
   balance: string;
-  lines: { id: string; line_type: string; amount: string; status: string }[];
-  payments: { id: string; method: string; amount: string; status: string }[];
+  opened_at: string;
+}
+
+export interface FolioDetail {
+  folio: { id: string; code: string; status: string; opened_at: string };
+  guest_name: string;
+  reservation_code: string | null;
+  property_code: string;
+  property_name: string;
+  balance: string;
+  lines: FolioLineDetail[];
+  payments: FolioPaymentDetail[];
+  deposits: FolioDepositDetail[];
+  refunds: FolioRefundDetail[];
 }
 
 export class ApiError extends Error {
@@ -146,6 +212,10 @@ export function createReservation(token: string, body: ReservationCreate): Promi
   });
 }
 
+export function listFolios(token: string): Promise<FolioSummaryRow[]> {
+  return request<FolioSummaryRow[]>("/folios", { headers: auth(token) });
+}
+
 export function getFolio(token: string, folioId: string): Promise<FolioDetail> {
   return request<FolioDetail>(`/folios/${folioId}`, { headers: auth(token) });
 }
@@ -160,6 +230,76 @@ export function postFolioPayment(
     headers: auth(token),
     body: JSON.stringify(body),
   });
+}
+
+export function recordFolioDeposit(
+  token: string,
+  folioId: string,
+  body: { amount: string; method: string; reference?: string },
+): Promise<{
+  id: string;
+  amount: string;
+  method: string;
+  status: string;
+  deposit_policy_code: string;
+  received_at: string;
+}> {
+  return request(`/folios/${folioId}/deposits`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
+}
+
+export function requestFolioRefund(
+  token: string,
+  folioId: string,
+  body: { payment_id?: string; deposit_id?: string; amount: string; reason: string },
+): Promise<{ id: string; status: string; amount: string; approval_id: string }> {
+  return request(`/folios/${folioId}/refunds`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
+}
+
+export function approveRefund(
+  token: string,
+  refundId: string,
+  approve: boolean,
+): Promise<{ id: string; status: string }> {
+  return request(`/refunds/${refundId}/approve`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ approve }),
+  });
+}
+
+export function processRefund(
+  token: string,
+  refundId: string,
+  financeReference: string,
+): Promise<{ id: string; status: string; processed_at: string | null }> {
+  return request(`/refunds/${refundId}/process`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ finance_reference: financeReference }),
+  });
+}
+
+export function applyDeposit(
+  token: string,
+  depositId: string,
+): Promise<{ id: string; status: string; applied_at: string | null }> {
+  return request(`/deposits/${depositId}/apply`, { method: "POST", headers: auth(token) });
+}
+
+export function voidFolioLine(
+  token: string,
+  folioId: string,
+  lineId: string,
+): Promise<{ id: string; line_type: string; amount: string }> {
+  return request(`/folios/${folioId}/lines/${lineId}/void`, { method: "POST", headers: auth(token) });
 }
 
 export interface OccupancyRow {

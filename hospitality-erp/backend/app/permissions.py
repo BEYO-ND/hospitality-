@@ -179,6 +179,7 @@ async def ensure_api_permissions(session: AsyncSession) -> list[uuid.UUID]:
 
 # Standard POS roles. Supervisors inherit cashiers, managers inherit supervisors.
 POS_CASHIER_PERMISSIONS = [
+    "guests.folio.read",
     "pos.payment.take",
     "pos.sale.create",
     "pos.sale.read",

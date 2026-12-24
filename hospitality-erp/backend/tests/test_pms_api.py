@@ -13,7 +13,7 @@ from sqlalchemy import delete, text
 
 from app.db import get_engine, get_session_factory
 from app.main import app
-from app.models.finance import AccountingBook
+from app.models.finance import AccountingBook, DepositPolicy
 from app.models.guests import Deposit, Folio, FolioLine, FolioPayment, GuestProfile, PaymentAllocation, Refund
 from app.models.identity import (
     Permission,
@@ -105,7 +105,14 @@ async def _scenario() -> None:
             session.add(entity)
             await session.flush()
             book = AccountingBook(tenant_id=tenant_id, legal_entity_id=entity.id, code="MAIN", name="Main", book_type="operational", created_by=user_id)
-            session.add(book)
+            policy = DepositPolicy(
+                tenant_id=tenant_id,
+                code="STD",
+                name="Standard deposit",
+                recognition_rule="customer_deposit_liability",
+                is_liability=True,
+            )
+            session.add_all([book, policy])
             await session.flush()
             session.add(
                 PropertyLegalEntity(
@@ -376,9 +383,31 @@ async def _scenario() -> None:
             folio_list = await client.get("/api/v1/folios", headers=headers)
             assert folio_list.status_code == 200
             assert len(folio_list.json()) == 1
+            assert folio_list.json()[0]["guest_name"] == "Ada Guest"
+            assert folio_list.json()[0]["balance"] == "300.0000"
             folio_resp = await client.get(f"/api/v1/folios/{folio_id}", headers=headers)
             assert folio_resp.status_code == 200
             assert folio_resp.json()["balance"] == "300.0000"
+            assert folio_resp.json()["guest_name"] == "Ada Guest"
+            assert folio_resp.json()["lines"][0]["description"].startswith("Room charge")
+
+            deposit_resp = await client.post(
+                f"/api/v1/folios/{folio_id}/deposits",
+                json={"amount": "50.0000", "method": "cash", "reference": "DEP-1"},
+                headers=headers,
+            )
+            assert deposit_resp.status_code == 201
+            assert deposit_resp.json()["status"] == "held"
+            assert deposit_resp.json()["deposit_policy_code"] == "STD"
+            deposit_id = deposit_resp.json()["id"]
+            applied_deposit = await client.post(f"/api/v1/deposits/{deposit_id}/apply", headers=headers)
+            assert applied_deposit.status_code == 200, applied_deposit.text
+            assert applied_deposit.json()["status"] == "applied"
+            applied_again = await client.post(f"/api/v1/deposits/{deposit_id}/apply", headers=headers)
+            assert applied_again.status_code == 409
+            after_deposit = await client.get(f"/api/v1/folios/{folio_id}", headers=headers)
+            assert after_deposit.json()["balance"] == "250.0000"
+            assert len(after_deposit.json()["deposits"]) == 1
 
             async with tenant_session(tenant_id) as session:
                 extra = FolioLine(
@@ -404,7 +433,7 @@ async def _scenario() -> None:
             void_again = await client.post(f"/api/v1/folios/{folio_id}/lines/{extra_id}/void", headers=headers)
             assert void_again.status_code == 409
             after_void = await client.get(f"/api/v1/folios/{folio_id}", headers=headers)
-            assert after_void.json()["balance"] == "300.0000"
+            assert after_void.json()["balance"] == "250.0000"
 
             payment = await client.post(
                 f"/api/v1/folios/{folio_id}/payments",
@@ -417,7 +446,7 @@ async def _scenario() -> None:
                 headers=headers,
             )
             assert payment.status_code == 201
-            assert payment.json()["balance"] == "200.0000"
+            assert payment.json()["balance"] == "150.0000"
             payment_id = payment.json()["payment_id"]
 
             replay = await client.post(
@@ -432,7 +461,7 @@ async def _scenario() -> None:
             )
             assert replay.status_code == 201
             assert replay.json()["payment_id"] == payment_id
-            assert replay.json()["balance"] == "200.0000"
+            assert replay.json()["balance"] == "150.0000"
 
             over = await client.post(
                 f"/api/v1/folios/{folio_id}/payments",
@@ -450,9 +479,9 @@ async def _scenario() -> None:
                 f"/api/v1/folios/{folio_id}/payments",
                 json={
                     "method": "cash",
-                    "amount": "200.0000",
+                    "amount": "150.0000",
                     "idempotency_key": "pay-settle",
-                    "allocations": [{"folio_line_id": str(line_id), "amount": "200.0000"}],
+                    "allocations": [{"folio_line_id": str(line_id), "amount": "150.0000"}],
                 },
                 headers=headers,
             )
@@ -513,27 +542,6 @@ async def _scenario() -> None:
 
             async with tenant_session(tenant_id) as session:
                 payment_id = (await session.execute(text("SELECT id FROM guests.folio_payment ORDER BY paid_at LIMIT 1"))).scalar_one()
-                deposit = Deposit(
-                    tenant_id=tenant_id,
-                    property_id=property_id,
-                    guest_profile_id=guest_id,
-                    folio_id=folio_id,
-                    amount=Decimal("50.0000"),
-                    deposit_policy_code="STD",
-                    received_at=datetime.now(timezone.utc),
-                    method="cash",
-                    status="held",
-                    created_by=user_id,
-                )
-                session.add(deposit)
-                await session.flush()
-                deposit_id = deposit.id
-
-            applied = await client.post(f"/api/v1/deposits/{deposit_id}/apply", headers=headers)
-            assert applied.status_code == 200
-            assert applied.json()["status"] == "applied"
-            applied_again = await client.post(f"/api/v1/deposits/{deposit_id}/apply", headers=headers)
-            assert applied_again.status_code == 409
 
             refund = await client.post(
                 f"/api/v1/folios/{folio_id}/refunds",
@@ -596,6 +604,7 @@ async def _scenario() -> None:
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
             await session.execute(delete(PropertyLegalEntity).where(PropertyLegalEntity.tenant_id == tenant_id))
             await session.execute(delete(AccountingBook).where(AccountingBook.tenant_id == tenant_id))
+            await session.execute(delete(DepositPolicy).where(DepositPolicy.tenant_id == tenant_id))
             await session.execute(delete(LegalEntity).where(LegalEntity.tenant_id == tenant_id))
             for model in (AccommodationUnit, AccommodationCategory, Property, TenantMembershipRole, RolePermission, TenantMembership, Role):
                 await session.execute(delete(model).where(model.tenant_id == tenant_id))
