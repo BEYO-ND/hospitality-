@@ -4,9 +4,7 @@ import { goTo, installApiMocks, login } from "./helpers";
 test("rings up a product and charges the sale", async ({ page }) => {
   await installApiMocks(page, {
     permissions: ["pos.sale.create", "pos.sale.read", "pos.payment.take", "pos.shift.open", "pos.terminal.manage"],
-    terminals: [
-      { id: "term-1", code: "T1", name: "Front till", status: "active", open_shift_id: "shift-1" },
-    ],
+    terminals: [{ id: "term-1", code: "T1", name: "Front till", status: "active", open_shift_id: "shift-1" }],
     products: [
       { id: "prod-1", code: "ESP", name: "Espresso", item_type: "beverage", price: "2.0000", inventory_item_id: null },
     ],
@@ -16,7 +14,10 @@ test("rings up a product and charges the sale", async ({ page }) => {
 
   const charge = page.getByRole("button", { name: /charge/i });
   await expect(charge).toBeDisabled();
-  await page.getByRole("button", { name: /espresso/i }).first().click();
+  await page
+    .getByRole("button", { name: /espresso/i })
+    .first()
+    .click();
   await expect(page.getByText(/1 ×/)).toBeVisible();
 
   const saleRequest = page.waitForRequest(
