@@ -1,18 +1,19 @@
 # Hospitality Plus Design System
 
-The frontend is built on a four-color identity palette - green, orange, red
-and white - warm neutral surfaces, editorial typography, and a motion layer
-that stays out of the way of work.
+The frontend uses an orange, red, yellow, black and white identity palette.
+Neutral grays are reserved for readable supporting text, borders and subtle
+surface separation. The interface pairs this palette with editorial
+typography and motion that stays out of the way of work.
 
 ## Research notes
 
 What guided the direction:
 
-- **Hospitality color language.** Green signals calm, freshness and "all is
-  well" for guests and staff; warm orange adds the hospitality glow; deep red
-  is reserved for the things that genuinely need attention.
-- **60-30-10 balance.** White and the #F7F9F7 canvas carry most of the weight,
-  structure (text, borders, the green sidebar) comes second, and saturated
+- **Warm brand identity.** Orange carries the brand and primary actions,
+  yellow highlights supporting actions, and red marks errors or destructive
+  actions.
+- **60-30-10 balance.** White and near-white surfaces carry most of the
+  weight, black text and neutral gray structure come second, and saturated
   color is limited to actions, indicators and alerts.
 - **PMS usability research.** Hotel software lives or dies on speed of
   recognition: status must be readable by icon, color and text; layouts must
@@ -25,34 +26,32 @@ What guided the direction:
 
 | Name | Hex | Role |
 |------|-----|------|
-| Primary Green | `#16A36A` | Brand identity: marks, dots, focus rings, indicators |
-| Light Green | `#DDF5E8` | Active pills, success badges, soft fills |
-| Deep Green | `#087443` | Sidebar and brand panels, filled primary actions, safe green text |
-| Primary Orange | `#F59E0B` | Secondary highlight, accent CTAs, active indicators |
-| Light Orange | `#FFF0D1` | Warning badges and warm supporting backgrounds |
-| Deep Orange | `#D97706` | Orange hover/active states |
-| Primary Red | `#991B1B` | Destructive actions, errors, critical alerts |
-| Light Red | `#FEE2E2` | Error backgrounds |
+| Orange | `#EA580C` | Primary brand, interactive actions, focus rings |
+| Deep orange | `#C2410C` | High-contrast orange text and primary actions |
+| Soft orange | `#FFEDD5` | Active pills, success badges and soft fills |
+| Yellow | `#FACC15` | Secondary highlights, accent actions and charts |
+| Deep yellow | `#A16207` | High-contrast yellow status text |
+| Red | `#B91C1C` | Errors, destructive actions and critical alerts |
+| Soft red | `#FEE2E2` | Error backgrounds |
+| Black | `#111111` | Main text, sidebar and dark brand panels |
 | White | `#FFFFFF` | Cards and content surfaces |
-| Canvas | `#F7F9F7` | Application background |
-| Ink | `#26352D` | Main text |
-| Secondary text | `#718078` | Supporting text (token uses `#66756D`, see below) |
+| Neutral gray | `#525252` / `#E5E5E5` | Supporting text and subtle borders |
+| Canvas | `#FAFAFA` | Application background |
 
 ### Rules of use
 
-- **Green is the brand.** Filled primary buttons use Deep Green (#087443) with
-  white text so the label keeps AA contrast - #16A36A with white text only
-  reaches 3.2:1. #16A36A stays the identity color everywhere text does not sit
-  on it (marks, rings, dots, charts, focus).
-- **Orange is the highlight, not the default.** Orange buttons carry dark ink
-  text (6:1); white on orange fails.
-- **Red means trouble.** Only destructive actions, errors and critical alerts.
-- **Two values are nudged for AA:** secondary text `#66756D` (from #718078,
-  4.15:1 → 4.85:1) and warning text `#92400E` on light orange (#D97706 only
-  reaches 2.8:1 there). Both read the same at a glance.
-- On the deep green sidebar, only near-white text passes AA - nav items are
-  white, eyebrows are white/75, and the active pill inverts to Light Green
-  with Deep Green text (5.1:1).
+- **Orange is the brand.** Bright orange is used for marks, indicators and
+  non-text accents. Deep orange is used for text and filled actions on white
+  so labels meet WCAG AA.
+- **Yellow is a supporting accent.** Yellow actions use black text; yellow is
+  never used for small text on white.
+- **Red means trouble.** Reserve it for errors, destructive actions and
+  critical alerts.
+- **Use grayscale neutrals for hierarchy.** Black is primary text, `#525252`
+  is supporting text, and light gray separates surfaces without introducing
+  another hue.
+- On black brand panels, use white text. Yellow and orange provide accents;
+  never place low-contrast white text over bright orange or yellow.
 
 ### Semantic aliases
 
@@ -60,9 +59,9 @@ Component code should speak in meaning, not hue:
 
 | Alias | Token | Meaning |
 |---|---|---|
-| `positive` | `success` (Deep Green) | Saved, confirmed, in good standing |
-| `attention` | `warning` (deep orange on light orange) | Needs a human decision |
-| `critical` | `danger` (Dark Red) | Failure, destructive action, alert |
+| `positive` | `success` (Deep orange) | Saved, confirmed, in good standing |
+| `attention` | `warning` (deep yellow on soft yellow) | Needs a human decision |
+| `critical` | `danger` (Red) | Failure, destructive action, alert |
 
 ### Elevation
 
@@ -80,9 +79,10 @@ elevation.
 ### Chart palette
 
 Charts use `chart.1` … `chart.5` in this fixed order so the same series always
-reads the same color: green (`#16A36A`), orange (`#F59E0B`), deep green
-(`#087443`), red (`#991B1B`), neutral (`#718078`). Dark mode swaps to the
-lighter variants. Never introduce a series color outside this set.
+reads the same color: orange (`#F97316`), deep yellow (`#CA8A04`), red
+(`#B91C1C`), black (`#111111`), and deep orange (`#C2410C`). Dark mode swaps
+black for white and uses lighter shades where needed. Never introduce a series
+color outside this set.
 
 ### Icons
 
@@ -91,9 +91,9 @@ lighter variants. Never introduce a series color outside this set.
 
 ### Focus rings
 
-The default ring is brand green. On deep-green panels add the `on-deep` class
-to the container so the ring switches to paper white - a green ring on green
-is invisible. Ring contrast is verified against every surface it can land on.
+The default ring is brand orange. On black brand panels add the `on-deep`
+class to the container so the ring switches to paper white. Ring contrast is
+verified against every surface it can land on.
 
 ## Content & copy
 
@@ -160,18 +160,21 @@ Tokens are defined once in `src/index.css` and exposed to Tailwind in
 
 - Below `lg`, the sidebar becomes a drawer (button, edge-swipe to open,
   swipe-left to close) and a bottom tab bar covers the four most-used modules:
-  Home, Bookings, Rooms, Dining.
+  Home, Bookings, Rooms, Dining. The compact mobile header keeps property
+  selection and quick-create actions available without horizontal scrolling.
+- The login page keeps its branded hero on small screens above a focused,
+  touch-friendly form.
 - Tables become cards below `md` (`DataTable` switches automatically).
 - Pull-to-refresh at the top of the page invalidates the active queries.
 - Toasts and sticky form action bars are offset above the tab bar, and the
   tab bar respects `env(safe-area-inset-bottom)`.
 
-Button variants: `default` (green primary), `accent` (orange secondary
+Button variants: `default` (deep orange primary), `accent` (yellow secondary
 emphasis), `danger` (red destructive), `secondary` (neutral white outline),
-`ghost` (green text).
+`ghost` (deep orange text).
 
-Badge variants map to the system: success = light green/deep green,
-warning = light orange/deep orange, danger = light red/dark red.
+Badge variants map to the system: success = light orange/deep orange,
+warning = light yellow/deep yellow, danger = light red/dark red.
 
-Stat cards (`ui/stat-card.tsx`) are white KPI cards with a green, orange or
+Stat cards (`ui/stat-card.tsx`) are white KPI cards with an orange, yellow or
 red top indicator and icon chip - used on Reports and ready for any dashboard.

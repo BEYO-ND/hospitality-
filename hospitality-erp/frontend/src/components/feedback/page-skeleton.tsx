@@ -4,8 +4,8 @@ import { t } from "../../i18n/messages";
 /** Page-shaped loading state: heading, toolbar and a table body. */
 export function PageSkeleton() {
   return (
-    <div role="status" aria-label={t("ui.loadingPage")} className="grid gap-5">
-      <div className="grid gap-2">
+    <div role="status" aria-label={t("ui.loadingPage")} className="grid min-w-0 gap-5">
+      <div className="grid min-w-0 gap-2">
         <Skeleton className="h-8 w-56 max-w-full" />
         <Skeleton className="h-4 w-80 max-w-full" />
       </div>

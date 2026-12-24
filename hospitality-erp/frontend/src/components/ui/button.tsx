@@ -7,8 +7,8 @@ interface Props extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 /*
- * Orange is the primary action, yellow is the secondary accent, and black is
- * used for destructive/high-contrast states with white surfaces.
+ * Orange is the primary action, yellow is the secondary accent, and red marks
+ * destructive actions.
  */
 const variants: Record<Variant, string> = {
   default:

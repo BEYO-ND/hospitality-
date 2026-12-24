@@ -116,7 +116,9 @@ const Laundry = lazy(() => pageLoaders.laundry().then((module) => ({ default: mo
 const PlatformAdmin = lazy(() => pageLoaders.platform().then((module) => ({ default: module.PlatformAdmin })));
 const Pos = lazy(() => pageLoaders.pos().then((module) => ({ default: module.Pos })));
 const Procurement = lazy(() => pageLoaders.procurement().then((module) => ({ default: module.Procurement })));
-const PropertyManagement = lazy(() => pageLoaders.properties().then((module) => ({ default: module.PropertyManagement })));
+const PropertyManagement = lazy(() =>
+  pageLoaders.properties().then((module) => ({ default: module.PropertyManagement })),
+);
 const Reports = lazy(() => pageLoaders.reports().then((module) => ({ default: module.Reports })));
 const Reservations = lazy(() => pageLoaders.reservations().then((module) => ({ default: module.Reservations })));
 const Restaurant = lazy(() => pageLoaders.restaurant().then((module) => ({ default: module.Restaurant })));
@@ -523,7 +525,7 @@ export function Dashboard({ session, onLogout }: Props) {
           />
           <aside
             aria-label="Menu"
-            className="on-deep relative z-10 h-full w-72 animate-[slide-in-left_250ms_ease-out] overflow-y-auto bg-deep p-4 text-paper shadow-overlay"
+            className="on-deep relative z-10 h-full w-72 max-w-[calc(100vw-2rem)] animate-[slide-in-left_250ms_ease-out] overflow-y-auto bg-deep p-4 text-paper shadow-overlay"
           >
             <div className="mb-4 flex items-center justify-between">
               <BrandMark size="lg" />
@@ -552,69 +554,91 @@ export function Dashboard({ session, onLogout }: Props) {
 
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-surface/90 px-4 py-2.5 backdrop-blur sm:px-6">
-          <Button variant="ghost" className="lg:hidden" aria-label="Open menu" onClick={() => setDrawerOpen(true)}>
-            <Menu size={ICON.lg} />
-          </Button>
-          <div className="min-w-0 flex-1">
-            <Breadcrumbs group={activeGroup?.label} label={activeLabel} onHome={() => select("home")} />
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="hidden w-56 md:block">
-              <label htmlFor="property-switcher" className="sr-only">
-                Active property
-              </label>
-              <Combobox
-                id="property-switcher"
-                options={propertyOptions}
-                value={propertyId ?? ""}
-                onChange={chooseProperty}
-                placeholder={t("shell.dashboard")}
-              />
+        <header className="sticky top-0 z-20 flex flex-col items-stretch gap-2 border-b border-line bg-surface/90 px-3 py-2.5 backdrop-blur sm:flex-row sm:items-center sm:gap-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2 sm:flex-1 sm:gap-3">
+            <Button
+              variant="ghost"
+              className="shrink-0 lg:hidden"
+              aria-label="Open menu"
+              onClick={() => setDrawerOpen(true)}
+            >
+              <Menu size={ICON.lg} />
+            </Button>
+            <div className="min-w-0 flex-1">
+              <Breadcrumbs group={activeGroup?.label} label={activeLabel} onHome={() => select("home")} />
             </div>
-            <details className="relative hidden sm:block">
-              <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-full bg-brand-strong px-4 py-2 text-sm font-semibold text-white transition-all hover:brightness-90 [&::-webkit-details-marker]:hidden">
-                <Plus size={ICON.sm} aria-hidden="true" />
-                New
-              </summary>
-              <div className="absolute right-0 z-20 mt-2 w-56 animate-fade-in rounded-card border border-line bg-surface p-1.5 shadow-overlay">
-                {quickCreate.map((action) => {
-                  const Icon = action.icon;
-                  return (
-                    <button
-                      key={action.id}
-                      type="button"
-                      onClick={(event) => {
-                        action.run();
-                        event.currentTarget.closest("details")?.removeAttribute("open");
-                      }}
-                      className="flex w-full items-center gap-2 rounded-control px-2.5 py-2 text-left text-sm transition-colors hover:bg-brand-soft/50"
-                    >
-                      <Icon size={ICON.sm} aria-hidden="true" className="text-muted" />
-                      {action.label}
-                    </button>
-                  );
-                })}
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+              <div className="hidden w-56 md:block">
+                <label htmlFor="property-switcher" className="sr-only">
+                  Active property
+                </label>
+                <Combobox
+                  id="property-switcher"
+                  options={propertyOptions}
+                  value={propertyId ?? ""}
+                  onChange={chooseProperty}
+                  placeholder={t("shell.dashboard")}
+                />
               </div>
-            </details>
-            {visibleIds.has("notifications") && (
+              <details className="relative">
+                <summary
+                  aria-label="Quick create"
+                  className="flex h-11 w-11 cursor-pointer list-none items-center justify-center gap-1.5 rounded-full bg-brand-strong text-sm font-semibold text-white transition-all hover:brightness-90 sm:h-auto sm:w-auto sm:justify-start sm:px-4 sm:py-2 [&::-webkit-details-marker]:hidden"
+                >
+                  <Plus size={ICON.sm} aria-hidden="true" />
+                  <span className="hidden sm:inline">New</span>
+                </summary>
+                <div className="absolute right-0 z-20 mt-2 w-56 animate-fade-in rounded-card border border-line bg-surface p-1.5 shadow-overlay">
+                  {quickCreate.map((action) => {
+                    const Icon = action.icon;
+                    return (
+                      <button
+                        key={action.id}
+                        type="button"
+                        onClick={(event) => {
+                          action.run();
+                          event.currentTarget.closest("details")?.removeAttribute("open");
+                        }}
+                        className="flex w-full items-center gap-2 rounded-control px-2.5 py-2 text-left text-sm transition-colors hover:bg-brand-soft/50"
+                      >
+                        <Icon size={ICON.sm} aria-hidden="true" className="text-muted" />
+                        {action.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </details>
+              {visibleIds.has("notifications") && (
+                <Suspense fallback={null}>
+                  <NotificationInbox token={session.access_token} onViewAll={() => select("notifications")} />
+                </Suspense>
+              )}
+              <Tooltip label={theme === "dark" ? t("shell.theme.light") : t("shell.theme.dark")}>
+                <Button variant="secondary" aria-label="Toggle theme" onClick={toggleTheme}>
+                  {theme === "dark" ? <Sun size={ICON.md} /> : <Moon size={ICON.md} />}
+                </Button>
+              </Tooltip>
               <Suspense fallback={null}>
-                <NotificationInbox token={session.access_token} onViewAll={() => select("notifications")} />
+                <AccountMenu tenantId={session.tenant_id} token={session.access_token} onLogout={onLogout} />
               </Suspense>
-            )}
-            <Tooltip label={theme === "dark" ? t("shell.theme.light") : t("shell.theme.dark")}>
-              <Button variant="secondary" aria-label="Toggle theme" onClick={toggleTheme}>
-                {theme === "dark" ? <Sun size={ICON.md} /> : <Moon size={ICON.md} />}
-              </Button>
-            </Tooltip>
-            <Suspense fallback={null}>
-              <AccountMenu tenantId={session.tenant_id} token={session.access_token} onLogout={onLogout} />
-            </Suspense>
+            </div>
+          </div>
+          <div className="w-full md:hidden">
+            <label htmlFor="property-switcher-mobile" className="sr-only">
+              Active property
+            </label>
+            <Combobox
+              id="property-switcher-mobile"
+              options={propertyOptions}
+              value={propertyId ?? ""}
+              onChange={chooseProperty}
+              placeholder={t("shell.dashboard")}
+            />
           </div>
         </header>
 
-        <main id="main-content" className="min-w-0 flex-1 px-4 pb-24 pt-5 text-ink sm:px-6 lg:px-8 lg:pb-5">
-          <div className="min-h-full rounded-card border border-line bg-surface p-5 shadow-card sm:p-7">
+        <main id="main-content" className="min-w-0 flex-1 px-3 pb-24 pt-3 text-ink sm:px-6 sm:pt-5 lg:px-8 lg:pb-5">
+          <div className="min-h-full rounded-card border border-line bg-surface p-3 shadow-card sm:p-5 lg:p-7">
             <Suspense fallback={<PageSkeleton />}>
               <ErrorBoundary key={view}>
                 <div className="animate-fade-up motion-reduce:animate-none">
@@ -706,7 +730,7 @@ export function Dashboard({ session, onLogout }: Props) {
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => visit(tab.id)}
                   className={cn(
-                    "relative flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium transition-colors",
+                    "relative flex min-h-12 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors",
                     isActive ? "text-brand-strong" : "text-muted hover:text-ink",
                   )}
                 >
@@ -723,7 +747,12 @@ export function Dashboard({ session, onLogout }: Props) {
       <RetryStatusBar />
       <Suspense fallback={null}>
         <SessionExpiryDialog expiresAt={expiresAt} session={session} onRefreshed={setSession} onSignOut={onLogout} />
-        <CommandPalette groups={visibleGroups} onSelect={select} actions={paletteActions} token={session.access_token} />
+        <CommandPalette
+          groups={visibleGroups}
+          onSelect={select}
+          actions={paletteActions}
+          token={session.access_token}
+        />
         <ShortcutsHelp />
       </Suspense>
     </div>

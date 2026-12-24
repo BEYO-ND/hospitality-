@@ -22,16 +22,16 @@ type Story = StoryObj;
 /* ------------------------------- Colors ------------------------------- */
 
 const palette = [
-  { name: "Brand", hex: "#F97316", className: "bg-brand" },
+  { name: "Brand", hex: "#EA580C", className: "bg-brand" },
   { name: "Brand strong", hex: "#C2410C", className: "bg-brand-strong" },
   { name: "Brand soft", hex: "#FFEDD5", className: "bg-brand-soft" },
   { name: "Accent", hex: "#FACC15", className: "bg-accent" },
-  { name: "Accent soft", hex: "#FEF9C3", className: "bg-accent-soft" },
+  { name: "Accent soft", hex: "#FEFCE8", className: "bg-accent-soft" },
+  { name: "Danger", hex: "#B91C1C", className: "bg-danger" },
   { name: "Black", hex: "#111111", className: "bg-ink" },
-  { name: "Ink", hex: "#111111", className: "bg-ink" },
-  { name: "Muted", hex: "#111111", className: "bg-muted" },
-  { name: "Line", hex: "#111111", className: "bg-line" },
-  { name: "Canvas", hex: "#FFFFFF", className: "bg-canvas" },
+  { name: "Muted", hex: "#525252", className: "bg-muted" },
+  { name: "Line", hex: "#E5E5E5", className: "bg-line" },
+  { name: "Canvas", hex: "#FAFAFA", className: "bg-canvas" },
   { name: "Surface", hex: "#FFFFFF", className: "bg-surface" },
   { name: "Deep", hex: "#111111", className: "bg-deep" },
 ];

@@ -1,4 +1,4 @@
-import { Keyboard, Moon, Sun, UserRound, Building2, User } from "lucide-react";
+import { Keyboard, Moon, Sun, UserRound, Building2, Info, User } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listMyTenants, switchTenant } from "../../api";
@@ -8,6 +8,7 @@ import { toast } from "../ui/toast";
 import { Button } from "../ui/button";
 import { ConfirmDialog } from "../ui/confirm-dialog";
 import { ProfileDialog } from "./profile-dialog";
+import { AboutDialog } from "./about-dialog";
 import { t } from "../../i18n/messages";
 
 interface Props {
@@ -20,6 +21,7 @@ export function AccountMenu({ tenantId, token, onLogout }: Props) {
   const [open, setOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const theme = useThemeStore((state) => state.theme);
   const toggleTheme = useThemeStore((state) => state.toggle);
@@ -103,6 +105,18 @@ export function AccountMenu({ tenantId, token, onLogout }: Props) {
             <button
               type="button"
               role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                setAboutOpen(true);
+              }}
+              className="flex items-center gap-2 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-brand-soft/50"
+            >
+              <Info size={14} aria-hidden="true" />
+              {t("account.about")}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
               onClick={toggleTheme}
               className="flex items-center justify-between rounded-control px-2 py-1.5 text-left transition-colors hover:bg-brand-soft/50"
             >
@@ -172,6 +186,8 @@ export function AccountMenu({ tenantId, token, onLogout }: Props) {
           membershipId={session.membership_id}
         />
       )}
+
+      <AboutDialog open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>
   );
 }

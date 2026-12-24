@@ -1,5 +1,5 @@
-import logoUrl from "../../../assests/logo.png";
-import brandUrl from "../../../assests/brand.png";
+import logoUrl from "../../../assests/logo-warm.png";
+import brandUrl from "../../../assests/brand-warm.png";
 import { cn } from "../../lib/utils";
 
 interface BrandMarkProps {

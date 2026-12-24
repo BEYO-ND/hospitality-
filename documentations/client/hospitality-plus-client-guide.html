@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hospitality Plus | Client Product Guide</title>
+        <link rel="stylesheet" href="hospitality-plus-client-guide.css" />
+          </head>
+  <body>
+     <section class="cover">
+<img class="product-mark" src="media/hospitality-plus-logo.png" alt="Hospitality Plus logo" width="120" />
+<p class="cover-kicker">
+CLIENT PRODUCT GUIDE · 24 DECEMBER 2026
+</p>
+<h1>
+One connected<br />hospitality operation.
+</h1>
+<p class="cover-copy">
+A clear introduction to Hospitality Plus: what it brings together, how
+each team uses it, and where the current product boundaries are.
+</p>
+<div class="cover-rule">
+
+</div>
+<p class="cover-byline">
+Prepared by <strong>BEYOND Software Creation</strong>
+</p>
+<p class="cover-note">
+A client-facing overview of the current software implementation.
+Screens, access, integrations and operating procedures depend on the
+configured deployment.
+</p>
+</section>
+<div class="page-break">
+
+</div>
+<h2 id="welcome">Welcome</h2>
+<p>Hospitality Plus is a multi-property hospitality management workspace
+designed to connect the guest journey with the work behind it.
+Reservation, front-desk, guest folio, food service, point of sale,
+housekeeping, inventory, procurement, finance, payroll, notifications
+and reporting capabilities sit within one role-aware application.</p>
+<p>This guide is written for hotel owners, department leads, operational
+staff and implementation partners. It uses fictional examples and
+diagrams to show how work can move across teams. It is a product guide,
+not a deployment contract: confirm enabled modules, integrations,
+policies, data migration and service commitments for each client
+environment.</p>
+<p>An accompanying <a href="hospitality-plus-overview.html">visual
+client overview</a> introduces the product and its operating model.</p>
+<div class="callout">
+<strong>In one sentence</strong>
+<p>
+Hospitality Plus helps teams follow work from a reservation or
+operational request through service, settlement and management review,
+while keeping access scoped to the user’s tenant, permissions and
+selected property.
+</p>
+</div>
+<h2 id="contents">Contents</h2>
+<ol type="1">
+<li><a href="#product-at-a-glance">Product at a glance</a></li>
+<li><a href="#what-teams-can-do">What teams can do</a></li>
+<li><a href="#roles-and-start-to-finish-journeys">Roles and
+start-to-finish journeys</a></li>
+<li><a href="#operational-workflows">Operational workflows</a></li>
+<li><a href="#examples-and-sample-outputs">Examples and sample
+outputs</a></li>
+<li><a href="#controls-security-and-accessibility">Controls, security
+and accessibility</a></li>
+<li><a href="#current-scope-and-items-to-confirm">Current scope and
+items to confirm</a></li>
+<li><a href="#implementation-and-handover">Implementation and
+handover</a></li>
+<li><a href="#about-the-creator">About the creator</a></li>
+</ol>
+<h2 id="product-at-a-glance">Product at a glance</h2>
+<h3 id="a-connected-set-of-workspaces">A connected set of
+workspaces</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Workspace</th>
+<th>What it helps the team do</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Home and front desk</td>
+<td>Review the day, arrivals, in-house stays, departures and occupancy
+signals; move into reservations and guest work.</td>
+</tr>
+<tr class="even">
+<td>Reservations and guests</td>
+<td>Create and update reservations, quote rates, maintain guest
+profiles, track reservation status and view reservation history.</td>
+</tr>
+<tr class="odd">
+<td>Folios</td>
+<td>Review guest charges, deposits, payments and balances; post a
+payment and print a folio.</td>
+</tr>
+<tr class="even">
+<td>Housekeeping and operations</td>
+<td>Create, assign and complete room tasks; record inspections; look up
+room status; raise maintenance requests and work orders.</td>
+</tr>
+<tr class="odd">
+<td>Restaurant and kitchen</td>
+<td>Create restaurant orders, submit them to kitchen tickets and move
+preparation lines through service states.</td>
+</tr>
+<tr class="even">
+<td>POS</td>
+<td>Open and close cashier shifts, sell items, take split payments, hold
+and resume sales, issue receipts, and run controlled refund
+workflows.</td>
+</tr>
+<tr class="odd">
+<td>Inventory and procurement</td>
+<td>Review stock balances and movements; create purchase requests,
+submit and approve requests, and turn approved demand into supplier
+orders.</td>
+</tr>
+<tr class="even">
+<td>Laundry</td>
+<td>Record laundry jobs and linen lines, dispatch work, receive items
+and capture condition.</td>
+</tr>
+<tr class="odd">
+<td>Finance and payroll</td>
+<td>Work with accounting books and periods, draft and post balanced
+journals, manage accounts payable invoices and payments, and process
+payroll runs through calculation, approval and posting.</td>
+</tr>
+<tr class="even">
+<td>Reports and notifications</td>
+<td>Review occupancy, revenue and stock views over a chosen date range;
+manage available notification templates and read in-app
+notifications.</td>
+</tr>
+<tr class="odd">
+<td>Access and platform administration</td>
+<td>Manage tenant memberships and roles, administer platform tenants and
+subscription/billing records, and view permission assignments.</td>
+</tr>
+</tbody>
+</table>
+<p>The application navigation currently groups its 21 entries into seven
+work areas. The chart counts navigation entries, not feature depth or
+user activity.</p>
+<figure>
+<img src="media/workspace-map.png"
+alt="Number of navigable workspaces by application area" />
+<figcaption aria-hidden="true">Number of navigable workspaces by
+application area</figcaption>
+</figure>
+<h3 id="how-the-parts-fit-together">How the parts fit together</h3>
+<p>The browser application calls a protected API. Authentication
+identifies a user and tenant; permission checks decide which workspaces
+and actions are available. Business services validate changes, record
+auditable events where configured, and store tenant-scoped data.
+Background processing supports selected asynchronous work. Reports read
+operational data through reporting endpoints.</p>
+<figure>
+<img src="media/product-architecture.png"
+alt="High-level product architecture" />
+<figcaption aria-hidden="true">High-level product
+architecture</figcaption>
+</figure>
+<p><strong>Illustrative architecture:</strong> a logical view of the
+current product, not a deployment topology or client-specific
+integration diagram.</p>
+<h2 id="what-teams-can-do">What teams can do</h2>
+<h3 id="guest-and-property-operations">Guest and property
+operations</h3>
+<ul>
+<li>Create tentative or confirmed reservations using property, guest,
+accommodation category, dates and quoted amount.</li>
+<li>Review, confirm, cancel or mark reservations as no-show; check a
+guest in or out, change a room assignment and inspect reservation
+history.</li>
+<li>Open a guest folio from check-in, review posted lines and balance,
+record deposits or payments, and retain reversals/refunds as visible
+records.</li>
+<li>Use a daily home board to distinguish arrivals, current in-house
+stays and departures; act on eligible arrival/departure
+transitions.</li>
+<li>Create housekeeping tasks, assign them to an employee, move them
+through task states, record an inspection and complete the work.</li>
+<li>Record a maintenance request and progress a work order with costed
+lines through completion.</li>
+</ul>
+<h3 id="food-service-cashiering-and-stock">Food service, cashiering and
+stock</h3>
+<ul>
+<li>Create restaurant orders and submit them to the kitchen workflow;
+kitchen staff can work tickets and mark lines ready.</li>
+<li>Open a POS shift with a float, sell by item search or barcode entry,
+apply supported service charges/tips, hold a sale, and use more than one
+payment tender.</li>
+<li>Charge an eligible sale to a guest folio; issue and reprint receipts
+from sales history.</li>
+<li>Request a refund against an original sale; a different authorized
+manager approves or rejects the request.</li>
+<li>Reconcile expected cash against counted cash at shift close; retain
+shift variances and print the Z report.</li>
+<li>Review warehouse balances and movement history, and post supported
+stock movements with quantity and cost.</li>
+<li>Route purchase requests through submission, approval and
+supplier-order creation.</li>
+</ul>
+<h3 id="finance-people-and-oversight">Finance, people and oversight</h3>
+<ul>
+<li>Prepare balanced journal entries within an open accounting period
+and post them through the permitted workflow.</li>
+<li>Record supplier invoices, track balances and record finance
+payments.</li>
+<li>Create payroll runs for a legal entity and period, calculate,
+approve and post a run against a selected journal.</li>
+<li>Review occupancy, revenue and stock reports with a date-range
+filter.</li>
+<li>Use tenant-aware memberships, role permissions, property selection,
+notifications, billing and platform administration.</li>
+</ul>
+<h2 id="roles-and-start-to-finish-journeys">Roles and start-to-finish
+journeys</h2>
+<p>Access is configured for each tenant. The examples below describe
+typical responsibilities; they are not fixed built-in job descriptions.
+A deployment administrator should map actual staff roles to the least
+privilege needed for their work.</p>
+<h3
+id="owner-or-tenant-administrator-prepare-a-property-for-daily-use">1.
+Owner or tenant administrator — prepare a property for daily use</h3>
+<ol type="1">
+<li><strong>Establish the workspace:</strong> provision the tenant and
+the organization/property structure for the client environment.</li>
+<li><strong>Set up operational reference data:</strong> configure
+accommodation categories and units, rates, departments, warehouses,
+suppliers, menu items, employees and accounting books/periods as
+required by the selected modules.</li>
+<li><strong>Invite the team:</strong> create or invite memberships,
+assign role templates or tenant roles, and grant only the relevant
+permission codes.</li>
+<li><strong>Check access:</strong> sign in under representative staff
+roles and verify that the correct modules and properties are
+visible.</li>
+<li><strong>Go live with a controlled opening:</strong> load or create
+opening reservations and stock according to the agreed migration and
+reconciliation plan.</li>
+<li><strong>Review activity:</strong> use reports, audit information and
+operational lists to supervise work and resolve exceptions.</li>
+</ol>
+<p><strong>Outcome:</strong> staff enter a prepared, permission-scoped
+workspace rather than a shared administrator account.</p>
+<h3
+id="reservations-agent-or-front-desk-colleague-reservation-through-settlement">2.
+Reservations agent or front-desk colleague — reservation through
+settlement</h3>
+<ol type="1">
+<li>Search the reservation list or start a new reservation.</li>
+<li>Select the property, guest, accommodation category, dates and rate;
+review the quoted amount and save the reservation.</li>
+<li>Confirm the booking when ready, then open the record to review
+status, guest and room assignment.</li>
+<li>At arrival, verify the booking and complete check-in. The guest
+folio is available for stay charges.</li>
+<li>During the stay, review folio lines and record authorized deposits
+or payments. Room-charge sales can be allocated to the folio when that
+workflow is configured.</li>
+<li>At departure, check out the guest, review the folio balance, collect
+or reconcile payment and print the folio as needed.</li>
+<li>Review the reservation history if a status or room change needs an
+audit trail.</li>
+</ol>
+<figure>
+<img src="media/guest-journey.png"
+alt="Reservation and guest stay journey" />
+<figcaption aria-hidden="true">Reservation and guest stay
+journey</figcaption>
+</figure>
+<p><strong>Typical handoff:</strong> the front desk handles the
+guest/reservation record; housekeeping receives and completes room work;
+finance reviews settlement and accounting records.</p>
+<h3
+id="housekeeping-lead-or-room-attendant-task-through-room-readiness">3.
+Housekeeping lead or room attendant — task through room readiness</h3>
+<ol type="1">
+<li>Review the housekeeping task table or board for pending and assigned
+work.</li>
+<li>Create a task against the property, room and task type if one does
+not already exist.</li>
+<li>Assign the task to an employee; the attendant moves the work into
+progress.</li>
+<li>Perform the task and record the required room inspection, including
+the inspection result/items when applicable.</li>
+<li>Complete the task and verify the room status lookup reflects the
+current operational status.</li>
+<li>If a fault is found, create a maintenance request; the responsible
+colleague can create a work order, add work/cost lines and complete the
+order.</li>
+<li>Notify the front desk through the agreed operating practice when the
+room is ready for assignment.</li>
+</ol>
+<p><strong>Outcome:</strong> cleaning and maintenance work are
+represented as trackable records rather than unstructured handover
+notes.</p>
+<h3 id="restaurant-and-kitchen-team-order-through-fulfilment">4.
+Restaurant and kitchen team — order through fulfilment</h3>
+<ol type="1">
+<li>Restaurant staff choose an outlet and create an order with menu
+lines.</li>
+<li>Submit the order to the kitchen workflow; the kitchen sees open
+tickets and preparation lines.</li>
+<li>Kitchen staff update line readiness; restaurant staff fulfil the
+order.</li>
+<li>Record the payment through the configured restaurant/POS path. If
+the order is a guest room charge, select the guest folio and validate
+the final posting.</li>
+<li>Cancel or correct work using the permitted status/action flow; do
+not silently overwrite completed financial records.</li>
+</ol>
+<p><strong>Outcome:</strong> service staff and kitchen staff work from
+the same order record, with a clear handoff from order entry to
+preparation.</p>
+<h3 id="cashier-opening-float-through-reconciled-shift">5. Cashier —
+opening float through reconciled shift</h3>
+<ol type="1">
+<li>Sign in to the permitted cashier workspace and select the configured
+terminal.</li>
+<li>Open a shift by entering the opening float. Only one shift can be
+open on a terminal at a time.</li>
+<li>Scan or search for products, adjust quantities, and apply permitted
+tip/service-charge options.</li>
+<li>Add one or more payment tenders; charge is enabled only when the
+amount due is covered. A sale may be held and resumed while the shift is
+open.</li>
+<li>Provide a receipt; use sales history to reprint when required.
+Refund requests reference the original sale and require a different
+authorized approver.</li>
+<li>At closing, stop selling, count the cash, compare counted with
+expected, close the shift and print the Z report.</li>
+<li>Resolve variance using the shift/payment/refund details and agreed
+cash handover controls.</li>
+</ol>
+<p><strong>If offline:</strong> supported POS sales can queue locally
+and replay with stable client keys after reconnection. Do not clear
+browser storage while transactions remain queued; sync and confirm the
+queue is empty.</p>
+<h3 id="storekeeper-and-buyer-stock-need-through-supplier-order">6.
+Storekeeper and buyer — stock need through supplier order</h3>
+<ol type="1">
+<li>Review the stock balance and movement history for the relevant
+warehouse.</li>
+<li>Record or investigate a stock need and prepare a purchase request
+with item/description, quantity, unit and estimated unit cost.</li>
+<li>Submit the request to an authorized approver; the approver approves
+or rejects it.</li>
+<li>Convert an approved request into an order by selecting a supplier
+and legal entity; issue the order when authorized.</li>
+<li>Record the physical receipt and stock movement using the agreed
+receiving controls.</li>
+<li>Pass the supplier invoice to finance to check against the ordered
+and received goods, then record the payable/payment workflow.</li>
+<li>Review the updated balance and movement record.</li>
+</ol>
+<figure>
+<img src="media/procure-to-pay.png"
+alt="Procure-to-pay workflow and control points" />
+<figcaption aria-hidden="true">Procure-to-pay workflow and control
+points</figcaption>
+</figure>
+<h3
+id="accountant-or-finance-lead-invoices-journals-and-period-close">7.
+Accountant or finance lead — invoices, journals and period close</h3>
+<ol type="1">
+<li>Confirm that the correct legal entity, accounting book and financial
+period are selected and open.</li>
+<li>Enter supplier invoices and verify invoice number, supplier, date
+and amount against source documents.</li>
+<li>Prepare a journal entry with equal debit and credit totals; keep it
+in draft until reviewed.</li>
+<li>Post the journal under the user’s permission and the tenant’s
+approval policy.</li>
+<li>Record finance payments against the applicable invoice and validate
+remaining balances.</li>
+<li>At period close, review postings and operational reports, resolve
+differences with source teams, and close the period according to the
+client’s accounting policy.</li>
+</ol>
+<p><strong>Important:</strong> POS revenue/tax/cash automatic posting
+into the general ledger requires tenant-specific account mapping. Do not
+assume POS sales are already auto-journaled; use the agreed accounting
+interface/reconciliation procedure until that mapping is implemented and
+verified.</p>
+<h3 id="hr-or-payroll-administrator-payroll-run-through-posting">8. HR
+or payroll administrator — payroll run through posting</h3>
+<ol type="1">
+<li>Confirm the legal entity, accounting book and open financial period
+for the run.</li>
+<li>Create a payroll run with the approved payroll period dates.</li>
+<li>Calculate the run and review the net total/status against the
+organization’s approved payroll inputs.</li>
+<li>Obtain approval from the authorized reviewer.</li>
+<li>Post the approved run against the relevant journal entry; retain the
+posted run and journal references for reconciliation.</li>
+<li>Protect payroll information using tenant roles and the
+organization’s employee-data handling policy.</li>
+</ol>
+<p>The broader HR data model includes employee, contract, leave and
+attendance concepts; verify which of those workflows are exposed in the
+selected client’s interface before training or contracting them as
+available.</p>
+<h3
+id="platform-administrator-tenant-lifecycle-and-subscription-oversight">9.
+Platform administrator — tenant lifecycle and subscription
+oversight</h3>
+<ol type="1">
+<li>Provision a tenant and initial administrator through the configured
+platform onboarding process.</li>
+<li>Assign the intended plan/modules and set up the tenant’s properties
+and primary administrator.</li>
+<li>Monitor tenant status, module/subscription records and
+billing-period records.</li>
+<li>Support onboarding and access issues without using a tenant user’s
+credentials.</li>
+<li>Escalate platform-level exceptions with the request identifier and
+operational logs, following the deployment’s support process.</li>
+</ol>
+<p>Platform administration is a distinct global scope; it is not a hotel
+employee role and should be limited to authorized platform
+operators.</p>
+<h2 id="operational-workflows">Operational workflows</h2>
+<h3 id="daily-operating-rhythm">Daily operating rhythm</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>When</th>
+<th>Team</th>
+<th>Suggested review</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Opening</td>
+<td>Front desk</td>
+<td>Arrivals, expected departures, in-house guests, room assignment and
+unsettled folios.</td>
+</tr>
+<tr class="even">
+<td>Opening</td>
+<td>Housekeeping</td>
+<td>Pending tasks, assigned workload, inspections and
+out-of-service/maintenance notes.</td>
+</tr>
+<tr class="odd">
+<td>Each service</td>
+<td>Restaurant / kitchen</td>
+<td>Submitted orders, open kitchen lines, service status and
+charge/payment destination.</td>
+</tr>
+<tr class="even">
+<td>Each shift</td>
+<td>Cashier / supervisor</td>
+<td>Terminal, float, held sales, refund approvals and cash
+movements.</td>
+</tr>
+<tr class="odd">
+<td>Receiving</td>
+<td>Store / buyer</td>
+<td>Purchase approvals, goods received, stock movements and supplier
+documents.</td>
+</tr>
+<tr class="even">
+<td>Closing</td>
+<td>Finance</td>
+<td>Posted journals, open invoices, payments and period status.</td>
+</tr>
+<tr class="odd">
+<td>End of day</td>
+<td>Manager</td>
+<td>Occupancy/revenue/stock views, exceptions and handovers.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="weekly-and-month-end-rhythm">Weekly and month-end rhythm</h3>
+<ol type="1">
+<li>Review stock movements and physical counts under the property’s
+count/adjustment policy.</li>
+<li>Clear held/refund and purchase approval queues; resolve old
+housekeeping or maintenance tasks.</li>
+<li>Review occupancy, revenue and stock reports for the chosen period
+and property context.</li>
+<li>Reconcile POS shifts and guest folios with source receipts and
+payments.</li>
+<li>Confirm supplier invoices and payment allocations; draft and post
+approved journals.</li>
+<li>Calculate, review, approve and post payroll according to the
+organization’s payroll calendar.</li>
+<li>Confirm all financial activity belongs to the intended open period
+before close.</li>
+<li>Preserve exports/backup evidence using the deployment’s
+data-retention and backup procedures.</li>
+</ol>
+<p>These are operating recommendations; the client’s accounting, tax,
+labour, safety and cash-control policies remain authoritative.</p>
+<h2 id="examples-and-sample-outputs">Examples and sample outputs</h2>
+<h3 id="worked-folio-example">Worked folio example</h3>
+<p>The following figures are fictional and demonstrate arithmetic only;
+they are not live property data, a rate quote, a tax calculation or a
+payment instruction.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Sample folio activity</th>
+<th style="text-align: right;">Amount (LKR)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Room charge: 2 nights × LKR 40,000</td>
+<td style="text-align: right;">80,000</td>
+</tr>
+<tr class="even">
+<td>Restaurant charge posted to folio</td>
+<td style="text-align: right;">12,500</td>
+</tr>
+<tr class="odd">
+<td>Total charges</td>
+<td style="text-align: right;">92,500</td>
+</tr>
+<tr class="even">
+<td>Payment recorded</td>
+<td style="text-align: right;">(50,000)</td>
+</tr>
+<tr class="odd">
+<td>Illustrative remaining balance</td>
+<td style="text-align: right;">42,500</td>
+</tr>
+</tbody>
+</table>
+<figure>
+<img src="media/sample-folio-chart.png"
+alt="Illustrative folio charges, payments and remaining balance" />
+<figcaption aria-hidden="true">Illustrative folio charges, payments and
+remaining balance</figcaption>
+</figure>
+<p><strong>Suggested review:</strong> match the room charges to the
+reservation, confirm that the restaurant charge belongs to the correct
+folio, identify the payment reference, and reconcile the remaining
+balance before checkout.</p>
+<h3 id="purchase-request-example">Purchase request example</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Fictional example</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Request</td>
+<td>PR-1042</td>
+</tr>
+<tr class="even">
+<td>Need</td>
+<td>50 replacement bath towels</td>
+</tr>
+<tr class="odd">
+<td>Origin</td>
+<td>Housekeeping</td>
+</tr>
+<tr class="even">
+<td>Control</td>
+<td>Supervisor review → authorized approval</td>
+</tr>
+<tr class="odd">
+<td>Next step</td>
+<td>Convert approved request to supplier order</td>
+</tr>
+<tr class="even">
+<td>Receipt</td>
+<td>Verify delivered quantity and record stock movement</td>
+</tr>
+<tr class="odd">
+<td>Invoice</td>
+<td>Finance checks supplier document before payment</td>
+</tr>
+</tbody>
+</table>
+<p>IDs and values in examples are placeholders. Use the real client
+tenant’s numbering and approval rules after configuration.</p>
+<h3 id="handover-example">Handover example</h3>
+<blockquote>
+<p><strong>Front desk → housekeeping:</strong> Room 204 checked out;
+create or confirm the turnover task.<br />
+<strong>Housekeeping → front desk:</strong> Room 204 inspected and
+ready; update the agreed room-status handoff.<br />
+<strong>Front desk → finance:</strong> Folio settled; retain the
+printed/exported folio and payment reference.<br />
+<strong>Cashier → supervisor:</strong> Shift closed; compare expected
+and counted cash and investigate any variance.</p>
+</blockquote>
+<h2 id="controls-security-and-accessibility">Controls, security and
+accessibility</h2>
+<h3 id="access-and-tenant-boundaries">Access and tenant boundaries</h3>
+<ul>
+<li>A tenant code is part of sign-in; users need an active membership in
+that tenant.</li>
+<li>Workspaces and actions are filtered by permission. Roles/memberships
+are managed separately from platform administrators.</li>
+<li>Tenant-owned data is isolated at the database boundary; the
+interface is not the security boundary.</li>
+<li>Sensitive actions such as POS refunds require a separate authorized
+approver; the requester cannot approve their own refund.</li>
+<li>Login attempts and important denials are audited; access and role
+changes can invalidate sessions.</li>
+</ul>
+<h3 id="money-and-record-integrity">Money and record integrity</h3>
+<ul>
+<li>Journal entry drafts must balance debit and credit before
+submission/posting.</li>
+<li>Open-period and status checks constrain financial actions.</li>
+<li>Idempotency keys protect supported money/stock submissions against
+accidental duplicate retries.</li>
+<li>Reversals remain visible for traceability instead of rewriting the
+original folio line.</li>
+<li>POS shifts keep an expected-versus-counted cash comparison and a
+recorded variance.</li>
+</ul>
+<h3 id="user-experience-and-accessibility">User experience and
+accessibility</h3>
+<ul>
+<li>Responsive layout supports desktop, tablet and phone-sized screens,
+including a mobile navigation drawer and bottom shortcuts.</li>
+<li>Lists can provide search, sorting, pagination, saved table
+preferences and responsive card layouts depending on the module.</li>
+<li>Forms provide labels, validation feedback, submission states and
+explicit errors.</li>
+<li>Keyboard focus, skip links, live announcements, screen-reader labels
+and reduced-motion preferences are built into shared UI patterns.</li>
+<li>A dark theme is available where enabled by the user.</li>
+</ul>
+<h3 id="security-posture-and-deployment-responsibility">Security posture
+and deployment responsibility</h3>
+<p>The implementation documents JWT-based authentication, refresh-token
+rotation, server-side permission checks, tenant-scoped data access,
+security headers, request limits, rate limits on public authentication
+paths, structured request IDs, and audit controls.</p>
+<p>These are engineering controls, not a third-party certification or a
+substitute for a client security review. The operator must configure
+secrets, TLS/reverse proxy, database/Redis, backup and restore,
+monitoring, retention, user lifecycle, incident response and any
+privacy/legal notices for the deployment. Never share passwords or
+access tokens in a client handover.</p>
+<h2 id="current-scope-and-items-to-confirm">Current scope and items to
+confirm</h2>
+<p>The codebase contains a broad working foundation, but some
+capabilities have known boundaries. These points are included to keep
+implementation and client expectations aligned:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Area to confirm</th>
+<th>Current boundary to plan around</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>POS and general ledger</td>
+<td>POS sales/shift/refund flows are present; automatic POS-to-GL
+posting needs tenant-specific account mapping and reconciliation.</td>
+</tr>
+<tr class="even">
+<td>Financial reporting</td>
+<td>Occupancy, revenue and stock reporting are present. Full P&amp;L,
+balance-sheet, cash-flow, ageing and budget-vs-actual workspaces are not
+listed in the current UI scope.</td>
+</tr>
+<tr class="odd">
+<td>Multi-property oversight</td>
+<td>Property selection and property-level operations are available;
+consolidated group-wide financial reporting should be confirmed as a
+separate requirement.</td>
+</tr>
+<tr class="even">
+<td>Guest CRM</td>
+<td>Guest records and folios exist; loyalty, marketing campaigns,
+duplicate detection and a full guest 360-degree profile are outside the
+confirmed current scope.</td>
+</tr>
+<tr class="odd">
+<td>External channels and payments</td>
+<td>Do not assume OTA/channel-manager connectivity, payment-gateway
+capture or card tokenization; confirm each provider and integration
+before promising it.</td>
+</tr>
+<tr class="even">
+<td>Approval orchestration</td>
+<td>Module-level approvals exist in workflows such as refunds, purchase
+requests, leave/expenses or payroll; a unified delegated approval inbox
+is not part of the confirmed baseline.</td>
+</tr>
+<tr class="odd">
+<td>HR depth</td>
+<td>Payroll runs are exposed; employee/contract, leave-calendar,
+attendance-correction and payslip workflows should be verified for the
+selected client build.</td>
+</tr>
+<tr class="even">
+<td>Reporting automation</td>
+<td>Date-filtered reports are available; scheduled reports, a report
+catalogue and direct PDF export should be treated as additional scope
+unless separately demonstrated.</td>
+</tr>
+<tr class="odd">
+<td>Restaurant operations</td>
+<td>Orders and kitchen tickets are available; table management, menu
+modifiers, order transfer/splitting and advanced floor planning need
+separate confirmation.</td>
+</tr>
+<tr class="even">
+<td>Scale and operations</td>
+<td>Validate data volume, latency, concurrency, backup/restore
+objectives and support monitoring against the client’s deployment and
+service targets.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Before sign-off:</strong> run a client-specific demonstration
+using an agreed sample tenant, review each row above, identify
+integrations and ownership, and record any accepted limitations or
+extensions in the project statement of work.</p>
+<h2 id="implementation-and-handover">Implementation and handover</h2>
+<h3 id="discovery-checklist">Discovery checklist</h3>
+<ul class="task-list">
+<li><label><input type="checkbox" />Number of tenants, organizations,
+legal entities and properties.</label></li>
+<li><label><input type="checkbox" />Departments, accommodation types,
+units, rates, tax rules and business-day conventions.</label></li>
+<li><label><input type="checkbox" />Guest/reservation migration source,
+data quality, deduplication and reconciliation owner.</label></li>
+<li><label><input type="checkbox" />POS terminals, warehouses,
+menu/catalog, shift controls and refund authority.</label></li>
+<li><label><input type="checkbox" />Inventory units, suppliers, approval
+limits and receiving controls.</label></li>
+<li><label><input type="checkbox" />Chart of accounts, journals,
+financial periods, tax treatment and POS account mapping.</label></li>
+<li><label><input type="checkbox" />Payroll calendar, legal entity,
+approval roles and protected-data access.</label></li>
+<li><label><input type="checkbox" />Notifications, identity provider,
+webhooks, payment gateways and OTA/channel-manager needs.</label></li>
+<li><label><input type="checkbox" />User roles, permission owners,
+mobile devices and staff training plan.</label></li>
+<li><label><input type="checkbox" />Hosting, backup/restore target,
+observability, retention, support contact and incident
+process.</label></li>
+</ul>
+<h3 id="suggested-implementation-sequence">Suggested implementation
+sequence</h3>
+<ol type="1">
+<li><strong>Align scope:</strong> map requirements and known boundaries;
+decide what is baseline, integration, customization or later phase.</li>
+<li><strong>Configure the environment:</strong> deploy API, database,
+worker, cache and frontend; set secrets, TLS, monitoring and
+backups.</li>
+<li><strong>Set up tenant and controls:</strong> create
+organization/property structures, periods, permissions, roles and named
+administrators.</li>
+<li><strong>Load and reconcile reference data:</strong> units, users,
+suppliers, menu, inventory, accounts and approved migration data.</li>
+<li><strong>Verify workflows:</strong> run role-by-role acceptance cases
+across reservation/check-in/check-out, housekeeping, restaurant/POS,
+purchasing and finance.</li>
+<li><strong>Train and pilot:</strong> test with representative users and
+non-production/sample data; capture feedback and sign-off.</li>
+<li><strong>Launch with support:</strong> monitor errors and queues,
+maintain backup evidence and review agreed measures with the
+client.</li>
+</ol>
+<h3 id="acceptance-examples">Acceptance examples</h3>
+<ul>
+<li>A permitted front-desk role can create, confirm and transition a
+reservation; an unpermitted role cannot perform restricted actions.</li>
+<li>A check-in creates/opens the intended folio and the checkout balance
+matches posted lines and payments.</li>
+<li>A housekeeping task can be assigned, inspected and completed; an
+incomplete task remains visible.</li>
+<li>A POS shift opens and closes; the Z report and recorded variance
+match the expected/count workflow.</li>
+<li>A refund cannot be approved by its requester.</li>
+<li>An approved purchase request can be converted to an order; received
+stock and its movement can be reconciled.</li>
+<li>A journal cannot be posted when debits and credits do not balance or
+the financial period is not open.</li>
+<li>A payroll run follows calculate → approve → post with the intended
+journal reference.</li>
+<li>Reports respect the selected date range and property context; sample
+figures reconcile to source data.</li>
+<li>Phone-width navigation and core forms remain usable without
+horizontal page overflow.</li>
+</ul>
+<h2 id="about-the-creator">About the creator</h2>
+<p>Hospitality Plus is presented by <strong>BEYOND Software
+Creation</strong>.</p>
+<p><strong>T.D Rasindu Dulshan Siriwardhana</strong><br />
+BSc Engineering (Computer Engineering)<br />
+Email: <a
+href="mailto:dulshansiriwardhanaofficial@gmail.com">dulshansiriwardhanaofficial@gmail.com</a><br />
+Phone: <a href="tel:+94763987108">+94 76 398 7108</a></p>
+<p>BEYOND Software Creation — product concept, design and software
+engineering.</p>
+<div class="closing">
+<img class="closing-mark" src="media/hospitality-plus-logo.png" alt="Hospitality Plus logo" width="72" />
+<p class="closing-title">
+Better-connected hospitality operations.
+</p>
+<p>
+Hospitality Plus · Prepared by BEYOND Software Creation
+</p>
+</div>
+<div class="fine-print">
+Prepared 24 December 2026 · Illustrative examples use fictional data ·
+Confirm features and integrations in the client deployment.
+</div> 
+  </body>
+</html>

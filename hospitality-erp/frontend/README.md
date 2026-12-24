@@ -6,7 +6,7 @@ React + TypeScript + Vite client for the Hospitality Management ERP.
 
 Full application shell with hash routing, permission-aware navigation, and module pages for the whole product surface: Home dashboard, Reservations, Folio, Housekeeping, Restaurant, Inventory, Procurement, Laundry, Finance, Billing, HR, Platform Admin, Access and Reports. Light and dark themes, a command palette (`Ctrl/Cmd+K`), keyboard shortcuts (`?`), and a mobile layout (bottom tabs, drawer, pull-to-refresh).
 
-The visual language is documented in [`../docs/design-system.md`](../docs/design-system.md): a four-color identity palette (green, orange, red, white), a semantic type scale, three elevations and a shared motion library.
+The visual language is documented in [`../docs/design-system.md`](../docs/design-system.md): an orange, red, yellow, black and white identity palette, grayscale neutrals, a semantic type scale, three elevations and a shared motion library.
 
 ## Layout
 

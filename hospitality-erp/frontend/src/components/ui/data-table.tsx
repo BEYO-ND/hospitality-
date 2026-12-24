@@ -1110,7 +1110,7 @@ export function DataTable<T>({
                   return (
                     <li
                       key={key}
-                      className="rounded-card border border-line bg-surface p-3 shadow-[0_1px_2px_rgba(38,53,45,0.04)] transition-colors hover:border-brand/30"
+                      className="rounded-card border border-line bg-surface p-3 shadow-[0_1px_2px_rgba(17,17,17,0.04)] transition-colors hover:border-brand/30"
                     >
                       <dl className="grid gap-1.5 text-sm">
                         {visibleColumns.map((column) => (

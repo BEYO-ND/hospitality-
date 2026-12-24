@@ -67,6 +67,22 @@ test("closes on Escape", () => {
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 });
 
+test("opens the About section with creator details", () => {
+  renderMenu();
+  fireEvent.click(screen.getByRole("button", { name: /account menu/i }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^about$/i }));
+
+  const dialog = screen.getByRole("dialog", { name: "About Hospitality Plus" });
+  expect(dialog).toHaveTextContent("BEYOND Software Creation");
+  expect(dialog).toHaveTextContent("T.D Rasindu Dulshan Siriwardhana");
+  expect(dialog).toHaveTextContent("BSc Engineering (Computer Engineering)");
+  expect(within(dialog).getByRole("link", { name: /dulshansiriwardhanaofficial@gmail.com/i })).toHaveAttribute(
+    "href",
+    "mailto:dulshansiriwardhanaofficial@gmail.com",
+  );
+  expect(within(dialog).getByRole("link", { name: /\+94 76 398 7108/i })).toHaveAttribute("href", "tel:+94763987108");
+});
+
 test("switches to another tenant", async () => {
   useSessionStore.setState({ session: null });
   renderMenu();

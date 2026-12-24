@@ -704,7 +704,8 @@ export const messages = {
   "reservations.confirmActionTitle": "{action} {code}?",
   "reservations.confirmCancelDescription":
     "The reservation will be cancelled and its room released. This cannot be undone from here.",
-  "reservations.confirmCheckOutDescription": "This closes the stay, checks the folio balance, and marks the room dirty for cleaning.",
+  "reservations.confirmCheckOutDescription":
+    "This closes the stay, checks the folio balance, and marks the room dirty for cleaning.",
   "reservations.confirmNoShowDescription":
     "The reservation will be marked as a no-show. This cannot be undone from here.",
   "reservations.confirmActionButton": "Yes, continue",
@@ -730,6 +731,20 @@ export const messages = {
   "account.signOutDescription": "Your session will end and you will need to sign in again.",
   "account.signOut": "Sign out",
   "account.profile": "Profile",
+  "account.about": "About",
+  "about.title": "About Hospitality Plus",
+  "about.productName": "Hospitality Plus",
+  "about.productLabel": "Hospitality operations suite",
+  "about.productDescription":
+    "A connected workspace for hotel reservations, guest folios, front desk, food service, housekeeping, inventory, procurement, finance, people operations and reporting.",
+  "about.createdBy": "Created by",
+  "about.company": "BEYOND Software Creation",
+  "about.creator": "T.D Rasindu Dulshan Siriwardhana",
+  "about.qualification": "BSc Engineering (Computer Engineering)",
+  "about.email": "dulshansiriwardhanaofficial@gmail.com",
+  "about.phone": "+94 76 398 7108",
+  "about.phoneRaw": "+94763987108",
+  "about.footer": "Product concept, design and software engineering by BEYOND Software Creation.",
   "profile.title": "My Profile",
   "profile.profileTab": "Profile",
   "profile.passwordTab": "Password",
@@ -745,7 +760,8 @@ export const messages = {
   "profile.newPasswordPlaceholder": "Enter your new password",
   "profile.confirmPassword": "Confirm new password",
   "profile.confirmPasswordPlaceholder": "Confirm your new password",
-  "profile.passwordHint": "Password must be at least 8 characters long. You will be signed out on all devices after changing your password.",
+  "profile.passwordHint":
+    "Password must be at least 8 characters long. You will be signed out on all devices after changing your password.",
   "profile.changePassword": "Change password",
   "profile.passwordChangeConfirmTitle": "Change your password?",
   "profile.passwordChangeConfirmDescription": "You will be signed out on all devices and will need to sign in again.",
@@ -765,7 +781,8 @@ export const messages = {
   "frontdesk.inHouse": "In-house",
   "frontdesk.departures": "Departures",
   "frontdesk.checkoutConfirmTitle": "Check out {code}?",
-  "frontdesk.checkoutConfirmDescription": "Check out {guest} from {room}. This closes the stay and marks the room ready for cleaning.",
+  "frontdesk.checkoutConfirmDescription":
+    "Check out {guest} from {room}. This closes the stay and marks the room ready for cleaning.",
   "frontdesk.checkoutConfirmButton": "Check out guest",
   "frontdesk.filters": "Filters",
   "frontdesk.allProperties": "All properties",

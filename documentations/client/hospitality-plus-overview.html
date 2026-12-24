@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="A visual client introduction to Hospitality Plus by BEYOND Software Creation."
+    />
+    <title>Hospitality Plus | Client Overview</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, "Segoe UI", Arial, sans-serif;
+        color: #111111;
+        background: #f5f5f5;
+        font-synthesis: none;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        display: grid;
+        min-height: 100vh;
+        margin: 0;
+        place-items: center;
+        padding: 24px;
+      }
+
+      .deck {
+        position: relative;
+        display: grid;
+        width: min(100%, 1280px);
+        aspect-ratio: 16 / 9;
+        min-height: min(680px, calc(100vh - 48px));
+        overflow: hidden;
+        border: 1px solid #e5e5e5;
+        border-radius: 24px;
+        background: #111111;
+        box-shadow: 0 28px 80px #11111128;
+      }
+
+      .ambient {
+        position: absolute;
+        z-index: 0;
+        width: 44%;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        filter: blur(70px);
+        opacity: 0.22;
+        pointer-events: none;
+        animation: drift 15s ease-in-out infinite alternate;
+      }
+
+      .ambient.one {
+        top: -20%;
+        right: -10%;
+        background: #f97316;
+      }
+
+      .ambient.two {
+        bottom: -24%;
+        left: -12%;
+        background: #b91c1c;
+        animation-delay: -7s;
+      }
+
+      .slides {
+        position: relative;
+        z-index: 1;
+        min-height: 0;
+      }
+
+      .slide {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        gap: 24px;
+        padding: clamp(28px, 5vw, 68px);
+        color: #ffffff;
+        opacity: 0;
+        transform: translateY(12px) scale(0.99);
+        transition:
+          opacity 480ms ease,
+          transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+        pointer-events: none;
+      }
+
+      .slide.active {
+        opacity: 1;
+        transform: none;
+        pointer-events: auto;
+      }
+
+      .brand-row,
+      .slide-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .brand-lockup {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+      }
+
+      .brand-lockup img {
+        width: 40px;
+        height: 40px;
+        padding: 4px;
+        border-radius: 11px;
+        background: #fff;
+      }
+
+      .brand-lockup span {
+        color: #facc15;
+      }
+
+      .eyebrow {
+        color: #facc15;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+      }
+
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+
+      h1,
+      h2,
+      .serif {
+        font-family: Fraunces, Georgia, serif;
+      }
+
+      h1 {
+        max-width: 800px;
+        font-size: clamp(44px, 6vw, 82px);
+        font-weight: 500;
+        line-height: 1.04;
+        letter-spacing: -0.04em;
+      }
+
+      h2 {
+        max-width: 730px;
+        font-size: clamp(34px, 4.1vw, 56px);
+        font-weight: 500;
+        line-height: 1.08;
+        letter-spacing: -0.025em;
+      }
+
+      .lead {
+        max-width: 720px;
+        color: #d4d4d4;
+        font-size: clamp(16px, 1.8vw, 21px);
+        line-height: 1.55;
+      }
+
+      .hero-body {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-start;
+        gap: 24px;
+      }
+
+      .hero-mark {
+        display: grid;
+        width: 78px;
+        height: 78px;
+        place-items: center;
+        border: 1px solid #ffffff35;
+        border-radius: 22px;
+        background: #ffffff10;
+        box-shadow: 0 14px 34px #00000033;
+      }
+
+      .hero-mark img {
+        width: 59px;
+        height: 59px;
+        padding: 5px;
+        border-radius: 16px;
+        background: #fff;
+      }
+
+      .accent {
+        color: #facc15;
+      }
+
+      .pill,
+      .note {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid #ffffff24;
+        border-radius: 999px;
+        background: #ffffff0c;
+        color: #f5f5f5;
+        font-size: 12px;
+        line-height: 1.4;
+      }
+
+      .pill {
+        padding: 8px 13px;
+      }
+
+      .note {
+        padding: 7px 11px;
+      }
+
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #f97316;
+      }
+
+      .split {
+        display: grid;
+        grid-template-columns: 1fr 0.92fr;
+        align-items: center;
+        gap: clamp(24px, 5vw, 64px);
+      }
+
+      .module-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .module-card,
+      .role-card {
+        border: 1px solid #ffffff20;
+        border-radius: 15px;
+        background: #ffffff0c;
+      }
+
+      .module-card {
+        min-height: 66px;
+        padding: 14px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .module-card small {
+        display: block;
+        margin-top: 5px;
+        color: #d4d4d4;
+        font-size: 11px;
+        font-weight: 400;
+      }
+
+      .diagram {
+        width: 100%;
+        max-height: 330px;
+        object-fit: contain;
+        border: 1px solid #ffffff1c;
+        border-radius: 17px;
+        background: #fff;
+        box-shadow: 0 18px 40px #00000033;
+      }
+
+      .role-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .role-card {
+        min-height: 120px;
+        padding: 16px;
+      }
+
+      .role-card strong {
+        display: block;
+        margin-bottom: 8px;
+        color: #facc15;
+        font-size: 13px;
+      }
+
+      .role-card span {
+        color: #f5f5f5;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .slide-footer {
+        color: #d4d4d4;
+        font-size: 11px;
+      }
+
+      .studio {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-start;
+        gap: 14px;
+      }
+
+      .studio-name {
+        color: #fff;
+        font-family: Fraunces, Georgia, serif;
+        font-size: clamp(35px, 4.5vw, 58px);
+      }
+
+      .contact {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 8px;
+      }
+
+      .contact a {
+        color: #fff;
+        text-decoration: none;
+      }
+
+      .controls {
+        position: absolute;
+        z-index: 3;
+        right: 24px;
+        bottom: 18px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+
+      .controls button {
+        min-width: 42px;
+        min-height: 42px;
+        padding: 0 13px;
+        border: 1px solid #ffffff45;
+        border-radius: 999px;
+        background: #ffffff12;
+        color: #fff;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+        transition:
+          background 180ms ease,
+          transform 180ms ease;
+      }
+
+      .controls button:hover {
+        transform: translateY(-2px);
+        background: #ffffff24;
+      }
+
+      .controls button:focus-visible {
+        outline: 2px solid #facc15;
+        outline-offset: 3px;
+      }
+
+      .slide-count {
+        min-width: 47px;
+        color: #f5f5f5;
+        font-variant-numeric: tabular-nums;
+        text-align: center;
+      }
+
+      .progress {
+        position: absolute;
+        z-index: 4;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        height: 3px;
+        background: #ffffff1a;
+      }
+
+      .progress > span {
+        display: block;
+        width: 14.28%;
+        height: 100%;
+        background: #f97316;
+        transition: width 400ms ease;
+      }
+
+      @keyframes drift {
+        to {
+          transform: translate(30px, -22px) scale(1.12);
+        }
+      }
+
+      @media (max-width: 760px) {
+        body {
+          padding: 0;
+        }
+
+        .deck {
+          min-height: 100svh;
+          aspect-ratio: auto;
+          border: 0;
+          border-radius: 0;
+        }
+
+        .slide {
+          gap: 15px;
+          padding: 24px;
+          padding-bottom: 84px;
+        }
+
+        .split {
+          grid-template-columns: 1fr;
+          align-content: center;
+          gap: 18px;
+        }
+
+        .diagram {
+          max-height: 210px;
+        }
+
+        .role-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .role-card {
+          min-height: 95px;
+          padding: 12px;
+        }
+
+        .controls {
+          right: 15px;
+          bottom: 12px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="deck" aria-label="Hospitality Plus client overview">
+      <div class="ambient one" aria-hidden="true"></div>
+      <div class="ambient two" aria-hidden="true"></div>
+      <div class="slides" aria-live="polite">
+        <section class="slide active" aria-hidden="false" data-title="Welcome">
+          <div class="brand-row">
+            <div class="brand-lockup">
+              <img src="media/hospitality-plus-logo.png" alt="" />
+              HOSPITALITY <span>PLUS</span>
+            </div>
+            <span class="eyebrow">A BEYOND Software Creation product</span>
+          </div>
+          <div class="hero-body">
+            <div class="hero-mark"><img src="media/hospitality-plus-logo.png" alt="Hospitality Plus mark" /></div>
+            <p class="eyebrow">A connected hospitality workspace</p>
+            <h1>One connected<br />hospitality operation.</h1>
+            <p class="lead">Reservations, service and the work behind every stay - in one role-aware suite.</p>
+            <span class="pill"><span class="dot"></span>Built for teams across properties and departments</span>
+          </div>
+          <div class="slide-footer">
+            <span>Hospitality Plus</span>
+            <span>01 / 07</span>
+          </div>
+        </section>
+
+        <section class="slide" aria-hidden="true" data-title="One suite, connected teams">
+          <div class="brand-row">
+            <div class="brand-lockup">HOSPITALITY <span>PLUS</span></div>
+            <span class="eyebrow">01 · The product</span>
+          </div>
+          <div class="split">
+            <div class="hero-body">
+              <h2>One place for the people who make a stay work.</h2>
+              <p class="lead">Move from a guest booking to daily service, stock control and management review without losing the operational handoff.</p>
+            </div>
+            <div class="module-grid">
+              <div class="module-card">Reservations<small>Stay dates and guest records</small></div>
+              <div class="module-card">Guest folios<small>Charges and settlement</small></div>
+              <div class="module-card">Housekeeping<small>Tasks, inspections, room status</small></div>
+              <div class="module-card">Restaurant & POS<small>Orders, tickets, cashier shifts</small></div>
+              <div class="module-card">Stock & purchasing<small>Movements and request approvals</small></div>
+              <div class="module-card">Finance & reports<small>Journals, payables, occupancy</small></div>
+            </div>
+          </div>
+          <div class="slide-footer">
+            <span>Enabled features depend on tenant and deployment configuration.</span>
+            <span>02 / 07</span>
+          </div>
+        </section>
+
+        <section class="slide" aria-hidden="true" data-title="Follow the guest journey">
+          <div class="brand-row">
+            <div class="brand-lockup">HOSPITALITY <span>PLUS</span></div>
+            <span class="eyebrow">02 · Guest journey</span>
+          </div>
+          <div class="split">
+            <div class="hero-body">
+              <h2>From the first reservation to a settled stay.</h2>
+              <p class="lead">The front desk can confirm a booking, welcome the guest, follow the folio and complete checkout. Service and finance teams receive the handoffs they need.</p>
+              <span class="note"><span class="dot"></span>Guest journey diagram · illustrative workflow</span>
+            </div>
+            <img class="diagram" src="media/guest-journey.png" alt="Booking through guest settlement and reporting" />
+          </div>
+          <div class="slide-footer">
+            <span>Sample process; client policies and configuration apply.</span>
+            <span>03 / 07</span>
+          </div>
+        </section>
+
+        <section class="slide" aria-hidden="true" data-title="The daily handoff">
+          <div class="brand-row">
+            <div class="brand-lockup">HOSPITALITY <span>PLUS</span></div>
+            <span class="eyebrow">03 · Daily operations</span>
+          </div>
+          <div class="hero-body">
+            <h2>Clear handoffs, from room readiness to guest service.</h2>
+            <div class="role-grid">
+              <div class="role-card"><strong>Front desk</strong><span>Arrivals, reservations, room assignment and guest folios.</span></div>
+              <div class="role-card"><strong>Housekeeping</strong><span>Assigned room tasks, inspections and maintenance requests.</span></div>
+              <div class="role-card"><strong>Restaurant</strong><span>Orders that flow from service to kitchen preparation.</span></div>
+              <div class="role-card"><strong>Cashier</strong><span>Shift opening, supported payments and cash close.</span></div>
+              <div class="role-card"><strong>Store & buyers</strong><span>Stock movements and approved supplier requests.</span></div>
+              <div class="role-card"><strong>Finance</strong><span>Invoices, balanced journals and period review.</span></div>
+            </div>
+          </div>
+          <div class="slide-footer">
+            <span>Permission-aware access keeps each team focused on its responsibilities.</span>
+            <span>04 / 07</span>
+          </div>
+        </section>
+
+        <section class="slide" aria-hidden="true" data-title="Control the commercial flow">
+          <div class="brand-row">
+            <div class="brand-lockup">HOSPITALITY <span>PLUS</span></div>
+            <span class="eyebrow">04 · Commercial controls</span>
+          </div>
+          <div class="split">
+            <div class="hero-body">
+              <h2>Trace operational work into financial review.</h2>
+              <p class="lead">Stock and purchasing, guest charges, POS shift totals, supplier invoices and balanced journals give teams useful control points.</p>
+              <span class="note"><span class="dot"></span>Confirm accounting mappings before launch</span>
+            </div>
+            <img class="diagram" src="media/procure-to-pay.png" alt="Purchase request, approval, order, receipt, invoice and payment" />
+          </div>
+          <div class="slide-footer">
+            <span>Automatic POS-to-ledger posting needs tenant-specific account mapping.</span>
+            <span>05 / 07</span>
+          </div>
+        </section>
+
+        <section class="slide" aria-hidden="true" data-title="Designed for real teams">
+          <div class="brand-row">
+            <div class="brand-lockup">HOSPITALITY <span>PLUS</span></div>
+            <span class="eyebrow">05 · Access & experience</span>
+          </div>
+          <div class="split">
+            <div class="hero-body">
+              <h2>Built around roles, property context and everyday devices.</h2>
+              <p class="lead">Tenant-scoped access, permission-aware navigation, mobile layouts, keyboard support and reduced-motion preferences support more confident day-to-day use.</p>
+              <div class="module-grid">
+                <div class="module-card">Tenant context<small>Separate client workspaces</small></div>
+                <div class="module-card">Role permissions<small>Actions by granted access</small></div>
+                <div class="module-card">Mobile ready<small>Drawer navigation and responsive lists</small></div>
+                <div class="module-card">Visible controls<small>Validation, status and audit cues</small></div>
+              </div>
+            </div>
+            <img class="diagram" src="media/product-architecture.png" alt="People, workspaces, application services and tenant-isolated data layers" />
+          </div>
+          <div class="slide-footer">
+            <span>Security controls are not a substitute for a deployment security review.</span>
+            <span>06 / 07</span>
+          </div>
+        </section>
+
+        <section class="slide" aria-hidden="true" data-title="Created by BEYOND">
+          <div class="brand-row">
+            <div class="brand-lockup">HOSPITALITY <span>PLUS</span></div>
+            <span class="eyebrow">06 · The creator</span>
+          </div>
+          <div class="studio">
+            <p class="eyebrow">Product concept · design · software engineering</p>
+            <p class="studio-name">BEYOND Software Creation</p>
+            <h2>Technology that connects the work behind every welcome.</h2>
+            <p class="lead">Created by T.D Rasindu Dulshan Siriwardhana<br />BSc Engineering (Computer Engineering)</p>
+            <div class="contact">
+              <a class="pill" href="mailto:dulshansiriwardhanaofficial@gmail.com">dulshansiriwardhanaofficial@gmail.com</a>
+              <a class="pill" href="tel:+94763987108">+94 76 398 7108</a>
+            </div>
+          </div>
+          <div class="slide-footer">
+            <span>Hospitality Plus · Client product overview</span>
+            <span>07 / 07</span>
+          </div>
+        </section>
+      </div>
+
+      <div class="controls" aria-label="Presentation controls">
+        <button type="button" id="previous" aria-label="Previous slide">Back</button>
+        <span class="slide-count" id="slide-count" aria-live="polite">01 / 07</span>
+        <button type="button" id="next" aria-label="Next slide">Next</button>
+      </div>
+      <div class="progress" aria-hidden="true"><span id="progress"></span></div>
+    </main>
+
+    <script>
+      const slides = [...document.querySelectorAll(".slide")];
+      const count = document.querySelector("#slide-count");
+      const progress = document.querySelector("#progress");
+      let current = 0;
+
+      function showSlide(index) {
+        current = (index + slides.length) % slides.length;
+        slides.forEach((slide, slideIndex) => {
+          const active = slideIndex === current;
+          slide.classList.toggle("active", active);
+          slide.setAttribute("aria-hidden", String(!active));
+        });
+        const label = `${String(current + 1).padStart(2, "0")} / ${String(slides.length).padStart(2, "0")}`;
+        count.textContent = label;
+        progress.style.width = `${((current + 1) / slides.length) * 100}%`;
+        document.title = `${slides[current].dataset.title} | Hospitality Plus`;
+      }
+
+      document.querySelector("#previous").addEventListener("click", () => showSlide(current - 1));
+      document.querySelector("#next").addEventListener("click", () => showSlide(current + 1));
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowRight" || event.key === " ") showSlide(current + 1);
+        if (event.key === "ArrowLeft") showSlide(current - 1);
+      });
+    </script>
+  </body>
+</html>

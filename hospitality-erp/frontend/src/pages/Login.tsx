@@ -120,7 +120,10 @@ export function Login({ onLogin }: Props) {
   }
 
   return (
-    <main id="main-content" className="relative grid min-h-screen overflow-hidden bg-canvas md:grid-cols-[1.1fr_1fr]">
+    <main
+      id="main-content"
+      className="relative grid min-h-[100svh] overflow-hidden bg-canvas md:min-h-screen md:grid-cols-[1.1fr_1fr]"
+    >
       {/* Brand panel: full-bleed half of the screen */}
       <section className="on-deep hero-sunrise grain relative hidden flex-col justify-between overflow-hidden bg-deep p-12 text-paper md:flex lg:p-16">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -160,135 +163,152 @@ export function Login({ onLogin }: Props) {
       </section>
 
       {/* Form panel: fills the other half, form centered at a comfortable measure */}
-      <section className="relative flex items-center justify-center px-6 py-12">
+      <section className="relative flex items-center justify-center px-4 py-6 sm:px-6 sm:py-12">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand/10 blur-3xl motion-safe:animate-[aurora-drift_22s_ease-in-out_infinite]" />
           <div className="absolute -bottom-32 -left-16 h-72 w-72 rounded-full bg-accent/15 blur-3xl motion-safe:animate-[aurora-drift_28s_ease-in-out_infinite_reverse]" />
         </div>
 
         <div className="relative w-full max-w-md animate-fade-up motion-reduce:animate-none">
-          <div className="mb-8 flex items-center md:hidden">
-            <BrandMark size="lg" />
-            <span className="ml-2.5 font-display text-base font-semibold">
-              Hospitality <span className="text-brand-strong">Plus</span>
-            </span>
-          </div>
-
-          <div className="mb-7">
-            <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
-              <ShieldCheck size={ICON.xs} className="text-brand" aria-hidden="true" />
-              {t("login.secure")}
-            </p>
-            <h2 className="type-title">{t("app.name")}</h2>
-            <p className="mt-1.5 text-sm text-muted">{t("login.welcome")}</p>
-          </div>
-
-          <form onSubmit={submit} noValidate className="grid gap-4">
-            <FormErrorSummary
-              errors={Object.fromEntries(Object.entries(fieldErrors).map(([name, message]) => [name, { message }]))}
-              labels={{
-                email: t("login.email"),
-                password: t("login.password"),
-                tenantCode: t("login.tenantCode"),
-              }}
-              onJump={focusField}
-            />
-            <Field label={t("login.email")} error={fieldErrors.email}>
-              <Input
-                ref={emailRef}
-                type="email"
-                autoComplete="username"
-                placeholder="you@hotel.com"
-                aria-invalid={fieldErrors.email ? true : undefined}
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  clearField("email");
-                }}
-              />
-            </Field>
-            <Field label={t("login.password")} error={fieldErrors.password}>
-              <div className="relative">
-                <Input
-                  ref={passwordRef}
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  className="pr-12"
-                  aria-invalid={fieldErrors.password ? true : undefined}
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    clearField("password");
-                  }}
-                />
-                <button
-                  type="button"
-                  aria-label={showPassword ? t("login.hidePassword") : t("login.showPassword")}
-                  onClick={() => setShowPassword((value) => !value)}
-                  className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-control text-muted transition-colors hover:bg-brand-soft/60 hover:text-brand-strong"
-                >
-                  {showPassword ? <EyeOff size={ICON.md} /> : <Eye size={ICON.md} />}
-                </button>
+          <div className="relative mb-6 overflow-hidden rounded-card bg-deep p-5 text-paper shadow-card sm:p-6 md:hidden">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+              <div className="absolute -right-12 -top-16 h-44 w-44 rounded-full bg-brand/25 blur-3xl motion-safe:animate-[aurora-drift_22s_ease-in-out_infinite]" />
+              <div className="absolute -bottom-24 -left-10 h-40 w-40 rounded-full bg-accent/20 blur-3xl motion-safe:animate-[aurora-drift_26s_ease-in-out_infinite_reverse]" />
+            </div>
+            <div className="relative">
+              <div className="flex items-center gap-3">
+                <BrandMark size="md" className="rounded-xl bg-white p-1.5" />
+                <BrandWordmark className="max-h-10 max-w-[180px]" />
               </div>
-            </Field>
-            <Field label={t("login.tenantCode")} help={t("login.tenantHint")} error={fieldErrors.tenantCode}>
-              <Input
-                ref={tenantRef}
-                autoComplete="organization"
-                placeholder="e.g. grand-hotel"
-                aria-invalid={fieldErrors.tenantCode ? true : undefined}
-                value={tenantCode}
-                onChange={(e) => {
-                  setTenantCode(e.target.value);
-                  clearField("tenantCode");
+              <p className="mb-2 mt-5 text-[10px] font-semibold uppercase tracking-[0.24em] text-brand-soft/90">
+                {t("login.eyebrow")}
+              </p>
+              <h1 className="font-display text-3xl font-medium leading-tight tracking-tight text-white">
+                {t("login.hero.line1")}
+                <br />
+                {t("login.hero.line2")} <span className="text-accent">{t("login.hero.accent")}</span>
+              </h1>
+              <p className="mt-2 max-w-sm text-xs leading-relaxed text-paper/75">{t("login.hero.subtitle")}</p>
+            </div>
+          </div>
+
+          <div className="rounded-card border border-line/70 bg-surface/90 p-5 shadow-card sm:p-7 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
+            <div className="mb-5 md:mb-7">
+              <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
+                <ShieldCheck size={ICON.xs} className="text-brand" aria-hidden="true" />
+                {t("login.secure")}
+              </p>
+              <h2 className="type-title">{t("app.name")}</h2>
+              <p className="mt-1.5 text-sm text-muted">{t("login.welcome")}</p>
+            </div>
+
+            <form onSubmit={submit} noValidate className="grid gap-4">
+              <FormErrorSummary
+                errors={Object.fromEntries(Object.entries(fieldErrors).map(([name, message]) => [name, { message }]))}
+                labels={{
+                  email: t("login.email"),
+                  password: t("login.password"),
+                  tenantCode: t("login.tenantCode"),
                 }}
+                onJump={focusField}
               />
-            </Field>
-            {mode === "invite" && (
-              <Field label={t("login.invitationToken")} error={fieldErrors.token}>
+              <Field label={t("login.email")} error={fieldErrors.email}>
                 <Input
-                  aria-label={t("login.invitationToken")}
-                  aria-invalid={fieldErrors.token ? true : undefined}
-                  value={inviteToken}
+                  ref={emailRef}
+                  type="email"
+                  autoComplete="username"
+                  placeholder="you@hotel.com"
+                  aria-invalid={fieldErrors.email ? true : undefined}
+                  value={email}
                   onChange={(e) => {
-                    setInviteToken(e.target.value);
-                    clearField("token");
+                    setEmail(e.target.value);
+                    clearField("email");
                   }}
                 />
               </Field>
+              <Field label={t("login.password")} error={fieldErrors.password}>
+                <div className="relative">
+                  <Input
+                    ref={passwordRef}
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    className="pr-12"
+                    aria-invalid={fieldErrors.password ? true : undefined}
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      clearField("password");
+                    }}
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? t("login.hidePassword") : t("login.showPassword")}
+                    onClick={() => setShowPassword((value) => !value)}
+                    className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-control text-muted transition-colors hover:bg-brand-soft/60 hover:text-brand-strong"
+                  >
+                    {showPassword ? <EyeOff size={ICON.md} /> : <Eye size={ICON.md} />}
+                  </button>
+                </div>
+              </Field>
+              <Field label={t("login.tenantCode")} help={t("login.tenantHint")} error={fieldErrors.tenantCode}>
+                <Input
+                  ref={tenantRef}
+                  autoComplete="organization"
+                  placeholder="e.g. grand-hotel"
+                  aria-invalid={fieldErrors.tenantCode ? true : undefined}
+                  value={tenantCode}
+                  onChange={(e) => {
+                    setTenantCode(e.target.value);
+                    clearField("tenantCode");
+                  }}
+                />
+              </Field>
+              {mode === "invite" && (
+                <Field label={t("login.invitationToken")} error={fieldErrors.token}>
+                  <Input
+                    aria-label={t("login.invitationToken")}
+                    aria-invalid={fieldErrors.token ? true : undefined}
+                    value={inviteToken}
+                    onChange={(e) => {
+                      setInviteToken(e.target.value);
+                      clearField("token");
+                    }}
+                  />
+                </Field>
+              )}
+              <Button
+                type="submit"
+                disabled={busy}
+                className="mt-1 h-12 w-full justify-between rounded-full pl-6 pr-2 text-[13px] font-semibold uppercase tracking-[0.08em]"
+              >
+                <span>{busy ? t("login.busy") : mode === "invite" ? t("login.acceptSubmit") : t("login.submit")}</span>
+                <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-white/15">
+                  {busy ? <Loader2 size={ICON.md} className="animate-spin" /> : <ArrowRight size={ICON.md} />}
+                </span>
+              </Button>
+            </form>
+
+            <button
+              type="button"
+              className="mt-3 text-sm font-medium text-brand-strong underline-offset-2 hover:underline"
+              onClick={() => {
+                setMode((current) => (current === "login" ? "invite" : "login"));
+                setError(null);
+                setFieldErrors({});
+              }}
+            >
+              {mode === "login" ? t("login.acceptInvitation") : t("login.backToSignIn")}
+            </button>
+
+            {error && (
+              <p
+                role="alert"
+                className="mt-4 animate-fade-up rounded-control border border-danger/25 bg-danger/10 px-3 py-2 text-sm text-danger motion-reduce:animate-none"
+              >
+                {error}
+              </p>
             )}
-            <Button
-              type="submit"
-              disabled={busy}
-              className="mt-1 h-12 w-full justify-between rounded-full pl-6 pr-2 text-[13px] font-semibold uppercase tracking-[0.08em]"
-            >
-              <span>{busy ? t("login.busy") : mode === "invite" ? t("login.acceptSubmit") : t("login.submit")}</span>
-              <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-white/15">
-                {busy ? <Loader2 size={ICON.md} className="animate-spin" /> : <ArrowRight size={ICON.md} />}
-              </span>
-            </Button>
-          </form>
-
-          <button
-            type="button"
-            className="mt-3 text-sm font-medium text-brand-strong underline-offset-2 hover:underline"
-            onClick={() => {
-              setMode((current) => (current === "login" ? "invite" : "login"));
-              setError(null);
-              setFieldErrors({});
-            }}
-          >
-            {mode === "login" ? t("login.acceptInvitation") : t("login.backToSignIn")}
-          </button>
-
-          {error && (
-            <p
-              role="alert"
-              className="mt-4 animate-fade-up rounded-control border border-danger/25 bg-danger/10 px-3 py-2 text-sm text-danger motion-reduce:animate-none"
-            >
-              {error}
-            </p>
-          )}
+          </div>
         </div>
       </section>
     </main>

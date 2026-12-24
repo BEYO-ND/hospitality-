@@ -3,15 +3,16 @@
 @tailwind utilities;
 
 /*
- * Hospitality Plus design tokens - Orange / Black / White / Yellow.
+ * Hospitality Plus design tokens - Orange / Red / Black / White / Yellow.
  *
  * Identity palette:
- *   Orange  #F97316 - primary brand and interactive actions
+ *   Orange  #EA580C - primary brand and interactive actions
+ *   Red     #B91C1C - errors and destructive actions
  *   Yellow  #FACC15 - secondary highlight and chart accent
  *   Black   #111111 - text, dark surfaces, and structural contrast
  *   White   #FFFFFF - light surfaces and inverted text
  *
- * Neutral depth is expressed through these four colors with opacity and alpha
+ * Neutral depth is expressed through these five colors with opacity and alpha
  * blends rather than additional palette colors.
  *
  * Values are stored as RGB triplets so Tailwind opacity modifiers keep working.
@@ -19,34 +20,34 @@
 @layer base {
   :root {
     /* Identity */
-    --color-brand: 249 115 22;
+    --color-brand: 234 88 12;
     --color-accent: 250 204 21;
-    --color-danger: 17 17 17;
+    --color-danger: 185 28 28;
 
     /* Surfaces and text */
-    --color-canvas: 255 255 255;
+    --color-canvas: 250 250 250;
     --color-surface: 255 255 255;
     --color-ink: 17 17 17;
-    --color-muted: 17 17 17;
-    --color-line: 17 17 17;
+    --color-muted: 82 82 82;
+    --color-line: 229 229 229;
 
     /* Brand tints */
     --color-brand-strong: 194 65 12;
     --color-brand-soft: 255 237 213;
-    --color-accent-strong: 202 138 4;
-    --color-accent-soft: 254 249 195;
+    --color-accent-strong: 161 98 7;
+    --color-accent-soft: 254 252 232;
 
     /* Functional status */
     --color-success: 249 115 22;
-    --color-warning: 202 138 4;
+    --color-warning: 133 77 14;
     --color-info: 17 17 17;
 
-    /* Chart series: only the four requested identity colors. */
+    /* Chart series: only the requested identity colors. */
     --color-chart-1: 249 115 22;
-    --color-chart-2: 250 204 21;
-    --color-chart-3: 17 17 17;
-    --color-chart-4: 255 255 255;
-    --color-chart-5: 249 115 22;
+    --color-chart-2: 202 138 4;
+    --color-chart-3: 185 28 28;
+    --color-chart-4: 17 17 17;
+    --color-chart-5: 194 65 12;
 
     /* Brand panels use black in both themes. */
     --color-deep: 17 17 17;
@@ -59,18 +60,18 @@
   .dark {
     --color-brand: 249 115 22;
     --color-accent: 250 204 21;
-    --color-danger: 250 204 21;
+    --color-danger: 248 113 113;
 
-    --color-canvas: 17 17 17;
+    --color-canvas: 10 10 10;
     --color-surface: 17 17 17;
     --color-ink: 255 255 255;
-    --color-muted: 255 255 255;
-    --color-line: 255 255 255;
+    --color-muted: 163 163 163;
+    --color-line: 64 64 64;
 
-    --color-brand-strong: 255 237 213;
-    --color-brand-soft: 124 45 18;
-    --color-accent-strong: 254 249 195;
-    --color-accent-soft: 113 63 18;
+    --color-brand-strong: 253 186 116;
+    --color-brand-soft: 67 20 7;
+    --color-accent-strong: 253 224 71;
+    --color-accent-soft: 66 32 6;
 
     --color-success: 249 115 22;
     --color-warning: 250 204 21;
@@ -78,9 +79,9 @@
 
     --color-chart-1: 249 115 22;
     --color-chart-2: 250 204 21;
-    --color-chart-3: 255 255 255;
-    --color-chart-4: 17 17 17;
-    --color-chart-5: 249 115 22;
+    --color-chart-3: 248 113 113;
+    --color-chart-4: 255 255 255;
+    --color-chart-5: 253 186 116;
 
     --color-deep: 17 17 17;
     --color-paper: 255 255 255;
@@ -108,7 +109,7 @@
     outline-offset: 2px;
   }
 
-  /* On deep-green brand panels the green ring disappears: switch to paper. */
+  /* On dark brand panels the orange ring disappears: switch to paper. */
   .on-deep :focus-visible {
     outline-color: rgb(var(--color-paper));
   }
@@ -439,7 +440,7 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
   }
 
-  /* Sunrise wash for hero panels: emerald light from above, warm orange from below. */
+  /* Warm orange and yellow light for brand hero panels. */
   .hero-sunrise {
     background-image: radial-gradient(120% 90% at 15% -10%, rgb(var(--color-brand) / 0.65), transparent 55%),
       radial-gradient(95% 75% at 90% 115%, rgb(var(--color-accent) / 0.42), transparent 62%);
