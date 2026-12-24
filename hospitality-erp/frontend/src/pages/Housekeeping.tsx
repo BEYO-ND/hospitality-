@@ -9,6 +9,12 @@ import {
   listEmployees,
   listHousekeepingTaskTypes,
   listHousekeepingTasks,
+  listMaintenanceRequests,
+  listWorkOrders,
+  createMaintenanceRequest,
+  createWorkOrder,
+  addWorkOrderLine,
+  completeWorkOrder,
   listProperties,
   recordRoomInspection,
 } from "../api";
@@ -48,6 +54,9 @@ export function Housekeeping({ token }: Props) {
   const [inspectionRequired, setInspectionRequired] = useState(false);
   const [inspection, setInspection] = useState({ result: "pass", itemName: "Bathroom", itemResult: "pass" });
   const [taskView, setTaskView] = useState<"table" | "board">("table");
+  const [maintenance, setMaintenance] = useState({ propertyId: "", unitId: "", title: "", description: "", priority: "normal" });
+  const [workOrder, setWorkOrder] = useState({ propertyId: "", requestId: "", unitId: "", priority: "normal", description: "", quantity: "1", unitCost: "" });
+  const [selectedWorkOrderId, setSelectedWorkOrderId] = useState("");
 
   useUnsavedChanges(
     taskForm.property_id !== "" ||
@@ -64,6 +73,8 @@ export function Housekeeping({ token }: Props) {
     queryFn: () => listHousekeepingTaskTypes(token),
   });
   const employees = useQuery({ queryKey: ["employees"], queryFn: () => listEmployees(token) });
+  const maintenanceRequests = useQuery({ queryKey: ["maintenance-requests"], queryFn: () => listMaintenanceRequests(token) });
+  const workOrders = useQuery({ queryKey: ["work-orders"], queryFn: () => listWorkOrders(token) });
 
   const unitLabel = (id: string | null | undefined) => {
     if (!id) return "—";
@@ -104,6 +115,51 @@ export function Housekeeping({ token }: Props) {
     mutationFn: () => completeHousekeepingTask(token, selected!, inspectionRequired),
     onSuccess: invalidate,
   });
+  const createMaintenance = useMutation({
+    mutationFn: () => createMaintenanceRequest(token, {
+      property_id: maintenance.propertyId,
+      title: maintenance.title,
+      description: maintenance.description || undefined,
+      accommodation_unit_id: maintenance.unitId || undefined,
+      priority: maintenance.priority,
+    }),
+    onSuccess: () => {
+      setMaintenance({ propertyId: "", unitId: "", title: "", description: "", priority: "normal" });
+      void queryClient.invalidateQueries({ queryKey: ["maintenance-requests"] });
+    },
+  });
+
+  const createOrder = useMutation({
+    mutationFn: () => createWorkOrder(token, {
+      property_id: workOrder.propertyId,
+      work_order_type: "corrective",
+      maintenance_request_id: workOrder.requestId || undefined,
+      accommodation_unit_id: workOrder.unitId || undefined,
+      priority: workOrder.priority,
+    }),
+    onSuccess: (row) => {
+      setSelectedWorkOrderId(row.id);
+      void queryClient.invalidateQueries({ queryKey: ["work-orders"] });
+    },
+  });
+
+  const addLine = useMutation({
+    mutationFn: () => addWorkOrderLine(token, selectedWorkOrderId, {
+      description: workOrder.description,
+      quantity: workOrder.quantity,
+      unit_cost: workOrder.unitCost || undefined,
+    }),
+    onSuccess: () => {
+      setWorkOrder((value) => ({ ...value, description: "", unitCost: "" }));
+      void queryClient.invalidateQueries({ queryKey: ["work-orders"] });
+    },
+  });
+
+  const completeOrder = useMutation({
+    mutationFn: () => completeWorkOrder(token, selectedWorkOrderId),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["work-orders"] }),
+  });
+
   const inspect = useMutation({
     mutationFn: () =>
       recordRoomInspection(token, {
@@ -114,7 +170,7 @@ export function Housekeeping({ token }: Props) {
     onSuccess: invalidate,
   });
 
-  const error = create.error ?? assign.error ?? complete.error ?? inspect.error;
+  const error = create.error ?? assign.error ?? complete.error ?? inspect.error ?? createMaintenance.error ?? createOrder.error ?? addLine.error ?? completeOrder.error;
 
   return (
     <div className="grid gap-6">
@@ -296,6 +352,132 @@ export function Housekeeping({ token }: Props) {
           >
             {t("housekeeping.createTask")}
           </Button>
+        </div>
+      </Section>
+
+      <Section title={t("housekeeping.maintenance")}>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid max-w-xl gap-3">
+            <h3 className="font-semibold text-ink">{t("housekeeping.maintenanceRequest")}</h3>
+            <EntitySelect
+              label={t("common.property")}
+              options={(properties.data ?? []).map((property) => ({ value: property.id, label: property.name, description: property.code }))}
+              value={maintenance.propertyId}
+              onChange={(propertyId) => setMaintenance((value) => ({ ...value, propertyId, unitId: "" }))}
+              disabled={properties.isLoading}
+            />
+            <EntitySelect
+              label={t("housekeeping.room")}
+              options={(units.data ?? []).filter((unit) => !maintenance.propertyId || unit.property_id === maintenance.propertyId).map((unit) => ({ value: unit.id, label: unit.name || unit.code, description: unit.code }))}
+              value={maintenance.unitId}
+              onChange={(unitId) => setMaintenance((value) => ({ ...value, unitId }))}
+              disabled={units.isLoading}
+            />
+            <Input
+              aria-label={t("housekeeping.requestTitle")}
+              placeholder={t("housekeeping.requestTitle")}
+              value={maintenance.title}
+              onChange={(event) => setMaintenance((value) => ({ ...value, title: event.target.value }))}
+            />
+            <Input
+              aria-label={t("housekeeping.requestDescription")}
+              placeholder={t("housekeeping.requestDescription")}
+              value={maintenance.description}
+              onChange={(event) => setMaintenance((value) => ({ ...value, description: event.target.value }))}
+            />
+            <select
+              aria-label={t("housekeeping.priority")}
+              className="rounded-control border border-line bg-surface px-3 py-2 text-sm"
+              value={maintenance.priority}
+              onChange={(event) => setMaintenance((value) => ({ ...value, priority: event.target.value }))}
+            >
+              <option value="low">low</option>
+              <option value="normal">normal</option>
+              <option value="high">high</option>
+              <option value="urgent">urgent</option>
+            </select>
+            <Button
+              disabled={createMaintenance.isPending || !maintenance.propertyId || !maintenance.title}
+              onClick={() => createMaintenance.mutate()}
+            >
+              {t("housekeeping.createRequest")}
+            </Button>
+          </div>
+
+          <div className="grid max-w-xl gap-3">
+            <h3 className="font-semibold text-ink">{t("housekeeping.workOrders")}</h3>
+            <EntitySelect
+              label={t("common.property")}
+              options={(properties.data ?? []).map((property) => ({ value: property.id, label: property.name, description: property.code }))}
+              value={workOrder.propertyId}
+              onChange={(propertyId) => setWorkOrder((value) => ({ ...value, propertyId, requestId: "", unitId: "" }))}
+              disabled={properties.isLoading}
+            />
+            <EntitySelect
+              label={t("housekeeping.maintenanceRequest")}
+              options={(maintenanceRequests.data ?? []).map((request) => ({ value: request.id, label: request.title, description: `${request.request_number} · ${request.status}` }))}
+              value={workOrder.requestId}
+              onChange={(requestId) => setWorkOrder((value) => ({ ...value, requestId }))}
+              disabled={maintenanceRequests.isLoading}
+            />
+            <Button
+              variant="secondary"
+              disabled={createOrder.isPending || !workOrder.propertyId}
+              onClick={() => createOrder.mutate()}
+            >
+              {t("housekeeping.createWorkOrder")}
+            </Button>
+
+            {selectedWorkOrderId && (
+              <div className="grid gap-2 rounded-card border border-line p-3">
+                <h4 className="text-sm font-semibold">{t("housekeeping.workOrderLine")}</h4>
+                <Input
+                  aria-label={t("housekeeping.lineDescription")}
+                  placeholder={t("housekeeping.lineDescription")}
+                  value={workOrder.description}
+                  onChange={(event) => setWorkOrder((value) => ({ ...value, description: event.target.value }))}
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <Input
+                    aria-label={t("housekeeping.quantity")}
+                    placeholder={t("housekeeping.quantity")}
+                    value={workOrder.quantity}
+                    onChange={(event) => setWorkOrder((value) => ({ ...value, quantity: event.target.value }))}
+                  />
+                  <Input
+                    aria-label={t("housekeeping.unitCost")}
+                    placeholder={t("housekeeping.unitCost")}
+                    value={workOrder.unitCost}
+                    onChange={(event) => setWorkOrder((value) => ({ ...value, unitCost: event.target.value }))}
+                  />
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" disabled={addLine.isPending || !workOrder.description} onClick={() => addLine.mutate()}>
+                    {t("housekeeping.addLine")}
+                  </Button>
+                  <Button variant="secondary" disabled={completeOrder.isPending} onClick={() => completeOrder.mutate()}>
+                    {t("housekeeping.completeWorkOrder")}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {(workOrders.data ?? []).length > 0 && (
+              <DataTable
+                storageKey="housekeeping-work-orders"
+                caption={t("housekeeping.workOrders")}
+                columns={[
+                  { key: "work_order_number", header: "Work order", render: (row) => <span className="font-mono">{row.work_order_number}</span> },
+                  { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
+                  { key: "total_cost", header: "Total", render: (row) => <span>{row.total_cost}</span> },
+                  { key: "select", header: "Select", render: (row) => <Button variant="ghost" onClick={() => setSelectedWorkOrderId(row.id)}>Select</Button> },
+                ]}
+                rows={workOrders.data ?? []}
+                rowKey={(row) => row.id}
+                searchable
+              />
+            )}
+          </div>
         </div>
       </Section>
 

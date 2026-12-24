@@ -783,6 +783,55 @@ export function completeHousekeepingTask(
   });
 }
 
+export interface MaintenanceRequestRow {
+  id: string;
+  request_number: string;
+  title: string;
+  status: string;
+  priority: string;
+}
+
+export interface WorkOrderRow {
+  id: string;
+  work_order_number: string;
+  status: string;
+  total_cost: string;
+}
+
+export function listMaintenanceRequests(token: string): Promise<MaintenanceRequestRow[]> {
+  return request<MaintenanceRequestRow[]>("/maintenance-requests", { headers: auth(token) });
+}
+
+export function createMaintenanceRequest(
+  token: string,
+  body: { property_id: string; title: string; description?: string; accommodation_unit_id?: string; priority: string },
+): Promise<{ id: string; request_number: string; status: string }> {
+  return request("/maintenance-requests", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function listWorkOrders(token: string): Promise<WorkOrderRow[]> {
+  return request<WorkOrderRow[]>("/work-orders", { headers: auth(token) });
+}
+
+export function createWorkOrder(
+  token: string,
+  body: { property_id: string; work_order_type: string; maintenance_request_id?: string; accommodation_unit_id?: string; priority: string },
+): Promise<{ id: string; work_order_number: string; status: string }> {
+  return request("/work-orders", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function addWorkOrderLine(
+  token: string,
+  workOrderId: string,
+  body: { description: string; labor_hours?: string; labor_rate?: string; quantity?: string; unit_cost?: string },
+): Promise<{ id: string; line_no: number; line_cost: string }> {
+  return request(`/work-orders/${workOrderId}/lines`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function completeWorkOrder(token: string, workOrderId: string): Promise<{ id: string; status: string; total_cost: string }> {
+  return request(`/work-orders/${workOrderId}/complete`, { method: "POST", headers: auth(token), body: JSON.stringify({}) });
+}
+
 export function recordRoomInspection(
   token: string,
   body: { task_id: string; result: string; items: { item_name: string; result: string }[] },
@@ -1925,6 +1974,22 @@ export function globalSearch(token: string, query: string, types?: string): Prom
 
 export function listOrganizations(token: string): Promise<any[]> {
   return request<any[]>("/organizations", { headers: auth(token) });
+}
+
+export function createOrganization(token: string, body: { code: string; name: string; organization_type: string }): Promise<any> {
+  return request("/organizations", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function createLegalEntity(token: string, body: { organization_id: string; code: string; legal_name: string }): Promise<any> {
+  return request("/legal-entities", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function createProperty(token: string, body: { organization_id: string; code: string; name: string; property_type: string; timezone: string }): Promise<any> {
+  return request("/properties", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function createDepartment(token: string, propertyId: string, body: { code: string; name: string; department_type: string }): Promise<any> {
+  return request(`/properties/${propertyId}/departments`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
 
 export interface AuditLogRow {

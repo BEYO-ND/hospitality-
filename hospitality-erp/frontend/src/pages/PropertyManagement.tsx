@@ -1,8 +1,23 @@
-import { useQuery } from "@tanstack/react-query";
-import { Building2, Users, MapPin } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Building2, Plus, Users, MapPin } from "lucide-react";
 import { useState } from "react";
-import { listProperties, listOrganizations, listLegalEntities, listDepartments } from "../api";
+import {
+  createDepartment,
+  createLegalEntity,
+  createOrganization,
+  createProperty,
+  listProperties,
+  listOrganizations,
+  listLegalEntities,
+  listDepartments,
+} from "../api";
 import { DataTable } from "../components/ui/data-table";
+import { Button } from "../components/ui/button";
+import { Modal } from "../components/ui/modal";
+import { Field } from "../components/ui/field";
+import { Input } from "../components/ui/input";
+import { Select } from "../components/ui/select";
+import { toast } from "../components/ui/toast";
 import { PageHeader, Section } from "../components/layout/page";
 import { EmptyState } from "../components/feedback/empty-state";
 import { ErrorState } from "../components/feedback/error-state";
@@ -15,7 +30,10 @@ interface Props {
 type Tab = "properties" | "organizations" | "legal-entities" | "departments";
 
 export function PropertyManagement({ token }: Props) {
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<Tab>("properties");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [form, setForm] = useState({ code: "", name: "", organization_id: "", property_id: "", organization_type: "operating", property_type: "hotel", department_type: "operations", timezone: "UTC", legal_name: "" });
 
   const properties = useQuery({
     queryKey: ["properties"],
@@ -25,7 +43,7 @@ export function PropertyManagement({ token }: Props) {
   const organizations = useQuery({
     queryKey: ["organizations"],
     queryFn: () => listOrganizations(token),
-    enabled: activeTab === "organizations",
+    enabled: activeTab === "organizations" || activeTab === "legal-entities" || activeTab === "properties",
   });
 
   const legalEntities = useQuery({
@@ -38,6 +56,28 @@ export function PropertyManagement({ token }: Props) {
     queryKey: ["departments"],
     queryFn: () => listDepartments(token),
     enabled: activeTab === "departments",
+  });
+
+  const createRecord = useMutation({
+    mutationFn: async () => {
+      if (activeTab === "organizations") {
+        return createOrganization(token, { code: form.code, name: form.name, organization_type: form.organization_type });
+      }
+      if (activeTab === "legal-entities") {
+        return createLegalEntity(token, { organization_id: form.organization_id, code: form.code, legal_name: form.legal_name || form.name });
+      }
+      if (activeTab === "properties") {
+        return createProperty(token, { organization_id: form.organization_id, code: form.code, name: form.name, property_type: form.property_type, timezone: form.timezone });
+      }
+      return createDepartment(token, form.property_id, { code: form.code, name: form.name, department_type: form.department_type });
+    },
+    onSuccess: () => {
+      toast("Record created successfully", "success");
+      setCreateOpen(false);
+      setForm({ code: "", name: "", organization_id: "", property_id: "", organization_type: "operating", property_type: "hotel", department_type: "operations", timezone: "UTC", legal_name: "" });
+      void queryClient.invalidateQueries();
+    },
+    onError: (error: Error) => toast(error.message, "error"),
   });
 
   const tabs = [
@@ -64,7 +104,16 @@ export function PropertyManagement({ token }: Props) {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title="Property Management" subtitle="Manage organizations, properties, and departments" />
+      <PageHeader
+        title="Property Management"
+        subtitle="Manage organizations, properties, and departments"
+        actions={
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus size={16} aria-hidden="true" />
+            Create
+          </Button>
+        }
+      />
 
       {/* Tabs */}
       <div className="flex gap-2 border-b border-line">
@@ -86,6 +135,82 @@ export function PropertyManagement({ token }: Props) {
       </div>
 
       {/* Content */}
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title={`Create ${tabs.find((tab) => tab.id === activeTab)?.label.toLowerCase() ?? "record"}`}>
+        <form
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            createRecord.mutate();
+          }}
+        >
+          {activeTab !== "departments" && activeTab !== "organizations" && (
+            <Field label="Organization">
+              <Select value={form.organization_id} onChange={(event) => setForm((value) => ({ ...value, organization_id: event.target.value }))} required>
+                <option value="">Choose organization</option>
+                {(organizations.data ?? []).map((organization) => (
+                  <option key={organization.id} value={organization.id}>{organization.code} - {organization.name}</option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          {activeTab === "departments" && (
+            <Field label="Property">
+              <Select value={form.property_id} onChange={(event) => setForm((value) => ({ ...value, property_id: event.target.value }))} required>
+                <option value="">Choose property</option>
+                {(properties.data ?? []).map((property) => (
+                  <option key={property.id} value={property.id}>{property.code} - {property.name}</option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          {activeTab !== "legal-entities" && (
+            <Field label="Name">
+              <Input value={form.name} onChange={(event) => setForm((value) => ({ ...value, name: event.target.value }))} required />
+            </Field>
+          )}
+          {activeTab === "legal-entities" && (
+            <Field label="Legal name">
+              <Input value={form.legal_name} onChange={(event) => setForm((value) => ({ ...value, legal_name: event.target.value }))} required />
+            </Field>
+          )}
+          <Field label="Code">
+            <Input value={form.code} onChange={(event) => setForm((value) => ({ ...value, code: event.target.value }))} required />
+          </Field>
+          {activeTab === "organizations" && (
+            <Field label="Organization type">
+              <Select value={form.organization_type} onChange={(event) => setForm((value) => ({ ...value, organization_type: event.target.value }))}>
+                <option value="operating">Operating</option>
+                <option value="group">Group</option>
+                <option value="company">Company</option>
+              </Select>
+            </Field>
+          )}
+          {activeTab === "properties" && (
+            <>
+              <Field label="Property type">
+                <Select value={form.property_type} onChange={(event) => setForm((value) => ({ ...value, property_type: event.target.value }))}>
+                  <option value="hotel">Hotel</option>
+                  <option value="resort">Resort</option>
+                  <option value="apartment">Apartment</option>
+                </Select>
+              </Field>
+              <Field label="Timezone">
+                <Input value={form.timezone} onChange={(event) => setForm((value) => ({ ...value, timezone: event.target.value }))} required />
+              </Field>
+            </>
+          )}
+          {activeTab === "departments" && (
+            <Field label="Department type">
+              <Input value={form.department_type} onChange={(event) => setForm((value) => ({ ...value, department_type: event.target.value }))} required />
+            </Field>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={createRecord.isPending}>{createRecord.isPending ? "Creating..." : "Create"}</Button>
+          </div>
+        </form>
+      </Modal>
+
       <Section title={tabs.find((t) => t.id === activeTab)?.label} actions={null}>
         {renderContent()}
       </Section>
