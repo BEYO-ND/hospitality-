@@ -1,8 +1,9 @@
 """Folio and payment endpoints."""
 import uuid
+from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,25 +17,77 @@ from app.schemas.guests import (
     DepositCreate,
     FolioPaymentCreate,
     GuestProfileCreate,
+    GuestProfileUpdate,
     RefundCreate,
     RefundDecision,
     RefundProcess,
 )
 from app.services import guests as service
+from app.services.authorization import effective_permissions
 from app.services.guests import FolioError
 
 router = APIRouter(prefix="/api/v1", tags=["guests"], route_class=IdempotentRoute)
+
+
+def _profile_json(row: GuestProfile) -> dict:
+    return {
+        "id": str(row.id),
+        "guest_type": row.guest_type,
+        "name": service.guest_display_name(row),
+        "first_name": row.first_name,
+        "last_name": row.last_name,
+        "company_name": row.company_name,
+        "email": row.email,
+        "phone": row.phone,
+        "id_type": row.id_type,
+        "id_number": row.id_number,
+        "date_of_birth": row.date_of_birth.isoformat() if row.date_of_birth else None,
+        "address": row.address,
+        "preferences": row.preferences,
+        "status": row.status,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+    }
 
 
 @router.get("/guest-profiles")
 async def list_guest_profiles(
     principal: Annotated[TenantPrincipal, Depends(require_permission("guests.profile.read"))],
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    q: str | None = Query(default=None, max_length=120),
+    status_filter: str | None = Query(default=None, alias="status"),
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
 ) -> list[dict]:
-    rows = await service.list_guest_profiles(session)
+    rows = await service.list_guest_profiles(session, q=q, status=status_filter, limit=limit, offset=offset)
+    return [_profile_json(row) for row in rows]
+
+
+@router.get("/guest-profiles/duplicates")
+async def find_duplicate_guests(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("guests.profile.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    email: str | None = Query(default=None, max_length=255),
+    phone: str | None = Query(default=None, max_length=40),
+    id_number: str | None = Query(default=None, max_length=80),
+    exclude_id: uuid.UUID | None = Query(default=None),
+) -> list[dict]:
+    matches = await service.find_duplicate_guests(
+        session, email=email, phone=phone, id_number=id_number, exclude_id=exclude_id
+    )
     return [
-        {"id": str(row.id), "guest_type": row.guest_type, "name": row.company_name or f"{row.first_name or ''} {row.last_name or ''}".strip(), "status": row.status}
-        for row in rows
+        {
+            "id": str(row.id),
+            "name": service.guest_display_name(row),
+            "guest_type": row.guest_type,
+            "email": row.email,
+            "phone": row.phone,
+            "id_type": row.id_type,
+            "id_number": row.id_number,
+            "status": row.status,
+            "match_reasons": reasons,
+        }
+        for row, reasons in matches
     ]
 
 
@@ -52,15 +105,142 @@ async def create_guest_profile(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
     except IntegrityError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate guest identity document")
-    return {"id": str(row.id), "guest_type": row.guest_type, "status": row.status}
+    return _profile_json(row)
+
+
+@router.get("/guest-profiles/{guest_id}")
+async def get_guest_profile(
+    guest_id: uuid.UUID,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("guests.profile.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    profile = await service.get_guest_profile(session, guest_id)
+    if profile is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Guest profile not found")
+    granted = await effective_permissions(session, principal.membership_id)
+    can_folios = "guests.folio.read" in granted
+    can_reservations = "pms.reservation.read" in granted
+    related = await service.guest_related(session, guest_id)
+
+    reservations = (
+        [
+            {
+                "id": str(reservation.id),
+                "code": reservation.code,
+                "status_code": reservation.status_code,
+                "property_id": str(reservation.property_id),
+                "property_code": prop.code if prop else "",
+                "property_name": prop.name if prop else "",
+                "check_in_date": reservation.check_in_date.isoformat(),
+                "check_out_date": reservation.check_out_date.isoformat(),
+                "total_amount": str(reservation.total_amount),
+            }
+            for reservation, prop in related["reservations"]
+        ]
+        if can_reservations
+        else []
+    )
+    folios = (
+        [
+            {
+                "id": str(folio.id),
+                "code": folio.code,
+                "status": folio.status,
+                "reservation_id": str(folio.reservation_id) if folio.reservation_id else None,
+                "reservation_code": reservation.code if reservation else None,
+                "property_id": str(folio.property_id),
+                "property_code": prop.code if prop else "",
+                "property_name": prop.name if prop else "",
+                "balance": str(balance),
+                "opened_at": folio.opened_at.isoformat(),
+                "closed_at": folio.closed_at.isoformat() if folio.closed_at else None,
+            }
+            for folio, prop, reservation, balance in related["folios"]
+        ]
+        if can_folios
+        else []
+    )
+    refunds = (
+        [
+            {
+                "id": str(refund.id),
+                "folio_id": str(refund.folio_id),
+                "folio_code": folio_code,
+                "amount": str(refund.amount),
+                "reason": refund.reason,
+                "status": refund.status,
+                "created_at": refund.created_at.isoformat(),
+                "processed_at": refund.processed_at.isoformat() if refund.processed_at else None,
+                "finance_reference": refund.finance_reference,
+            }
+            for refund, folio_code in related["refunds"]
+        ]
+        if can_folios
+        else []
+    )
+    deposits = (
+        [
+            {
+                "id": str(deposit.id),
+                "folio_id": str(deposit.folio_id) if deposit.folio_id else None,
+                "folio_code": folio_code,
+                "amount": str(deposit.amount),
+                "method": deposit.method,
+                "status": deposit.status,
+                "received_at": deposit.received_at.isoformat(),
+                "reference": deposit.reference,
+                "deposit_policy_code": deposit.deposit_policy_code,
+            }
+            for deposit, folio_code in related["deposits"]
+        ]
+        if can_folios
+        else []
+    )
+    open_folios = [row for row in folios if row["status"] == "open"]
+    return {
+        "profile": _profile_json(profile),
+        "can_view_reservations": can_reservations,
+        "can_view_folios": can_folios,
+        "summary": {
+            "reservations_count": len(reservations),
+            "completed_stays": sum(1 for row in reservations if row["status_code"] == "checked_out"),
+            "upcoming_stays": sum(1 for row in reservations if row["status_code"] in ("tentative", "confirmed")),
+            "open_folios": len(open_folios),
+            "outstanding_balance": str(sum((Decimal(row["balance"]) for row in open_folios), Decimal("0"))),
+            "processed_refunds_total": str(
+                sum((Decimal(row["amount"]) for row in refunds if row["status"] == "processed"), Decimal("0"))
+            ),
+        },
+        "reservations": reservations,
+        "folios": folios,
+        "refunds": refunds,
+        "deposits": deposits,
+    }
+
+
+@router.patch("/guest-profiles/{guest_id}")
+async def update_guest_profile(
+    guest_id: uuid.UUID,
+    payload: GuestProfileUpdate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("guests.profile.update"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    profile = await service.get_guest_profile(session, guest_id)
+    if profile is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Guest profile not found")
+    try:
+        row = await service.update_guest_profile(
+            session, profile=profile, changes=payload.model_dump(exclude_unset=True)
+        )
+    except FolioError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate guest identity document")
+    return _profile_json(row)
 
 
 def _guest_name(row: GuestProfile | None) -> str:
-    if row is None:
-        return "Unknown guest"
-    if row.company_name:
-        return row.company_name
-    return f"{row.first_name or ''} {row.last_name or ''}".strip() or "Unknown guest"
+    return service.guest_display_name(row)
 
 
 @router.get("/folios")
@@ -133,6 +313,7 @@ async def get_folio(
             "status": folio.status,
             "opened_at": folio.opened_at.isoformat(),
         },
+        "guest_profile_id": str(folio.guest_profile_id),
         "guest_name": _guest_name(guest),
         "reservation_code": reservation.code if reservation else None,
         "property_code": prop.code if prop else "",

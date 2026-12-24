@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useFocusTrap } from "../../lib/use-focus-trap";
@@ -15,6 +15,7 @@ interface Props {
 
 export function Drawer({ open, onClose, title, children, footer }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   useFocusTrap(open, panelRef, onClose);
 
   if (!open) {
@@ -33,12 +34,12 @@ export function Drawer({ open, onClose, title, children, footer }: Props) {
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="drawer-title"
+        aria-labelledby={titleId}
         tabIndex={-1}
         className="relative z-10 flex h-full w-full max-w-md animate-[slide-in-right_250ms_ease-out] flex-col gap-4 overflow-y-auto border-l border-line bg-surface p-6 text-ink shadow-overlay outline-none motion-reduce:animate-none"
       >
         <div className="flex items-center justify-between gap-4">
-          <h2 id="drawer-title" className="type-heading">
+          <h2 id={titleId} className="type-heading">
             {title}
           </h2>
           <Button variant="ghost" aria-label={t("ui.closePanel")} onClick={onClose}>

@@ -1050,6 +1050,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/guest-profiles/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find Duplicate Guests */
+        get: operations["find_duplicate_guests_api_v1_guest_profiles_duplicates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guest-profiles/{guest_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Guest Profile */
+        get: operations["get_guest_profile_api_v1_guest_profiles__guest_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Guest Profile */
+        patch: operations["update_guest_profile_api_v1_guest_profiles__guest_id__patch"];
+        trace?: never;
+    };
     "/api/v1/housekeeping-tasks": {
         parameters: {
             query?: never;
@@ -4622,8 +4657,14 @@ export interface components {
         };
         /** GuestProfileCreate */
         GuestProfileCreate: {
+            /** Address */
+            address?: {
+                [key: string]: unknown;
+            } | null;
             /** Company Name */
             company_name?: string | null;
+            /** Date Of Birth */
+            date_of_birth?: string | null;
             /** Email */
             email?: string | null;
             /** First Name */
@@ -4631,8 +4672,9 @@ export interface components {
             /**
              * Guest Type
              * @default individual
+             * @enum {string}
              */
-            guest_type: string;
+            guest_type: "individual" | "company";
             /** Id Number */
             id_number?: string | null;
             /** Id Type */
@@ -4641,8 +4683,43 @@ export interface components {
             last_name?: string | null;
             /** Phone */
             phone?: string | null;
+            /** Preferences */
+            preferences?: {
+                [key: string]: unknown;
+            } | null;
             /** User Id */
             user_id?: string | null;
+        };
+        /** GuestProfileUpdate */
+        GuestProfileUpdate: {
+            /** Address */
+            address?: {
+                [key: string]: unknown;
+            } | null;
+            /** Company Name */
+            company_name?: string | null;
+            /** Date Of Birth */
+            date_of_birth?: string | null;
+            /** Email */
+            email?: string | null;
+            /** First Name */
+            first_name?: string | null;
+            /** Guest Type */
+            guest_type?: ("individual" | "company") | null;
+            /** Id Number */
+            id_number?: string | null;
+            /** Id Type */
+            id_type?: string | null;
+            /** Last Name */
+            last_name?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Preferences */
+            preferences?: {
+                [key: string]: unknown;
+            } | null;
+            /** Status */
+            status?: ("active" | "inactive") | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -9118,7 +9195,12 @@ export interface operations {
     };
     list_guest_profiles_api_v1_guest_profiles_get: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string | null;
+                status?: string | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: {
                 "x-tenant-id"?: string | null;
             };
@@ -9166,6 +9248,118 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_duplicate_guests_api_v1_guest_profiles_duplicates_get: {
+        parameters: {
+            query?: {
+                email?: string | null;
+                phone?: string | null;
+                id_number?: string | null;
+                exclude_id?: string | null;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_guest_profile_api_v1_guest_profiles__guest_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                guest_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_guest_profile_api_v1_guest_profiles__guest_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                guest_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

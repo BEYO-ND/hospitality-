@@ -4,6 +4,7 @@ import {
   BellRing,
   Building2,
   CalendarDays,
+  Contact,
   CreditCard,
   KeyRound,
   Keyboard,
@@ -80,6 +81,7 @@ const pageLoaders = {
   billing: () => import("./Billing"),
   finance: () => import("./Finance"),
   folio: () => import("./FolioDetail"),
+  guests: () => import("./Guests"),
   housekeeping: () => import("./Housekeeping"),
   hr: () => import("./Hr"),
   inventory: () => import("./Inventory"),
@@ -101,6 +103,7 @@ const Notifications = lazy(() => pageLoaders.notifications().then((module) => ({
 const Billing = lazy(() => pageLoaders.billing().then((module) => ({ default: module.Billing })));
 const Finance = lazy(() => pageLoaders.finance().then((module) => ({ default: module.Finance })));
 const FolioDetailPage = lazy(() => pageLoaders.folio().then((module) => ({ default: module.FolioDetailPage })));
+const Guests = lazy(() => pageLoaders.guests().then((module) => ({ default: module.Guests })));
 const Housekeeping = lazy(() => pageLoaders.housekeeping().then((module) => ({ default: module.Housekeeping })));
 const Hr = lazy(() => pageLoaders.hr().then((module) => ({ default: module.Hr })));
 const Inventory = lazy(() => pageLoaders.inventory().then((module) => ({ default: module.Inventory })));
@@ -139,6 +142,7 @@ const groups: NavGroup[] = [
     label: "Front office",
     items: [
       { id: "reservations", label: "Reservations", icon: CalendarDays, permissions: ["pms.reservation.read"] },
+      { id: "guests", label: "Guests", icon: Contact, permissions: ["guests.profile.read"] },
       { id: "folio", label: "Folio", icon: Wallet, permissions: ["guests.folio.read"] },
       {
         id: "housekeeping",
@@ -623,6 +627,7 @@ export function Dashboard({ session, onLogout }: Props) {
                       {view === "reservations" && (
                         <Reservations token={session.access_token} defaultPropertyId={propertyId ?? undefined} />
                       )}
+                      {view === "guests" && <Guests token={session.access_token} />}
                       {view === "folio" && <FolioDetailPage token={session.access_token} />}
                       {view === "restaurant" && <Restaurant token={session.access_token} />}
                       {view === "pos" && <Pos token={session.access_token} />}

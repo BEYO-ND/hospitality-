@@ -25,20 +25,20 @@ scale, performance; **P3** = UX polish.
 
 | Area | Measured finding | Evidence |
 |---|---|---|
-| Backend routes | 299 total: 268 in 18 `backend/app/api/*.py` routers + 31 in `backend/app/main.py` | `@router.*` / `@app.*` decorator count |
-| Authorization | 141 codes in `backend/app/permissions.py`; 252 router handlers use `require_permission`, 15 `platform.py` routes are guarded by the platform-admin dependency alias | route block scan |
-| Frontend API surface | `frontend/src/api.ts`: 152 exported functions, 1 unused export (`createPosTerminal`) | static scan |
-| Backend→UI gap | Baseline scan found **147 of 257** router routes without a matching `api.ts` call; since then Finance accounting books, inventory item/warehouse/UoM lookups, supplier/legal-entity lookups, laundry lookup endpoints, billing plans/modules, enriched reporting and the folio deposit/refund/void workspace were wired. Remaining gap is dominated by backend-only capabilities (finance masters, HR masters/leave/expenses, inventory masters/counts, maintenance/work orders, org/property/departments, rate plans/blocks, supplier contacts/invoices, webhooks/dead letters, usage rates, guest profile create); full re-scan tracked in §17 | method+path comparison |
+| Backend routes | 303 total: 272 in 17 `backend/app/api/*.py` router modules + 31 in `backend/app/main.py` | `@router.*` / `@app.*` decorator count |
+| Authorization | 142 codes in `backend/app/permissions.py`; 256 router handlers use `require_permission`, 15 `platform.py` routes are guarded by the platform-admin dependency alias | route block scan |
+| Frontend API surface | `frontend/src/api.ts`: 163 exported functions, 1 unused export (`createPosTerminal`) | static scan |
+| Backend→UI gap | Baseline scan found **147 of 257** router routes without a matching `api.ts` call; since then Finance accounting books, inventory item/warehouse/UoM lookups, supplier/legal-entity lookups, laundry lookup endpoints, billing plans/modules, enriched reporting, the folio deposit/refund/void workspace and all 14 guest CRM routes were wired. Remaining gap is dominated by backend-only capabilities (finance masters, HR masters/leave/expenses, inventory masters/counts, maintenance/work orders, org/property/departments, rate plans/blocks, supplier contacts/invoices, webhooks/dead letters, usage rates); full re-scan tracked in §17 | method+path comparison |
 | Broken production paths | **Resolved in `211f274`**: `listHeldSales`, `holdPosSale`, `resumePosSale` now call `/pos/held-sales...`, `/pos/sales/*/hold`, `/pos/held-sales/*/resume`; `frontend/src/api/contract.test.ts` checks every `api.ts` request against `docs/openapi.json` | `contract.test.ts` |
 | Manual UUID entry | 0 raw `*Id` inputs remain in pages: Finance (10), HR (6), Procurement (5), Inventory (4), Housekeeping (4), Restaurant (3), Billing (3), Laundry (3) now use named `EntitySelect` dropdowns; `UuidInput` and its test deleted. Raw UUID display cells removed from Reports, Access audit actor, Notifications outbox, Home heatmap, Reservations unit, PlatformAdmin admins, Inventory and Billing; `PlatformAdmin` grants by user picker; tenant settings JSON replaced by `SettingEditor` | page scans |
 | Searchable pickers | `EntitySelect` (`frontend/src/components/ui/entity-select.tsx`) used in Finance, Inventory, Procurement, Laundry, Hr, Billing, Housekeeping and Restaurant; `Combobox` used in Reservations and Dashboard | `<EntitySelect` / `<Combobox` occurrences |
 | Pagination | Only **7 of 101** GET routes accept `limit`/`offset`/`page`; `DataTable.serverPagination` prop is unused in production. Roadmap item 93 is marked **done** despite this | route signature scan, `data-table.tsx` |
 | Form validation | Only `Login.tsx` (Zod + `fieldErrors`) and `Reservations.tsx` (Zod + `fieldErrors`) validate client-side; other forms submit raw values and surface `"<status>: <backend detail>"` strings via `error-copy.ts`; several newer forms now gate submit on required fields and show inline hints | page scan |
 | Reporting | 3 projection endpoints (`/reports/occupancy`, `/revenue`, `/stock`) with `start_date`/`end_date` only, now returning human-readable property/item/warehouse codes and names; no property filter, no date validation, no server-side export; `DataTable` provides client-side CSV/XLS HTML/print of loaded rows only (no PDF) | `backend/app/api/reporting.py`, `frontend/src/pages/Reports.tsx`, `data-table.tsx` |
-| i18n | Single English `messages.ts` with 895 keys, all used, 0 missing; no locale switch; `error-copy.ts` hints are hardcoded English | i18n scan |
-| Bundle | `npm run build` succeeds; `npm run check:bundle` **passes**: entry 258.4 kB (budget 300 kB), largest route `Reservations` 109.9 kB (budget 120 kB), total JS 656.3 kB across 46 chunks (budget 700 kB); shell overlays and login/dashboard lazy-loaded | build + check-bundle |
+| i18n | Single English `messages.ts` with 1022 keys, all used, 0 missing; no locale switch; `error-copy.ts` hints are hardcoded English | i18n scan |
+| Bundle | `npm run build` succeeds; `npm run check:bundle` **passes**: entry 259.0 kB (budget 300 kB), largest route `Dashboard` 65.3 kB (budget 120 kB), total JS 699.8 kB across 51 chunks (budget 700 kB); shell overlays and login/dashboard lazy-loaded | build + check-bundle |
 | Login performance | Warm local login min 112 ms / median 128 ms / p95 414 ms (was 1.14–3.32 s); remote DB remains WAN-bound (3.23 s warm) | `docs/performance.md`, `scripts/bench-login.py` |
-| Test baseline | Backend `.venv/bin/pytest -q`: **224 passed**; Frontend `npx vitest run`: **258 passed (66 files)** | executed 2026-12-24 |
+| Test baseline | Backend `.venv/bin/pytest -q`: **224 passed**; Frontend `npx vitest run`: **278 passed (67 files)** | executed 2026-12-24 |
 
 ### Business decisions required before implementation
 
@@ -98,7 +98,7 @@ and session expiry dialog exist (`frontend/src/pages/Dashboard.tsx`, `App.tsx`).
 - [ ] **P1** Add profile and change-password screens to `AccountMenu` using existing auth endpoints.
 - [ ] **P2** Replace idle prefetch of all visible routes with hover/focus prefetch plus prefetch of the active group only, measured against `npm run check:bundle`.
 - [ ] **P2** Migrate `error-copy.ts` hints into `i18n/messages.ts`, strip numeric status prefixes from user-facing copy, and map validation `fieldErrors` to inline field messages.
-- [ ] **P3** Add locale infrastructure (`i18n` message bundles, date/currency locale switching) without losing the current 829-key coverage.
+- [ ] **P3** Add locale infrastructure (`i18n` message bundles, date/currency locale switching) without losing the current 1022-key coverage.
 
 **Required Database Tasks:**
 - [ ] **P2** Add trigram / full-text search indexes only after `EXPLAIN` evidence from the global search endpoint; no speculative indexes.
@@ -352,59 +352,84 @@ drive room status on checkout.
 
 ## 5. Guest CRM & folios
 
-**Current Status:** Partially Implemented. Guest list/create API
-(`GET/POST /guest-profiles`), tenant-scoped `GET /folios` (enriched with guest,
-property, reservation and balance), `GET /folios/{id}` (guest, property,
-reservation, line descriptions/reversals, payment references, deposits,
-refunds), payments, `POST /folios/{id}/deposits`, deposit apply (posts a
-`deposit` payment when none exists), refund request/approve/process and line
-void are implemented and wired in `FolioDetail.tsx`; 10 of 11 `guests.py` routes
-have frontend calls (`POST /guest-profiles` remains unwired). POS room charges
-now select an open folio by code/guest/reservation from the same list and the
-standard POS cashier role includes `guests.folio.read`.
+**Current Status:** Implemented for guest CRM and the folio workspace; remaining
+work is scale, documents, reporting and verification. `Guests.tsx` provides the
+searchable/filterable guest directory, guided create/edit form with client
+validation and unsaved-change protection, non-blocking duplicate suggestions,
+VIP/preferences/address/identity fields, and a permission-gated Guest 360 drawer
+(stays, folios, refunds, deposits) with deep links
+(`#guests?guest=<id>`, `#folio?folio=<id>`). Backend covers
+`GET/POST /guest-profiles`, `PATCH /guest-profiles/{id}`,
+`GET /guest-profiles/duplicates` (tenant-scoped email/phone/document matching)
+and `GET /guest-profiles/{id}` 360 aggregate; **14 of 14** `guests.py` routes
+have frontend calls. Folio list/detail (`GET /folios`, `GET /folios/{id}`),
+payments, deposits/apply, refund request/approve/process and line void remain
+complete with a named picker, permission gating and print view; POS room charges
+select an open folio by code/guest/reservation and the standard POS cashier role
+includes `guests.folio.read`. Guest profiles store only ID document metadata
+(`id_type`/`id_number`), not uploaded documents.
 
 **Identified Issues:**
-- No guest creation/edit UI (`POST /guest-profiles`), no duplicate-guest warning
-  and no guest 360 view (profile, preferences, stays, folios, refunds,
-  documents, notes).
-- Folio list/detail lacks server pagination, search and status/balance/
-  reservation/property filters (`GET /folios` returns the last 100 only).
+- Guest list accepts backend `q`/`status`/`limit`/`offset` but returns a bare
+  array without total count, and `Guests.tsx` still loads the default first page
+  and filters client-side.
+- `GET /folios` still returns the last 100 only with no server-side
+  pagination/search or status/property/guest/reservation filters; the folio
+  list UI is not server-paginated.
+- No guest document/attachment storage (ID scans, signed registration cards);
+  only identity metadata and preferences notes are persisted.
+- Guest analytics (repeat-guest rate, VIP stays, balances, refunds, deposits,
+  lifetime value) are not exposed in the reporting center.
+- Explicit RLS isolation tests for folio/payment/deposit/refund rows and a
+  full-stack Guest 360 E2E workflow are still missing.
 - Resolved in the folio workspace: `record_payment` auto-allocation consumed
   the remaining amount during planning and rejected valid auto-allocations;
   `apply_deposit` flipped status without posting a payment; `GET /folios`
   returned raw IDs; void reversal descriptions exposed raw line UUIDs; POS
   asked for a raw folio ID; the UI lacked a named picker, deposits, refund
   approval/processing and void confirmation.
-- Guest profile creation still requires raw identifiers rather than guided
-  search (once `POST /guest-profiles` is wired).
+- Resolved in guest CRM: no guest creation/edit UI, no duplicate warning, no
+  Guest 360 view, and no deep link from reservation/folio to guest profile.
 
 **Required Backend Tasks:**
 - [x] **P0** Folio refund request → approval → processing, deposit create/apply
   (posting a `deposit` payment), line void, payment replay/idempotency and
   corrected auto-allocation are implemented with permission checks and covered
   by `test_pms_api.py` and `test_guests_folios.py`.
-- [ ] **P1** Add `GET /guest-profiles/{id}` 360 aggregate (reservations, folios,
-  preferences, documents, notes) and a deposit list endpoint if reporting needs
-  deposits detached from a folio.
-- [ ] **P1** Add tenant-scoped duplicate detection on email/phone/document number
-  with a suggestion endpoint (not a hard unique constraint on nullable fields).
-- [ ] **P1** Add pagination and search to `GET /guest-profiles` and `GET /folios`
-  (status, property, guest/reservation query, total count).
+- [x] **P1** `GET /guest-profiles/{id}` 360 aggregate covers profile, contact
+  and address, preferences/notes, reservations, folios with balances, refunds
+  and deposits; reservation/folio/refund/deposit sections are permission-gated
+  server-side via `effective_permissions`, and `GET /folios/{id}` includes
+  `guest_profile_id` for deep links.
+- [x] **P1** Tenant-scoped duplicate detection on normalized email, phone
+  digits and document number with `GET /guest-profiles/duplicates` suggestion
+  endpoint (non-blocking; identity-document uniqueness remains DB-enforced).
+- [x] **P1** Add search/filter/pagination to `GET /guest-profiles`
+  (`q`, `status`, `limit` 1–500, `offset`).
+- [ ] **P1** Add total count to `GET /guest-profiles` and full pagination/search
+  plus status, property, guest and reservation filters to `GET /folios`.
 
 **Required Frontend Tasks:**
 - [x] **P0** Complete `FolioDetail.tsx`: named searchable folio picker,
   itemised charges/payments/deposits/refunds, payment and deposit forms,
   deposit apply confirmation, line void confirmation, refund request/approve/
   reject/process actions, permission gating and print-friendly statement.
-- [ ] **P0** Build guest profile create/edit with duplicate warnings, VIP/
-  preferences/documents sections and a guest 360 detail view linked from
-  reservations.
-- [ ] **P1** Add a server-paginated folio list page with balance/status filters,
-  search by guest/reservation and click-through to folio detail.
+- [x] **P0** Build guest profile create/edit with duplicate warnings, VIP/
+  preferences/address/identity sections, validation error summary, discard
+  confirmations, preservation of unknown `address`/`preferences` JSONB keys and
+  a Guest 360 drawer linked from reservations and folios.
+- [x] **P1** Guest directory search/filter/VIP badge, permission gating,
+  shareable `#guests?guest=` and `#folio?folio=` deep links, loading/empty/error
+  recovery and accessible stacked dialogs.
+- [ ] **P1** Add a server-paginated guest/folio list page with balance/status
+  filters, search by guest/reservation and click-through to folio detail.
 
 **Required Database Tasks:**
 - [ ] **P1** Verify `FORCE ROW LEVEL SECURITY` on `guests.refund` and all folio
   tables after the `0028` toggles.
+- [ ] **P1** Add guest document/attachment storage (document metadata, file
+  reference, RLS and retention policy) for ID scans/contracts if the business
+  requires uploads; current profile stores only identity metadata.
 - [ ] **P2** Add non-unique supporting index for tenant+phone/document lookup if
   `EXPLAIN` confirms benefit; keep email nullable.
 
@@ -424,19 +449,29 @@ standard POS cashier role includes `guests.folio.read`.
 - [x] **P1** Folio workspace frontend tests cover named selection, payments,
   deposits/apply, line void confirmation, refund request/approve/process,
   validation, permission gating and accessibility.
+- [x] **P1** Guest CRM API tests (`backend/tests/test_pms_api.py`) cover create,
+  search/filter, duplicate detection, update, 404 handling, empty and populated
+  360 aggregates, permission gating and folio/deposit/refund links.
+- [x] **P1** Guest CRM frontend tests (`Guests.test.tsx`) cover directory and
+  filters, 360 sections and folio links, permission gating, create/edit
+  payloads, required/email/future-date/document-pairing validation, company
+  switch, duplicate warning and discard confirmation, unknown JSONB key
+  preservation, deep links, empty/error recovery and axe accessibility.
 - [ ] **P1** Extend explicit RLS isolation tests to folio, payment, deposit and
   refund rows.
 - [ ] **P1** Guest 360 E2E: create with duplicate warning → stay → folio → refund.
 
 **Acceptance Criteria:**
-- [ ] **P0** Every `guests.py` route is reachable through the UI with human-readable
-  guest names, reservation codes and guided confirmations (only guest creation
-  remains).
+- [x] **P0** Every `guests.py` route (**14 verified**) is reachable through the
+  UI with human-readable guest names, reservation codes and guided
+  confirmations.
 - [x] **P0** Staff can review a folio and record/apply payments and deposits, void
   lines with confirmation, and request/approve/process refunds without entering
   UUIDs.
-- [ ] **P1** Staff can resolve a guest's full stay, folio and refund history in one
+- [x] **P1** Staff can resolve a guest's full stay, folio and refund history in one
   view without switching screens or copying UUIDs.
+- [ ] **P1** Guest and folio lists support full-dataset server pagination,
+  search and filters with total counts.
 
 ---
 
@@ -1331,8 +1366,8 @@ integrity items.
    - Finance master data, period close and financial statements (§13).
    - Reporting center: presets, property filters, human-readable columns,
      preview/generate, print + permission-scoped PDF/XLSX/CSV (§14).
-   - Guest 360 + guest profile create/edit/duplicate warning (§5; folio
-     workspace delivered).
+   - Guest documents, folio/guest server pagination and guest reporting (§5;
+     guest 360, create/edit and duplicate warning delivered).
    - HR employee lifecycle + payroll/leave/expenses (§12).
    - Organization/property/department management (§3).
 

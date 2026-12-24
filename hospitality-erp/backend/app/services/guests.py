@@ -3,16 +3,27 @@
 Folio balances are derived from lines and allocations; nothing here stores a
 mutable balance. Cross-module charges are idempotent by key.
 """
+import re
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.finance import DepositPolicy
-from app.models.guests import Deposit, Folio, FolioLine, FolioPayment, GuestProfile, PaymentAllocation, Refund
+from app.models.guests import (
+    Deposit,
+    Folio,
+    FolioLine,
+    FolioPayment,
+    GuestProfile,
+    PaymentAllocation,
+    Refund,
+    ReservationGuest,
+)
 from app.models.identity import SensitiveActionApproval
+from app.models.organization import Property
 from app.models.pms_reservation import Reservation
 
 
@@ -281,6 +292,46 @@ async def record_payment(
     return payment, await folio_balance(session, folio.id)
 
 
+def _clean_text(value: str | None) -> str | None:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    return cleaned or None
+
+
+def _normalize_email(value: str | None) -> str | None:
+    cleaned = _clean_text(value)
+    return cleaned.lower() if cleaned else None
+
+
+def _validate_identity(
+    *,
+    guest_type: str,
+    first_name: str | None,
+    last_name: str | None,
+    company_name: str | None,
+    id_type: str | None,
+    id_number: str | None,
+) -> None:
+    if guest_type not in ("individual", "company"):
+        raise FolioError("Guest type must be individual or company")
+    if guest_type == "individual" and not (first_name and last_name):
+        raise FolioError("Individual guest requires first and last name")
+    if guest_type == "company" and not company_name:
+        raise FolioError("Company guest requires a company name")
+    if bool(id_type) != bool(id_number):
+        raise FolioError("Identity document type and number must be provided together")
+
+
+def guest_display_name(row: GuestProfile | None) -> str:
+    if row is None:
+        return "Unknown guest"
+    if row.company_name:
+        return row.company_name
+    name = f"{row.first_name or ''} {row.last_name or ''}".strip()
+    return name or "Unknown guest"
+
+
 async def create_guest_profile(
     session: AsyncSession,
     *,
@@ -294,12 +345,24 @@ async def create_guest_profile(
     phone: str | None = None,
     id_type: str | None = None,
     id_number: str | None = None,
+    date_of_birth: date | None = None,
+    address: dict | None = None,
+    preferences: dict | None = None,
     user_id: uuid.UUID | None = None,
 ) -> GuestProfile:
-    if guest_type == "individual" and not (first_name and last_name):
-        raise FolioError("Individual guest requires first and last name")
-    if guest_type == "company" and not company_name:
-        raise FolioError("Company guest requires a company name")
+    first_name = _clean_text(first_name)
+    last_name = _clean_text(last_name)
+    company_name = _clean_text(company_name)
+    id_type = _clean_text(id_type)
+    id_number = _clean_text(id_number)
+    _validate_identity(
+        guest_type=guest_type,
+        first_name=first_name,
+        last_name=last_name,
+        company_name=company_name,
+        id_type=id_type,
+        id_number=id_number,
+    )
     profile = GuestProfile(
         tenant_id=tenant_id,
         user_id=user_id,
@@ -307,10 +370,13 @@ async def create_guest_profile(
         first_name=first_name,
         last_name=last_name,
         company_name=company_name,
-        email=email.strip().lower() if email else None,
-        phone=phone,
+        email=_normalize_email(email),
+        phone=_clean_text(phone),
         id_type=id_type,
         id_number=id_number,
+        date_of_birth=date_of_birth,
+        address=address or None,
+        preferences=preferences or None,
         created_by=created_by,
     )
     session.add(profile)
@@ -318,8 +384,166 @@ async def create_guest_profile(
     return profile
 
 
-async def list_guest_profiles(session: AsyncSession) -> list[GuestProfile]:
-    return list((await session.execute(select(GuestProfile).order_by(GuestProfile.last_name, GuestProfile.first_name))).scalars().all())
+async def get_guest_profile(session: AsyncSession, guest_id: uuid.UUID) -> GuestProfile | None:
+    return await session.get(GuestProfile, guest_id)
+
+
+async def update_guest_profile(
+    session: AsyncSession, *, profile: GuestProfile, changes: dict
+) -> GuestProfile:
+    text_fields = ("first_name", "last_name", "company_name", "phone", "id_type", "id_number")
+    for field in text_fields:
+        if field in changes:
+            setattr(profile, field, _clean_text(changes[field]))
+    if "email" in changes:
+        profile.email = _normalize_email(changes["email"])
+    if "guest_type" in changes and changes["guest_type"] is not None:
+        profile.guest_type = changes["guest_type"]
+    if "status" in changes and changes["status"] is not None:
+        profile.status = changes["status"]
+    if "date_of_birth" in changes:
+        profile.date_of_birth = changes["date_of_birth"]
+    if "address" in changes:
+        profile.address = changes["address"] or None
+    if "preferences" in changes:
+        profile.preferences = changes["preferences"] or None
+    _validate_identity(
+        guest_type=profile.guest_type,
+        first_name=profile.first_name,
+        last_name=profile.last_name,
+        company_name=profile.company_name,
+        id_type=profile.id_type,
+        id_number=profile.id_number,
+    )
+    profile.updated_at = datetime.now(timezone.utc)
+    await session.flush()
+    return profile
+
+
+async def find_duplicate_guests(
+    session: AsyncSession,
+    *,
+    email: str | None = None,
+    phone: str | None = None,
+    id_number: str | None = None,
+    exclude_id: uuid.UUID | None = None,
+) -> list[tuple[GuestProfile, list[str]]]:
+    email_norm = _normalize_email(email)
+    phone_digits = re.sub(r"[^0-9]", "", phone or "")
+    if len(phone_digits) < 6:
+        phone_digits = ""
+    id_norm = _clean_text(id_number)
+    id_norm = id_norm.lower() if id_norm else None
+
+    conditions = []
+    if email_norm:
+        conditions.append(func.lower(GuestProfile.email) == email_norm)
+    if phone_digits:
+        conditions.append(func.regexp_replace(GuestProfile.phone, "[^0-9]", "", "g") == phone_digits)
+    if id_norm:
+        conditions.append(func.lower(GuestProfile.id_number) == id_norm)
+    if not conditions:
+        return []
+
+    stmt = select(GuestProfile).where(or_(*conditions))
+    if exclude_id is not None:
+        stmt = stmt.where(GuestProfile.id != exclude_id)
+    rows = (
+        await session.execute(stmt.order_by(GuestProfile.status, GuestProfile.last_name, GuestProfile.first_name).limit(20))
+    ).scalars().all()
+
+    matches: list[tuple[GuestProfile, list[str]]] = []
+    for row in rows:
+        reasons: list[str] = []
+        if email_norm and (row.email or "").strip().lower() == email_norm:
+            reasons.append("email")
+        if phone_digits and re.sub(r"[^0-9]", "", row.phone or "") == phone_digits:
+            reasons.append("phone")
+        if id_norm and (row.id_number or "").strip().lower() == id_norm:
+            reasons.append("id_number")
+        if reasons:
+            matches.append((row, reasons))
+    return matches
+
+
+async def list_guest_profiles(
+    session: AsyncSession,
+    *,
+    q: str | None = None,
+    status: str | None = None,
+    limit: int = 200,
+    offset: int = 0,
+) -> list[GuestProfile]:
+    stmt = select(GuestProfile)
+    if status:
+        stmt = stmt.where(GuestProfile.status == status)
+    needle = _clean_text(q)
+    if needle:
+        like = f"%{needle.lower()}%"
+        stmt = stmt.where(
+            or_(
+                func.lower(func.coalesce(GuestProfile.first_name, "")).like(like),
+                func.lower(func.coalesce(GuestProfile.last_name, "")).like(like),
+                func.lower(func.coalesce(GuestProfile.company_name, "")).like(like),
+                func.lower(func.coalesce(GuestProfile.email, "")).like(like),
+                func.lower(func.coalesce(GuestProfile.phone, "")).like(like),
+                func.lower(func.coalesce(GuestProfile.id_number, "")).like(like),
+            )
+        )
+    stmt = stmt.order_by(GuestProfile.last_name, GuestProfile.first_name, GuestProfile.company_name).limit(limit).offset(offset)
+    return list((await session.execute(stmt)).scalars().all())
+
+
+async def guest_related(
+    session: AsyncSession, guest_id: uuid.UUID
+) -> dict[str, list]:
+    """Reservations, folios, refunds and deposits attached to a guest profile."""
+    guest_reservation_ids = select(ReservationGuest.reservation_id).where(
+        ReservationGuest.guest_profile_id == guest_id
+    )
+    reservations = (
+        await session.execute(
+            select(Reservation, Property)
+            .outerjoin(Property, Property.id == Reservation.property_id)
+            .where(or_(Reservation.guest_profile_id == guest_id, Reservation.id.in_(guest_reservation_ids)))
+            .order_by(Reservation.check_in_date.desc())
+            .limit(100)
+        )
+    ).all()
+
+    folio_rows = (
+        await session.execute(
+            select(Folio, Property, Reservation)
+            .outerjoin(Property, Property.id == Folio.property_id)
+            .outerjoin(Reservation, Reservation.id == Folio.reservation_id)
+            .where(Folio.guest_profile_id == guest_id)
+            .order_by(Folio.opened_at.desc())
+            .limit(100)
+        )
+    ).all()
+    folios = [(folio, prop, reservation, await folio_balance(session, folio.id)) for folio, prop, reservation in folio_rows]
+
+    refunds = (
+        await session.execute(
+            select(Refund, Folio.code)
+            .join(Folio, Folio.id == Refund.folio_id)
+            .where(Folio.guest_profile_id == guest_id)
+            .order_by(Refund.created_at.desc())
+            .limit(100)
+        )
+    ).all()
+
+    deposits = (
+        await session.execute(
+            select(Deposit, Folio.code)
+            .outerjoin(Folio, Folio.id == Deposit.folio_id)
+            .where(Deposit.guest_profile_id == guest_id)
+            .order_by(Deposit.received_at.desc())
+            .limit(100)
+        )
+    ).all()
+
+    return {"reservations": reservations, "folios": folios, "refunds": refunds, "deposits": deposits}
 
 
 async def request_refund(

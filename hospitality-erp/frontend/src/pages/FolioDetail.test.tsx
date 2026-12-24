@@ -68,6 +68,7 @@ const closedSummary: FolioSummaryRow = {
 
 const baseDetail: FolioDetail = {
   folio: { id: "f1", code: "FOL-1", status: "open", opened_at: "2026-12-20T10:00:00Z" },
+  guest_profile_id: "g1",
   guest_name: "Ada Guest",
   reservation_code: "RES-100",
   property_code: "GH",
@@ -361,6 +362,27 @@ test("shows a friendly empty state when there are no folios", async () => {
   vi.mocked(listFolios).mockResolvedValue([]);
   renderWithQuery(<FolioDetailPage token="t" />);
   expect(await screen.findByText("No folios yet")).toBeInTheDocument();
+});
+
+test("links the guest name to the guest profile when the user can view guests", async () => {
+  vi.mocked(getPermissions).mockResolvedValue([...PERMISSIONS, "guests.profile.read"]);
+  renderWithQuery(<FolioDetailPage token="t" />);
+  await screen.findByText("Room charge RES-100");
+
+  const link = screen.getByRole("link", { name: "Ada Guest" });
+  expect(link).toHaveAttribute("href", "#guests?guest=g1");
+});
+
+test("opens a folio from a deep link parameter", async () => {
+  window.location.hash = "#folio?folio=f2";
+  vi.mocked(listFolios).mockResolvedValue([openSummary, closedSummary]);
+  vi.mocked(getFolio).mockImplementation(async (_token, id) => (id === "f2" ? closedDetail : baseDetail));
+
+  renderWithQuery(<FolioDetailPage token="t" />);
+
+  expect(await screen.findByText(/This folio is closed/i)).toBeInTheDocument();
+  expect(screen.getByText("Grace Guest")).toBeInTheDocument();
+  expect(vi.mocked(getFolio)).toHaveBeenCalledWith("t", "f2");
 });
 
 test("has no detectable accessibility violations", async () => {

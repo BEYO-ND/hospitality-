@@ -486,6 +486,12 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                     onChange={(value) => setQuick({ ...quick, guest_profile_id: value })}
                   />
                 </Field>
+                <a
+                  href="#guests"
+                  className="justify-self-start text-xs font-medium text-brand-strong underline-offset-2 hover:underline"
+                >
+                  {t("reservations.newGuest")}
+                </a>
               </>
             )}
             {quickStep === 1 && (
@@ -829,6 +835,12 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               onChange={(value) => setValue("guest_profile_id", value, { shouldValidate: true })}
             />
           </Field>
+          <a
+            href="#guests"
+            className="justify-self-start text-xs font-medium text-brand-strong underline-offset-2 hover:underline"
+          >
+            {t("reservations.newGuest")}
+          </a>
           <Field label={t("reservations.category")} error={errors.accommodation_category_id?.message}>
             <Select {...register("accommodation_category_id")}>
               <option value="">{t("reservations.selectCategory")}</option>

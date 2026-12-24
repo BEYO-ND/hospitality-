@@ -36,6 +36,7 @@ import { SubmitButton } from "../components/ui/submit-button";
 import { toast } from "../components/ui/toast";
 import { t } from "../i18n/messages";
 import { formatDateTime, formatMoney, humanizeCode } from "../lib/format";
+import { useHashParam } from "../lib/use-hash-route";
 
 interface Props {
   token: string;
@@ -47,7 +48,7 @@ const emptyRefund = { source: "", amount: "", reason: "" };
 
 export function FolioDetailPage({ token }: Props) {
   const queryClient = useQueryClient();
-  const [folioId, setFolioId] = useState("");
+  const [folioId, setFolioId] = useHashParam("folio", "");
   const [paymentForm, setPaymentForm] = useState(emptyPayment);
   const [depositForm, setDepositForm] = useState(emptyDeposit);
   const [refundForm, setRefundForm] = useState(emptyRefund);
@@ -70,7 +71,7 @@ export function FolioDetailPage({ token }: Props) {
     if (firstOpen) {
       setFolioId(firstOpen.id);
     }
-  }, [folios.data, folioId]);
+  }, [folios.data, folioId, setFolioId]);
 
   const folio = useQuery({
     queryKey: ["folio", folioId],
@@ -530,7 +531,17 @@ export function FolioDetailPage({ token }: Props) {
                   <div className="flex flex-wrap items-center gap-2 text-sm">
                     <span className="font-mono font-semibold text-ink">{detail.folio.code}</span>
                     <StatusBadge status={detail.folio.status} />
-                    <span className="text-muted">{detail.guest_name}</span>
+                    {can("guests.profile.read") ? (
+                      <a
+                        href={`#guests?guest=${detail.guest_profile_id}`}
+                        title={t("folio.viewGuest")}
+                        className="font-medium text-brand-strong underline-offset-2 hover:underline"
+                      >
+                        {detail.guest_name}
+                      </a>
+                    ) : (
+                      <span className="text-muted">{detail.guest_name}</span>
+                    )}
                     {detail.reservation_code && (
                       <span className="text-muted">
                         · {t("folio.reservation")} {detail.reservation_code}

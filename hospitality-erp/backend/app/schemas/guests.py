@@ -1,6 +1,8 @@
 """Folio and payment schemas."""
 import uuid
+from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import Field
 
@@ -27,15 +29,33 @@ class DepositCreate(ApiModel):
 
 
 class GuestProfileCreate(ApiModel):
-    guest_type: str = "individual"
-    first_name: str | None = None
-    last_name: str | None = None
-    company_name: str | None = None
-    email: str | None = None
-    phone: str | None = None
-    id_type: str | None = None
-    id_number: str | None = None
+    guest_type: Literal["individual", "company"] = "individual"
+    first_name: str | None = Field(default=None, max_length=120)
+    last_name: str | None = Field(default=None, max_length=120)
+    company_name: str | None = Field(default=None, max_length=200)
+    email: str | None = Field(default=None, max_length=255)
+    phone: str | None = Field(default=None, max_length=40)
+    id_type: str | None = Field(default=None, max_length=40)
+    id_number: str | None = Field(default=None, max_length=80)
+    date_of_birth: date | None = None
+    address: dict | None = None
+    preferences: dict | None = None
     user_id: uuid.UUID | None = None
+
+
+class GuestProfileUpdate(ApiModel):
+    guest_type: Literal["individual", "company"] | None = None
+    first_name: str | None = Field(default=None, max_length=120)
+    last_name: str | None = Field(default=None, max_length=120)
+    company_name: str | None = Field(default=None, max_length=200)
+    email: str | None = Field(default=None, max_length=255)
+    phone: str | None = Field(default=None, max_length=40)
+    id_type: str | None = Field(default=None, max_length=40)
+    id_number: str | None = Field(default=None, max_length=80)
+    date_of_birth: date | None = None
+    address: dict | None = None
+    preferences: dict | None = None
+    status: Literal["active", "inactive"] | None = None
 
 
 class RefundCreate(ApiModel):

@@ -131,7 +131,24 @@ test("quick create posts a tentative reservation", async () => {
     { id: "p1", code: "GRD", name: "Grand", property_type: "hotel", status: "active" },
   ]);
   vi.mocked(listGuestProfiles).mockResolvedValueOnce([
-    { id: "g1", name: "Ada Guest", guest_type: "individual", status: "active" },
+    {
+      id: "g1",
+      name: "Ada Guest",
+      guest_type: "individual",
+      first_name: "Ada",
+      last_name: "Guest",
+      company_name: null,
+      email: "ada@example.com",
+      phone: null,
+      id_type: null,
+      id_number: null,
+      date_of_birth: null,
+      address: null,
+      preferences: null,
+      status: "active",
+      created_at: null,
+      updated_at: null,
+    },
   ]);
   vi.mocked(listAccommodationCategories).mockResolvedValueOnce([
     { id: "c1", code: "DLX", name: "Deluxe", category_type: "room", property_id: "p1" },

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "../../lib/use-focus-trap";
 import { cn } from "../../lib/utils";
@@ -16,6 +16,7 @@ interface ModalProps {
 
 export function Modal({ open, onClose, title, children, footer, placement = "center" }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   useFocusTrap(open, panelRef, onClose);
 
   if (!open) {
@@ -40,7 +41,7 @@ export function Modal({ open, onClose, title, children, footer, placement = "cen
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="modal-title"
+        aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
           "relative z-10 w-full border border-line/80 bg-surface p-6 shadow-overlay outline-none motion-reduce:animate-none",
@@ -49,7 +50,7 @@ export function Modal({ open, onClose, title, children, footer, placement = "cen
             : "max-w-lg animate-scale-in rounded-[1.25rem] motion-reduce:animate-none",
         )}
       >
-        <h2 id="modal-title" className="type-heading text-ink">
+        <h2 id={titleId} className="type-heading text-ink">
           {title}
         </h2>
         {children && <div className="mt-3 text-sm text-ink">{children}</div>}

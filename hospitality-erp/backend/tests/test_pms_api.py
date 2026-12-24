@@ -44,6 +44,7 @@ PERMISSION_CODES = [
     "pms.reservation.update",
     "guests.profile.read",
     "guests.profile.create",
+    "guests.profile.update",
     "pms.rate_plan.read",
     "pms.rate_plan.create",
     "pms.rate_plan.version",
@@ -189,10 +190,23 @@ async def _scenario() -> None:
 
             guest_api = await client.post(
                 "/api/v1/guest-profiles",
-                json={"guest_type": "individual", "first_name": "Bob", "last_name": "Guest", "id_type": "passport", "id_number": "Y999"},
+                json={
+                    "guest_type": "individual",
+                    "first_name": "Bob",
+                    "last_name": "Guest",
+                    "email": "Bob@Example.com",
+                    "phone": "+44 7700 900123",
+                    "id_type": "passport",
+                    "id_number": "Y999",
+                    "date_of_birth": "1990-05-05",
+                    "preferences": {"vip": True, "language": "English"},
+                },
                 headers=headers,
             )
             assert guest_api.status_code == 201
+            bob_id = guest_api.json()["id"]
+            assert guest_api.json()["email"] == "bob@example.com"
+            assert guest_api.json()["preferences"]["vip"] is True
             duplicate_guest = await client.post(
                 "/api/v1/guest-profiles",
                 json={"guest_type": "individual", "first_name": "Bob", "last_name": "Guest", "id_type": "passport", "id_number": "Y999"},
@@ -202,6 +216,40 @@ async def _scenario() -> None:
             guest_list = await client.get("/api/v1/guest-profiles", headers=headers)
             assert guest_list.status_code == 200
             assert len(guest_list.json()) == 2
+            filtered_guests = await client.get("/api/v1/guest-profiles?q=bob", headers=headers)
+            assert filtered_guests.status_code == 200
+            assert [row["name"] for row in filtered_guests.json()] == ["Bob Guest"]
+            duplicates = await client.get(
+                "/api/v1/guest-profiles/duplicates?email=bob@example.com&phone=%2B44%20(7700)%20900123",
+                headers=headers,
+            )
+            assert duplicates.status_code == 200
+            assert duplicates.json()[0]["id"] == bob_id
+            assert set(duplicates.json()[0]["match_reasons"]) == {"email", "phone"}
+            no_duplicates = await client.get(
+                f"/api/v1/guest-profiles/duplicates?email=bob@example.com&exclude_id={bob_id}", headers=headers
+            )
+            assert no_duplicates.status_code == 200
+            assert no_duplicates.json() == []
+            updated_guest = await client.patch(
+                f"/api/v1/guest-profiles/{bob_id}",
+                json={"phone": "+44 7700 900456", "preferences": {"vip": False, "notes": "Late checkout"}},
+                headers=headers,
+            )
+            assert updated_guest.status_code == 200
+            assert updated_guest.json()["phone"] == "+44 7700 900456"
+            assert updated_guest.json()["preferences"] == {"vip": False, "notes": "Late checkout"}
+            invalid_guest = await client.patch(
+                f"/api/v1/guest-profiles/{bob_id}", json={"first_name": ""}, headers=headers
+            )
+            assert invalid_guest.status_code == 422
+            missing_guest = await client.get(f"/api/v1/guest-profiles/{uuid.uuid4()}", headers=headers)
+            assert missing_guest.status_code == 404
+            bob_360 = await client.get(f"/api/v1/guest-profiles/{bob_id}", headers=headers)
+            assert bob_360.status_code == 200
+            assert bob_360.json()["profile"]["name"] == "Bob Guest"
+            assert bob_360.json()["summary"]["reservations_count"] == 0
+            assert bob_360.json()["folios"] == []
 
             plan = await client.post(
                 "/api/v1/rate-plans",
@@ -569,6 +617,22 @@ async def _scenario() -> None:
                 f"/api/v1/refunds/{refund_id}/process", json={"finance_reference": "FIN-REF-1"}, headers=headers
             )
             assert again.status_code == 409
+
+            guest_360 = await client.get(f"/api/v1/guest-profiles/{guest_id}", headers=headers)
+            assert guest_360.status_code == 200
+            aggregate = guest_360.json()
+            assert aggregate["profile"]["name"] == "Ada Guest"
+            assert aggregate["can_view_folios"] is True
+            assert aggregate["summary"]["completed_stays"] == 1
+            assert aggregate["summary"]["upcoming_stays"] == 1
+            assert aggregate["summary"]["open_folios"] == 0
+            assert aggregate["folios"][0]["code"].startswith("FOL-")
+            assert aggregate["folios"][0]["status"] == "closed"
+            assert aggregate["refunds"][0]["status"] == "processed"
+            assert aggregate["refunds"][0]["folio_code"] == aggregate["folios"][0]["code"]
+            assert aggregate["summary"]["processed_refunds_total"] == "50.0000"
+            assert len(aggregate["reservations"]) == 3
+            assert len(aggregate["deposits"]) == 1
 
         async with tenant_session(tenant_id) as session:
             folio = (await session.execute(text("SELECT status, closed_at, legal_entity_id, accounting_book_id FROM guests.folio"))).one()

@@ -82,6 +82,7 @@ export interface FolioSummaryRow {
 
 export interface FolioDetail {
   folio: { id: string; code: string; status: string; opened_at: string };
+  guest_profile_id: string;
   guest_name: string;
   reservation_code: string | null;
   property_code: string;
@@ -1056,7 +1057,114 @@ export interface GuestProfileRow {
   id: string;
   guest_type: string;
   name: string;
+  first_name: string | null;
+  last_name: string | null;
+  company_name: string | null;
+  email: string | null;
+  phone: string | null;
+  id_type: string | null;
+  id_number: string | null;
+  date_of_birth: string | null;
+  address: Record<string, unknown> | null;
+  preferences: Record<string, unknown> | null;
   status: string;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface GuestProfileInput {
+  guest_type?: string;
+  first_name?: string | null;
+  last_name?: string | null;
+  company_name?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  id_type?: string | null;
+  id_number?: string | null;
+  date_of_birth?: string | null;
+  address?: Record<string, unknown> | null;
+  preferences?: Record<string, unknown> | null;
+  status?: string;
+}
+
+export interface GuestDuplicateMatch {
+  id: string;
+  name: string;
+  guest_type: string;
+  email: string | null;
+  phone: string | null;
+  id_type: string | null;
+  id_number: string | null;
+  status: string;
+  match_reasons: string[];
+}
+
+export interface GuestReservationRow {
+  id: string;
+  code: string;
+  status_code: string;
+  property_id: string;
+  property_code: string;
+  property_name: string;
+  check_in_date: string;
+  check_out_date: string;
+  total_amount: string;
+}
+
+export interface GuestFolioRow {
+  id: string;
+  code: string;
+  status: string;
+  reservation_id: string | null;
+  reservation_code: string | null;
+  property_id: string;
+  property_code: string;
+  property_name: string;
+  balance: string;
+  opened_at: string;
+  closed_at: string | null;
+}
+
+export interface GuestRefundRow {
+  id: string;
+  folio_id: string;
+  folio_code: string;
+  amount: string;
+  reason: string;
+  status: string;
+  created_at: string;
+  processed_at: string | null;
+  finance_reference: string | null;
+}
+
+export interface GuestDepositRow {
+  id: string;
+  folio_id: string | null;
+  folio_code: string | null;
+  amount: string;
+  method: string;
+  status: string;
+  received_at: string;
+  reference: string | null;
+  deposit_policy_code: string;
+}
+
+export interface GuestProfile360 {
+  profile: GuestProfileRow;
+  can_view_reservations: boolean;
+  can_view_folios: boolean;
+  summary: {
+    reservations_count: number;
+    completed_stays: number;
+    upcoming_stays: number;
+    open_folios: number;
+    outstanding_balance: string;
+    processed_refunds_total: string;
+  };
+  reservations: GuestReservationRow[];
+  folios: GuestFolioRow[];
+  refunds: GuestRefundRow[];
+  deposits: GuestDepositRow[];
 }
 
 export interface PropertyRow {
@@ -1067,8 +1175,55 @@ export interface PropertyRow {
   status: string;
 }
 
-export function listGuestProfiles(token: string): Promise<GuestProfileRow[]> {
-  return request<GuestProfileRow[]>("/guest-profiles", { headers: auth(token) });
+export function listGuestProfiles(
+  token: string,
+  params: { q?: string; status?: string; limit?: number; offset?: number } = {},
+): Promise<GuestProfileRow[]> {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") {
+      query.set(key, String(value));
+    }
+  }
+  const qs = query.toString();
+  return request<GuestProfileRow[]>(`/guest-profiles${qs ? `?${qs}` : ""}`, { headers: auth(token) });
+}
+
+export function findDuplicateGuests(
+  token: string,
+  params: { email?: string; phone?: string; id_number?: string; exclude_id?: string },
+): Promise<GuestDuplicateMatch[]> {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value && value.trim() !== "") {
+      query.set(key, value.trim());
+    }
+  }
+  const qs = query.toString();
+  if (!qs) {
+    return Promise.resolve([]);
+  }
+  return request<GuestDuplicateMatch[]>(`/guest-profiles/duplicates?${qs}`, { headers: auth(token) });
+}
+
+export function createGuestProfile(token: string, body: GuestProfileInput): Promise<GuestProfileRow> {
+  return request<GuestProfileRow>("/guest-profiles", {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
+}
+
+export function getGuestProfile(token: string, guestId: string): Promise<GuestProfile360> {
+  return request<GuestProfile360>(`/guest-profiles/${guestId}`, { headers: auth(token) });
+}
+
+export function updateGuestProfile(token: string, guestId: string, body: GuestProfileInput): Promise<GuestProfileRow> {
+  return request<GuestProfileRow>(`/guest-profiles/${guestId}`, {
+    method: "PATCH",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
 }
 
 export function listProperties(token: string): Promise<PropertyRow[]> {

@@ -39,6 +39,7 @@ API_PERMISSIONS = [
     "guests.payment.record",
     "guests.profile.create",
     "guests.profile.read",
+    "guests.profile.update",
     "guests.refund.approve",
     "guests.refund.request",
     "hr.attendance.record",
