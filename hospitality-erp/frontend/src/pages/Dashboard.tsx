@@ -26,9 +26,6 @@ import {
   Users,
   Wallet,
   X,
-  LogIn,
-  LogOut,
-  BedDouble,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { listMyTenants, listProperties, type LoginResponse } from "../api";
@@ -118,6 +115,7 @@ const Laundry = lazy(() => pageLoaders.laundry().then((module) => ({ default: mo
 const PlatformAdmin = lazy(() => pageLoaders.platform().then((module) => ({ default: module.PlatformAdmin })));
 const Pos = lazy(() => pageLoaders.pos().then((module) => ({ default: module.Pos })));
 const Procurement = lazy(() => pageLoaders.procurement().then((module) => ({ default: module.Procurement })));
+const PropertyManagement = lazy(() => pageLoaders.properties().then((module) => ({ default: module.PropertyManagement })));
 const Reports = lazy(() => pageLoaders.reports().then((module) => ({ default: module.Reports })));
 const Reservations = lazy(() => pageLoaders.reservations().then((module) => ({ default: module.Reservations })));
 const Restaurant = lazy(() => pageLoaders.restaurant().then((module) => ({ default: module.Restaurant })));
@@ -216,6 +214,12 @@ const groups: NavGroup[] = [
   {
     label: "Administration",
     items: [
+      {
+        id: "properties",
+        label: "Properties",
+        icon: Building2,
+        permissions: ["property.read", "organization.read"],
+      },
       {
         id: "access",
         label: "Access",
@@ -646,6 +650,7 @@ export function Dashboard({ session, onLogout }: Props) {
                       {view === "billing" && <Billing token={session.access_token} />}
                       {view === "housekeeping" && <Housekeeping token={session.access_token} />}
                       {view === "laundry" && <Laundry token={session.access_token} />}
+                      {view === "properties" && <PropertyManagement token={session.access_token} />}
                       {view === "finance" && <Finance token={session.access_token} />}
                       {view === "platform" && <PlatformAdmin token={session.access_token} />}
                       {view === "access" && <Access token={session.access_token} />}

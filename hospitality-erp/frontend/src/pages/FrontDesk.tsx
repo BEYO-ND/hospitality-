@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogIn, LogOut, BedDouble, Loader2, Calendar, Building2, Filter } from "lucide-react";
+import { BedDouble, Calendar, Building2, LogIn, LogOut } from "lucide-react";
 import { useState } from "react";
 import {
   listReservations,
@@ -8,7 +8,6 @@ import {
   type Reservation,
 } from "../api";
 import { Button } from "../components/ui/button";
-import { DataTable } from "../components/ui/data-table";
 import { StatusBadge } from "../components/ui/badge";
 import { Combobox } from "../components/ui/combobox";
 import { PageHeader, Section } from "../components/layout/page";
@@ -16,8 +15,8 @@ import { toast } from "../components/ui/toast";
 import { formatDate, formatMoney } from "../lib/format";
 import { todayIso } from "../lib/dates";
 import { t } from "../i18n/messages";
-import { EmptyState } from "../components/ui/empty-state";
-import { ErrorState } from "../components/ui/error-state";
+import { EmptyState } from "../components/feedback/empty-state";
+import { ErrorState } from "../components/feedback/error-state";
 import { Skeleton } from "../components/ui/skeleton";
 
 interface Props {
@@ -114,7 +113,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
 
         {(isArrival || isDeparture) && (
           <Button
-            variant={isArrival ? "primary" : "secondary"}
+            variant={isArrival ? "default" : "secondary"}
             className="w-full"
             disabled={transition.isPending}
             onClick={() => transition.mutate({ id: reservation.id, action: isArrival ? "check-in" : "check-out" })}

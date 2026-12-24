@@ -662,6 +662,8 @@ export const messages = {
   "reservations.newReservation": "New reservation",
   "reservations.drawerTitle": "Reservation",
   "reservations.detailUnit": "Unit",
+  "reservations.changeUnit": "Change room",
+  "reservations.unitChanged": "Room changed successfully",
   "reservations.history": "History",
   "reservations.formSections": "Form sections",
   "reservations.sectionDetails": "Details",

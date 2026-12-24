@@ -1,7 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { Search, Calendar, User, Wallet, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { fuzzyMatch, type FuzzyMatch } from "../../lib/fuzzy";
 import { globalSearch, type SearchResult } from "../../api";
 import { t } from "../../i18n/messages";
@@ -24,6 +23,11 @@ interface Props {
   /** Things the palette can do, not just pages it can open. */
   actions?: PaletteAction[];
   token?: string;
+}
+
+interface Scored {
+  entry: Entry;
+  match: FuzzyMatch;
 }
 
 interface Entry {
@@ -61,14 +65,37 @@ export function CommandPalette({ groups, onSelect, actions = [], token }: Props)
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const { data: searchResults, isLoading: searchLoading } = useQuery({
-    queryKey: ["global-search", query],
-    queryFn: () => globalSearch(token || "", query),
-    enabled: query.length >= 2 && !!token,
-    staleTime: 30000,
-  });
+  useEffect(() => {
+    if (query.trim().length < 2 || !token) {
+      setSearchResults([]);
+      setSearchLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearchLoading(true);
+    const timeout = window.setTimeout(() => {
+      void globalSearch(token, query.trim())
+        .then((results) => {
+          if (!cancelled) setSearchResults(results);
+        })
+        .catch(() => {
+          if (!cancelled) setSearchResults([]);
+        })
+        .finally(() => {
+          if (!cancelled) setSearchLoading(false);
+        });
+    }, 180);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
+  }, [query, token]);
 
   useEffect(() => {
     if (open) {
@@ -183,7 +210,6 @@ export function CommandPalette({ groups, onSelect, actions = [], token }: Props)
         )}
         {filtered.map(({ entry, match }, index) => {
           const Icon = entry.icon;
-          const isSearchResult = ["reservation", "guest", "folio"].includes(entry.group);
           return (
             <li key={entry.id}>
               <button

@@ -80,7 +80,7 @@ test("renders the default page, hides modules without permission, and shows the 
   expect(screen.queryByText(/11111111/i)).not.toBeInTheDocument();
   expect(screen.queryByText(/aaaaaaaa/i)).not.toBeInTheDocument();
   const mobileBar = screen.getByRole("navigation", { name: "Primary" });
-  expect(mobileBar.querySelectorAll("a")).toHaveLength(2); // Home + Bookings
+  expect(mobileBar.querySelectorAll("a")).toHaveLength(3); // Home + Front Desk + Bookings
 });
 
 test("fails closed when permissions cannot be loaded", async () => {

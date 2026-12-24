@@ -14,10 +14,16 @@ export interface Reservation {
   id: string;
   code: string;
   status_code: string;
+  property_id?: string;
+  property_code?: string;
+  property_name?: string;
+  guest_name?: string;
+  accommodation_unit_name?: string;
   check_in_date: string;
   check_out_date: string;
   accommodation_unit_id: string | null;
   total_amount: string;
+  version?: number;
 }
 
 export interface FolioLineDetail {
@@ -1333,6 +1339,18 @@ export function getReservation(token: string, id: string): Promise<Reservation> 
 
 export type ReservationActionName = "confirm" | "check-in" | "check-out" | "cancel" | "no-show";
 
+export function updateReservation(
+  token: string,
+  id: string,
+  body: { accommodation_unit_id: string | null; version?: number },
+): Promise<Reservation> {
+  return request<Reservation>(`/reservations/${id}`, {
+    method: "PUT",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
+}
+
 export function reservationAction(
   token: string,
   id: string,
@@ -1902,19 +1920,11 @@ export interface SearchResult {
 export function globalSearch(token: string, query: string, types?: string): Promise<SearchResult[]> {
   const params = new URLSearchParams({ q: query });
   if (types) params.set("types", types);
-  return request<SearchResult[]>(`/search?${params.toString()}`, { headers: auth(token) });
+  return request<SearchResult[]>(`/search?${params}`, { headers: auth(token) });
 }
 
 export function listOrganizations(token: string): Promise<any[]> {
   return request<any[]>("/organizations", { headers: auth(token) });
-}
-
-export function listLegalEntities(token: string): Promise<any[]> {
-  return request<any[]>("/legal-entities", { headers: auth(token) });
-}
-
-export function listDepartments(token: string): Promise<any[]> {
-  return request<any[]>("/departments", { headers: auth(token) });
 }
 
 export interface AuditLogRow {
@@ -1949,6 +1959,7 @@ export interface TenantUserDetail {
   display_name: string | null;
   status: string;
   department_id: string | null;
+  department_name?: string | null;
   job_title: string | null;
   roles: string[];
 }

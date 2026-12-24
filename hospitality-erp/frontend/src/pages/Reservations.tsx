@@ -17,6 +17,7 @@ import {
   listReservations,
   quoteRate,
   reservationAction,
+  updateReservation,
   requestIdOf,
   type Reservation,
   type ReservationActionName,
@@ -130,6 +131,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
   }
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<ReservationActionName | null>(null);
+  const [roomChangeUnit, setRoomChangeUnit] = useState("");
   const { printing, print } = usePrint();
   const reservations = useQuery({ queryKey: ["reservations"], queryFn: () => listReservations(token) });
   const guests = useQuery({ queryKey: ["guest-profiles"], queryFn: () => listGuestProfiles(token) });
@@ -175,6 +177,21 @@ export function Reservations({ token, defaultPropertyId }: Props) {
       void queryClient.invalidateQueries({ queryKey: ["reservations"] });
     },
   });
+  const roomChange = useMutation({
+    mutationFn: (accommodationUnitId: string) =>
+      updateReservation(token, selectedId!, {
+        accommodation_unit_id: accommodationUnitId || null,
+        version: detail.data?.version,
+      }),
+    onSuccess: () => {
+      toast(t("reservations.unitChanged"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["reservation", selectedId] });
+      void queryClient.invalidateQueries({ queryKey: ["reservations"] });
+      void queryClient.invalidateQueries({ queryKey: ["reservation-history", selectedId] });
+    },
+    onError: (error: Error) => toast(error.message, "error"),
+  });
+
   const history = useQuery({
     queryKey: ["reservation-history", selectedId],
     queryFn: () => getReservationHistory(token, selectedId!),
@@ -707,6 +724,26 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                 ))}
               </div>
               {action.error && <InlineError error={action.error} />}
+              {detail.data.status_code === "confirmed" || detail.data.status_code === "checked_in" ? (
+                <div className="mt-3 grid gap-2 rounded-card border border-line bg-canvas p-3">
+                  <Field label={t("reservations.changeUnit")}>
+                    <Select value={roomChangeUnit || detail.data.accommodation_unit_id || ""} onChange={(event) => setRoomChangeUnit(event.target.value)}>
+                      <option value="">{t("reservations.noUnit")}</option>
+                      {(units.data ?? []).map((unit) => (
+                        <option key={unit.id} value={unit.id}>{unit.code}{unit.name ? ` - ${unit.name}` : ""}</option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Button
+                    variant="secondary"
+                    disabled={roomChange.isPending}
+                    onClick={() => roomChange.mutate(roomChangeUnit || detail.data.accommodation_unit_id || "")}
+                  >
+                    {roomChange.isPending ? t("common.loading") : t("reservations.changeUnit")}
+                  </Button>
+                  {roomChange.error && <InlineError error={roomChange.error} />}
+                </div>
+              ) : null}
             </div>
           )}
           <div className="mt-6">

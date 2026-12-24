@@ -484,9 +484,9 @@ def create_app() -> FastAPI:
     @app.get("/api/v1/search", tags=["search"])
     async def global_search(
         q: str,
-        types: str | None = None,
         principal: Annotated[TenantPrincipal, Depends(get_principal)],
         session: Annotated[AsyncSession, Depends(get_tenant_session)],
+        types: str | None = None,
     ) -> list[dict]:
         """Global search across reservations, guest profiles, folios, and orders.
         Results are tenant-scoped and permission-filtered."""
@@ -496,9 +496,10 @@ def create_app() -> FastAPI:
         query = f"%{q.strip()}%"
         results = []
         type_filter = set(types.split(",")) if types else None
+        granted = await effective_permissions(session, principal.membership_id)
 
         # Search reservations (if user has pms.reservation.read)
-        if type_filter is None or "reservations" in type_filter:
+        if (type_filter is None or "reservations" in type_filter) and "pms.reservation.read" in granted:
             try:
                 reservations = (
                     await session.execute(
@@ -527,7 +528,7 @@ def create_app() -> FastAPI:
                 pass  # Silently skip if permission denied
 
         # Search guest profiles (if user has guests.profile.read)
-        if type_filter is None or "guests" in type_filter:
+        if (type_filter is None or "guests" in type_filter) and "guests.profile.read" in granted:
             try:
                 guests = (
                     await session.execute(
@@ -556,7 +557,7 @@ def create_app() -> FastAPI:
                 pass
 
         # Search folios (if user has guests.folio.read)
-        if type_filter is None or "folios" in type_filter:
+        if (type_filter is None or "folios" in type_filter) and "guests.folio.read" in granted:
             try:
                 folios = (
                     await session.execute(

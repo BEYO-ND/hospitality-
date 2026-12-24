@@ -1,19 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Plus, Loader2, Edit, Trash2, Users, MapPin } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Building2, Users, MapPin } from "lucide-react";
 import { useState } from "react";
 import { listProperties, listOrganizations, listLegalEntities, listDepartments } from "../api";
-import { Button } from "../components/ui/button";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
-import { StatusBadge } from "../components/ui/badge";
-import { Modal } from "../components/ui/modal";
-import { Field } from "../components/ui/field";
-import { Input } from "../components/ui/input";
-import { toast } from "../components/ui/toast";
-import { EmptyState } from "../components/ui/empty-state";
-import { ErrorState } from "../components/ui/error-state";
+import { EmptyState } from "../components/feedback/empty-state";
+import { ErrorState } from "../components/feedback/error-state";
 import { Skeleton } from "../components/ui/skeleton";
-import { t } from "../i18n/messages";
 
 interface Props {
   token: string;
@@ -22,9 +15,7 @@ interface Props {
 type Tab = "properties" | "organizations" | "legal-entities" | "departments";
 
 export function PropertyManagement({ token }: Props) {
-  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<Tab>("properties");
-  const [createModalOpen, setCreateModalOpen] = useState(false);
 
   const properties = useQuery({
     queryKey: ["properties"],
@@ -102,7 +93,7 @@ export function PropertyManagement({ token }: Props) {
   );
 }
 
-function PropertiesTable({ data, isLoading, error, onRetry }: { data?: any[]; isLoading: boolean; error?: Error; onRetry: () => void }) {
+function PropertiesTable({ data, isLoading, error, onRetry }: { data?: any[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
   if (isLoading) {
     return <Skeleton className="h-64" />;
   }
@@ -118,17 +109,18 @@ function PropertiesTable({ data, isLoading, error, onRetry }: { data?: any[]; is
   return (
     <DataTable
       columns={[
-        { key: "code", label: "Code" },
-        { key: "name", label: "Name" },
-        { key: "property_type", label: "Type" },
-        { key: "status", label: "Status" },
+        { key: "code", header: "Code" },
+        { key: "name", header: "Name" },
+        { key: "property_type", header: "Type" },
+        { key: "status", header: "Status" },
       ]}
-      data={data}
+      rows={data}
+      rowKey={(row) => row.id}
     />
   );
 }
 
-function OrganizationsTable({ data, isLoading, error, onRetry }: { data?: any[]; isLoading: boolean; error?: Error; onRetry: () => void }) {
+function OrganizationsTable({ data, isLoading, error, onRetry }: { data?: any[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
   if (isLoading) {
     return <Skeleton className="h-64" />;
   }
@@ -144,17 +136,18 @@ function OrganizationsTable({ data, isLoading, error, onRetry }: { data?: any[];
   return (
     <DataTable
       columns={[
-        { key: "code", label: "Code" },
-        { key: "name", label: "Name" },
-        { key: "organization_type", label: "Type" },
-        { key: "status", label: "Status" },
+        { key: "code", header: "Code" },
+        { key: "name", header: "Name" },
+        { key: "organization_type", header: "Type" },
+        { key: "status", header: "Status" },
       ]}
-      data={data}
+      rows={data}
+      rowKey={(row) => row.id}
     />
   );
 }
 
-function LegalEntitiesTable({ data, isLoading, error, onRetry }: { data?: any[]; isLoading: boolean; error?: Error; onRetry: () => void }) {
+function LegalEntitiesTable({ data, isLoading, error, onRetry }: { data?: any[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
   if (isLoading) {
     return <Skeleton className="h-64" />;
   }
@@ -170,16 +163,17 @@ function LegalEntitiesTable({ data, isLoading, error, onRetry }: { data?: any[];
   return (
     <DataTable
       columns={[
-        { key: "code", label: "Code" },
-        { key: "legal_name", label: "Legal Name" },
-        { key: "status", label: "Status" },
+        { key: "code", header: "Code" },
+        { key: "legal_name", header: "Legal Name" },
+        { key: "status", header: "Status" },
       ]}
-      data={data}
+      rows={data}
+      rowKey={(row) => row.id}
     />
   );
 }
 
-function DepartmentsTable({ data, isLoading, error, onRetry }: { data?: any[]; isLoading: boolean; error?: Error; onRetry: () => void }) {
+function DepartmentsTable({ data, isLoading, error, onRetry }: { data?: any[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
   if (isLoading) {
     return <Skeleton className="h-64" />;
   }
@@ -195,12 +189,13 @@ function DepartmentsTable({ data, isLoading, error, onRetry }: { data?: any[]; i
   return (
     <DataTable
       columns={[
-        { key: "code", label: "Code" },
-        { key: "name", label: "Name" },
-        { key: "property_name", label: "Property" },
-        { key: "status", label: "Status" },
+        { key: "code", header: "Code" },
+        { key: "name", header: "Name" },
+        { key: "property_name", header: "Property" },
+        { key: "status", header: "Status" },
       ]}
-      data={data}
+      rows={data}
+      rowKey={(row) => row.id}
     />
   );
 }

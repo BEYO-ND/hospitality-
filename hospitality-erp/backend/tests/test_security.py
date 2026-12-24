@@ -23,6 +23,7 @@ UNGUARDED_ROUTES = {
     "/api/v1/me/permissions",
     "/api/v1/auth/my-tenants",
     "/api/v1/auth/switch-tenant",
+    "/api/v1/search",
     "/api/v1/tenant-settings",
 }
 

@@ -1,8 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { User, Mail, Building, Briefcase, Save, KeyRound } from "lucide-react";
-import { useState } from "react";
-import { changePassword, getTenantUser, updateTenantUser, type TenantUserDetail } from "../../api";
-import { useSessionStore } from "../../store/session";
+import { User, Save, KeyRound } from "lucide-react";
+import { useEffect, useState } from "react";
+import { changePassword, getTenantUser, updateTenantUser } from "../../api";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Field } from "../ui/field";
@@ -19,8 +18,6 @@ interface Props {
 }
 
 export function ProfileDialog({ open, onClose, token, membershipId }: Props) {
-  const session = useSessionStore((state) => state.session);
-  const setSession = useSessionStore((state) => state.setSession);
   const [view, setView] = useState<"profile" | "password">("profile");
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
 
@@ -67,11 +64,12 @@ export function ProfileDialog({ open, onClose, token, membershipId }: Props) {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-  // Update form when user data loads
-  if (user && displayName !== user.display_name) {
-    setDisplayName(user.display_name);
-    setJobTitle(user.job_title || "");
-  }
+  useEffect(() => {
+    if (user) {
+      setDisplayName(user.display_name ?? "");
+      setJobTitle(user.job_title ?? "");
+    }
+  }, [user]);
 
   function handleProfileSave(e: React.FormEvent) {
     e.preventDefault();
@@ -97,7 +95,7 @@ export function ProfileDialog({ open, onClose, token, membershipId }: Props) {
 
   return (
     <>
-      <Modal open={open} onClose={onClose} title={t("profile.title")} size="md">
+      <Modal open={open} onClose={onClose} title={t("profile.title")}>
         {isLoading ? (
           <div className="py-8 text-center text-muted">{t("common.loading")}</div>
         ) : (
@@ -108,8 +106,8 @@ export function ProfileDialog({ open, onClose, token, membershipId }: Props) {
                 <User size={20} aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-semibold text-ink">{user?.display_name || session?.email}</p>
-                <p className="text-sm text-muted">{session?.email}</p>
+                <p className="font-semibold text-ink">{user?.display_name || "User"}</p>
+                <p className="text-sm text-muted">{user?.email || ""}</p>
               </div>
             </div>
 
@@ -142,7 +140,7 @@ export function ProfileDialog({ open, onClose, token, membershipId }: Props) {
 
             {view === "profile" && (
               <form onSubmit={handleProfileSave} className="space-y-4">
-                <Field label={t("profile.displayName")} icon={User}>
+                <Field label={t("profile.displayName")}>
                   <Input
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
@@ -150,17 +148,17 @@ export function ProfileDialog({ open, onClose, token, membershipId }: Props) {
                   />
                 </Field>
 
-                <Field label={t("profile.email")} icon={Mail}>
-                  <Input value={session?.email || ""} disabled className="bg-canvas" />
+                <Field label={t("profile.email")}>
+                  <Input value={user?.email || ""} disabled className="bg-canvas" />
                 </Field>
 
                 {user?.department_name && (
-                  <Field label={t("profile.department")} icon={Building}>
+                  <Field label={t("profile.department")}>
                     <Input value={user.department_name} disabled className="bg-canvas" />
                   </Field>
                 )}
 
-                <Field label={t("profile.jobTitle")} icon={Briefcase}>
+                <Field label={t("profile.jobTitle")}>
                   <Input
                     value={jobTitle}
                     onChange={(e) => setJobTitle(e.target.value)}
@@ -182,7 +180,7 @@ export function ProfileDialog({ open, onClose, token, membershipId }: Props) {
 
             {view === "password" && (
               <form onSubmit={handlePasswordChange} className="space-y-4">
-                <Field label={t("profile.currentPassword")} icon={KeyRound}>
+                <Field label={t("profile.currentPassword")}>
                   <Input
                     type="password"
                     value={currentPassword}
@@ -192,7 +190,7 @@ export function ProfileDialog({ open, onClose, token, membershipId }: Props) {
                   />
                 </Field>
 
-                <Field label={t("profile.newPassword")} icon={KeyRound}>
+                <Field label={t("profile.newPassword")}>
                   <Input
                     type="password"
                     value={newPassword}
@@ -203,7 +201,7 @@ export function ProfileDialog({ open, onClose, token, membershipId }: Props) {
                   />
                 </Field>
 
-                <Field label={t("profile.confirmPassword")} icon={KeyRound}>
+                <Field label={t("profile.confirmPassword")}>
                   <Input
                     type="password"
                     value={confirmPassword}
