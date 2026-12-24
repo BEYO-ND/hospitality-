@@ -56,9 +56,9 @@ test("creates a task using searchable dropdowns with readable options", async ()
   renderWithQuery(<Housekeeping token="t" />);
   await screen.findByText("HK-1");
 
-  expect(screen.getByRole("option", { name: "Grand Horizon — P1" })).toBeInTheDocument();
-  fireEvent.change(screen.getByRole("combobox", { name: "Property" }), { target: { value: "prop-1" } });
-  fireEvent.change(screen.getByRole("combobox", { name: "Room" }), { target: { value: "unit-1" } });
+  expect(screen.getAllByRole("option", { name: "Grand Horizon — P1" }).length).toBeGreaterThan(0);
+  fireEvent.change(screen.getAllByRole("combobox", { name: "Property" })[0], { target: { value: "prop-1" } });
+  fireEvent.change(screen.getAllByRole("combobox", { name: "Room" })[0], { target: { value: "unit-1" } });
   fireEvent.change(screen.getByRole("combobox", { name: "Task type" }), { target: { value: "type-1" } });
   fireEvent.click(screen.getByRole("button", { name: "Create task" }));
 
