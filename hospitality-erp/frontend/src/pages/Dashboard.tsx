@@ -94,6 +94,7 @@ const pageLoaders = {
   platform: () => import("./PlatformAdmin"),
   pos: () => import("./Pos"),
   procurement: () => import("./Procurement"),
+  properties: () => import("./PropertyManagement"),
   reports: () => import("./Reports"),
   reservations: () => import("./Reservations"),
   restaurant: () => import("./Restaurant"),

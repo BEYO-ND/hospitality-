@@ -1905,6 +1905,18 @@ export function globalSearch(token: string, query: string, types?: string): Prom
   return request<SearchResult[]>(`/search?${params.toString()}`, { headers: auth(token) });
 }
 
+export function listOrganizations(token: string): Promise<any[]> {
+  return request<any[]>("/organizations", { headers: auth(token) });
+}
+
+export function listLegalEntities(token: string): Promise<any[]> {
+  return request<any[]>("/legal-entities", { headers: auth(token) });
+}
+
+export function listDepartments(token: string): Promise<any[]> {
+  return request<any[]>("/departments", { headers: auth(token) });
+}
+
 export interface AuditLogRow {
   id: string;
   action_code: string;
