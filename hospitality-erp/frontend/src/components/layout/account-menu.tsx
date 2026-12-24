@@ -1,4 +1,4 @@
-import { Keyboard, Moon, Sun, UserRound, Building2 } from "lucide-react";
+import { Keyboard, Moon, Sun, UserRound, Building2, User } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listMyTenants, switchTenant } from "../../api";
@@ -7,6 +7,7 @@ import { useThemeStore } from "../../store/theme";
 import { toast } from "../ui/toast";
 import { Button } from "../ui/button";
 import { ConfirmDialog } from "../ui/confirm-dialog";
+import { ProfileDialog } from "./profile-dialog";
 import { t } from "../../i18n/messages";
 
 interface Props {
@@ -18,6 +19,7 @@ interface Props {
 export function AccountMenu({ tenantId, token, onLogout }: Props) {
   const [open, setOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const theme = useThemeStore((state) => state.theme);
   const toggleTheme = useThemeStore((state) => state.toggle);
@@ -26,6 +28,7 @@ export function AccountMenu({ tenantId, token, onLogout }: Props) {
   const tenants = useQuery({ queryKey: ["my-tenants"], queryFn: () => listMyTenants(token), enabled: open });
   const activeTenant = (tenants.data ?? []).find((row) => row.tenant_id === tenantId);
   const otherTenants = (tenants.data ?? []).filter((row) => row.tenant_id !== tenantId);
+  const session = useSessionStore((state) => state.session);
 
   async function switchTo(nextTenantId: string) {
     try {
@@ -85,6 +88,18 @@ export function AccountMenu({ tenantId, token, onLogout }: Props) {
           </p>
 
           <div className="mb-3 grid gap-0.5 border-t border-line pt-2">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                setProfileOpen(true);
+              }}
+              className="flex items-center gap-2 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-brand-soft/50"
+            >
+              <User size={14} aria-hidden="true" />
+              {t("account.profile")}
+            </button>
             <button
               type="button"
               role="menuitem"
@@ -148,6 +163,15 @@ export function AccountMenu({ tenantId, token, onLogout }: Props) {
           onLogout();
         }}
       />
+
+      {session && (
+        <ProfileDialog
+          open={profileOpen}
+          onClose={() => setProfileOpen(false)}
+          token={token}
+          membershipId={session.membership_id}
+        />
+      )}
     </div>
   );
 }

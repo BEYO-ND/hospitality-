@@ -1879,6 +1879,32 @@ export function switchTenant(token: string, tenantId: string): Promise<LoginResp
   });
 }
 
+export function changePassword(
+  token: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  return request("/auth/change-password", {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  });
+}
+
+export interface SearchResult {
+  type: string;
+  id: string;
+  label: string;
+  sublabel: string;
+  url: string;
+}
+
+export function globalSearch(token: string, query: string, types?: string): Promise<SearchResult[]> {
+  const params = new URLSearchParams({ q: query });
+  if (types) params.set("types", types);
+  return request<SearchResult[]>(`/search?${params.toString()}`, { headers: auth(token) });
+}
+
 export interface AuditLogRow {
   id: string;
   action_code: string;

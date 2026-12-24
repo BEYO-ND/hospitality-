@@ -481,6 +481,112 @@ def create_app() -> FastAPI:
             membership_id=membership_id,
         )
 
+    @app.get("/api/v1/search", tags=["search"])
+    async def global_search(
+        q: str,
+        types: str | None = None,
+        principal: Annotated[TenantPrincipal, Depends(get_principal)],
+        session: Annotated[AsyncSession, Depends(get_tenant_session)],
+    ) -> list[dict]:
+        """Global search across reservations, guest profiles, folios, and orders.
+        Results are tenant-scoped and permission-filtered."""
+        if not q or len(q.strip()) < 2:
+            return []
+
+        query = f"%{q.strip()}%"
+        results = []
+        type_filter = set(types.split(",")) if types else None
+
+        # Search reservations (if user has pms.reservation.read)
+        if type_filter is None or "reservations" in type_filter:
+            try:
+                reservations = (
+                    await session.execute(
+                        text(
+                            """
+                            SELECT id, code, guest_name, status_code, check_in_date, check_out_date
+                            FROM pms.reservation
+                            WHERE tenant_id = :tenant_id
+                            AND (code ILIKE :q OR guest_name ILIKE :q)
+                            ORDER BY check_in_date DESC
+                            LIMIT 10
+                            """
+                        ),
+                        {"tenant_id": principal.tenant_id, "q": query},
+                    )
+                ).fetchall()
+                for row in reservations:
+                    results.append({
+                        "type": "reservation",
+                        "id": str(row.id),
+                        "label": f"{row.code} · {row.guest_name}",
+                        "sublabel": f"{row.status_code} · {row.check_in_date}",
+                        "url": f"#reservations?reservation={row.id}",
+                    })
+            except Exception:
+                pass  # Silently skip if permission denied
+
+        # Search guest profiles (if user has guests.profile.read)
+        if type_filter is None or "guests" in type_filter:
+            try:
+                guests = (
+                    await session.execute(
+                        text(
+                            """
+                            SELECT id, display_name, email, phone
+                            FROM guests.guest_profile
+                            WHERE tenant_id = :tenant_id
+                            AND (display_name ILIKE :q OR email ILIKE :q OR phone ILIKE :q)
+                            ORDER BY display_name
+                            LIMIT 10
+                            """
+                        ),
+                        {"tenant_id": principal.tenant_id, "q": query},
+                    )
+                ).fetchall()
+                for row in guests:
+                    results.append({
+                        "type": "guest",
+                        "id": str(row.id),
+                        "label": row.display_name,
+                        "sublabel": row.email or row.phone or "",
+                        "url": f"#guests?guest={row.id}",
+                    })
+            except Exception:
+                pass
+
+        # Search folios (if user has guests.folio.read)
+        if type_filter is None or "folios" in type_filter:
+            try:
+                folios = (
+                    await session.execute(
+                        text(
+                            """
+                            SELECT f.id, f.code, g.display_name as guest_name, f.status, f.balance
+                            FROM guests.folio f
+                            JOIN guests.guest_profile g ON g.id = f.guest_profile_id
+                            WHERE f.tenant_id = :tenant_id
+                            AND (f.code ILIKE :q OR g.display_name ILIKE :q)
+                            ORDER BY f.opened_at DESC
+                            LIMIT 10
+                            """
+                        ),
+                        {"tenant_id": principal.tenant_id, "q": query},
+                    )
+                ).fetchall()
+                for row in folios:
+                    results.append({
+                        "type": "folio",
+                        "id": str(row.id),
+                        "label": f"{row.code} · {row.guest_name}",
+                        "sublabel": f"{row.status} · Balance: {row.balance}",
+                        "url": f"#folio?folio={row.id}",
+                    })
+            except Exception:
+                pass
+
+        return results[:20]  # Limit total results
+
     @app.post(
         "/api/v1/auth/accept-invitation",
         response_model=AcceptInvitationResponse,

@@ -715,7 +715,7 @@ export function Dashboard({ session, onLogout }: Props) {
       <RetryStatusBar />
       <Suspense fallback={null}>
         <SessionExpiryDialog expiresAt={expiresAt} session={session} onRefreshed={setSession} onSignOut={onLogout} />
-        <CommandPalette groups={visibleGroups} onSelect={select} actions={paletteActions} />
+        <CommandPalette groups={visibleGroups} onSelect={select} actions={paletteActions} token={session.access_token} />
         <ShortcutsHelp />
       </Suspense>
     </div>
