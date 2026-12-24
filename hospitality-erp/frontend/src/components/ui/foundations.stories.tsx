@@ -22,18 +22,18 @@ type Story = StoryObj;
 /* ------------------------------- Colors ------------------------------- */
 
 const palette = [
-  { name: "Brand", hex: "#16A36A", className: "bg-brand" },
-  { name: "Brand strong", hex: "#087443", className: "bg-brand-strong" },
-  { name: "Brand soft", hex: "#DDF5E8", className: "bg-brand-soft" },
-  { name: "Accent", hex: "#F59E0B", className: "bg-accent" },
-  { name: "Accent soft", hex: "#FFF0D1", className: "bg-accent-soft" },
-  { name: "Danger", hex: "#991B1B", className: "bg-danger" },
-  { name: "Ink", hex: "#26352D", className: "bg-ink" },
-  { name: "Muted", hex: "#66756D", className: "bg-muted" },
-  { name: "Line", hex: "#E1E9E3", className: "bg-line" },
-  { name: "Canvas", hex: "#F7F9F7", className: "bg-canvas" },
+  { name: "Brand", hex: "#F97316", className: "bg-brand" },
+  { name: "Brand strong", hex: "#C2410C", className: "bg-brand-strong" },
+  { name: "Brand soft", hex: "#FFEDD5", className: "bg-brand-soft" },
+  { name: "Accent", hex: "#FACC15", className: "bg-accent" },
+  { name: "Accent soft", hex: "#FEF9C3", className: "bg-accent-soft" },
+  { name: "Black", hex: "#111111", className: "bg-ink" },
+  { name: "Ink", hex: "#111111", className: "bg-ink" },
+  { name: "Muted", hex: "#111111", className: "bg-muted" },
+  { name: "Line", hex: "#111111", className: "bg-line" },
+  { name: "Canvas", hex: "#FFFFFF", className: "bg-canvas" },
   { name: "Surface", hex: "#FFFFFF", className: "bg-surface" },
-  { name: "Deep", hex: "#087443", className: "bg-deep" },
+  { name: "Deep", hex: "#111111", className: "bg-deep" },
 ];
 
 const chartSeries = [

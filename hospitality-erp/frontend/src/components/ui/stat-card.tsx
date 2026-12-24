@@ -51,7 +51,7 @@ interface Props {
   change?: { value: number; period?: string };
 }
 
-/** White KPI card with a green / orange / red indicator, per the dashboard spec. */
+/** KPI card using the orange / yellow / black theme indicators. */
 export function StatCard({ label, value, hint, icon: Icon, tone = "brand", trend, change }: Props) {
   return (
     <div className="card-lift relative overflow-hidden rounded-card border border-line bg-surface p-5 shadow-card">

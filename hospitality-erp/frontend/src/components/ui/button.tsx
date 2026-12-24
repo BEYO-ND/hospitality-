@@ -7,9 +7,8 @@ interface Props extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 /*
- * Green = primary, orange = secondary emphasis, red = destructive.
- * Filled green uses the deep shade (#087443) so white text keeps AA contrast;
- * #16A36A stays the identity color for accents, rings and indicators.
+ * Orange is the primary action, yellow is the secondary accent, and black is
+ * used for destructive/high-contrast states with white surfaces.
  */
 const variants: Record<Variant, string> = {
   default:

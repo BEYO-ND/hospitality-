@@ -53,9 +53,9 @@ export default {
       },
       boxShadow: {
         /* Three elevations: resting card, hover lift, and overlay surfaces. */
-        card: "0 1px 2px rgba(38, 53, 45, 0.04), 0 10px 28px -14px rgba(8, 116, 67, 0.14)",
-        lift: "0 2px 4px rgba(38, 53, 45, 0.05), 0 22px 44px -18px rgba(8, 116, 67, 0.22)",
-        overlay: "0 4px 8px rgba(38, 53, 45, 0.06), 0 32px 64px -24px rgba(38, 53, 45, 0.3)",
+        card: "0 1px 2px rgba(17, 17, 17, 0.06), 0 10px 28px -14px rgba(249, 115, 22, 0.18)",
+        lift: "0 2px 4px rgba(17, 17, 17, 0.08), 0 22px 44px -18px rgba(249, 115, 22, 0.24)",
+        overlay: "0 4px 8px rgba(17, 17, 17, 0.08), 0 32px 64px -24px rgba(17, 17, 17, 0.32)",
         /* Emphasis shadows for brand moments - not part of the elevation scale. */
         glow: "0 0 0 1px rgb(var(--color-brand) / 0.16), 0 10px 30px -8px rgb(var(--color-brand) / 0.35)",
         gold: "0 0 0 1px rgb(var(--color-accent) / 0.22), 0 10px 30px -10px rgb(var(--color-accent) / 0.4)",

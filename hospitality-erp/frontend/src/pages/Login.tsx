@@ -148,13 +148,13 @@ export function Login({ onLogin }: Props) {
           <h1 className="type-display text-white">
             {t("login.hero.line1")}
             <br />
-            {t("login.hero.line2")} <span className="text-[#FFD9A0]">{t("login.hero.accent")}</span>
+            {t("login.hero.line2")} <span className="text-accent">{t("login.hero.accent")}</span>
           </h1>
           <p className="mt-5 max-w-sm text-sm leading-relaxed text-paper/75">{t("login.hero.subtitle")}</p>
           <ul className="mt-8 grid gap-3 text-sm text-paper/90">
             {HIGHLIGHTS.map((item) => (
               <li key={item} className="flex items-center gap-2.5">
-                <span className="grid h-5 w-5 place-items-center rounded-full bg-white/10 text-[#FFD9A0]">
+                <span className="grid h-5 w-5 place-items-center rounded-full bg-white/10 text-accent">
                   <Sparkles size={ICON.xs} aria-hidden="true" />
                 </span>
                 {item}

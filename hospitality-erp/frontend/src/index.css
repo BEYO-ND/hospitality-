@@ -3,93 +3,87 @@
 @tailwind utilities;
 
 /*
- * Hospitality Plus design tokens - "Premium Green & Orange".
+ * Hospitality Plus design tokens - Orange / Black / White / Yellow.
  *
  * Identity palette:
- *   Green   #16A36A  - primary brand color
- *   Orange  #F59E0B  - secondary highlight
- *   Red     #991B1B  - destructive actions, errors, critical alerts
- *   White   #FFFFFF  - surfaces
+ *   Orange  #F97316 - primary brand and interactive actions
+ *   Yellow  #FACC15 - secondary highlight and chart accent
+ *   Black   #111111 - text, dark surfaces, and structural contrast
+ *   White   #FFFFFF - light surfaces and inverted text
  *
- * Supporting tints: Light Green #DDF5E8, Deep Green #087443, Light Orange
- * #FFF0D1, Deep Orange #D97706, Light Red #FEE2E2, on a #F7F9F7 canvas with
- * #26352D text and #718078 secondary text.
- *
- * Two values are nudged for WCAG AA where used as text (the original values
- * are kept where they are used as fills): muted text #66756D (from #718078,
- * 4.15:1 -> 4.85:1 on white) and warning text #92400E on light orange
- * (#D97706 only reaches 2.8:1 there).
+ * Neutral depth is expressed through these four colors with opacity and alpha
+ * blends rather than additional palette colors.
  *
  * Values are stored as RGB triplets so Tailwind opacity modifiers keep working.
  */
 @layer base {
   :root {
     /* Identity */
-    --color-brand: 22 163 106;
-    --color-accent: 245 158 11;
-    --color-danger: 153 27 27;
+    --color-brand: 249 115 22;
+    --color-accent: 250 204 21;
+    --color-danger: 17 17 17;
 
     /* Surfaces and text */
-    --color-canvas: 247 249 247;
+    --color-canvas: 255 255 255;
     --color-surface: 255 255 255;
-    --color-ink: 38 53 45;
-    --color-muted: 102 117 109;
-    --color-line: 225 233 227;
+    --color-ink: 17 17 17;
+    --color-muted: 17 17 17;
+    --color-line: 17 17 17;
 
     /* Brand tints */
-    --color-brand-strong: 8 116 67;
-    --color-brand-soft: 221 245 232;
-    --color-accent-strong: 217 119 6;
-    --color-accent-soft: 255 240 209;
+    --color-brand-strong: 194 65 12;
+    --color-brand-soft: 255 237 213;
+    --color-accent-strong: 202 138 4;
+    --color-accent-soft: 254 249 195;
 
     /* Functional status */
-    --color-success: 8 116 67;
-    --color-warning: 146 64 14;
-    --color-info: 8 116 67;
+    --color-success: 249 115 22;
+    --color-warning: 202 138 4;
+    --color-info: 17 17 17;
 
-    /* Chart series, in documented order: green, orange, deep green, red, neutral. */
-    --color-chart-1: 22 163 106;
-    --color-chart-2: 245 158 11;
-    --color-chart-3: 8 116 67;
-    --color-chart-4: 153 27 27;
-    --color-chart-5: 113 128 120;
+    /* Chart series: only the four requested identity colors. */
+    --color-chart-1: 249 115 22;
+    --color-chart-2: 250 204 21;
+    --color-chart-3: 17 17 17;
+    --color-chart-4: 255 255 255;
+    --color-chart-5: 249 115 22;
 
-    /* Stable brand-panel tints: deep green panels with paper text in both themes. */
-    --color-deep: 8 116 67;
-    --color-paper: 243 251 246;
+    /* Brand panels use black in both themes. */
+    --color-deep: 17 17 17;
+    --color-paper: 255 255 255;
 
     --radius-control: 0.625rem;
     --radius-card: 1.25rem;
   }
 
   .dark {
-    --color-brand: 61 220 151;
-    --color-accent: 251 191 36;
-    --color-danger: 252 165 165;
+    --color-brand: 249 115 22;
+    --color-accent: 250 204 21;
+    --color-danger: 250 204 21;
 
-    --color-canvas: 11 19 16;
-    --color-surface: 18 29 23;
-    --color-ink: 236 245 239;
-    --color-muted: 156 176 163;
-    --color-line: 36 53 43;
+    --color-canvas: 17 17 17;
+    --color-surface: 17 17 17;
+    --color-ink: 255 255 255;
+    --color-muted: 255 255 255;
+    --color-line: 255 255 255;
 
-    --color-brand-strong: 123 235 185;
-    --color-brand-soft: 18 58 41;
-    --color-accent-strong: 245 158 11;
-    --color-accent-soft: 59 46 18;
+    --color-brand-strong: 255 237 213;
+    --color-brand-soft: 124 45 18;
+    --color-accent-strong: 254 249 195;
+    --color-accent-soft: 113 63 18;
 
-    --color-success: 110 231 183;
-    --color-warning: 252 211 77;
-    --color-info: 110 231 183;
+    --color-success: 249 115 22;
+    --color-warning: 250 204 21;
+    --color-info: 255 255 255;
 
-    --color-chart-1: 61 220 151;
-    --color-chart-2: 251 191 36;
-    --color-chart-3: 123 235 185;
-    --color-chart-4: 252 165 165;
-    --color-chart-5: 156 176 163;
+    --color-chart-1: 249 115 22;
+    --color-chart-2: 250 204 21;
+    --color-chart-3: 255 255 255;
+    --color-chart-4: 17 17 17;
+    --color-chart-5: 249 115 22;
 
-    --color-deep: 10 46 29;
-    --color-paper: 234 246 238;
+    --color-deep: 17 17 17;
+    --color-paper: 255 255 255;
   }
 
   html {
@@ -465,8 +459,8 @@
     left: 0;
     top: 0;
     width: 100%;
-    background: #ffffff;
-    color: #111827;
+    background: rgb(var(--color-paper));
+    color: rgb(var(--color-ink));
   }
   .no-print {
     display: none !important;

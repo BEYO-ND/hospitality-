@@ -2,7 +2,7 @@ import { cn } from "../../lib/utils";
 
 type Variant = "default" | "success" | "warning" | "danger" | "info" | "muted";
 
-/* Light tint background + deep text, per the green/orange/red system. */
+/* Light tint background + strong text, using the orange/yellow/black system. */
 const variants: Record<Variant, string> = {
   default: "bg-brand-soft text-brand-strong ring-brand/25",
   success: "bg-brand-soft text-brand-strong ring-brand/25",
