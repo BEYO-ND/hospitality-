@@ -1302,6 +1302,14 @@ export interface AccommodationUnitRow {
   status: string;
 }
 
+export function createAccommodationCategory(token: string, body: { property_id: string; code: string; name: string; category_type: string }): Promise<{ id: string; code: string }> {
+  return request("/accommodation-categories", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function createAccommodationUnit(token: string, body: { property_id: string; accommodation_category_id: string; code: string; name?: string }): Promise<{ id: string; code: string }> {
+  return request("/accommodation-units", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
 export function listAccommodationCategories(token: string): Promise<AccommodationCategoryRow[]> {
   return request<AccommodationCategoryRow[]>("/accommodation-categories", { headers: auth(token) });
 }

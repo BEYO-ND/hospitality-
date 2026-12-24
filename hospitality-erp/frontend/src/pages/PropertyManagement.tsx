@@ -1,11 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Plus, Users, MapPin } from "lucide-react";
+import { Building2, Plus, Users, MapPin, BedDouble } from "lucide-react";
 import { useState } from "react";
 import {
   createDepartment,
   createLegalEntity,
   createOrganization,
   createProperty,
+  createAccommodationCategory,
+  createAccommodationUnit,
+  listAccommodationCategories,
+  listAccommodationUnits,
   listProperties,
   listOrganizations,
   listLegalEntities,
@@ -27,13 +31,13 @@ interface Props {
   token: string;
 }
 
-type Tab = "properties" | "organizations" | "legal-entities" | "departments";
+type Tab = "properties" | "organizations" | "legal-entities" | "departments" | "room-categories" | "rooms";
 
 export function PropertyManagement({ token }: Props) {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<Tab>("properties");
   const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState({ code: "", name: "", organization_id: "", property_id: "", organization_type: "operating", property_type: "hotel", department_type: "operations", timezone: "UTC", legal_name: "" });
+  const [form, setForm] = useState({ code: "", name: "", organization_id: "", property_id: "", accommodation_category_id: "", organization_type: "operating", property_type: "hotel", department_type: "operations", timezone: "UTC", legal_name: "" });
 
   const properties = useQuery({
     queryKey: ["properties"],
@@ -50,6 +54,18 @@ export function PropertyManagement({ token }: Props) {
     queryKey: ["legal-entities"],
     queryFn: () => listLegalEntities(token),
     enabled: activeTab === "legal-entities",
+  });
+
+  const roomCategories = useQuery({
+    queryKey: ["accommodation-categories"],
+    queryFn: () => listAccommodationCategories(token),
+    enabled: activeTab === "room-categories" || activeTab === "rooms",
+  });
+
+  const rooms = useQuery({
+    queryKey: ["accommodation-units"],
+    queryFn: () => listAccommodationUnits(token),
+    enabled: activeTab === "rooms",
   });
 
   const departments = useQuery({
@@ -69,12 +85,18 @@ export function PropertyManagement({ token }: Props) {
       if (activeTab === "properties") {
         return createProperty(token, { organization_id: form.organization_id, code: form.code, name: form.name, property_type: form.property_type, timezone: form.timezone });
       }
+      if (activeTab === "room-categories") {
+        return createAccommodationCategory(token, { property_id: form.property_id, code: form.code, name: form.name, category_type: "room" });
+      }
+      if (activeTab === "rooms") {
+        return createAccommodationUnit(token, { property_id: form.property_id, accommodation_category_id: form.accommodation_category_id, code: form.code, name: form.name || undefined });
+      }
       return createDepartment(token, form.property_id, { code: form.code, name: form.name, department_type: form.department_type });
     },
     onSuccess: () => {
       toast("Record created successfully", "success");
       setCreateOpen(false);
-      setForm({ code: "", name: "", organization_id: "", property_id: "", organization_type: "operating", property_type: "hotel", department_type: "operations", timezone: "UTC", legal_name: "" });
+      setForm({ code: "", name: "", organization_id: "", property_id: "", accommodation_category_id: "", organization_type: "operating", property_type: "hotel", department_type: "operations", timezone: "UTC", legal_name: "" });
       void queryClient.invalidateQueries();
     },
     onError: (error: Error) => toast(error.message, "error"),
@@ -85,6 +107,8 @@ export function PropertyManagement({ token }: Props) {
     { id: "organizations" as Tab, label: "Organizations", icon: MapPin },
     { id: "legal-entities" as Tab, label: "Legal Entities", icon: Users },
     { id: "departments" as Tab, label: "Departments", icon: Building2 },
+    { id: "room-categories" as Tab, label: "Room Categories", icon: BedDouble },
+    { id: "rooms" as Tab, label: "Rooms", icon: BedDouble },
   ];
 
   function renderContent() {
@@ -97,6 +121,10 @@ export function PropertyManagement({ token }: Props) {
         return <LegalEntitiesTable data={legalEntities.data} isLoading={legalEntities.isLoading} error={legalEntities.error} onRetry={() => void legalEntities.refetch()} />;
       case "departments":
         return <DepartmentsTable data={departments.data} isLoading={departments.isLoading} error={departments.error} onRetry={() => void departments.refetch()} />;
+      case "room-categories":
+        return <RoomCategoriesTable data={roomCategories.data} isLoading={roomCategories.isLoading} error={roomCategories.error} onRetry={() => void roomCategories.refetch()} />;
+      case "rooms":
+        return <RoomsTable data={rooms.data} isLoading={rooms.isLoading} error={rooms.error} onRetry={() => void rooms.refetch()} />;
       default:
         return null;
     }
@@ -143,7 +171,7 @@ export function PropertyManagement({ token }: Props) {
             createRecord.mutate();
           }}
         >
-          {activeTab !== "departments" && activeTab !== "organizations" && (
+          {activeTab !== "departments" && activeTab !== "organizations" && activeTab !== "room-categories" && activeTab !== "rooms" && (
             <Field label="Organization">
               <Select value={form.organization_id} onChange={(event) => setForm((value) => ({ ...value, organization_id: event.target.value }))} required>
                 <option value="">Choose organization</option>
@@ -153,7 +181,7 @@ export function PropertyManagement({ token }: Props) {
               </Select>
             </Field>
           )}
-          {activeTab === "departments" && (
+          {(activeTab === "departments" || activeTab === "room-categories" || activeTab === "rooms") && (
             <Field label="Property">
               <Select value={form.property_id} onChange={(event) => setForm((value) => ({ ...value, property_id: event.target.value }))} required>
                 <option value="">Choose property</option>
@@ -198,6 +226,16 @@ export function PropertyManagement({ token }: Props) {
                 <Input value={form.timezone} onChange={(event) => setForm((value) => ({ ...value, timezone: event.target.value }))} required />
               </Field>
             </>
+          )}
+          {activeTab === "rooms" && (
+            <Field label="Room category">
+              <Select value={form.accommodation_category_id} onChange={(event) => setForm((value) => ({ ...value, accommodation_category_id: event.target.value }))} required>
+                <option value="">Choose room category</option>
+                {(roomCategories.data ?? []).filter((category) => !form.property_id || category.property_id === form.property_id).map((category) => (
+                  <option key={category.id} value={category.id}>{category.code} - {category.name}</option>
+                ))}
+              </Select>
+            </Field>
           )}
           {activeTab === "departments" && (
             <Field label="Department type">
@@ -290,6 +328,40 @@ function LegalEntitiesTable({ data, isLoading, error, onRetry }: { data?: any[];
       columns={[
         { key: "code", header: "Code" },
         { key: "legal_name", header: "Legal Name" },
+        { key: "status", header: "Status" },
+      ]}
+      rows={data}
+      rowKey={(row) => row.id}
+    />
+  );
+}
+
+function RoomCategoriesTable({ data, isLoading, error, onRetry }: { data?: any[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
+  if (isLoading) return <Skeleton className="h-64" />;
+  if (error) return <ErrorState message={error.message} onRetry={onRetry} />;
+  if (!data || data.length === 0) return <EmptyState title="No room categories" description="Create a room category before adding rooms" />;
+  return (
+    <DataTable
+      columns={[
+        { key: "code", header: "Code" },
+        { key: "name", header: "Category" },
+        { key: "category_type", header: "Type" },
+      ]}
+      rows={data}
+      rowKey={(row) => row.id}
+    />
+  );
+}
+
+function RoomsTable({ data, isLoading, error, onRetry }: { data?: any[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
+  if (isLoading) return <Skeleton className="h-64" />;
+  if (error) return <ErrorState message={error.message} onRetry={onRetry} />;
+  if (!data || data.length === 0) return <EmptyState title="No rooms" description="Create the first room for this property" />;
+  return (
+    <DataTable
+      columns={[
+        { key: "code", header: "Room" },
+        { key: "name", header: "Name" },
         { key: "status", header: "Status" },
       ]}
       rows={data}

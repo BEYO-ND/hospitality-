@@ -237,6 +237,15 @@ export function Reservations({ token, defaultPropertyId }: Props) {
     },
   });
   const watched = watch();
+  const selectedPropertyCategories = (categories.data ?? []).filter(
+    (row) => !watched.property_id || row.property_id === watched.property_id,
+  );
+  const selectedPropertyUnits = (units.data ?? []).filter(
+    (row) => !watched.property_id || row.property_id === watched.property_id,
+  );
+  const quickPropertyCategories = (categories.data ?? []).filter(
+    (row) => !quick.property_id || row.property_id === quick.property_id,
+  );
   const serialized = JSON.stringify(watched);
 
   useEffect(() => {
@@ -491,7 +500,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                       label: `${row.code} - ${row.name}`,
                     }))}
                     value={quick.property_id}
-                    onChange={(value) => setQuick({ ...quick, property_id: value })}
+                    onChange={(value) => setQuick({ ...quick, property_id: value, accommodation_category_id: "" })}
                   />
                 </Field>
                 <Field label={t("reservations.guestProfile")}>
@@ -519,13 +528,18 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                     onChange={(e) => setQuick({ ...quick, accommodation_category_id: e.target.value })}
                   >
                     <option value="">{t("reservations.selectCategory")}</option>
-                    {(categories.data ?? []).map((row) => (
+                    {quickPropertyCategories.map((row) => (
                       <option key={row.id} value={row.id}>
                         {row.code} - {row.name}
                       </option>
                     ))}
                   </Select>
                 </Field>
+                {quick.property_id && quickPropertyCategories.length === 0 && (
+                  <p className="text-xs text-muted">
+                    No room categories are configured for this property. <a href="#properties" className="font-medium text-brand-strong underline">Set up properties and rooms</a>.
+                  </p>
+                )}
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label={t("reservations.checkIn")}>
                     <Input
@@ -881,17 +895,22 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           <Field label={t("reservations.category")} error={errors.accommodation_category_id?.message}>
             <Select {...register("accommodation_category_id")}>
               <option value="">{t("reservations.selectCategory")}</option>
-              {(categories.data ?? []).map((row) => (
+              {selectedPropertyCategories.map((row) => (
                 <option key={row.id} value={row.id}>
                   {row.code} - {row.name}
                 </option>
               ))}
             </Select>
           </Field>
+          {watch("property_id") && selectedPropertyCategories.length === 0 && (
+            <p className="text-xs text-muted">
+              No room categories are configured for this property. <a href="#properties" className="font-medium text-brand-strong underline">Set up properties and rooms</a>.
+            </p>
+          )}
           <Field label={t("reservations.unitOptional")} error={errors.accommodation_unit_id?.message}>
             <Select {...register("accommodation_unit_id")}>
               <option value="">{t("reservations.noUnit")}</option>
-              {(units.data ?? [])
+              {selectedPropertyUnits
                 .filter(
                   (row) =>
                     !watch("accommodation_category_id") ||
@@ -905,6 +924,11 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                 ))}
             </Select>
           </Field>
+          {watch("property_id") && selectedPropertyUnits.length === 0 && (
+            <p className="text-xs text-muted">
+              No rooms are configured for this property. <a href="#properties" className="font-medium text-brand-strong underline">Set up properties and rooms</a>.
+            </p>
+          )}
         </div>
         <div id="reservation-stay" className="grid scroll-mt-24 gap-3">
           <Field label={t("common.status")} error={errors.status_code?.message}>
