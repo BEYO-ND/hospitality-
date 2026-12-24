@@ -26,6 +26,9 @@ import {
   Users,
   Wallet,
   X,
+  LogIn,
+  LogOut,
+  BedDouble,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { listMyTenants, listProperties, type LoginResponse } from "../api";
@@ -76,6 +79,7 @@ interface Props {
 
 const pageLoaders = {
   access: () => import("./Access"),
+  frontdesk: () => import("./FrontDesk"),
   home: () => import("./Home"),
   notifications: () => import("./Notifications"),
   billing: () => import("./Billing"),
@@ -98,6 +102,7 @@ const pageLoaders = {
 type LoaderId = keyof typeof pageLoaders;
 
 const Access = lazy(() => pageLoaders.access().then((module) => ({ default: module.Access })));
+const FrontDesk = lazy(() => pageLoaders.frontdesk().then((module) => ({ default: module.FrontDesk })));
 const Home = lazy(() => pageLoaders.home().then((module) => ({ default: module.Home })));
 const Notifications = lazy(() => pageLoaders.notifications().then((module) => ({ default: module.Notifications })));
 const Billing = lazy(() => pageLoaders.billing().then((module) => ({ default: module.Billing })));
@@ -118,8 +123,8 @@ const Restaurant = lazy(() => pageLoaders.restaurant().then((module) => ({ defau
 
 const mobileTabs = [
   { id: "home", label: "Home", icon: LayoutDashboard },
+  { id: "frontdesk", label: "Front Desk", icon: Building2 },
   { id: "reservations", label: "Bookings", icon: CalendarDays },
-  { id: "housekeeping", label: "Rooms", icon: Building2 },
   { id: "restaurant", label: "Dining", icon: Utensils },
 ] as const;
 
@@ -141,13 +146,14 @@ const groups: NavGroup[] = [
   {
     label: "Front office",
     items: [
+      { id: "frontdesk", label: "Front Desk", icon: Building2, permissions: ["pms.reservation.read"] },
       { id: "reservations", label: "Reservations", icon: CalendarDays, permissions: ["pms.reservation.read"] },
       { id: "guests", label: "Guests", icon: Contact, permissions: ["guests.profile.read"] },
       { id: "folio", label: "Folio", icon: Wallet, permissions: ["guests.folio.read"] },
       {
         id: "housekeeping",
         label: "Housekeeping",
-        icon: Building2,
+        icon: Shirt,
         permissions: ["operations.housekeeping.read", "operations.room_status.read"],
       },
     ],
@@ -623,6 +629,7 @@ export function Dashboard({ session, onLogout }: Props) {
                   {accessLoaded && !accessDenied && isKnown && isAllowed && (
                     <>
                       {view === "home" && <Home token={session.access_token} onNavigate={select} />}
+                      {view === "frontdesk" && <FrontDesk token={session.access_token} onNavigate={select} />}
                       {view === "notifications" && <Notifications token={session.access_token} />}
                       {view === "reservations" && (
                         <Reservations token={session.access_token} defaultPropertyId={propertyId ?? undefined} />
