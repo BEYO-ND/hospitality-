@@ -27,6 +27,7 @@ from app.models.finance import (
 )
 from app.schemas.finance import (
     AccountCreate,
+    AccountingBookCreate,
     ApInvoiceCreate,
     ArInvoiceCreate,
     AssetCategoryCreate,
@@ -670,6 +671,42 @@ async def create_tax_component(
     except IntegrityError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate component order or invalid tax code")
     return {"id": str(row.id), "calculation_order": row.calculation_order}
+
+
+@router.post("/accounting-books", status_code=status.HTTP_201_CREATED)
+async def create_accounting_book(
+    payload: AccountingBookCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.account.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    existing = (
+        await session.execute(
+            select(AccountingBook).where(
+                AccountingBook.tenant_id == principal.tenant_id,
+                AccountingBook.legal_entity_id == payload.legal_entity_id,
+                AccountingBook.code == payload.code,
+            )
+        )
+    ).scalars().first()
+    if existing is not None:
+        return {"id": str(existing.id), "code": existing.code, "name": existing.name, "status": existing.status}
+
+    row = AccountingBook(
+        tenant_id=principal.tenant_id,
+        legal_entity_id=payload.legal_entity_id,
+        code=payload.code,
+        name=payload.name,
+        book_type="operational",
+        status="active",
+        created_by=principal.user_id,
+    )
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate accounting book code")
+    return {"id": str(row.id), "code": row.code, "name": row.name, "status": row.status}
 
 
 @router.get("/accounting-books")

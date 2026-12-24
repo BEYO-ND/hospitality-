@@ -8,6 +8,12 @@ from pydantic import Field
 from app.schemas.base import ApiModel
 
 
+class AccountingBookCreate(ApiModel):
+    legal_entity_id: uuid.UUID
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=160)
+
+
 class ApInvoiceCreate(ApiModel):
     property_id: uuid.UUID
     legal_entity_id: uuid.UUID

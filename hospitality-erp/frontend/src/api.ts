@@ -932,6 +932,10 @@ export interface ApInvoiceLookupRow {
   status: string;
 }
 
+export function createAccountingBook(token: string, body: { legal_entity_id: string; code: string; name: string }): Promise<{ id: string; code: string; name: string; status: string }> {
+  return request("/accounting-books", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
 export function listAccountingBooks(token: string): Promise<LookupRow[]> {
   return request<LookupRow[]>("/accounting-books", { headers: auth(token) });
 }
@@ -1978,6 +1982,14 @@ export function globalSearch(token: string, query: string, types?: string): Prom
   const params = new URLSearchParams({ q: query });
   if (types) params.set("types", types);
   return request<SearchResult[]>(`/search?${params}`, { headers: auth(token) });
+}
+
+export function listPropertyLegalEntities(token: string, propertyId: string): Promise<any[]> {
+  return request<any[]>(`/properties/${propertyId}/legal-entity-mappings`, { headers: auth(token) });
+}
+
+export function createPropertyLegalEntity(token: string, propertyId: string, body: { legal_entity_id: string; relationship_type: string; is_primary: boolean; effective_from: string; effective_to?: string }): Promise<any> {
+  return request(`/properties/${propertyId}/legal-entity-mappings`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
 
 export function listOrganizations(token: string): Promise<any[]> {

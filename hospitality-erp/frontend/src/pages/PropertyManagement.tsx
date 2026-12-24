@@ -8,6 +8,8 @@ import {
   createProperty,
   createAccommodationCategory,
   createAccommodationUnit,
+  createPropertyLegalEntity,
+  createAccountingBook,
   listAccommodationCategories,
   listAccommodationUnits,
   listProperties,
@@ -31,13 +33,13 @@ interface Props {
   token: string;
 }
 
-type Tab = "properties" | "organizations" | "legal-entities" | "departments" | "room-categories" | "rooms";
+type Tab = "properties" | "organizations" | "legal-entities" | "departments" | "room-categories" | "rooms" | "finance-setup";
 
 export function PropertyManagement({ token }: Props) {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<Tab>("properties");
   const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState({ code: "", name: "", organization_id: "", property_id: "", accommodation_category_id: "", organization_type: "operating", property_type: "hotel", department_type: "operations", timezone: "UTC", legal_name: "" });
+  const [form, setForm] = useState({ code: "", name: "", organization_id: "", property_id: "", accommodation_category_id: "", organization_type: "operating", property_type: "hotel", department_type: "operations", timezone: "UTC", legal_name: "", legal_entity_id: "", effective_from: new Date().toISOString().slice(0, 10), book_code: "MAIN", book_name: "Main operational book" });
 
   const properties = useQuery({
     queryKey: ["properties"],
@@ -53,7 +55,7 @@ export function PropertyManagement({ token }: Props) {
   const legalEntities = useQuery({
     queryKey: ["legal-entities"],
     queryFn: () => listLegalEntities(token),
-    enabled: activeTab === "legal-entities",
+    enabled: activeTab === "legal-entities" || activeTab === "finance-setup",
   });
 
   const roomCategories = useQuery({
@@ -88,6 +90,19 @@ export function PropertyManagement({ token }: Props) {
       if (activeTab === "room-categories") {
         return createAccommodationCategory(token, { property_id: form.property_id, code: form.code, name: form.name, category_type: "room" });
       }
+      if (activeTab === "finance-setup") {
+        await createPropertyLegalEntity(token, form.property_id, {
+          legal_entity_id: form.legal_entity_id,
+          relationship_type: "owned",
+          is_primary: true,
+          effective_from: form.effective_from,
+        });
+        return createAccountingBook(token, {
+          legal_entity_id: form.legal_entity_id,
+          code: form.book_code,
+          name: form.book_name,
+        });
+      }
       if (activeTab === "rooms") {
         return createAccommodationUnit(token, { property_id: form.property_id, accommodation_category_id: form.accommodation_category_id, code: form.code, name: form.name || undefined });
       }
@@ -96,7 +111,7 @@ export function PropertyManagement({ token }: Props) {
     onSuccess: () => {
       toast("Record created successfully", "success");
       setCreateOpen(false);
-      setForm({ code: "", name: "", organization_id: "", property_id: "", accommodation_category_id: "", organization_type: "operating", property_type: "hotel", department_type: "operations", timezone: "UTC", legal_name: "" });
+      setForm({ code: "", name: "", organization_id: "", property_id: "", accommodation_category_id: "", organization_type: "operating", property_type: "hotel", department_type: "operations", timezone: "UTC", legal_name: "", legal_entity_id: "", effective_from: new Date().toISOString().slice(0, 10), book_code: "MAIN", book_name: "Main operational book" });
       void queryClient.invalidateQueries();
     },
     onError: (error: Error) => toast(error.message, "error"),
@@ -109,6 +124,7 @@ export function PropertyManagement({ token }: Props) {
     { id: "departments" as Tab, label: "Departments", icon: Building2 },
     { id: "room-categories" as Tab, label: "Room Categories", icon: BedDouble },
     { id: "rooms" as Tab, label: "Rooms", icon: BedDouble },
+    { id: "finance-setup" as Tab, label: "Finance Setup", icon: Building2 },
   ];
 
   function renderContent() {
@@ -125,6 +141,8 @@ export function PropertyManagement({ token }: Props) {
         return <RoomCategoriesTable data={roomCategories.data} isLoading={roomCategories.isLoading} error={roomCategories.error} onRetry={() => void roomCategories.refetch()} />;
       case "rooms":
         return <RoomsTable data={rooms.data} isLoading={rooms.isLoading} error={rooms.error} onRetry={() => void rooms.refetch()} />;
+      case "finance-setup":
+        return <EmptyState title="Finance setup" description="Use Create to link a primary legal entity and active operational accounting book to a property." />;
       default:
         return null;
     }
@@ -181,7 +199,7 @@ export function PropertyManagement({ token }: Props) {
               </Select>
             </Field>
           )}
-          {(activeTab === "departments" || activeTab === "room-categories" || activeTab === "rooms") && (
+          {(activeTab === "departments" || activeTab === "room-categories" || activeTab === "rooms" || activeTab === "finance-setup") && (
             <Field label="Property">
               <Select value={form.property_id} onChange={(event) => setForm((value) => ({ ...value, property_id: event.target.value }))} required>
                 <option value="">Choose property</option>
@@ -191,7 +209,28 @@ export function PropertyManagement({ token }: Props) {
               </Select>
             </Field>
           )}
-          {activeTab !== "legal-entities" && (
+          {activeTab === "finance-setup" && (
+            <>
+              <Field label="Primary legal entity">
+                <Select value={form.legal_entity_id} onChange={(event) => setForm((value) => ({ ...value, legal_entity_id: event.target.value }))} required>
+                  <option value="">Choose legal entity</option>
+                  {(legalEntities.data ?? []).map((entity) => (
+                    <option key={entity.id} value={entity.id}>{entity.code} - {entity.legal_name}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Effective from">
+                <Input type="date" value={form.effective_from} onChange={(event) => setForm((value) => ({ ...value, effective_from: event.target.value }))} required />
+              </Field>
+              <Field label="Accounting book code">
+                <Input value={form.book_code} onChange={(event) => setForm((value) => ({ ...value, book_code: event.target.value }))} required />
+              </Field>
+              <Field label="Accounting book name">
+                <Input value={form.book_name} onChange={(event) => setForm((value) => ({ ...value, book_name: event.target.value }))} required />
+              </Field>
+            </>
+          )}
+          {activeTab !== "legal-entities" && activeTab !== "finance-setup" && (
             <Field label="Name">
               <Input value={form.name} onChange={(event) => setForm((value) => ({ ...value, name: event.target.value }))} required />
             </Field>
@@ -201,9 +240,9 @@ export function PropertyManagement({ token }: Props) {
               <Input value={form.legal_name} onChange={(event) => setForm((value) => ({ ...value, legal_name: event.target.value }))} required />
             </Field>
           )}
-          <Field label="Code">
+          {activeTab !== "finance-setup" && <Field label="Code">
             <Input value={form.code} onChange={(event) => setForm((value) => ({ ...value, code: event.target.value }))} required />
-          </Field>
+          </Field>}
           {activeTab === "organizations" && (
             <Field label="Organization type">
               <Select value={form.organization_type} onChange={(event) => setForm((value) => ({ ...value, organization_type: event.target.value }))}>

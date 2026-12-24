@@ -216,6 +216,34 @@
         "title": "AccountCreate",
         "type": "object"
       },
+      "AccountingBookCreate": {
+        "properties": {
+          "code": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "legal_entity_id": {
+            "format": "uuid",
+            "title": "Legal Entity Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "code",
+          "name"
+        ],
+        "title": "AccountingBookCreate",
+        "type": "object"
+      },
       "AdjustmentsApply": {
         "properties": {
           "service_charge_amount": {
@@ -6936,6 +6964,65 @@
           }
         },
         "summary": "List Accounting Books",
+        "tags": [
+          "finance"
+        ]
+      },
+      "post": {
+        "operationId": "create_accounting_book_api_v1_accounting_books_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountingBookCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Accounting Book Api V1 Accounting Books Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Accounting Book",
         "tags": [
           "finance"
         ]

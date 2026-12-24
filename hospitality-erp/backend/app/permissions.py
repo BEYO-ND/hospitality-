@@ -13,6 +13,8 @@ from app.services.modules import module_code_for
 
 API_PERMISSIONS = [
     "audit.read",
+    "finance.account.create",
+    "finance.account.read",
     "finance.ap_invoice.create",
     "finance.ap_invoice.read",
     "finance.ar_invoice.create",

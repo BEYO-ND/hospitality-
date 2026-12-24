@@ -50,7 +50,8 @@ export interface paths {
         /** List Accounting Books */
         get: operations["list_accounting_books_api_v1_accounting_books_get"];
         put?: never;
-        post?: never;
+        /** Create Accounting Book */
+        post: operations["create_accounting_book_api_v1_accounting_books_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4156,6 +4157,18 @@ export interface components {
             /** Parent Account Id */
             parent_account_id?: string | null;
         };
+        /** AccountingBookCreate */
+        AccountingBookCreate: {
+            /** Code */
+            code: string;
+            /**
+             * Legal Entity Id
+             * Format: uuid
+             */
+            legal_entity_id: string;
+            /** Name */
+            name: string;
+        };
         /** AdjustmentsApply */
         AdjustmentsApply: {
             /** Service Charge Amount */
@@ -6629,6 +6642,43 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_accounting_book_api_v1_accounting_books_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingBookCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */
