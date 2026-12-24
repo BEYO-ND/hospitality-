@@ -32,6 +32,12 @@ vi.mock("../api", () => ({
   assignHousekeepingTask: vi.fn().mockResolvedValue({ id: "task-1", status: "assigned" }),
   completeHousekeepingTask: vi.fn().mockResolvedValue({ id: "task-1", status: "completed" }),
   recordRoomInspection: vi.fn().mockResolvedValue({ id: "ins-1", inspection_number: "INS-1", result: "pass" }),
+  listMaintenanceRequests: vi.fn().mockResolvedValue([]),
+  listWorkOrders: vi.fn().mockResolvedValue([]),
+  createMaintenanceRequest: vi.fn().mockResolvedValue({ id: "request-1", request_number: "MR-1", status: "open" }),
+  createWorkOrder: vi.fn().mockResolvedValue({ id: "order-1", work_order_number: "WO-1", status: "open" }),
+  addWorkOrderLine: vi.fn().mockResolvedValue({ id: "line-1", line_no: 1, line_cost: "1.0000" }),
+  completeWorkOrder: vi.fn().mockResolvedValue({ id: "order-1", status: "completed", total_cost: "1.0000" }),
 }));
 
 function renderWithQuery(ui: React.ReactElement) {
