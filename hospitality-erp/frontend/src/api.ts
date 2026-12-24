@@ -1988,6 +1988,10 @@ export function listPropertyLegalEntities(token: string, propertyId: string): Pr
   return request<any[]>(`/properties/${propertyId}/legal-entity-mappings`, { headers: auth(token) });
 }
 
+export function setupPropertyFinance(token: string, propertyId: string, body: { property_id: string; legal_entity_id: string; effective_from: string; accounting_book_code: string; accounting_book_name: string }): Promise<any> {
+  return request(`/properties/${propertyId}/finance-setup`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
 export function createPropertyLegalEntity(token: string, propertyId: string, body: { legal_entity_id: string; relationship_type: string; is_primary: boolean; effective_from: string; effective_to?: string }): Promise<any> {
   return request(`/properties/${propertyId}/legal-entity-mappings`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }

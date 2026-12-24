@@ -8,8 +8,7 @@ import {
   createProperty,
   createAccommodationCategory,
   createAccommodationUnit,
-  createPropertyLegalEntity,
-  createAccountingBook,
+  setupPropertyFinance,
   listAccommodationCategories,
   listAccommodationUnits,
   listProperties,
@@ -91,16 +90,12 @@ export function PropertyManagement({ token }: Props) {
         return createAccommodationCategory(token, { property_id: form.property_id, code: form.code, name: form.name, category_type: "room" });
       }
       if (activeTab === "finance-setup") {
-        await createPropertyLegalEntity(token, form.property_id, {
+        return setupPropertyFinance(token, form.property_id, {
+          property_id: form.property_id,
           legal_entity_id: form.legal_entity_id,
-          relationship_type: "owned",
-          is_primary: true,
           effective_from: form.effective_from,
-        });
-        return createAccountingBook(token, {
-          legal_entity_id: form.legal_entity_id,
-          code: form.book_code,
-          name: form.book_name,
+          accounting_book_code: form.book_code,
+          accounting_book_name: form.book_name,
         });
       }
       if (activeTab === "rooms") {

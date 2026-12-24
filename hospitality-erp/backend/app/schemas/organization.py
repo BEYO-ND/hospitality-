@@ -39,6 +39,14 @@ class DepartmentCreate(ApiModel):
     parent_department_id: uuid.UUID | None = None
 
 
+class PropertyFinanceSetup(ApiModel):
+    property_id: uuid.UUID
+    legal_entity_id: uuid.UUID
+    effective_from: date
+    accounting_book_code: str = Field(min_length=1, max_length=40)
+    accounting_book_name: str = Field(min_length=1, max_length=160)
+
+
 class PropertyLegalEntityCreate(ApiModel):
     legal_entity_id: uuid.UUID
     relationship_type: str

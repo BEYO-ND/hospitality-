@@ -3861,6 +3861,46 @@
         "title": "PropertyCreate",
         "type": "object"
       },
+      "PropertyFinanceSetup": {
+        "properties": {
+          "accounting_book_code": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Accounting Book Code",
+            "type": "string"
+          },
+          "accounting_book_name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Accounting Book Name",
+            "type": "string"
+          },
+          "effective_from": {
+            "format": "date",
+            "title": "Effective From",
+            "type": "string"
+          },
+          "legal_entity_id": {
+            "format": "uuid",
+            "title": "Legal Entity Id",
+            "type": "string"
+          },
+          "property_id": {
+            "format": "uuid",
+            "title": "Property Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "property_id",
+          "legal_entity_id",
+          "effective_from",
+          "accounting_book_code",
+          "accounting_book_name"
+        ],
+        "title": "PropertyFinanceSetup",
+        "type": "object"
+      },
       "PropertyLegalEntityCreate": {
         "properties": {
           "effective_from": {
@@ -19305,6 +19345,77 @@
           }
         },
         "summary": "Create Department",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/api/v1/properties/{property_id}/finance-setup": {
+      "post": {
+        "operationId": "setup_property_finance_api_v1_properties__property_id__finance_setup_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "property_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Property Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PropertyFinanceSetup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Setup Property Finance Api V1 Properties  Property Id  Finance Setup Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Setup Property Finance",
         "tags": [
           "organization"
         ]

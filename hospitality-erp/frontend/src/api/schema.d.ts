@@ -2829,6 +2829,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/properties/{property_id}/finance-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Setup Property Finance */
+        post: operations["setup_property_finance_api_v1_properties__property_id__finance_setup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/properties/{property_id}/legal-entity-mappings": {
         parameters: {
             query?: never;
@@ -5501,6 +5518,28 @@ export interface components {
              * @default UTC
              */
             timezone: string;
+        };
+        /** PropertyFinanceSetup */
+        PropertyFinanceSetup: {
+            /** Accounting Book Code */
+            accounting_book_code: string;
+            /** Accounting Book Name */
+            accounting_book_name: string;
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /**
+             * Legal Entity Id
+             * Format: uuid
+             */
+            legal_entity_id: string;
+            /**
+             * Property Id
+             * Format: uuid
+             */
+            property_id: string;
         };
         /** PropertyLegalEntityCreate */
         PropertyLegalEntityCreate: {
@@ -13848,6 +13887,45 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DepartmentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setup_property_finance_api_v1_properties__property_id__finance_setup_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                property_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PropertyFinanceSetup"];
             };
         };
         responses: {
