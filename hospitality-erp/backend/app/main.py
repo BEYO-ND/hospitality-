@@ -110,7 +110,7 @@ from app.services.auth import (
     rotate_refresh_token,
 )
 from app.services.authorization import effective_permissions
-from app.services.bootstrap import bootstrap_from_settings, bootstrap_status
+from app.services.bootstrap import bootstrap_from_settings, bootstrap_status, reconcile_permission_catalog
 from app.services.invitations import (
     InvitationEmailMismatch,
     InvitationExpired,
@@ -134,6 +134,7 @@ async def _lifespan(_app: FastAPI):
     # Wait for the database with backoff, then refuse to serve on stale schema.
     if await wait_for_database():
         await verify_migrations()
+        await reconcile_permission_catalog()
         # First run: create the platform admin configured in .env, if missing.
         await bootstrap_from_settings()
     elif get_settings().environment != "local":
@@ -160,6 +161,7 @@ async def _retry_startup_checks() -> None:
         try:
             if await wait_for_database():
                 await verify_migrations()
+                await reconcile_permission_catalog()
                 await bootstrap_from_settings()
                 return
         except Exception:  # noqa: BLE001 - retried until an operator fixes it

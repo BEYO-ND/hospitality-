@@ -13,12 +13,56 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_session_factory
 from app.models.identity import TenantMembership, User, UserCredential
 from app.models.platform import PlatformAdmin
+from app.models.identity import Role, RolePermission
 from app.models.tenancy import Tenant
 from app.security.passwords import hash_password
 from app.services import platform_admin as platform_admin_service
+from app.permissions import ensure_api_permissions
+from app.tenant_context import tenant_session
 from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
+
+
+async def reconcile_permission_catalog() -> None:
+    """Ensure canonical permissions exist and full-access tenant roles receive them."""
+    async with get_session_factory()() as session:
+        tenant_rows = (await session.execute(select(Tenant.id))).scalars().all()
+
+    for tenant_id in tenant_rows:
+        async with tenant_session(tenant_id) as session:
+            permission_ids = await ensure_api_permissions(session)
+            roles = (
+                await session.execute(
+                    select(Role).where(
+                        Role.tenant_id == tenant_id,
+                        Role.code.in_(["owner", "administrator"]),
+                    )
+                )
+            ).scalars().all()
+            for role in roles:
+                granted = set(
+                    (
+                        await session.execute(
+                            select(RolePermission.permission_id).where(
+                                RolePermission.tenant_id == tenant_id,
+                                RolePermission.role_id == role.id,
+                            )
+                        )
+                    ).scalars().all()
+                )
+                for permission_id in permission_ids:
+                    if permission_id not in granted:
+                        session.add(
+                            RolePermission(
+                                tenant_id=tenant_id,
+                                role_id=role.id,
+                                permission_id=permission_id,
+                                created_by=role.created_by,
+                            )
+                        )
+            await session.commit()
+
 
 EXAMPLE_EMAIL = "admin@example.com"
 EXAMPLE_PASSWORD = "change-me"
