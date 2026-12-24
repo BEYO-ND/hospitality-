@@ -711,14 +711,21 @@ async def create_accounting_book(
 
 @router.get("/accounting-books")
 async def list_accounting_books(
-    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.account.read"))],
+    principal: Annotated[TenantPrincipal, Depends(require_permission("finance.journal.read"))],
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
 ) -> list[dict]:
     rows = (
         await session.execute(select(AccountingBook).order_by(AccountingBook.code))
     ).scalars().all()
     return [
-        {"id": str(r.id), "code": r.code, "name": r.name, "status": r.status}
+        {
+            "id": str(r.id),
+            "code": r.code,
+            "name": r.name,
+            "status": r.status,
+            "book_type": r.book_type,
+            "legal_entity_id": str(r.legal_entity_id),
+        }
         for r in rows
         if r.status == "active"
     ]

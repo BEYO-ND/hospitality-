@@ -288,6 +288,18 @@ export function Finance({ token }: Props) {
       </Section>
 
       <Section title={t("finance.newJournal")}>
+        {books.error && (
+          <InlineError
+            error={books.error}
+            onRetry={() => void books.refetch()}
+          />
+        )}
+        {!books.isLoading && !books.error && bookOptions.length === 0 && (
+          <p className="text-sm text-muted">
+            No active accounting books are configured. Open Property Management → Finance Setup to add one.
+          </p>
+        )}
+
         <div id="new-journal" className="grid max-w-xl gap-3">
           <EntitySelect
             label={t("finance.accountingBook")}
@@ -394,6 +406,18 @@ export function Finance({ token }: Props) {
       </Section>
 
       <Section title={t("finance.newAp")}>
+        {books.error && (
+          <InlineError
+            error={books.error}
+            onRetry={() => void books.refetch()}
+          />
+        )}
+        {!books.isLoading && !books.error && bookOptions.length === 0 && (
+          <p className="text-sm text-muted">
+            No active accounting books are configured. Open Property Management → Finance Setup to add one.
+          </p>
+        )}
+
         <div id="new-ap-invoice" className="grid max-w-xl gap-3">
           <EntitySelect
             label={t("common.property")}
