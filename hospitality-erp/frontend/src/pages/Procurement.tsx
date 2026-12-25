@@ -229,6 +229,8 @@ export function Procurement({ token }: Props) {
             value={request.property_id}
             onChange={(property_id) => setRequest({ ...request, property_id })}
             disabled={properties.isLoading}
+            emptyMessage="No properties found."
+            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
           />
           <Input
             aria-label={t("procurement.lineDescription")}
@@ -263,6 +265,8 @@ export function Procurement({ token }: Props) {
               });
             }}
             disabled={items.isLoading}
+            emptyMessage="No inventory items found."
+            emptyAction={<a href="#inventory" className="font-medium text-brand-strong underline">Create inventory item</a>}
           />
           <EntitySelect
             label={t("procurement.uom")}
@@ -270,6 +274,7 @@ export function Procurement({ token }: Props) {
             value={request.uom_id}
             onChange={(uom_id) => setRequest({ ...request, uom_id })}
             disabled={uoms.isLoading}
+            emptyMessage="No units of measure found."
           />
           <Button className="w-40" disabled={create.isPending || !requestComplete} onClick={() => create.mutate()}>
             {t("procurement.createRequest")}
@@ -305,6 +310,7 @@ export function Procurement({ token }: Props) {
               value={order.supplier_id}
               onChange={(supplier_id) => setOrder({ ...order, supplier_id })}
               disabled={suppliers.isLoading}
+              emptyMessage="No suppliers found."
             />
             <EntitySelect
               label={t("procurement.legalEntity")}
@@ -316,6 +322,8 @@ export function Procurement({ token }: Props) {
               value={order.legal_entity_id}
               onChange={(legal_entity_id) => setOrder({ ...order, legal_entity_id })}
               disabled={legalEntities.isLoading}
+              emptyMessage="No legal entities found."
+              emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Set up legal entity</a>}
             />
             <Button className="w-52" onClick={() => toOrder.mutate()} disabled={toOrder.isPending || !orderComplete}>
               {t("procurement.createOrder")}
