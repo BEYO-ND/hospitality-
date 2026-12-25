@@ -383,6 +383,26 @@ export function listMenuItems(token: string): Promise<MenuItemRow[]> {
   return request<MenuItemRow[]>("/menu-items", { headers: auth(token) });
 }
 
+export interface MenuItemCreate {
+  property_id: string;
+  outlet_id: string;
+  code: string;
+  name: string;
+  item_type?: string;
+  description?: string;
+  is_stock_tracked?: boolean;
+  inventory_item_id?: string;
+  tax_code_id?: string;
+}
+
+export function createMenuItem(token: string, body: MenuItemCreate): Promise<{ id: string; code: string }> {
+  return request<{ id: string; code: string }>("/menu-items", {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
+}
+
 export function listOrders(token: string): Promise<Order[]> {
   return request<Order[]>("/orders", { headers: auth(token) });
 }

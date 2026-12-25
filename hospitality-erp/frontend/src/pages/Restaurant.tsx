@@ -4,6 +4,7 @@ import {
   addOrderLine,
   cancelOrder,
   completeOrder,
+  createMenuItem,
   createOrder,
   listMenuItems,
   listOrders,
@@ -44,6 +45,7 @@ export function Restaurant({ token }: Props) {
   const [draftLines, setDraftLines] = useState<{ menu_item_id: string; quantity: string }[]>([]);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [failedOrder, setFailedOrder] = useState<string | null>(null);
+  const [newItem, setNewItem] = useState({ code: "", name: "", property_id: "", outlet_id: "" });
 
   const orders = useQuery({ queryKey: ["orders"], queryFn: () => listOrders(token) });
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
@@ -90,6 +92,23 @@ export function Restaurant({ token }: Props) {
       );
     },
     onSettled: invalidate,
+  });
+  const createItem = useMutation({
+    mutationFn: () =>
+      createMenuItem(token, {
+        code: newItem.code.trim(),
+        name: newItem.name.trim(),
+        property_id: newItem.property_id,
+        outlet_id: newItem.outlet_id,
+      }),
+    onSuccess: () => {
+      setNewItem({ code: "", name: "", property_id: "", outlet_id: "" });
+      toast(t("restaurant.itemCreated"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["menu-items"] });
+    },
+    onError: (error: Error) => {
+      toast(error.message, "error");
+    },
   });
   const addLine = useMutation({
     mutationFn: async () => {
@@ -139,7 +158,14 @@ export function Restaurant({ token }: Props) {
   });
 
   useUnsavedChanges(
-    draftLines.length > 0 || line.menu_item_id !== "" || order.property_id !== "" || order.outlet_id !== "",
+    draftLines.length > 0 ||
+      line.menu_item_id !== "" ||
+      order.property_id !== "" ||
+      order.outlet_id !== "" ||
+      newItem.code !== "" ||
+      newItem.name !== "" ||
+      newItem.property_id !== "" ||
+      newItem.outlet_id !== "",
   );
   const selectedOrder = (orders.data ?? []).find((row) => row.id === selected);
   const mutationError = create.error ?? addLine.error ?? submit.error ?? complete.error ?? cancel.error;
@@ -219,6 +245,46 @@ export function Restaurant({ token }: Props) {
         >
           {t("restaurant.createOrder")}
         </Button>
+      </div>
+
+      <div id="new-item" className="grid max-w-xl gap-3">
+        <h2 className="text-base font-semibold">{t("restaurant.newItem")}</h2>
+        <Input
+          aria-label={t("common.code")}
+          placeholder={t("common.code")}
+          value={newItem.code}
+          onChange={(event) => setNewItem({ ...newItem, code: event.target.value })}
+        />
+        <Input
+          aria-label={t("common.name")}
+          placeholder={t("common.name")}
+          value={newItem.name}
+          onChange={(event) => setNewItem({ ...newItem, name: event.target.value })}
+        />
+        <EntitySelect
+          label={t("common.property")}
+          options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
+          value={newItem.property_id}
+          onChange={(property_id) => setNewItem({ ...newItem, property_id, outlet_id: "" })}
+          disabled={properties.isLoading}
+        />
+        <EntitySelect
+          label={t("restaurant.outlet")}
+          options={(outlets.data ?? [])
+            .filter((o) => !newItem.property_id || o.property_id === newItem.property_id)
+            .map((o) => ({ value: o.id, label: o.name, description: o.code }))}
+          value={newItem.outlet_id}
+          onChange={(outlet_id) => setNewItem({ ...newItem, outlet_id })}
+          disabled={outlets.isLoading}
+        />
+        <Button
+          className="w-40"
+          disabled={createItem.isPending || !newItem.code.trim() || !newItem.name.trim() || !newItem.property_id || !newItem.outlet_id}
+          onClick={() => createItem.mutate()}
+        >
+          {t("restaurant.createItem")}
+        </Button>
+        {createItem.error && <InlineError error={createItem.error} />}
       </div>
 
       {selectedOrder && (
