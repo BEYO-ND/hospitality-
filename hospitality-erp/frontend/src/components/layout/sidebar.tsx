@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { Search, Star } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ICON } from "../../lib/icons";
 import { cn } from "../../lib/utils";
 import { t } from "../../i18n/messages";
@@ -42,6 +42,191 @@ export function filterNavGroups(groups: NavGroup[], granted: Set<string>): NavGr
     .filter((group) => group.items.length > 0);
 }
 
+function NavGroupList({
+  group,
+  active,
+  collapsed,
+  pinnedIds,
+  onSelect,
+  onTogglePin,
+  onPrefetch,
+  onReorderPinned,
+  onMovePinned,
+}: {
+  group: NavGroup;
+  active: string;
+  collapsed: boolean;
+  pinnedIds: string[];
+  onSelect: (id: string) => void;
+  onTogglePin?: (id: string) => void;
+  onPrefetch?: (id: string) => void;
+  onReorderPinned?: (fromId: string, toId: string) => void;
+  onMovePinned?: (id: string, direction: -1 | 1) => void;
+}) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const itemRefs = useRef<Record<string, HTMLLIElement | null>>({});
+  const [indicator, setIndicator] = useState<{ top: number; height: number; visible: boolean }>({
+    top: 0,
+    height: 0,
+    visible: false,
+  });
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const activeEl = itemRefs.current[active];
+    if (!list || !activeEl || !group.items.some((item) => item.id === active)) {
+      setIndicator((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+    const listRect = list.getBoundingClientRect();
+    const rect = activeEl.getBoundingClientRect();
+    const top = rect.top - listRect.top;
+    const height = rect.height;
+    setIndicator({ top, height, visible: true });
+  }, [active, group.items, collapsed]);
+
+  // Re-measure on resize (responsive/collapse changes).
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      const activeEl = itemRefs.current[active];
+      if (!listRef.current || !activeEl || !group.items.some((item) => item.id === active)) return;
+      const listRect = listRef.current.getBoundingClientRect();
+      const rect = activeEl.getBoundingClientRect();
+      setIndicator({ top: rect.top - listRect.top, height: rect.height, visible: true });
+    });
+    ro.observe(list);
+    return () => ro.disconnect();
+  }, [active, group.items]);
+
+  return (
+    <ul ref={listRef} className={cn("relative grid gap-0.5", collapsed && "justify-items-center")}>
+      {indicator.visible && (
+        <span
+          aria-hidden="true"
+          className="nav-liquid-indicator pointer-events-none absolute left-0 right-0 z-0 rounded-full bg-brand-soft shadow-[0_4px_14px_-6px_rgba(0,0,0,0.35)]"
+          style={{ top: indicator.top, height: indicator.height }}
+        >
+          <span key={active} className="nav-liquid-goo absolute inset-0" />
+        </span>
+      )}
+      {group.items.map((item) => {
+        const Icon = item.icon;
+        const pinned = pinnedIds.includes(item.id);
+        const isActive = active === item.id;
+        return (
+          <li
+            key={item.id}
+            ref={(el) => {
+              itemRefs.current[item.id] = el;
+            }}
+            draggable={group.reorderable}
+            onDragStart={(event) => {
+              if (!group.reorderable) {
+                return;
+              }
+              setDraggingId(item.id);
+              event.dataTransfer.setData("text/plain", item.id);
+              event.dataTransfer.effectAllowed = "move";
+            }}
+            onDragOver={(event) => {
+              if (!group.reorderable || !onReorderPinned) {
+                return;
+              }
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "move";
+              setDragOverId(item.id);
+            }}
+            onDragLeave={() => setDragOverId(null)}
+            onDrop={(event) => {
+              event.preventDefault();
+              const fromId = event.dataTransfer.getData("text/plain");
+              if (fromId && fromId !== item.id) {
+                onReorderPinned?.(fromId, item.id);
+              }
+              setDraggingId(null);
+              setDragOverId(null);
+            }}
+            onDragEnd={() => {
+              setDraggingId(null);
+              setDragOverId(null);
+            }}
+            title={group.reorderable ? "Drag to reorder · Alt+↑/↓" : undefined}
+            className={cn(
+              "group relative z-[1] flex w-full items-center gap-1",
+              group.reorderable && "cursor-grab active:cursor-grabbing",
+              draggingId === item.id && "opacity-40",
+              dragOverId === item.id && draggingId !== item.id && "rounded-full ring-2 ring-accent/70",
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => onSelect(item.id)}
+              onMouseEnter={() => onPrefetch?.(item.id)}
+              onFocus={() => onPrefetch?.(item.id)}
+              onKeyDown={(event) => {
+                if (!group.reorderable || !event.altKey) {
+                  return;
+                }
+                if (event.key === "ArrowUp") {
+                  event.preventDefault();
+                  onMovePinned?.(item.id, -1);
+                } else if (event.key === "ArrowDown") {
+                  event.preventDefault();
+                  onMovePinned?.(item.id, 1);
+                }
+              }}
+              aria-current={isActive ? "page" : undefined}
+              title={collapsed ? item.label : undefined}
+              className={cn(
+                "relative flex flex-1 items-center gap-2.5 overflow-hidden rounded-full text-left text-sm transition-all duration-200 ease-out",
+                collapsed ? "justify-center px-0 py-2.5" : "px-3.5 py-2",
+                isActive
+                  ? "font-semibold text-brand-strong"
+                  : "text-white/90 hover:translate-x-0.5 hover:bg-white/10 hover:text-white",
+              )}
+            >
+              {Icon && (
+                <Icon
+                  size={collapsed ? ICON.lg : ICON.md}
+                  aria-hidden="true"
+                  className={cn(
+                    "relative shrink-0 transition-colors",
+                    isActive ? "text-brand-strong" : "text-white/70 group-hover:text-white",
+                  )}
+                />
+              )}
+              <span className={cn("relative truncate", collapsed && "sr-only")}>{item.label}</span>
+              {isActive && !collapsed && (
+                <span aria-hidden="true" className="relative ml-auto h-1.5 w-1.5 rounded-full bg-accent" />
+              )}
+            </button>
+            {onTogglePin && !collapsed && (
+              <button
+                type="button"
+                aria-label={pinned ? `Unpin ${item.label}` : `Pin ${item.label}`}
+                aria-pressed={pinned}
+                onClick={() => onTogglePin(item.id)}
+                className={cn(
+                  "rounded p-1.5 transition-all duration-200 hover:scale-110 hover:bg-white/10 active:scale-75",
+                  pinned
+                    ? "animate-[pin-pop_300ms_ease-out] text-accent motion-reduce:animate-none"
+                    : "text-white/50 opacity-0 focus-visible:opacity-100 group-hover:opacity-100",
+                )}
+              >
+                <Star size={ICON.sm} fill={pinned ? "currentColor" : "none"} aria-hidden="true" />
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function SidebarNav({
   groups,
   active,
@@ -54,8 +239,6 @@ export function SidebarNav({
   onMovePinned,
 }: Props) {
   const [query, setQuery] = useState("");
-  const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [dragOverId, setDragOverId] = useState<string | null>(null);
   const synonyms: Record<string, string[]> = {
     reservations: ["booking", "bookings", "reservation"],
     frontdesk: ["front desk", "arrival", "arrivals", "departure", "departures", "check in", "check-in", "check out", "check-out"],
@@ -124,116 +307,17 @@ export function SidebarNav({
               <span aria-hidden="true" className="h-1 w-1 rounded-full bg-accent" />
               {group.label}
             </p>
-            <ul className={cn("grid gap-0.5", collapsed && "justify-items-center")}>
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const pinned = pinnedIds.includes(item.id);
-                const isActive = active === item.id;
-                return (
-                  <li
-                    key={item.id}
-                    draggable={group.reorderable}
-                    onDragStart={(event) => {
-                      if (!group.reorderable) {
-                        return;
-                      }
-                      setDraggingId(item.id);
-                      event.dataTransfer.setData("text/plain", item.id);
-                      event.dataTransfer.effectAllowed = "move";
-                    }}
-                    onDragOver={(event) => {
-                      if (!group.reorderable || !onReorderPinned) {
-                        return;
-                      }
-                      event.preventDefault();
-                      event.dataTransfer.dropEffect = "move";
-                      setDragOverId(item.id);
-                    }}
-                    onDragLeave={() => setDragOverId(null)}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      const fromId = event.dataTransfer.getData("text/plain");
-                      if (fromId && fromId !== item.id) {
-                        onReorderPinned?.(fromId, item.id);
-                      }
-                      setDraggingId(null);
-                      setDragOverId(null);
-                    }}
-                    onDragEnd={() => {
-                      setDraggingId(null);
-                      setDragOverId(null);
-                    }}
-                    title={group.reorderable ? "Drag to reorder · Alt+↑/↓" : undefined}
-                    className={cn(
-                      "group flex w-full items-center gap-1",
-                      group.reorderable && "cursor-grab active:cursor-grabbing",
-                      draggingId === item.id && "opacity-40",
-                      dragOverId === item.id && draggingId !== item.id && "rounded-full ring-2 ring-accent/70",
-                    )}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onSelect(item.id)}
-                      onMouseEnter={() => onPrefetch?.(item.id)}
-                      onFocus={() => onPrefetch?.(item.id)}
-                      onKeyDown={(event) => {
-                        if (!group.reorderable || !event.altKey) {
-                          return;
-                        }
-                        if (event.key === "ArrowUp") {
-                          event.preventDefault();
-                          onMovePinned?.(item.id, -1);
-                        } else if (event.key === "ArrowDown") {
-                          event.preventDefault();
-                          onMovePinned?.(item.id, 1);
-                        }
-                      }}
-                      aria-current={isActive ? "page" : undefined}
-                      title={collapsed ? item.label : undefined}
-                      className={cn(
-                        "relative flex flex-1 items-center gap-2.5 overflow-hidden rounded-full text-left text-sm transition-all duration-200 ease-out",
-                        collapsed ? "justify-center px-0 py-2.5" : "px-3.5 py-2",
-                        isActive
-                          ? "font-semibold text-brand-strong shadow-[0_4px_14px_-6px_rgba(0,0,0,0.35)]"
-                          : "text-white/90 hover:translate-x-0.5 hover:bg-white/10 hover:text-white",
-                      )}
-                    >
-                      {isActive && <span aria-hidden="true" className="nav-liquid-indicator absolute inset-0 bg-brand-soft" />}
-                      {Icon && (
-                        <Icon
-                          size={collapsed ? ICON.lg : ICON.md}
-                          aria-hidden="true"
-                          className={cn(
-                            "relative shrink-0 transition-colors",
-                            isActive ? "text-brand-strong" : "text-white/70 group-hover:text-white",
-                          )}
-                        />
-                      )}
-                      <span className={cn("relative truncate", collapsed && "sr-only")}>{item.label}</span>
-                      {isActive && !collapsed && (
-                        <span aria-hidden="true" className="relative ml-auto h-1.5 w-1.5 rounded-full bg-accent" />
-                      )}
-                    </button>
-                    {onTogglePin && !collapsed && (
-                      <button
-                        type="button"
-                        aria-label={pinned ? `Unpin ${item.label}` : `Pin ${item.label}`}
-                        aria-pressed={pinned}
-                        onClick={() => onTogglePin(item.id)}
-                        className={cn(
-                          "rounded p-1.5 transition-all duration-200 hover:scale-110 hover:bg-white/10 active:scale-75",
-                          pinned
-                            ? "animate-[pin-pop_300ms_ease-out] text-accent motion-reduce:animate-none"
-                            : "text-white/50 opacity-0 focus-visible:opacity-100 group-hover:opacity-100",
-                        )}
-                      >
-                        <Star size={ICON.sm} fill={pinned ? "currentColor" : "none"} aria-hidden="true" />
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            <NavGroupList
+              group={group}
+              active={active}
+              collapsed={collapsed}
+              pinnedIds={pinnedIds}
+              onSelect={onSelect}
+              onTogglePin={onTogglePin}
+              onPrefetch={onPrefetch}
+              onReorderPinned={onReorderPinned}
+              onMovePinned={onMovePinned}
+            />
           </div>
         ))}
         {visibleGroups.length === 0 && (

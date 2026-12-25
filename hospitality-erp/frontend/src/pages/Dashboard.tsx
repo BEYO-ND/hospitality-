@@ -27,7 +27,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { listMyTenants, listProperties, type LoginResponse } from "../api";
 import { api } from "../api/client";
 import type { PaletteAction } from "../components/layout/command-palette";
@@ -305,6 +305,57 @@ export function Dashboard({ session, onLogout }: Props) {
     [visibleGroups],
   );
   const visibleTabs = mobileTabs.filter((tab) => visibleIds.has(tab.id));
+  const tabsListRef = useRef<HTMLUListElement>(null);
+  const tabRefs = useRef<Record<string, HTMLLIElement | null>>({});
+  const [tabIndicator, setTabIndicator] = useState({ left: 0, width: 0, top: 0, height: 0, visible: false });
+
+  useLayoutEffect(() => {
+    const list = tabsListRef.current;
+    const activeEl = tabRefs.current[view];
+    if (!list || !activeEl) {
+      setTabIndicator((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+    const listRect = list.getBoundingClientRect();
+    const rect = activeEl.getBoundingClientRect();
+    setTabIndicator({
+      left: rect.left - listRect.left,
+      width: rect.width,
+      top: rect.top - listRect.top,
+      height: rect.height,
+      visible: true,
+    });
+  }, [view, visibleTabs.length]);
+
+  useEffect(() => {
+    const list = tabsListRef.current;
+    if (!list) return;
+    const measure = () => {
+      const activeEl = tabRefs.current[view];
+      if (!tabsListRef.current || !activeEl) return;
+      const listRect = tabsListRef.current.getBoundingClientRect();
+      const rect = activeEl.getBoundingClientRect();
+      setTabIndicator({
+        left: rect.left - listRect.left,
+        width: rect.width,
+        top: rect.top - listRect.top,
+        height: rect.height,
+        visible: true,
+      });
+    };
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(measure);
+      ro.observe(list);
+      window.addEventListener("resize", measure);
+      return () => {
+        ro.disconnect();
+        window.removeEventListener("resize", measure);
+      };
+    }
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [view, visibleTabs.length]);
+
   const isKnown = knownIds.has(view);
   const isAllowed = accessReady && visibleIds.has(view);
 
@@ -763,17 +814,38 @@ export function Dashboard({ session, onLogout }: Props) {
       {/* Mobile bottom tab bar */}
       <nav
         aria-label="Primary"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line/80 bg-surface/90 px-2 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl supports-[backdrop-filter]:bg-surface/80 lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 overflow-hidden border-t border-line/80 bg-surface/90 px-2 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl supports-[backdrop-filter]:bg-surface/80 lg:hidden"
       >
         <ul
-          className="mx-auto grid max-w-lg gap-1 rounded-2xl bg-canvas/60 p-1 ring-1 ring-line/60"
+          ref={tabsListRef}
+          className="relative mx-auto grid max-w-lg gap-1 overflow-hidden rounded-2xl bg-canvas/60 p-1 ring-1 ring-line/60"
           style={{ gridTemplateColumns: `repeat(${Math.max(visibleTabs.length, 1)}, minmax(0, 1fr))` }}
         >
+          {tabIndicator.visible && (
+            <span
+              aria-hidden="true"
+              className="nav-liquid-indicator pointer-events-none absolute z-0 rounded-xl bg-surface shadow-[0_6px_16px_-10px_rgba(17,17,17,0.45)] ring-1 ring-line/70"
+              style={{
+                left: tabIndicator.left,
+                width: tabIndicator.width,
+                top: tabIndicator.top,
+                height: tabIndicator.height,
+              }}
+            >
+              <span key={view} className="nav-liquid-goo absolute inset-0" />
+            </span>
+          )}
           {visibleTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = view === tab.id;
             return (
-              <li key={tab.id}>
+              <li
+                key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[tab.id] = el;
+                }}
+                className="relative z-[1] min-w-0"
+              >
                 <a
                   href={`#${tab.id}`}
                   aria-current={isActive ? "page" : undefined}
@@ -781,21 +853,20 @@ export function Dashboard({ session, onLogout }: Props) {
                   className={cn(
                     "relative flex min-h-14 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl px-1 py-2 text-[10px] font-medium transition-all duration-200",
                     isActive
-                      ? "text-brand-strong shadow-[0_6px_16px_-10px_rgba(17,17,17,0.45)] ring-1 ring-line/70"
+                      ? "text-brand-strong"
                       : "text-muted hover:bg-surface/70 hover:text-ink active:scale-[0.98]",
                   )}
                 >
-                  {isActive && <span aria-hidden="true" className="nav-liquid-indicator absolute inset-0 bg-surface" />}
                   <span
                     className={cn(
-                      "relative grid h-7 w-7 place-items-center rounded-lg transition-all duration-200",
-                      isActive ? "bg-brand-soft text-brand-strong" : "text-current",
+                      "relative grid h-7 w-7 place-items-center rounded-lg transition-all duration-300",
+                      isActive ? "scale-110 bg-brand-soft text-brand-strong shadow-[0_0_0_4px_rgb(var(--color-brand-soft)/0.7)]" : "text-current",
                     )}
                   >
                     <Icon size={18} aria-hidden="true" />
                   </span>
-                  <span className="relative truncate">{tab.label}</span>
-                  {isActive && <span aria-hidden="true" className="absolute bottom-1 h-1 w-1 rounded-full bg-brand" />}
+                  <span className={cn("relative max-w-full truncate transition-all duration-300", isActive ? "translate-y-0 opacity-100" : "opacity-90")}>{tab.label}</span>
+                  {isActive && <span aria-hidden="true" className="absolute bottom-1 h-1 w-4 rounded-full bg-brand" />}
                 </a>
               </li>
             );
