@@ -275,6 +275,7 @@ export function Inventory({ token }: Props) {
             value={item.category_id}
             onChange={(category_id) => setItem({ ...item, category_id })}
             disabled={categories.isLoading}
+            emptyMessage="No inventory categories found."
           />
           <EntitySelect
             label={t("inventory.baseUom")}
@@ -282,6 +283,7 @@ export function Inventory({ token }: Props) {
             value={item.base_uom_id}
             onChange={(base_uom_id) => setItem({ ...item, base_uom_id })}
             disabled={uoms.isLoading}
+            emptyMessage="No units of measure found."
           />
           <EntitySelect
             label={t("common.property")}
@@ -289,6 +291,8 @@ export function Inventory({ token }: Props) {
             value={item.property_id}
             onChange={(property_id) => setItem({ ...item, property_id })}
             disabled={properties.isLoading}
+            emptyMessage="No properties found."
+            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
           />
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={item.is_batch_tracked} onChange={(event) => setItem({ ...item, is_batch_tracked: event.target.checked })} />
@@ -330,6 +334,8 @@ export function Inventory({ token }: Props) {
             value={movement.property_id}
             onChange={(property_id) => setMovement({ ...movement, property_id, warehouse_id: "" })}
             disabled={properties.isLoading}
+            emptyMessage="No properties found."
+            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
           />
           <EntitySelect
             label={t("inventory.item")}
@@ -347,6 +353,7 @@ export function Inventory({ token }: Props) {
               });
             }}
             disabled={items.isLoading}
+            emptyMessage="No inventory items found. Create an item first."
           />
           <EntitySelect
             label={t("inventory.warehouse")}
@@ -354,6 +361,7 @@ export function Inventory({ token }: Props) {
             value={movement.warehouse_id}
             onChange={(warehouse_id) => setMovement({ ...movement, warehouse_id })}
             disabled={warehouses.isLoading}
+            emptyMessage="No warehouses found."
           />
           <EntitySelect
             label={t("inventory.uom")}
@@ -361,6 +369,7 @@ export function Inventory({ token }: Props) {
             value={movement.uom_id}
             onChange={(uom_id) => setMovement({ ...movement, uom_id })}
             disabled={uoms.isLoading}
+            emptyMessage="No units of measure found."
           />
           <Input
             aria-label={t("common.quantity")}
