@@ -61,6 +61,11 @@ test("one-click check-in calls the reservation action", async () => {
   await waitFor(() => expect(vi.mocked(reservationAction)).toHaveBeenCalledWith("t", "r2", "check-in"));
 });
 
+test("exposes the dashboard widget customize control", async () => {
+  renderWithQuery(<Home token="t" />);
+  expect(await screen.findByText("Customize dashboard widgets")).toBeInTheDocument();
+});
+
 test("has no detectable accessibility violations", async () => {
   const { container } = renderWithQuery(<Home token="t" />);
   await waitFor(() => expect(screen.queryAllByLabelText(/loading/i)).toHaveLength(0));

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BedDouble, LogIn, LogOut, Percent, Rocket, TrendingUp, Users, Wallet } from "lucide-react";
+import { BedDouble, LogIn, LogOut, Percent, Rocket, Settings2, TrendingUp, Users, Wallet } from "lucide-react";
 import { useMemo } from "react";
 import {
   getOccupancyReport,
@@ -23,11 +23,20 @@ import { toast } from "../components/ui/toast";
 import { formatDate, formatMoney } from "../lib/format";
 import { addDaysIso, todayIso } from "../lib/dates";
 import { t } from "../i18n/messages";
+import { cn } from "../lib/utils";
+import { useHomeWidgets, type HomeWidgetId } from "../store/home-widgets";
 
 interface Props {
   token: string;
   onNavigate?: (id: string) => void;
 }
+
+const HOME_WIDGETS: { id: HomeWidgetId; label: string }[] = [
+  { id: "glance", label: t("home.widgetGlance") },
+  { id: "kpis", label: t("home.widgetKpis") },
+  { id: "board", label: t("home.widgetBoard") },
+  { id: "charts", label: t("home.widgetCharts") },
+];
 
 const today = todayIso();
 const daysAgo = (days: number) => addDaysIso(-days);
@@ -39,6 +48,8 @@ function sum(values: number[]): number {
 
 export function Home({ token, onNavigate }: Props) {
   const queryClient = useQueryClient();
+  const widgetVisible = useHomeWidgets((state) => state.visible);
+  const toggleWidget = useHomeWidgets((state) => state.toggle);
 
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
   const units = useQuery({ queryKey: ["accommodation-units"], queryFn: () => listAccommodationUnits(token) });
@@ -189,7 +200,11 @@ export function Home({ token, onNavigate }: Props) {
   if (noData) {
     return (
       <div className="grid gap-6">
-        <PageHeader title={t("home.title")} subtitle={t("home.subtitle", { date: formatDate(today) })} />
+        <PageHeader
+          title={t("home.title")}
+          subtitle={t("home.subtitle", { date: formatDate(today) })}
+          actions={<WidgetToggles visible={widgetVisible} onToggle={toggleWidget} />}
+        />
         <section className="animate-fade-up rounded-card border border-dashed border-line bg-canvas/40 p-6 motion-reduce:animate-none sm:p-10">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-soft text-brand-strong">
             <Rocket size={22} aria-hidden="true" />
@@ -245,10 +260,14 @@ export function Home({ token, onNavigate }: Props) {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title={t("home.title")} subtitle={t("home.subtitle", { date: formatDate(today) })} />
+      <PageHeader
+        title={t("home.title")}
+        subtitle={t("home.subtitle", { date: formatDate(today) })}
+        actions={<WidgetToggles visible={widgetVisible} onToggle={toggleWidget} />}
+      />
 
       {/* Today at a glance */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={cn("flex flex-wrap items-center gap-2", !widgetVisible.glance && "hidden")}>
         <GlanceItem icon={LogIn} label={t("home.glanceArrivals")} value={arrivals.length} />
         <GlanceItem icon={BedDouble} label={t("home.glanceInHouse")} value={inHouse.length} />
         <GlanceItem icon={LogOut} label={t("home.glanceDepartures")} value={departures.length} />
@@ -260,7 +279,7 @@ export function Home({ token, onNavigate }: Props) {
       </div>
 
       {/* KPI cards with 7-day trends */}
-      <div className="stagger-in grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={cn("stagger-in grid gap-3 sm:grid-cols-2 xl:grid-cols-4", !widgetVisible.kpis && "hidden")}>
         <StatCard
           label={t("home.occupancyToday")}
           value={
@@ -319,6 +338,7 @@ export function Home({ token, onNavigate }: Props) {
       {/* Arrivals / in-house / departures board */}
       <Section
         title={t("home.board")}
+        className={!widgetVisible.board ? "hidden" : undefined}
         actions={
           <div className="flex items-center gap-2">
             <span className="type-caption">
@@ -380,7 +400,7 @@ export function Home({ token, onNavigate }: Props) {
         </div>
       </Section>
 
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+      <div className={cn("grid gap-4 lg:grid-cols-[1.4fr_1fr]", !widgetVisible.charts && "hidden")}>
         {/* Occupancy heatmap */}
         <section className="rounded-card border border-line bg-surface p-4 shadow-card">
           <div className="mb-3 flex items-center justify-between gap-2">
@@ -555,6 +575,41 @@ export function Home({ token, onNavigate }: Props) {
         </section>
       </div>
     </div>
+  );
+}
+
+function WidgetToggles({
+  visible,
+  onToggle,
+}: {
+  visible: Record<HomeWidgetId, boolean>;
+  onToggle: (id: HomeWidgetId) => void;
+}) {
+  return (
+    <details className="relative">
+      <summary className="flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-medium text-ink shadow-card transition-colors hover:bg-brand-soft/50 [&::-webkit-details-marker]:hidden">
+        <Settings2 size={14} aria-hidden="true" />
+        {t("home.customizeWidgets")}
+      </summary>
+      <div className="absolute right-0 z-20 mt-2 w-56 rounded-card border border-line bg-surface p-3 shadow-overlay">
+        <p className="type-caption uppercase">{t("home.widgetsTitle")}</p>
+        <ul className="mt-2 grid gap-1">
+          {HOME_WIDGETS.map((widget) => (
+            <li key={widget.id}>
+              <label className="flex cursor-pointer items-center gap-2 rounded-control px-1 py-1.5 text-sm">
+                <input
+                  type="checkbox"
+                  className="accent-brand"
+                  checked={visible[widget.id]}
+                  onChange={() => onToggle(widget.id)}
+                />
+                <span>{widget.label}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </details>
   );
 }
 
