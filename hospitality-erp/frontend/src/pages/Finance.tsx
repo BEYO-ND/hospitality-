@@ -331,7 +331,8 @@ export function Finance({ token }: Props) {
             options={periodOptions}
             value={journalForm.financial_period_id}
             onChange={(financial_period_id) => setJournalForm({ ...journalForm, financial_period_id })}
-            disabled={periods.isLoading}
+            disabled={periods.isLoading || !journalForm.accounting_book_id}
+            emptyMessage={journalForm.accounting_book_id ? "No financial periods found for this accounting book." : "Select an accounting book first."}
           />
           <Input
             type="date"
@@ -347,6 +348,7 @@ export function Finance({ token }: Props) {
                 value={journalForm.debit_account_id}
                 onChange={(debit_account_id) => setJournalForm({ ...journalForm, debit_account_id })}
                 disabled={accounts.isLoading}
+                emptyMessage="No accounts found."
               />
             </div>
             <Input
@@ -365,6 +367,7 @@ export function Finance({ token }: Props) {
                 value={journalForm.credit_account_id}
                 onChange={(credit_account_id) => setJournalForm({ ...journalForm, credit_account_id })}
                 disabled={accounts.isLoading}
+                emptyMessage="No accounts found."
               />
             </div>
             <Input
@@ -450,6 +453,8 @@ export function Finance({ token }: Props) {
             value={apForm.legal_entity_id}
             onChange={(legal_entity_id) => setApForm({ ...apForm, legal_entity_id })}
             disabled={legalEntities.isLoading}
+            emptyMessage="No legal entities found."
+            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Set up legal entity</a>}
           />
           <EntitySelect
             label={t("finance.accountingBook")}
@@ -457,6 +462,8 @@ export function Finance({ token }: Props) {
             value={apForm.accounting_book_id}
             onChange={(accounting_book_id) => setApForm({ ...apForm, accounting_book_id })}
             disabled={books.isLoading}
+            emptyMessage="No active accounting books configured."
+            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Open Property Management</a>}
           />
           <EntitySelect
             label={t("finance.supplier")}
