@@ -5,17 +5,17 @@ interface PageProps {
   className?: string;
 }
 
-/** Standard page shell: responsive centered card on the canvas. */
+/** Standard page content container (Dashboard provides the outer shell). */
 export function Page({ children, className }: PageProps) {
   return (
-    <main
+    <div
       className={cn(
-        "mx-auto mt-4 w-full max-w-6xl animate-fade-up rounded-card border border-line/80 bg-surface p-4 text-ink shadow-card motion-reduce:animate-none sm:mt-6 sm:p-6 lg:p-8",
+        "mx-auto w-full max-w-7xl animate-fade-up text-ink motion-reduce:animate-none",
         className,
       )}
     >
       {children}
-    </main>
+    </div>
   );
 }
 
