@@ -480,7 +480,11 @@ export function FolioDetailPage({ token }: Props) {
           )}
           {folios.error && <InlineError error={folios.error} onRetry={() => void folios.refetch()} />}
           {folios.data && folios.data.length === 0 && (
-            <EmptyState title={t("folio.listEmpty")} description={t("folio.listEmptyDesc")} />
+            <EmptyState
+              title={t("folio.listEmpty")}
+              description="No folios yet. Folios are created from booking/check-in workflows."
+              action={<a href="#reservations" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/50">Go to Bookings</a>}
+            />
           )}
           {folios.data && folios.data.length > 0 && (
             <div className="max-w-2xl">
