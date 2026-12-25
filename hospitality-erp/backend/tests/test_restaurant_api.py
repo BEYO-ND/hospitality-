@@ -42,6 +42,7 @@ PERMISSION_CODES = [
     "restaurant.order.complete",
     "restaurant.order.cancel",
     "restaurant.kitchen.update",
+    "restaurant.menu_item.create",
     "restaurant.order.charge_folio",
     "restaurant.order.discount",
     "restaurant.waste.read",
@@ -283,6 +284,20 @@ async def _scenario() -> None:
             menu_items = await client.get("/api/v1/menu-items", headers=headers)
             assert menu_items.status_code == 200
             assert [row["name"] for row in menu_items.json()] == ["Soup"]
+            new_item = await client.post(
+                "/api/v1/menu-items",
+                json={
+                    "property_id": str(property_id),
+                    "outlet_id": str(outlet_id),
+                    "code": "SALAD",
+                    "name": "Salad",
+                    "item_type": "food",
+                },
+                headers=headers,
+            )
+            assert new_item.status_code == 201
+            menu_items = await client.get("/api/v1/menu-items", headers=headers)
+            assert [row["name"] for row in menu_items.json()] == ["Salad", "Soup"]
 
         async with tenant_session(tenant_id) as session:
             events = (await session.execute(text("SELECT event_type FROM integrations.outbox_event"))).scalars().all()

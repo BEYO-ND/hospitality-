@@ -24,6 +24,18 @@ class OrderLineCreate(ApiModel):
     description: str | None = None
 
 
+class MenuItemCreate(ApiModel):
+    property_id: uuid.UUID
+    outlet_id: uuid.UUID
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=160)
+    item_type: str = "food"
+    description: str | None = None
+    is_stock_tracked: bool = False
+    inventory_item_id: uuid.UUID | None = None
+    tax_code_id: uuid.UUID | None = None
+
+
 class PreparedUpdate(ApiModel):
     prepared_quantity: Decimal = Field(ge=0)
 

@@ -154,6 +154,7 @@ API_PERMISSIONS = [
     "property.read",
     "reporting.read",
     "restaurant.kitchen.update",
+    "restaurant.menu_item.create",
     "restaurant.order.cancel",
     "restaurant.order.charge_folio",
     "restaurant.order.complete",

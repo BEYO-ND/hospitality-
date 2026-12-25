@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.idempotency import IdempotentRoute
 from app.models.restaurant import MenuItem, Outlet, SalesOrder, WasteRecord
-from app.schemas.restaurant import DiscountCreate, OrderCreate, OrderLineCreate, PreparedUpdate, WasteCreate
+from app.schemas.restaurant import DiscountCreate, MenuItemCreate, OrderCreate, OrderLineCreate, PreparedUpdate, WasteCreate
 from app.services import restaurant as service
 
 router = APIRouter(prefix="/api/v1", tags=["restaurant"], route_class=IdempotentRoute)
@@ -55,6 +55,21 @@ async def list_menu_items(
         for r in rows
         if r.status == "active"
     ]
+
+
+@router.post("/menu-items", status_code=status.HTTP_201_CREATED)
+async def create_menu_item(
+    payload: MenuItemCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("restaurant.menu_item.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = MenuItem(tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump())
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate menu item code")
+    return {"id": str(row.id), "code": row.code}
 
 
 @router.get("/orders")
