@@ -35,6 +35,7 @@ import { PageHeader } from "../components/layout/page";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { Select } from "../components/ui/select";
 import { StatusBadge } from "../components/ui/badge";
+import { StatusLegend } from "../components/ui/status-legend";
 import { MoneyInput } from "../components/ui/money-input";
 import { SubmitButton } from "../components/ui/submit-button";
 import { FormErrorSummary } from "../components/ui/form-error-summary";
@@ -580,6 +581,8 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           requestId={requestIdOf(reservations.error)}
         />
       ) : (
+        <>
+        <StatusLegend statuses={["tentative", "confirmed", "checked_in", "checked_out", "cancelled", "no_show"]} />
         <DataTable
           storageKey="reservations-table"
           stickyFirstColumn
@@ -589,7 +592,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               key: "code",
               header: t("reservations.code"),
               sortable: true,
-              render: (row) => <span className="font-mono">{row.code}</span>,
+              render: (row) => <CopyText value={row.code} />,
             },
             {
               key: "status_code",
@@ -673,6 +676,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               : undefined
           }
         />
+        </>
       )}
       <Drawer open={selectedId !== null} onClose={() => setSelectedId(null)} title={t("reservations.drawerTitle")}>
         <div className="mb-3 flex justify-end">
