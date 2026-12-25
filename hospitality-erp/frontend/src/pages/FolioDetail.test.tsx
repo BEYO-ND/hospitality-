@@ -16,7 +16,6 @@ import {
   type FolioRefundDetail,
   type FolioSummaryRow,
 } from "../api";
-import { formatMoney } from "../lib/format";
 import { expectNoA11yViolations } from "../test/axe";
 import { FolioDetailPage } from "./FolioDetail";
 
