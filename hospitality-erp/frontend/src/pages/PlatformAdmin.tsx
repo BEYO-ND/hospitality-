@@ -26,7 +26,7 @@ interface Props {
   token: string;
 }
 
-const emptyTenant = { code: "", name: "", region_code: "eu-west", currency_code: "EUR", timezone: "UTC" };
+const emptyTenant = { code: "", name: "", region_code: "eu-west", currency_code: "LKR", timezone: "UTC" };
 
 export function PlatformAdmin({ token }: Props) {
   const queryClient = useQueryClient();

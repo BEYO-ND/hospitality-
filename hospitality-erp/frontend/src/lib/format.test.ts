@@ -37,5 +37,5 @@ test("formats numbers, amounts and percentages through one layer", () => {
   expect(formatAmount("abc")).toBe("abc");
   expect(formatPercent(12.5)).toMatch(/12\.5\s?%/);
   expect(formatPercent(-3)).toMatch(/-3\.0\s?%/);
-  expect(currencySymbol("EUR").length).toBeGreaterThan(0);
+  expect(currencySymbol("LKR")).toBe("LKR");
 });

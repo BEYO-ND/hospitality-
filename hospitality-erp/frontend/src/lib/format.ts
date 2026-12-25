@@ -1,4 +1,4 @@
-const DEFAULT_CURRENCY = "EUR";
+const DEFAULT_CURRENCY = "LKR";
 
 function toNumber(value: string | number): number {
   return typeof value === "number" ? value : Number(value);
@@ -91,6 +91,9 @@ export function humanizeCode(value: string): string {
 
 /** The locale's symbol for a currency ("€", "$", ...). */
 export function currencySymbol(currency: string = DEFAULT_CURRENCY): string {
+  if (currency === "LKR") {
+    return "LKR";
+  }
   const parts = new Intl.NumberFormat(undefined, { style: "currency", currency }).formatToParts(0);
   return parts.find((part) => part.type === "currency")?.value ?? currency;
 }

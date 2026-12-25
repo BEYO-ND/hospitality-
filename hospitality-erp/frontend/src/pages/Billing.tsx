@@ -40,7 +40,7 @@ const emptySubscription = {
   plan_id: "",
   billing_interval: "monthly",
   base_amount: "0",
-  currency_code: "EUR",
+  currency_code: "LKR",
   start_date: today,
 };
 const emptyPeriod = { year: String(new Date().getFullYear()), month: String(new Date().getMonth() + 1) };

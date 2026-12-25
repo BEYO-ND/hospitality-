@@ -216,7 +216,7 @@ vi.mock("../api", () => ({
     terminal_code: "T1",
     status: "completed",
     completed_at: "2026-12-22T10:00:00Z",
-    currency_code: "EUR",
+    currency_code: "LKR",
     subtotal: "4.0000",
     discount: "0.0000",
     tax: "0.0000",

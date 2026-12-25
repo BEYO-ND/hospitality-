@@ -63,7 +63,7 @@ test("creates a subscription by choosing a plan and applying module and property
       plan_id: "plan-2",
       billing_interval: "annual",
       base_amount: "250.0000",
-      currency_code: "EUR",
+      currency_code: "LKR",
       start_date: expect.any(String),
     }),
   );

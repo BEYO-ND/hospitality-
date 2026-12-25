@@ -74,7 +74,7 @@ test("creates and updates a tenant", async () => {
       code: "new",
       name: "New Tenant",
       region_code: "eu-west",
-      currency_code: "EUR",
+      currency_code: "LKR",
       timezone: "UTC",
     }),
   );
