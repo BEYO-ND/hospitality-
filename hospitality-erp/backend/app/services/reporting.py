@@ -55,7 +55,7 @@ async def project_occupancy(
             FROM pms.reservation r
             CROSS JOIN LATERAL generate_series(r.check_in_date, r.check_out_date - 1, interval '1 day') AS d
             WHERE r.tenant_id = :tenant_id AND r.property_id = :property_id
-              AND r.status_code IN ('confirmed', 'checked_in')
+              AND r.status_code = 'checked_in'
               AND d::date BETWEEN :start_date AND :end_date
             GROUP BY r.tenant_id, r.property_id, d::date
             """
@@ -121,12 +121,21 @@ async def project_event(session: AsyncSession, *, event: OutboxEvent) -> None:
             )
         ).first()
         if reservation is not None:
+            start_date = reservation.check_in_date
+            end_date = reservation.check_out_date
+            payload = event.payload or {}
+            old_start = payload.get("old_check_in_date")
+            old_end = payload.get("old_check_out_date")
+            if old_start:
+                start_date = min(start_date, date.fromisoformat(old_start))
+            if old_end:
+                end_date = max(end_date, date.fromisoformat(old_end))
             await project_occupancy(
                 session,
                 tenant_id=event.tenant_id,
                 property_id=reservation.property_id,
-                start_date=reservation.check_in_date,
-                end_date=reservation.check_out_date,
+                start_date=start_date,
+                end_date=end_date,
             )
     elif event.event_type.startswith("folio."):
         if event.property_id is not None:

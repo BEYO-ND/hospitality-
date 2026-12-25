@@ -648,6 +648,7 @@ async def _scenario() -> None:
                 "reservation.checked_out",
                 "reservation.confirmed",
                 "reservation.confirmed",
+                "reservation.dates_changed",
                 "reservation.no_show",
                 "reservation.unit_changed",
             ]

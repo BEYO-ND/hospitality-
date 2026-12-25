@@ -79,7 +79,7 @@ async def _scenario() -> None:
                 guest_profile_id=guest.id,
                 accommodation_category_id=category.id,
                 accommodation_unit_id=unit.id,
-                status_code="confirmed",
+                status_code="checked_in",
                 check_in_date=date(2027, 3, 1),
                 check_out_date=date(2027, 3, 3),
                 base_amount=Decimal("200.0000"),
@@ -90,7 +90,7 @@ async def _scenario() -> None:
             await session.flush()
             event = OutboxEvent(
                 tenant_id=tenant_id,
-                event_type="reservation.confirmed",
+                event_type="reservation.checked_in",
                 property_id=prop.id,
                 occurred_at=datetime.now(timezone.utc),
                 aggregate_type="reservation",

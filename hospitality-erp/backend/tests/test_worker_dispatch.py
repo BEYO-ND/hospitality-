@@ -76,7 +76,7 @@ async def _scenario() -> None:
                 guest_profile_id=guest.id,
                 accommodation_category_id=category.id,
                 accommodation_unit_id=unit.id,
-                status_code="confirmed",
+                status_code="checked_in",
                 check_in_date=date(2026, 12, 20),
                 check_out_date=date(2026, 12, 22),
                 base_amount=Decimal("200.0000"),

@@ -371,6 +371,7 @@ async def update_reservation(
     if (new_in, new_out) != (reservation.check_in_date, reservation.check_out_date):
         if reservation.status_code == "checked_in":
             raise ReservationError("Dates cannot change after check-in")
+        old_in, old_out = reservation.check_in_date, reservation.check_out_date
         reservation.check_in_date = new_in
         reservation.check_out_date = new_out
         await session.execute(
@@ -388,6 +389,21 @@ async def update_reservation(
                 changed_by=changed_by,
                 changed_at=now,
             )
+        )
+        await emit_event(
+            session,
+            tenant_id=reservation.tenant_id,
+            event_type="reservation.dates_changed",
+            aggregate_type="reservation",
+            aggregate_id=reservation.id,
+            property_id=reservation.property_id,
+            payload={
+                "reservation_id": str(reservation.id),
+                "old_check_in_date": str(old_in),
+                "old_check_out_date": str(old_out),
+                "check_in_date": str(new_in),
+                "check_out_date": str(new_out),
+            },
         )
 
     if accommodation_unit_id is not None and accommodation_unit_id != reservation.accommodation_unit_id:
