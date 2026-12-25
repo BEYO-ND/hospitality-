@@ -76,6 +76,12 @@ export function Reports({ token }: Props) {
     <div className="grid gap-6">
       <PageHeader title={t("reports.title")} subtitle={t("reports.subtitle")} />
 
+      {!occupancy.isLoading && !revenue.isLoading && !stock.isLoading && (occupancy.data ?? []).length === 0 && (revenue.data ?? []).length === 0 && (stock.data ?? []).length === 0 && (
+        <div className="rounded-card border border-line bg-canvas/40 px-4 py-3 text-sm text-muted">
+          No report data yet. Once properties, rooms, and transactions are set up, reports will appear here. <a href="#properties" className="font-medium text-brand-strong underline">Open Properties setup</a>
+        </div>
+      )}
+
       <DateRangeField
         value={range}
         onChange={setRange}
