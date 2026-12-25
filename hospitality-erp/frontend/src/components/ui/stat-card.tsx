@@ -49,12 +49,21 @@ interface Props {
   trend?: number[];
   /** Percentage change against a comparison period. */
   change?: { value: number; period?: string };
+  onClick?: () => void;
 }
 
 /** KPI card using the orange / yellow / black theme indicators. */
-export function StatCard({ label, value, hint, icon: Icon, tone = "brand", trend, change }: Props) {
+export function StatCard({ label, value, hint, icon: Icon, tone = "brand", trend, change, onClick }: Props) {
+  const Tag = onClick ? "button" : "div";
   return (
-    <div className="group card-lift relative overflow-hidden rounded-card border border-line bg-surface p-5 shadow-card">
+    <Tag
+      type={onClick ? "button" : undefined}
+      onClick={onClick}
+      className={cn(
+        "group card-lift relative overflow-hidden rounded-card border border-line bg-surface p-5 text-left shadow-card",
+        onClick && "cursor-pointer transition-colors hover:border-brand/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
+      )}
+    >
       <span aria-hidden="true" className={cn("absolute inset-x-0 top-0 h-1", tones[tone].bar)} />
       <div
         aria-hidden="true"
@@ -105,6 +114,6 @@ export function StatCard({ label, value, hint, icon: Icon, tone = "brand", trend
         )}
       </div>
       {trend && <Sparkline values={trend} className={cn("mt-4", tones[tone].spark)} />}
-    </div>
+    </Tag>
   );
 }

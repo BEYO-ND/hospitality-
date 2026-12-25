@@ -282,6 +282,7 @@ export function Home({ token, onNavigate }: Props) {
           change={
             occupancyChange !== undefined ? { value: occupancyChange, period: t("home.changePeriod") } : undefined
           }
+          onClick={onNavigate ? () => onNavigate("reports") : undefined}
         />
         <StatCard
           label={t("home.adr")}
@@ -292,6 +293,7 @@ export function Home({ token, onNavigate }: Props) {
           change={adrChange !== undefined ? { value: adrChange } : undefined}
           icon={TrendingUp}
           trend={revenueSeries.map((value, index) => (roomsSeries[index] > 0 ? value / roomsSeries[index] : 0))}
+          onClick={onNavigate ? () => onNavigate("reports") : undefined}
         />
         <StatCard
           label={t("home.revpar")}
@@ -303,12 +305,14 @@ export function Home({ token, onNavigate }: Props) {
           tone="accent"
           trend={revenueSeries}
           change={revenueChange !== undefined ? { value: revenueChange } : undefined}
+          onClick={onNavigate ? () => onNavigate("reports") : undefined}
         />
         <StatCard
           label={t("home.inHouse")}
           value={kpiLoading ? <Skeleton className="h-7 w-12" /> : <CountUp value={inHouse.length} />}
           hint={t("home.hintInHouse")}
           icon={Users}
+          onClick={onNavigate ? () => onNavigate("frontdesk") : undefined}
         />
       </div>
 
