@@ -6,6 +6,7 @@ import {
   applyPosAdjustments,
   applyPosDiscount,
   closePosShift,
+  createMenuItem,
   createPosRefund,
   decidePosRefund,
   ensurePosRoles,
@@ -45,6 +46,8 @@ vi.mock("../api", () => ({
       opened_at: "2026-12-22T09:00:00Z",
     },
   ]),
+  listOutlets: vi.fn().mockResolvedValue([{ id: "out-1", property_id: "prop-1", code: "BAR", name: "Main Bar" }]),
+  createMenuItem: vi.fn().mockResolvedValue({ id: "prod-3", code: "CAKE" }),
   listPosProducts: vi.fn().mockResolvedValue([
     { id: "prod-1", code: "ESP", name: "Espresso", item_type: "beverage", price: "3.5000" },
     { id: "prod-2", code: "TEA", name: "Tea", item_type: "beverage", price: "2.0000" },
@@ -586,4 +589,22 @@ test("voids a parked sale after confirmation", async () => {
   const dialog = await screen.findByRole("dialog");
   fireEvent.click(within(dialog).getByRole("button", { name: "Void" }));
   await waitFor(() => expect(vi.mocked(voidPosSale)).toHaveBeenCalledWith("t", "sale-1"));
+});
+
+test("creates a product from the POS products section", async () => {
+  renderWithQuery(<Pos token="t" />);
+  fireEvent.click(await screen.findByRole("button", { name: "New item" }));
+  const form = document.getElementById("pos-new-item")!;
+  await waitFor(() => expect(within(form).getByRole("option", { name: "Main Bar — BAR" })).toBeInTheDocument());
+  fireEvent.change(within(form).getByLabelText("Code"), { target: { value: "CAKE" } });
+  fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Cake" } });
+  fireEvent.change(within(form).getByRole("combobox", { name: "Outlet" }), { target: { value: "out-1" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Create item" }));
+  await waitFor(() => expect(vi.mocked(createMenuItem)).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(createMenuItem).mock.calls[0][1]).toMatchObject({
+    code: "CAKE",
+    name: "Cake",
+    property_id: "prop-1",
+    outlet_id: "out-1",
+  });
 });

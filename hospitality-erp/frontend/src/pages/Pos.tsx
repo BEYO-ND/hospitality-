@@ -8,6 +8,7 @@ import {
   createPosRefund,
   decidePosRefund,
   closePosShift,
+  createMenuItem,
   ensurePosRoles,
   getPermissions,
   getPosConfig,
@@ -18,6 +19,7 @@ import {
   listPosRefunds,
   listFolios,
   listHeldSales,
+  listOutlets,
   listPosProducts,
   listPosSales,
   listPosTerminals,
@@ -136,10 +138,13 @@ export function Pos({ token }: Props) {
   const [returnSale, setReturnSale] = useState<PosSaleDetail | null>(null);
   const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({});
   const [returnReason, setReturnReason] = useState("");
+  const [showNewItem, setShowNewItem] = useState(false);
+  const [newItem, setNewItem] = useState({ code: "", name: "", property_id: "", outlet_id: "" });
   const scanRef = useRef<HTMLInputElement>(null);
   const debouncedSearch = useDebouncedValue(search, 200);
 
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
+  const outlets = useQuery({ queryKey: ["outlets"], queryFn: () => listOutlets(token) });
   const terminals = useQuery({
     queryKey: ["pos-terminals"],
     queryFn: () => listPosTerminals(token),
@@ -149,6 +154,25 @@ export function Pos({ token }: Props) {
     queryKey: ["pos-products"],
     queryFn: () => listPosProducts(token),
     refetchInterval: 60_000,
+  });
+  const createItemMutation = useMutation({
+    mutationFn: () =>
+      createMenuItem(token, {
+        code: newItem.code.trim(),
+        name: newItem.name.trim(),
+        property_id: newItem.property_id,
+        outlet_id: newItem.outlet_id,
+      }),
+    onSuccess: () => {
+      setNewItem({ code: "", name: "", property_id: propertyId ?? "", outlet_id: "" });
+      setShowNewItem(false);
+      toast(t("pos.itemCreated"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["pos-products"] });
+      void queryClient.invalidateQueries({ queryKey: ["menu-items"] });
+    },
+    onError: (error: Error) => {
+      toast(error.message, "error");
+    },
   });
   const permissions = useQuery({ queryKey: ["permissions"], queryFn: () => getPermissions(token) });
   const can = (code: string) => (permissions.data ?? []).includes(code);
@@ -865,6 +889,62 @@ export function Pos({ token }: Props) {
 
       <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
         <section className="grid content-start gap-2" aria-label={t("pos.products")}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="type-heading text-ink">{t("pos.products")}</h2>
+            <Button
+              variant="secondary"
+              className="min-h-8 px-3 text-xs"
+              aria-expanded={showNewItem}
+              onClick={() => {
+                if (!showNewItem) {
+                  setNewItem({ code: "", name: "", property_id: propertyId ?? "", outlet_id: "" });
+                }
+                setShowNewItem((value) => !value);
+              }}
+            >
+              {t("pos.newItem")}
+            </Button>
+          </div>
+          {showNewItem && (
+            <div id="pos-new-item" className="grid max-w-xl gap-2 rounded-card border border-line bg-surface p-3">
+              <Input
+                aria-label={t("common.code")}
+                placeholder={t("common.code")}
+                value={newItem.code}
+                onChange={(event) => setNewItem({ ...newItem, code: event.target.value })}
+              />
+              <Input
+                aria-label={t("common.name")}
+                placeholder={t("common.name")}
+                value={newItem.name}
+                onChange={(event) => setNewItem({ ...newItem, name: event.target.value })}
+              />
+              <EntitySelect
+                label={t("common.property")}
+                options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
+                value={newItem.property_id}
+                onChange={(property_id) => setNewItem({ ...newItem, property_id, outlet_id: "" })}
+                disabled={properties.isLoading}
+              />
+              <EntitySelect
+                label={t("restaurant.outlet")}
+                options={(outlets.data ?? [])
+                  .filter((o) => !newItem.property_id || o.property_id === newItem.property_id)
+                  .map((o) => ({ value: o.id, label: o.name, description: o.code }))}
+                value={newItem.outlet_id}
+                onChange={(outlet_id) => setNewItem({ ...newItem, outlet_id })}
+                disabled={outlets.isLoading}
+              />
+              <Button
+                className="w-40"
+                disabled={createItemMutation.isPending || !newItem.code.trim() || !newItem.name.trim() || !newItem.property_id || !newItem.outlet_id}
+                onClick={() => createItemMutation.mutate()}
+              >
+                {t("pos.createItem")}
+              </Button>
+              {createItemMutation.error && <InlineError error={createItemMutation.error} />}
+            </div>
+          )}
           {products.isLoading ? (
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
               {Array.from({ length: 6 }).map((_, index) => (
