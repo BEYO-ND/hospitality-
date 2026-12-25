@@ -254,7 +254,11 @@ export function Finance({ token }: Props) {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title={t("finance.title")} subtitle={t("finance.subtitle")} />
+      <PageHeader
+        title={t("finance.title")}
+        subtitle={t("finance.subtitle")}
+        actions={<Button onClick={() => scrollToSection("new-journal")}>{t("finance.createJournal")}</Button>}
+      />
       {error && <InlineError error={error} />}
 
       <Section title={t("finance.journals")}>

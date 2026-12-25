@@ -98,7 +98,11 @@ export function Inventory({ token }: Props) {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title={t("inventory.title")} subtitle={t("inventory.subtitle")} />
+      <PageHeader
+        title={t("inventory.title")}
+        subtitle={t("inventory.subtitle")}
+        actions={<Button onClick={() => scrollToSection("post-movement")}>{t("inventory.post")}</Button>}
+      />
 
       <Section title={t("inventory.balances")}>
         {balances.error ? (

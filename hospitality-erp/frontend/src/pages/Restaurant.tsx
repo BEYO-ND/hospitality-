@@ -23,6 +23,7 @@ import { toast } from "../components/ui/toast";
 import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 import { InlineError } from "../components/feedback/inline-error";
 import { t } from "../i18n/messages";
+import { CopyText } from "../components/ui/copy-text";
 import { scrollToSection } from "../lib/scroll-to-section";
 
 interface Props {
@@ -144,7 +145,11 @@ export function Restaurant({ token }: Props) {
 
   return (
     <section className="grid gap-6">
-      <PageHeader title={t("restaurant.title")} subtitle={t("restaurant.subtitle")} />
+      <PageHeader
+        title={t("restaurant.title")}
+        subtitle={t("restaurant.subtitle")}
+        actions={<Button onClick={() => scrollToSection("new-order")}>{t("restaurant.createOrder")}</Button>}
+      />
       {mutationError && <InlineError error={mutationError} />}
 
       <DataTable
@@ -154,7 +159,7 @@ export function Restaurant({ token }: Props) {
             key: "order_number",
             header: t("common.number"),
             sortable: true,
-            render: (row) => <span className="font-mono">{row.order_number}</span>,
+            render: (row) => <CopyText value={row.order_number} />,
           },
           {
             key: "status_code",

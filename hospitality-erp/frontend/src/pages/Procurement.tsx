@@ -22,6 +22,7 @@ import { StatusBadge } from "../components/ui/badge";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
 import { t } from "../i18n/messages";
+import { CopyText } from "../components/ui/copy-text";
 import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 import { scrollToSection } from "../lib/scroll-to-section";
 
@@ -132,7 +133,11 @@ export function Procurement({ token }: Props) {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title={t("procurement.title")} subtitle={t("procurement.subtitle")} />
+      <PageHeader
+        title={t("procurement.title")}
+        subtitle={t("procurement.subtitle")}
+        actions={<Button onClick={() => scrollToSection("new-request")}>{t("procurement.createRequest")}</Button>}
+      />
       {error && <InlineError error={error} />}
 
       <Section title={t("procurement.requests")}>
@@ -145,7 +150,7 @@ export function Procurement({ token }: Props) {
                 key: "request_number",
                 header: t("common.number"),
                 sortable: true,
-                render: (row) => <span className="font-mono">{row.request_number}</span>,
+                render: (row) => <CopyText value={row.request_number} />,
               },
               { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
               {

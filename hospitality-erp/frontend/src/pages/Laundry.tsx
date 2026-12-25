@@ -98,7 +98,11 @@ export function Laundry({ token }: Props) {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title={t("laundry.title")} subtitle={t("laundry.subtitle")} />
+      <PageHeader
+        title={t("laundry.title")}
+        subtitle={t("laundry.subtitle")}
+        actions={<Button onClick={() => scrollToSection("new-job")}>{t("laundry.createJob")}</Button>}
+      />
       {error && <InlineError error={error} />}
 
       <Section title={t("laundry.jobs")}>
