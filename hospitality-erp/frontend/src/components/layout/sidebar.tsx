@@ -31,6 +31,8 @@ interface Props {
   collapsed?: boolean;
   onReorderPinned?: (fromId: string, toId: string) => void;
   onMovePinned?: (id: string, direction: -1 | 1) => void;
+  /** Show a loading skeleton while modules are being resolved. */
+  loading?: boolean;
 }
 
 export function filterNavGroups(groups: NavGroup[], granted: Set<string>): NavGroup[] {
@@ -249,6 +251,7 @@ export function SidebarNav({
   collapsed = false,
   onReorderPinned,
   onMovePinned,
+  loading = false,
 }: Props) {
   const [query, setQuery] = useState("");
   const synonyms: Record<string, string[]> = {
@@ -332,8 +335,24 @@ export function SidebarNav({
             />
           </div>
         ))}
-        {visibleGroups.length === 0 && (
-          <p className="px-2.5 py-4 text-center text-xs text-white/60">{t("shell.noModules", { query })}</p>
+        {loading && visibleGroups.length === 0 && (
+          <div className="grid gap-2 px-1" aria-hidden="true">
+            {Array.from({ length: 7 }).map((_, index) => (
+              <div
+                key={index}
+                className={cn(
+                  "h-9 animate-pulse rounded-full bg-white/10",
+                  collapsed ? "mx-auto w-10" : "w-full",
+                )}
+                style={{ animationDelay: `${index * 70}ms`, opacity: 1 - index * 0.08 }}
+              />
+            ))}
+          </div>
+        )}
+        {!loading && visibleGroups.length === 0 && (
+          <p className="px-2.5 py-4 text-center text-xs text-white/60">
+            {needle ? t("shell.noModules", { query }) : t("shell.noModulesEmpty")}
+          </p>
         )}
       </div>
     </nav>

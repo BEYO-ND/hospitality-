@@ -763,6 +763,7 @@ export const messages = {
   "shell.modules": "Modules",
   "shell.skipNav": "Skip to navigation",
   "shell.noModules": "No modules match \"{query}\".",
+  "shell.noModulesEmpty": "No modules available.",
   "shell.allProperties": "All properties",
   "shell.workspaceFallback": "Your hospitality workspace",
   "shell.quickCreate": "Quick create",

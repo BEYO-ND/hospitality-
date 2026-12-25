@@ -33,7 +33,7 @@ import { api } from "../api/client";
 import type { PaletteAction } from "../components/layout/command-palette";
 import { NotFound } from "../components/feedback/not-found";
 import { PermissionDenied } from "../components/feedback/permission-denied";
-import { BrandMark, BrandWordmark } from "../components/layout/brand";
+import { BrandMark } from "../components/layout/brand";
 import { RetryStatusBar } from "../components/feedback/retry-status-bar";
 import { Breadcrumbs } from "../components/layout/breadcrumbs";
 import { ErrorBoundary } from "../components/feedback/error-boundary";
@@ -530,12 +530,10 @@ export function Dashboard({ session, onLogout }: Props) {
         <div
           className={cn("relative mb-6 flex items-center gap-2.5", collapsed ? "flex-col justify-center gap-2 px-0" : "px-1")}
         >
-          <div className="grid place-items-center rounded-2xl bg-white/5 p-1 ring-1 ring-white/10">
-            <BrandMark size="md" className="rounded-xl" />
-          </div>
+          <BrandMark size="md" className="rounded-xl bg-white/5 p-1 ring-1 ring-white/10" />
           {!collapsed && (
             <span className="min-w-0 flex-1">
-              <BrandWordmark className="max-h-11 max-w-[170px]" />
+              <span className="block truncate font-display text-base font-semibold text-white">Hospitality Plus</span>
               <span className="mt-0.5 block text-[10px] uppercase tracking-[0.2em] text-white/55">ERP Suite</span>
             </span>
           )}
@@ -564,6 +562,7 @@ export function Dashboard({ session, onLogout }: Props) {
             onPrefetch={(id) => void pageLoaders[id as LoaderId]?.()}
             onReorderPinned={(from, to) => reorderPinned(from, to)}
             onMovePinned={(id, direction) => movePinned(id, direction)}
+            loading={!accessLoaded}
           />
         </div>
         {!collapsed && (
@@ -620,6 +619,7 @@ export function Dashboard({ session, onLogout }: Props) {
                 onPrefetch={(id) => void pageLoaders[id as LoaderId]?.()}
                 onReorderPinned={(from, to) => reorderPinned(from, to)}
                 onMovePinned={(id, direction) => movePinned(id, direction)}
+                loading={!accessLoaded}
               />
             </div>
           </aside>
