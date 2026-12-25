@@ -33,7 +33,7 @@ from app.security.passwords import hash_password
 from app.services.modules import module_code_for
 from app.tenant_context import tenant_session
 
-SEED_VERSION = 1
+SEED_VERSION = 2
 VERSION_SETTING_KEY = "demo.seed_version"
 
 _USAGE_METRICS = (
@@ -86,14 +86,6 @@ async def seed_demo(*, tenant_code: str, email: str, password: str) -> dict:
     async with tenant_session(tenant_id) as session:
         version_row = await _first(session, select(TenantSetting).where(TenantSetting.key == VERSION_SETTING_KEY))
         current_version = int((version_row.value or {}).get("version", 0)) if version_row else 0
-        if current_version >= SEED_VERSION:
-            return {
-                "status": "already_seeded",
-                "seed_version": current_version,
-                "tenant_id": str(tenant_id),
-                "tenant_code": tenant_code,
-                "email": email,
-            }
 
         membership = await _first(
             session,
