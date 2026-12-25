@@ -190,6 +190,8 @@ export function FrontDesk({ token, onNavigate }: Props) {
               value={selectedProperty}
               onChange={setSelectedProperty}
               placeholder={t("frontdesk.allProperties")}
+              emptyMessage="No properties found."
+              emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
             />
           </div>
         </div>
