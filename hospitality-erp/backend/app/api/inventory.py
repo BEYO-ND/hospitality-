@@ -11,6 +11,7 @@ from app.dependencies import TenantPrincipal, get_tenant_session, require_permis
 from app.idempotency import IdempotentRoute
 from app.models.inventory import (
     Batch,
+    Category,
     Item,
     Location,
     ReorderRule,
@@ -230,6 +231,19 @@ async def create_uom(
     except IntegrityError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate UoM code")
     return {"id": str(row.id), "code": row.code}
+
+
+@router.get("/categories")
+async def list_categories(
+    principal: Annotated[TenantPrincipal, Depends(require_permission("inventory.category.read"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> list[dict]:
+    rows = (await session.execute(select(Category).order_by(Category.code))).scalars().all()
+    return [
+        {"id": str(r.id), "code": r.code, "name": r.name, "status": r.status}
+        for r in rows
+        if r.status == "active"
+    ]
 
 
 @router.get("/items")

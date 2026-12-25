@@ -70,6 +70,7 @@ API_PERMISSIONS = [
     "identity.user.reset_password",
     "identity.user.update",
     "inventory.balance.read",
+    "inventory.category.read",
     "inventory.count.create",
     "inventory.count.post",
     "inventory.count.read",

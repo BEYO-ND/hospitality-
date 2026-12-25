@@ -35,6 +35,7 @@ from app.tenant_context import tenant_session
 
 PERMISSION_CODES = [
     "inventory.balance.read",
+    "inventory.category.read",
     "inventory.movement.read",
     "inventory.movement.create",
     "inventory.count.create",
@@ -134,6 +135,9 @@ async def _scenario() -> None:
             assert new_uom.status_code == 201
             duplicate_uom = await client.post("/api/v1/uoms", json={"code": "L", "name": "Litre", "dimension": "volume"}, headers=headers)
             assert duplicate_uom.status_code == 409
+            categories = await client.get("/api/v1/categories", headers=headers)
+            assert len(categories.json()) == 1
+
             items = await client.get("/api/v1/items", headers=headers)
             assert len(items.json()) == 1
             new_item = await client.post(
