@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   listInventoryItems,
   listProperties,
@@ -56,6 +56,11 @@ export function Inventory({ token }: Props) {
     !!movement.uom_id &&
     movement.quantity.trim() !== "" &&
     Number(movement.quantity) > 0;
+
+  const lowStock = useMemo(
+    () => (balances.data ?? []).filter((row) => Number(row.quantity) <= 0),
+    [balances.data],
+  );
   useUnsavedChanges(!!(movement.property_id || movement.item_id || movement.warehouse_id || movement.uom_id || (movement.quantity && movement.quantity !== "0") || (movement.unit_cost && movement.unit_cost !== "0")));
   const post = useMutation({
     mutationFn: () =>
@@ -104,6 +109,12 @@ export function Inventory({ token }: Props) {
         actions={<Button onClick={() => scrollToSection("post-movement")}>{t("inventory.post")}</Button>}
       />
 
+      {lowStock.length > 0 && (
+        <div className="rounded-card border border-warning/30 bg-warning/5 p-3 text-sm">
+          <p className="font-medium text-ink">{t("inventory.lowStockTitle", { count: lowStock.length })}</p>
+          <p className="mt-1 text-muted">{t("inventory.lowStockDesc")}</p>
+        </div>
+      )}
       <Section title={t("inventory.balances")}>
         {balances.error ? (
           <ErrorState message={balances.error.message} onRetry={() => void balances.refetch()} />

@@ -303,6 +303,8 @@ export const messages = {
   "inventory.balances": "Balances",
   "inventory.movements": "Recent movements",
   "inventory.postMovement": "Post movement",
+  "inventory.lowStockTitle": "{count} item(s) at or below zero stock",
+  "inventory.lowStockDesc": "Review these balances and post a receipt or adjustment to avoid stockouts.",
   "inventory.balancesCaption": "Stock balances",
   "inventory.movementsCaption": "Recent stock movements",
   "inventory.item": "Item",
