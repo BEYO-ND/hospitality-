@@ -23,6 +23,7 @@ import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
+import { StatusLegend } from "../components/ui/status-legend";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
 import { useUnsavedChanges } from "../lib/use-unsaved-changes";
@@ -254,6 +255,7 @@ export function Housekeeping({ token }: Props) {
           </div>
         }
       >
+        <StatusLegend statuses={["dirty","cleaning","inspected","clean"]} className="mb-3" />
         {taskView === "board" ? (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             {BOARD_COLUMNS.map((column) => {

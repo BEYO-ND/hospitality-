@@ -20,6 +20,7 @@ import { Button } from "../components/ui/button";
 import { EntitySelect } from "../components/ui/entity-select";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
+import { StatusLegend } from "../components/ui/status-legend";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
 import { formatMoney } from "../lib/format";
@@ -262,6 +263,7 @@ export function Finance({ token }: Props) {
       {error && <InlineError error={error} />}
 
       <Section title={t("finance.journals")}>
+        <StatusLegend statuses={["draft","posted"]} className="mb-3" />
         <DataTable
           storageKey="finance-journals"
           caption={t("finance.captionJournals")}
