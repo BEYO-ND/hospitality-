@@ -18,6 +18,7 @@ import { ErrorState } from "../components/feedback/error-state";
 import { PageHeader, Section } from "../components/layout/page";
 import { formatMoney } from "../lib/format";
 import { t } from "../i18n/messages";
+import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 import { scrollToSection } from "../lib/scroll-to-section";
 import { toast } from "../components/ui/toast";
 
@@ -55,6 +56,7 @@ export function Inventory({ token }: Props) {
     !!movement.uom_id &&
     movement.quantity.trim() !== "" &&
     Number(movement.quantity) > 0;
+  useUnsavedChanges(!!(movement.property_id || movement.item_id || movement.warehouse_id || movement.uom_id || (movement.quantity && movement.quantity !== "0") || (movement.unit_cost && movement.unit_cost !== "0")));
   const post = useMutation({
     mutationFn: () =>
       postStockMovement(token, {

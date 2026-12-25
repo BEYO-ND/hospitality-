@@ -26,6 +26,7 @@ import { formatMoney } from "../lib/format";
 import { scrollToSection } from "../lib/scroll-to-section";
 import { toast } from "../components/ui/toast";
 import { t } from "../i18n/messages";
+import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 
 type JournalRow = Awaited<ReturnType<typeof listJournalEntries>>[number];
 type ApRow = Awaited<ReturnType<typeof listApInvoices>>[number];
@@ -62,6 +63,12 @@ export function Finance({ token }: Props) {
   const [journalForm, setJournalForm] = useState(emptyJournal);
   const [apForm, setApForm] = useState(emptyAp);
   const [paymentForm, setPaymentForm] = useState(emptyPayment);
+
+  useUnsavedChanges(
+    !!(journalForm.accounting_book_id || journalForm.financial_period_id || journalForm.posting_date || journalForm.debit_account_id || journalForm.credit_account_id || (journalForm.debit_amount && journalForm.debit_amount !== "0") || (journalForm.credit_amount && journalForm.credit_amount !== "0")) ||
+    !!(apForm.property_id || apForm.legal_entity_id || apForm.accounting_book_id || apForm.supplier_id || apForm.invoice_number || apForm.invoice_date || (apForm.total_amount && apForm.total_amount !== "0")) ||
+    !!(paymentForm.legal_entity_id || paymentForm.invoice_id || (paymentForm.amount && paymentForm.amount !== "0")),
+  );
 
   const journals = useQuery({ queryKey: ["journal-entries"], queryFn: () => listJournalEntries(token) });
   const aps = useQuery({ queryKey: ["ap-invoices"], queryFn: () => listApInvoices(token) });

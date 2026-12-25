@@ -22,6 +22,7 @@ import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
 import { formatMoney } from "../lib/format";
 import { t } from "../i18n/messages";
+import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 import { scrollToSection } from "../lib/scroll-to-section";
 
 type SubscriptionRow = Awaited<ReturnType<typeof listSubscriptions>>[number];
@@ -79,6 +80,14 @@ export function Billing({ token }: Props) {
     Number(periodForm.year) >= 2000 &&
     Number(periodForm.month) >= 1 &&
     Number(periodForm.month) <= 12;
+
+  useUnsavedChanges(
+    !!(subscriptionForm.plan_id || (subscriptionForm.base_amount && subscriptionForm.base_amount !== "0") || subscriptionForm.currency_code !== "LKR" || subscriptionForm.start_date !== today || subscriptionForm.billing_interval !== "monthly") ||
+    !!(periodForm.year !== String(new Date().getFullYear()) || periodForm.month !== String(new Date().getMonth() + 1)) ||
+    !!(moduleForm.module_id || (moduleForm.fee_amount && moduleForm.fee_amount !== "0")) ||
+    !!(propertyForm.property_id || (propertyForm.amount && propertyForm.amount !== "0")) ||
+    taxRate !== "0",
+  );
 
   const createSub = useMutation({
     mutationFn: () => createSubscription(token, subscriptionForm),

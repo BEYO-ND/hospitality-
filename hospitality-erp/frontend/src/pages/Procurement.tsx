@@ -22,6 +22,7 @@ import { StatusBadge } from "../components/ui/badge";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
 import { t } from "../i18n/messages";
+import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 import { scrollToSection } from "../lib/scroll-to-section";
 
 type PurchaseRequest = Awaited<ReturnType<typeof listPurchaseRequests>>[number];
@@ -46,6 +47,11 @@ export function Procurement({ token }: Props) {
   const [selectedRequest, setSelectedRequest] = useState<string | null>(null);
   const [request, setRequest] = useState(emptyRequest);
   const [order, setOrder] = useState(emptyOrder);
+
+  useUnsavedChanges(
+    !!request.property_id || !!request.description || (request.quantity && request.quantity !== "1") || (request.estimated_unit_cost && request.estimated_unit_cost !== "0") ||
+    !!order.supplier_id || !!order.legal_entity_id,
+  );
 
   const requests = useQuery({ queryKey: ["purchase-requests"], queryFn: () => listPurchaseRequests(token) });
   const orders = useQuery({ queryKey: ["purchase-orders"], queryFn: () => listPurchaseOrders(token) });

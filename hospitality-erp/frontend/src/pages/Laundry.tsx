@@ -19,6 +19,7 @@ import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
 import { formatMoney } from "../lib/format";
 import { t } from "../i18n/messages";
+import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 import { scrollToSection } from "../lib/scroll-to-section";
 
 type LaundryJob = Awaited<ReturnType<typeof listLaundryJobs>>[number];
@@ -42,6 +43,11 @@ export function Laundry({ token }: Props) {
   const linenTypes = useQuery({ queryKey: ["linen-types"], queryFn: () => listLinenTypes(token) });
   const conditions = useQuery({ queryKey: ["linen-conditions"], queryFn: () => listLinenConditions(token) });
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["laundry-jobs"] });
+
+  useUnsavedChanges(
+    !!jobForm.property_id || !!jobForm.provider_id || jobForm.service_mode !== "internal" ||
+    !!lineForm.linen_type_id || (lineForm.quantity && lineForm.quantity !== "1") || (lineForm.unit_cost && lineForm.unit_cost !== "0") || lineForm.condition_code !== "clean",
+  );
 
   const create = useMutation({
     mutationFn: () =>
