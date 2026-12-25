@@ -779,21 +779,22 @@ export function Dashboard({ session, onLogout }: Props) {
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => visit(tab.id)}
                   className={cn(
-                    "relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[10px] font-medium transition-all duration-200",
+                    "relative flex min-h-14 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl px-1 py-2 text-[10px] font-medium transition-all duration-200",
                     isActive
-                      ? "bg-surface text-brand-strong shadow-[0_6px_16px_-10px_rgba(17,17,17,0.45)] ring-1 ring-line/70"
+                      ? "text-brand-strong shadow-[0_6px_16px_-10px_rgba(17,17,17,0.45)] ring-1 ring-line/70"
                       : "text-muted hover:bg-surface/70 hover:text-ink active:scale-[0.98]",
                   )}
                 >
+                  {isActive && <span aria-hidden="true" className="nav-liquid-indicator absolute inset-0 bg-surface" />}
                   <span
                     className={cn(
-                      "grid h-7 w-7 place-items-center rounded-lg transition-all duration-200",
+                      "relative grid h-7 w-7 place-items-center rounded-lg transition-all duration-200",
                       isActive ? "bg-brand-soft text-brand-strong" : "text-current",
                     )}
                   >
                     <Icon size={18} aria-hidden="true" />
                   </span>
-                  <span className="truncate">{tab.label}</span>
+                  <span className="relative truncate">{tab.label}</span>
                   {isActive && <span aria-hidden="true" className="absolute bottom-1 h-1 w-1 rounded-full bg-brand" />}
                 </a>
               </li>

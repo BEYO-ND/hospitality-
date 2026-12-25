@@ -194,23 +194,24 @@ export function SidebarNav({
                         "relative flex flex-1 items-center gap-2.5 overflow-hidden rounded-full text-left text-sm transition-all duration-200 ease-out",
                         collapsed ? "justify-center px-0 py-2.5" : "px-3.5 py-2",
                         isActive
-                          ? "bg-brand-soft font-semibold text-brand-strong shadow-[0_4px_14px_-6px_rgba(0,0,0,0.35)]"
+                          ? "font-semibold text-brand-strong shadow-[0_4px_14px_-6px_rgba(0,0,0,0.35)]"
                           : "text-white/90 hover:translate-x-0.5 hover:bg-white/10 hover:text-white",
                       )}
                     >
+                      {isActive && <span aria-hidden="true" className="nav-liquid-indicator absolute inset-0 bg-brand-soft" />}
                       {Icon && (
                         <Icon
                           size={collapsed ? ICON.lg : ICON.md}
                           aria-hidden="true"
                           className={cn(
-                            "shrink-0 transition-colors",
+                            "relative shrink-0 transition-colors",
                             isActive ? "text-brand-strong" : "text-white/70 group-hover:text-white",
                           )}
                         />
                       )}
-                      <span className={cn("truncate", collapsed && "sr-only")}>{item.label}</span>
+                      <span className={cn("relative truncate", collapsed && "sr-only")}>{item.label}</span>
                       {isActive && !collapsed && (
-                        <span aria-hidden="true" className="ml-auto h-1.5 w-1.5 rounded-full bg-accent" />
+                        <span aria-hidden="true" className="relative ml-auto h-1.5 w-1.5 rounded-full bg-accent" />
                       )}
                     </button>
                     {onTogglePin && !collapsed && (
