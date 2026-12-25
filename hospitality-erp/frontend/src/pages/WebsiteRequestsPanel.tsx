@@ -126,7 +126,11 @@ export function WebsiteRequestsPanel({ token }: Props) {
           ) : requests.error ? (
             <ErrorState message={requests.error.message} onRetry={() => void requests.refetch()} />
           ) : rows.length === 0 ? (
-            <EmptyState title="No website requests" description="New requests submitted from connected property websites will appear here." />
+            <EmptyState
+              title="No website requests"
+              description="New requests submitted from connected property websites will appear here. If you haven't connected a website yet, set it up in Integrations."
+              action={<a href="#integrations" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/50">Open Integrations</a>}
+            />
           ) : (
             <DataTable<BookingRequestRow>
               rows={rows}
