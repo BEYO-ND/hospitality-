@@ -56,12 +56,38 @@ export function SidebarNav({
   const [query, setQuery] = useState("");
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const synonyms: Record<string, string[]> = {
+    reservations: ["booking", "bookings", "reservation"],
+    frontdesk: ["front desk", "arrival", "arrivals", "departure", "departures", "check in", "check-in", "check out", "check-out"],
+    guests: ["guest", "profiles", "customer", "customers"],
+    folio: ["bill", "billing", "invoice", "payment", "ledger"],
+    housekeeping: ["cleaning", "rooms", "housekeeping"],
+    pos: ["point of sale", "cashier", "register", "sale"],
+    restaurant: ["dining", "orders", "food", "menu"],
+    kitchen: ["kds", "tickets", "cooking"],
+    inventory: ["stock", "items", "warehouse"],
+    procurement: ["purchase", "purchasing", "supplier", "suppliers", "po"],
+    laundry: ["linen", "washing"],
+    finance: ["accounting", "journal", "ap", "payments"],
+    billing: ["subscription", "saas", "plan"],
+    hr: ["payroll", "employees", "leave", "shifts"],
+    properties: ["property", "buildings", "units", "rooms"],
+    access: ["users", "roles", "permissions", "security"],
+    notifications: ["messages", "alerts", "templates"],
+    platform: ["admin", "tenants", "platform"],
+    reports: ["analytics", "reporting", "stats"],
+    permissions: ["rights", "access control"],
+    home: ["dashboard", "overview"],
+  };
   const needle = query.trim().toLowerCase();
   const visibleGroups = needle
     ? groups
         .map((group) => ({
           ...group,
-          items: group.items.filter((item) => item.label.toLowerCase().includes(needle)),
+          items: group.items.filter((item) => {
+            const hay = `${item.label} ${(synonyms[item.id] ?? []).join(" ")}`.toLowerCase();
+            return hay.includes(needle);
+          }),
         }))
         .filter((group) => group.items.length > 0)
     : groups;
