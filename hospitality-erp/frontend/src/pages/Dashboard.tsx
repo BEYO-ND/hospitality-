@@ -318,13 +318,18 @@ export function Dashboard({ session, onLogout }: Props) {
     }
     const listRect = list.getBoundingClientRect();
     const rect = activeEl.getBoundingClientRect();
-    setTabIndicator({
+    const next = {
       left: rect.left - listRect.left,
       width: rect.width,
       top: rect.top - listRect.top,
       height: rect.height,
       visible: true,
-    });
+    };
+    setTabIndicator((prev) =>
+      prev.visible && prev.left === next.left && prev.width === next.width && prev.top === next.top && prev.height === next.height
+        ? prev
+        : next,
+    );
   }, [view, visibleTabs.length]);
 
   useEffect(() => {
@@ -335,13 +340,18 @@ export function Dashboard({ session, onLogout }: Props) {
       if (!tabsListRef.current || !activeEl) return;
       const listRect = tabsListRef.current.getBoundingClientRect();
       const rect = activeEl.getBoundingClientRect();
-      setTabIndicator({
+      const next = {
         left: rect.left - listRect.left,
         width: rect.width,
         top: rect.top - listRect.top,
         height: rect.height,
         visible: true,
-      });
+      };
+      setTabIndicator((prev) =>
+        prev.visible && prev.left === next.left && prev.width === next.width && prev.top === next.top && prev.height === next.height
+          ? prev
+          : next,
+      );
     };
     if (typeof ResizeObserver !== "undefined") {
       const ro = new ResizeObserver(measure);

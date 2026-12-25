@@ -86,13 +86,18 @@ function NavGroupList({
     }
     const listRect = list.getBoundingClientRect();
     const rect = activeEl.getBoundingClientRect();
-    setIndicator({
+    const next = {
       top: rect.top - listRect.top,
       left: rect.left - listRect.left,
       width: rect.width,
       height: rect.height,
       visible: true,
-    });
+    };
+    setIndicator((prev) =>
+      prev.visible && prev.top === next.top && prev.left === next.left && prev.width === next.width && prev.height === next.height
+        ? prev
+        : next,
+    );
   }, [active, group.items, collapsed]);
 
   // Re-measure on resize (responsive/collapse changes).
@@ -104,13 +109,18 @@ function NavGroupList({
       if (!listRef.current || !activeEl || !group.items.some((item) => item.id === active)) return;
       const listRect = listRef.current.getBoundingClientRect();
       const rect = activeEl.getBoundingClientRect();
-      setIndicator({
+      const next = {
         top: rect.top - listRect.top,
         left: rect.left - listRect.left,
         width: rect.width,
         height: rect.height,
         visible: true,
-      });
+      };
+      setIndicator((prev) =>
+        prev.visible && prev.top === next.top && prev.left === next.left && prev.width === next.width && prev.height === next.height
+          ? prev
+          : next,
+      );
     });
     ro.observe(list);
     return () => ro.disconnect();
