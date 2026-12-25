@@ -3,7 +3,9 @@ import { useState } from "react";
 import {
   addLaundryLine,
   createLaundryJob,
+  createLinenType,
   laundryAction,
+  listInventoryItems,
   listLaundryJobs,
   listLaundryProviders,
   listLinenConditions,
@@ -22,6 +24,7 @@ import { formatMoney } from "../lib/format";
 import { t } from "../i18n/messages";
 import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 import { scrollToSection } from "../lib/scroll-to-section";
+import { toast } from "../components/ui/toast";
 
 type LaundryJob = Awaited<ReturnType<typeof listLaundryJobs>>[number];
 
@@ -37,17 +40,20 @@ export function Laundry({ token }: Props) {
   const [jobForm, setJobForm] = useState(emptyJob);
   const [lineForm, setLineForm] = useState(emptyLine);
   const [selected, setSelected] = useState<string | null>(null);
+  const [newLinen, setNewLinen] = useState({ code: "", name: "", size: "", inventory_item_id: "" });
 
   const jobs = useQuery({ queryKey: ["laundry-jobs"], queryFn: () => listLaundryJobs(token) });
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
   const providers = useQuery({ queryKey: ["laundry-providers"], queryFn: () => listLaundryProviders(token) });
   const linenTypes = useQuery({ queryKey: ["linen-types"], queryFn: () => listLinenTypes(token) });
   const conditions = useQuery({ queryKey: ["linen-conditions"], queryFn: () => listLinenConditions(token) });
+  const inventoryItems = useQuery({ queryKey: ["inventory-items"], queryFn: () => listInventoryItems(token) });
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["laundry-jobs"] });
 
   useUnsavedChanges(
     !!jobForm.property_id || !!jobForm.provider_id || jobForm.service_mode !== "internal" ||
-    !!lineForm.linen_type_id || (lineForm.quantity && lineForm.quantity !== "1") || (lineForm.unit_cost && lineForm.unit_cost !== "0") || lineForm.condition_code !== "clean",
+    !!lineForm.linen_type_id || (lineForm.quantity && lineForm.quantity !== "1") || (lineForm.unit_cost && lineForm.unit_cost !== "0") || lineForm.condition_code !== "clean" ||
+    !!newLinen.code || !!newLinen.name || !!newLinen.size || !!newLinen.inventory_item_id,
   );
 
   const create = useMutation({
@@ -87,6 +93,22 @@ export function Laundry({ token }: Props) {
       setJobForm(emptyJob);
     },
     onSettled: invalidate,
+  });
+  const createLinen = useMutation({
+    mutationFn: () =>
+      createLinenType(token, {
+        code: newLinen.code.trim(),
+        name: newLinen.name.trim(),
+        size: newLinen.size.trim() || undefined,
+        inventory_item_id: newLinen.inventory_item_id,
+      }),
+    onSuccess: () => {
+      setNewLinen({ code: "", name: "", size: "", inventory_item_id: "" });
+      void queryClient.invalidateQueries({ queryKey: ["linen-types"] });
+    },
+    onError: (error: Error) => {
+      toast(error.message, "error");
+    },
   });
   const addLine = useMutation({ mutationFn: () => addLaundryLine(token, selected!, lineForm), onSuccess: invalidate });
   const action = useMutation({
@@ -148,6 +170,74 @@ export function Laundry({ token }: Props) {
             </Button>
           }
         />
+      </Section>
+
+      <Section title={t("laundry.linenItems")}>
+        <div className="grid gap-4">
+          <div className="flex flex-wrap gap-2">
+            {(linenTypes.data ?? []).length === 0 ? (
+              <p className="text-sm text-muted">{t("laundry.noLinenItems")}</p>
+            ) : (
+              (linenTypes.data ?? []).map((lt) => (
+                <span
+                  key={lt.id}
+                  className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs"
+                >
+                  <span className="font-medium text-ink">{lt.name}</span>
+                  <code className="text-muted">{lt.code}</code>
+                </span>
+              ))
+            )}
+          </div>
+          <div id="new-linen-item" className="grid max-w-xl gap-2 rounded-card border border-line bg-surface p-3">
+            <h3 className="text-sm font-semibold">{t("laundry.newLinenItem")}</h3>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Input
+                aria-label={t("common.code")}
+                placeholder={t("common.code")}
+                value={newLinen.code}
+                onChange={(event) => setNewLinen({ ...newLinen, code: event.target.value })}
+              />
+              <Input
+                aria-label={t("common.name")}
+                placeholder={t("common.name")}
+                value={newLinen.name}
+                onChange={(event) => setNewLinen({ ...newLinen, name: event.target.value })}
+              />
+              <Input
+                aria-label={t("common.size")}
+                placeholder={t("common.size")}
+                value={newLinen.size}
+                onChange={(event) => setNewLinen({ ...newLinen, size: event.target.value })}
+              />
+            </div>
+            <EntitySelect
+              label={t("laundry.inventoryItem")}
+              options={(inventoryItems.data ?? []).map((item) => ({
+                value: item.id,
+                label: item.name,
+                description: item.code,
+              }))}
+              value={newLinen.inventory_item_id}
+              onChange={(inventory_item_id) => setNewLinen({ ...newLinen, inventory_item_id })}
+              disabled={inventoryItems.isLoading}
+            />
+            <Button
+              className="w-40"
+              variant="secondary"
+              disabled={
+                createLinen.isPending ||
+                !newLinen.code.trim() ||
+                !newLinen.name.trim() ||
+                !newLinen.inventory_item_id
+              }
+              onClick={() => createLinen.mutate()}
+            >
+              {t("laundry.createLinenItem")}
+            </Button>
+            {createLinen.error && <InlineError error={createLinen.error} />}
+          </div>
+        </div>
       </Section>
 
       <Section title={t("laundry.newJob")}>

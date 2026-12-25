@@ -41,6 +41,7 @@ PERMISSION_CODES = [
     "laundry.condition.change",
     "laundry.provider_price.read",
     "laundry.provider_price.create",
+    "laundry.linen_type.create",
 ]
 
 
@@ -110,7 +111,7 @@ async def _scenario() -> None:
                     assigned_at=datetime.now(timezone.utc),
                 )
             )
-            property_id, linen_type_id, provider_id = prop.id, linen_type.id, provider.id
+            property_id, linen_type_id, provider_id, item_id = prop.id, linen_type.id, provider.id, item.id
             membership_id = membership.id
 
         headers = {"X-Tenant-Id": str(tenant_id), "X-Membership-Id": str(membership_id)}
@@ -129,6 +130,22 @@ async def _scenario() -> None:
                 headers=headers,
             )
             assert internal_with_provider.status_code == 409
+
+            new_linen_type = await client.post(
+                "/api/v1/laundry/linen-types",
+                json={"inventory_item_id": str(item_id), "code": "TOWEL", "name": "Bath Towel", "size": "70x140"},
+                headers=headers,
+            )
+            assert new_linen_type.status_code == 201
+            duplicate_linen_type = await client.post(
+                "/api/v1/laundry/linen-types",
+                json={"inventory_item_id": str(item_id), "code": "TOWEL", "name": "Bath Towel"},
+                headers=headers,
+            )
+            assert duplicate_linen_type.status_code == 409
+            linen_types = await client.get("/api/v1/laundry/linen-types", headers=headers)
+            assert linen_types.status_code == 200
+            assert [row["name"] for row in linen_types.json()] == ["Bath Towel", "Bed Sheet"]
 
             job = await client.post(
                 "/api/v1/laundry-jobs",

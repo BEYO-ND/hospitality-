@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.models.laundry import Job, LinenCondition, LinenType, Provider, ProviderPrice
-from app.schemas.laundry import LaundryJobCreate, LaundryLineCreate, LinenConditionChange, ProviderPriceCreate
+from app.schemas.laundry import LaundryJobCreate, LaundryLineCreate, LinenConditionChange, LinenTypeCreate, ProviderPriceCreate
 from app.services import laundry as service
 
 router = APIRouter(prefix="/api/v1", tags=["laundry"])
@@ -38,6 +38,21 @@ async def list_linen_types(
         for r in rows
         if r.status == "active"
     ]
+
+
+@router.post("/laundry/linen-types", status_code=status.HTTP_201_CREATED)
+async def create_linen_type(
+    payload: LinenTypeCreate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("laundry.linen_type.create"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = LinenType(tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump())
+    session.add(row)
+    try:
+        await session.flush()
+    except IntegrityError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate linen type code")
+    return {"id": str(row.id), "code": row.code, "name": row.name, "status": row.status}
 
 
 @router.get("/laundry/providers")

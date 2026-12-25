@@ -8,6 +8,13 @@ from pydantic import Field
 from app.schemas.base import ApiModel
 
 
+class LinenTypeCreate(ApiModel):
+    inventory_item_id: uuid.UUID
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=160)
+    size: str | None = Field(default=None, max_length=80)
+
+
 class LaundryJobCreate(ApiModel):
     property_id: uuid.UUID
     service_mode: str = "internal"

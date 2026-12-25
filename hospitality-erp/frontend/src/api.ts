@@ -1127,6 +1127,24 @@ export function listLinenTypes(token: string): Promise<LinenTypeRow[]> {
   return request<LinenTypeRow[]>("/laundry/linen-types", { headers: auth(token) });
 }
 
+export interface LinenTypeCreate {
+  inventory_item_id: string;
+  code: string;
+  name: string;
+  size?: string;
+}
+
+export function createLinenType(
+  token: string,
+  body: LinenTypeCreate,
+): Promise<{ id: string; code: string; name: string; status: string }> {
+  return request<{ id: string; code: string; name: string; status: string }>("/laundry/linen-types", {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
+}
+
 export function listLaundryProviders(token: string): Promise<LaundryProviderRow[]> {
   return request<LaundryProviderRow[]>("/laundry/providers", { headers: auth(token) });
 }

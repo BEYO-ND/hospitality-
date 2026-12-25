@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
-import { addLaundryLine, createLaundryJob, laundryAction } from "../api";
+import { addLaundryLine, createLaundryJob, createLinenType, laundryAction } from "../api";
 import { Laundry } from "./Laundry";
 
 vi.mock("../api", () => ({
@@ -16,12 +16,14 @@ vi.mock("../api", () => ({
     .fn()
     .mockResolvedValue([{ id: "provider-1", code: "CLEAN", name: "City Linen Co", status: "active" }]),
   listLinenTypes: vi.fn().mockResolvedValue([{ id: "linen-1", code: "SHEET", name: "Queen sheet", status: "active" }]),
+  listInventoryItems: vi.fn().mockResolvedValue([{ id: "item-1", code: "SHEET", name: "Bed Sheet", status: "active", property_id: null, base_uom_id: "u1" }]),
   listLinenConditions: vi.fn().mockResolvedValue([
     { code: "clean", name: "Clean", is_terminal: false, sort_order: 1 },
     { code: "used", name: "Used", is_terminal: false, sort_order: 2 },
     { code: "discarded", name: "Discarded", is_terminal: true, sort_order: 3 },
   ]),
   createLaundryJob: vi.fn().mockResolvedValue({ id: "job-2", job_number: "LJ-2", status: "draft" }),
+  createLinenType: vi.fn().mockResolvedValue({ id: "linen-2", code: "TOWEL", name: "Bath Towel", status: "active" }),
   addLaundryLine: vi.fn().mockResolvedValue({ id: "line-1", total_cost: "10.0000" }),
   laundryAction: vi.fn().mockResolvedValue({
     id: "job-1",
@@ -46,7 +48,7 @@ test("lists jobs and creates an outsourced job using a named provider", async ()
   fireEvent.change(screen.getByRole("combobox", { name: "Service mode" }), { target: { value: "outsourced" } });
   expect(await screen.findByRole("option", { name: "City Linen Co — CLEAN" })).toBeInTheDocument();
   fireEvent.change(screen.getByRole("combobox", { name: "Laundry provider" }), { target: { value: "provider-1" } });
-  fireEvent.click(screen.getByRole("button", { name: /create job/i }));
+  fireEvent.click(within(document.getElementById("new-job")!).getByRole("button", { name: /create job/i }));
   await waitFor(() =>
     expect(vi.mocked(createLaundryJob)).toHaveBeenCalledWith("t", {
       property_id: "prop-1",
@@ -55,6 +57,23 @@ test("lists jobs and creates an outsourced job using a named provider", async ()
       provider_id: "provider-1",
     }),
   );
+});
+
+test("creates a linen type from the laundry screen", async () => {
+  renderWithQuery(<Laundry token="t" />);
+  await screen.findByText("LJ-1");
+  const form = document.getElementById("new-linen-item")!;
+  fireEvent.change(within(form).getByLabelText("Code"), { target: { value: "TOWEL" } });
+  fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Bath Towel" } });
+  await waitFor(() => expect(within(form).getByRole("option", { name: "Bed Sheet — SHEET" })).toBeInTheDocument());
+  fireEvent.change(within(form).getByRole("combobox", { name: "Inventory item" }), { target: { value: "item-1" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Create linen item" }));
+  await waitFor(() => expect(vi.mocked(createLinenType)).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(createLinenType).mock.calls[0][1]).toMatchObject({
+    code: "TOWEL",
+    name: "Bath Towel",
+    inventory_item_id: "item-1",
+  });
 });
 
 test("adds a line with a readable linen type and condition, then dispatches", async () => {

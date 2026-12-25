@@ -90,6 +90,7 @@ API_PERMISSIONS = [
     "laundry.job.dispatch",
     "laundry.job.read",
     "laundry.job.receive",
+    "laundry.linen_type.create",
     "operations.housekeeping.assign",
     "operations.housekeeping.complete",
     "operations.housekeeping.create",
