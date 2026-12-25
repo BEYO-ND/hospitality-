@@ -290,7 +290,8 @@ export function PropertyManagement({ token }: Props) {
   );
 }
 
-function PropertiesTable({ data, isLoading, error, onRetry }: { data?: any[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
+type TableRow = { id: string };
+function PropertiesTable<T extends TableRow>({ data, isLoading, error, onRetry }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
   if (isLoading) {
     return <Skeleton className="h-64" />;
   }
@@ -317,7 +318,7 @@ function PropertiesTable({ data, isLoading, error, onRetry }: { data?: any[]; is
   );
 }
 
-function OrganizationsTable({ data, isLoading, error, onRetry }: { data?: any[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
+function OrganizationsTable<T extends TableRow>({ data, isLoading, error, onRetry }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
   if (isLoading) {
     return <Skeleton className="h-64" />;
   }
@@ -344,7 +345,7 @@ function OrganizationsTable({ data, isLoading, error, onRetry }: { data?: any[];
   );
 }
 
-function LegalEntitiesTable({ data, isLoading, error, onRetry }: { data?: any[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
+function LegalEntitiesTable<T extends TableRow>({ data, isLoading, error, onRetry }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
   if (isLoading) {
     return <Skeleton className="h-64" />;
   }
@@ -370,7 +371,7 @@ function LegalEntitiesTable({ data, isLoading, error, onRetry }: { data?: any[];
   );
 }
 
-function RoomCategoriesTable({ data, isLoading, error, onRetry }: { data?: any[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
+function RoomCategoriesTable<T extends TableRow>({ data, isLoading, error, onRetry }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
   if (isLoading) return <Skeleton className="h-64" />;
   if (error) return <ErrorState message={error.message} onRetry={onRetry} />;
   if (!data || data.length === 0) return <EmptyState title="No room categories" description="Create a room category before adding rooms" />;
@@ -387,7 +388,7 @@ function RoomCategoriesTable({ data, isLoading, error, onRetry }: { data?: any[]
   );
 }
 
-function RoomsTable({ data, isLoading, error, onRetry }: { data?: any[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
+function RoomsTable<T extends TableRow>({ data, isLoading, error, onRetry }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
   if (isLoading) return <Skeleton className="h-64" />;
   if (error) return <ErrorState message={error.message} onRetry={onRetry} />;
   if (!data || data.length === 0) return <EmptyState title="No rooms" description="Create the first room for this property" />;
@@ -404,7 +405,7 @@ function RoomsTable({ data, isLoading, error, onRetry }: { data?: any[]; isLoadi
   );
 }
 
-function DepartmentsTable({ data, isLoading, error, onRetry }: { data?: any[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
+function DepartmentsTable<T extends TableRow>({ data, isLoading, error, onRetry }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
   if (isLoading) {
     return <Skeleton className="h-64" />;
   }

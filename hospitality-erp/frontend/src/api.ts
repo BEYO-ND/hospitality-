@@ -2052,35 +2052,37 @@ export function globalSearch(token: string, query: string, types?: string): Prom
   return request<SearchResult[]>(`/search?${params}`, { headers: auth(token) });
 }
 
-export function listPropertyLegalEntities(token: string, propertyId: string): Promise<any[]> {
-  return request<any[]>(`/properties/${propertyId}/legal-entity-mappings`, { headers: auth(token) });
+export interface PropertyLegalEntityRow { id: string; legal_entity_id?: string; relationship_type?: string; is_primary?: boolean; effective_from?: string; effective_to?: string; [key: string]: unknown; }
+export function listPropertyLegalEntities(token: string, propertyId: string): Promise<PropertyLegalEntityRow[]> {
+  return request<PropertyLegalEntityRow[]>(`/properties/${propertyId}/legal-entity-mappings`, { headers: auth(token) });
 }
 
-export function setupPropertyFinance(token: string, propertyId: string, body: { property_id: string; legal_entity_id: string; effective_from: string; accounting_book_code: string; accounting_book_name: string }): Promise<any> {
+export function setupPropertyFinance(token: string, propertyId: string, body: { property_id: string; legal_entity_id: string; effective_from: string; accounting_book_code: string; accounting_book_name: string }): Promise<Record<string, unknown>> {
   return request(`/properties/${propertyId}/finance-setup`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
 
-export function createPropertyLegalEntity(token: string, propertyId: string, body: { legal_entity_id: string; relationship_type: string; is_primary: boolean; effective_from: string; effective_to?: string }): Promise<any> {
+export function createPropertyLegalEntity(token: string, propertyId: string, body: { legal_entity_id: string; relationship_type: string; is_primary: boolean; effective_from: string; effective_to?: string }): Promise<Record<string, unknown>> {
   return request(`/properties/${propertyId}/legal-entity-mappings`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
 
-export function listOrganizations(token: string): Promise<any[]> {
-  return request<any[]>("/organizations", { headers: auth(token) });
+export interface OrganizationRow { id: string; code: string; name: string; organization_type?: string; status?: string; [key: string]: unknown; }
+export function listOrganizations(token: string): Promise<OrganizationRow[]> {
+  return request<OrganizationRow[]>("/organizations", { headers: auth(token) });
 }
 
-export function createOrganization(token: string, body: { code: string; name: string; organization_type: string }): Promise<any> {
+export function createOrganization(token: string, body: { code: string; name: string; organization_type: string }): Promise<Record<string, unknown>> {
   return request("/organizations", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
 
-export function createLegalEntity(token: string, body: { organization_id: string; code: string; legal_name: string }): Promise<any> {
+export function createLegalEntity(token: string, body: { organization_id: string; code: string; legal_name: string }): Promise<Record<string, unknown>> {
   return request("/legal-entities", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
 
-export function createProperty(token: string, body: { organization_id: string; code: string; name: string; property_type: string; timezone: string }): Promise<any> {
+export function createProperty(token: string, body: { organization_id: string; code: string; name: string; property_type: string; timezone: string }): Promise<Record<string, unknown>> {
   return request("/properties", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
 
-export function createDepartment(token: string, propertyId: string, body: { code: string; name: string; department_type: string }): Promise<any> {
+export function createDepartment(token: string, propertyId: string, body: { code: string; name: string; department_type: string }): Promise<Record<string, unknown>> {
   return request(`/properties/${propertyId}/departments`, { method: "POST", headers: auth(token), body: JSON.stringify(body) });
 }
 
