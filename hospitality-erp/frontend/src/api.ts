@@ -2284,3 +2284,173 @@ export function markTicketLinePrepared(
     body: JSON.stringify({ prepared_quantity: preparedQuantity }),
   });
 }
+
+// Website booking engine
+export interface WebsiteConnectionRow {
+  id: string;
+  property_id: string;
+  property_name?: string | null;
+  name: string;
+  website_domain?: string | null;
+  allowed_origins: string[];
+  booking_mode: "request_to_book" | "instant_confirmation" | "deposit_confirmation";
+  status: "active" | "disabled";
+  api_key_prefix: string;
+  config: Record<string, unknown>;
+  last_used_at?: string | null;
+  created_at: string;
+  api_key?: string;
+}
+
+export interface WebsiteConnectionCreatePayload {
+  property_id: string;
+  name: string;
+  website_domain?: string;
+  allowed_origins: string[];
+  booking_mode: "request_to_book" | "instant_confirmation" | "deposit_confirmation";
+  config: Record<string, unknown>;
+}
+
+export interface BookingRequestRow {
+  id: string;
+  property_id: string;
+  property_name?: string | null;
+  website_connection_id: string;
+  website_connection_name?: string | null;
+  reservation_id?: string | null;
+  reservation_code?: string | null;
+  request_status: string;
+  payment_status: string;
+  source: string;
+  booking_mode: string;
+  guest_first_name: string;
+  guest_last_name: string;
+  guest_email?: string | null;
+  guest_phone?: string | null;
+  guest_country?: string | null;
+  check_in_date: string;
+  check_out_date: string;
+  adults: number;
+  children: number;
+  currency_code: string;
+  subtotal_amount: string;
+  discount_amount: string;
+  tax_amount: string;
+  total_amount: string;
+  deposit_amount: string;
+  special_requests?: string | null;
+  management_notes?: string | null;
+  decline_reason?: string | null;
+  hold_expires_at?: string | null;
+  created_at: string;
+  accommodation_category_name?: string | null;
+  accommodation_unit_name?: string | null;
+}
+
+export interface BookingRequestEventRow {
+  id: string;
+  event_type: string;
+  from_status?: string | null;
+  to_status?: string | null;
+  actor_type: string;
+  actor_user_id?: string | null;
+  message?: string | null;
+  payload: Record<string, unknown>;
+  created_at: string;
+}
+
+export function listWebsiteConnections(token: string, propertyId?: string): Promise<WebsiteConnectionRow[]> {
+  const qs = propertyId ? `?property_id=${encodeURIComponent(propertyId)}` : "";
+  return request<WebsiteConnectionRow[]>(`/website-connections${qs}`, { headers: auth(token) });
+}
+
+export function createWebsiteConnection(token: string, body: WebsiteConnectionCreatePayload): Promise<WebsiteConnectionRow> {
+  return request<WebsiteConnectionRow>("/website-connections", {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
+}
+
+export function updateWebsiteConnection(token: string, id: string, body: Partial<WebsiteConnectionCreatePayload> & { status?: string }): Promise<WebsiteConnectionRow> {
+  return request<WebsiteConnectionRow>(`/website-connections/${id}`, {
+    method: "PATCH",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
+}
+
+export function rotateWebsiteConnectionKey(token: string, id: string): Promise<WebsiteConnectionRow> {
+  return request<WebsiteConnectionRow>(`/website-connections/${id}/rotate-key`, {
+    method: "POST",
+    headers: auth(token),
+  });
+}
+
+export function listBookingRequests(token: string, params?: { property_id?: string; status?: string; source?: string }): Promise<BookingRequestRow[]> {
+  const qs = new URLSearchParams();
+  if (params?.property_id) qs.set("property_id", params.property_id);
+  if (params?.status) qs.set("status", params.status);
+  if (params?.source) qs.set("source", params.source);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return request<BookingRequestRow[]>(`/booking-requests${suffix}`, { headers: auth(token) });
+}
+
+export function getBookingRequest(token: string, id: string): Promise<BookingRequestRow> {
+  return request<BookingRequestRow>(`/booking-requests/${id}`, { headers: auth(token) });
+}
+
+export function listBookingRequestEvents(token: string, id: string): Promise<BookingRequestEventRow[]> {
+  return request<BookingRequestEventRow[]>(`/booking-requests/${id}/events`, { headers: auth(token) });
+}
+
+export function bookingRequestAction(token: string, id: string, action: "review" | "approve" | "confirm" | "decline" | "deposit-paid" | "cancel", body?: { note?: string; reason?: string; reference?: string }): Promise<BookingRequestRow> {
+  return request<BookingRequestRow>(`/booking-requests/${id}/${action}`, {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body ?? {}),
+  });
+}
+
+export interface ChannelMappingRow {
+  id: string;
+  property_id: string;
+  connection_id?: string | null;
+  provider: string;
+  direction: string;
+  local_entity_type: string;
+  local_entity_id: string;
+  external_entity_type: string;
+  external_entity_id: string;
+  external_entity_name?: string | null;
+  is_active: boolean;
+  metadata: Record<string, unknown>;
+}
+
+export interface ChannelSyncJobRow {
+  id: string;
+  provider: string;
+  direction: string;
+  resource_type: string;
+  resource_id?: string | null;
+  status: string;
+  attempts: number;
+  last_error?: string | null;
+  created_at: string;
+}
+
+export function listChannelMappings(token: string): Promise<ChannelMappingRow[]> {
+  return request<ChannelMappingRow[]>("/channel-mappings", { headers: auth(token) });
+}
+
+export function createChannelMapping(token: string, body: Partial<ChannelMappingRow> & { property_id: string; provider: string; local_entity_type: string; local_entity_id: string; external_entity_type: string; external_entity_id: string }): Promise<{id:string}> {
+  return request("/channel-mappings", { method: "POST", headers: auth(token), body: JSON.stringify(body) });
+}
+
+export function listChannelSyncJobs(token: string): Promise<ChannelSyncJobRow[]> {
+  return request<ChannelSyncJobRow[]>("/channel-sync-jobs", { headers: auth(token) });
+}
+
+export function processChannelSyncJobs(token: string): Promise<Record<string, number>> {
+  return request("/channel-sync-jobs/process?limit=50", { method: "POST", headers: auth(token) });
+}

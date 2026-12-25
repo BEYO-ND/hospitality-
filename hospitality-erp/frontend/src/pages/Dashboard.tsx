@@ -2,6 +2,7 @@ import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
   BellRing,
+  PlugZap,
   Building2,
   CalendarDays,
   Contact,
@@ -95,6 +96,7 @@ const pageLoaders = {
   procurement: () => import("./Procurement"),
   properties: () => import("./PropertyManagement"),
   reports: () => import("./Reports"),
+  integrations: () => import("./Integrations"),
   reservations: () => import("./Reservations"),
   restaurant: () => import("./Restaurant"),
 } as const;
@@ -121,6 +123,7 @@ const PropertyManagement = lazy(() =>
   pageLoaders.properties().then((module) => ({ default: module.PropertyManagement })),
 );
 const Reports = lazy(() => pageLoaders.reports().then((module) => ({ default: module.Reports })));
+const Integrations = lazy(() => pageLoaders.integrations().then((module) => ({ default: module.Integrations })));
 const Reservations = lazy(() => pageLoaders.reservations().then((module) => ({ default: module.Reservations })));
 const Restaurant = lazy(() => pageLoaders.restaurant().then((module) => ({ default: module.Restaurant })));
 
@@ -235,6 +238,12 @@ const groups: NavGroup[] = [
         label: "Notifications",
         icon: BellRing,
         permissions: ["notifications.template.read", "notifications.send"],
+      },
+      {
+        id: "integrations",
+        label: "Integrations",
+        icon: PlugZap,
+        permissions: ["integrations.website_connection.read", "integrations.connection.read"],
       },
       { id: "platform", label: "Platform Admin", icon: Building2, permissions: ["platform.admin"] },
       { id: "reports", label: "Reports", icon: BarChart3, permissions: ["reporting.read"] },
@@ -765,6 +774,7 @@ export function Dashboard({ session, onLogout }: Props) {
                       {view === "home" && <Home token={session.access_token} onNavigate={select} />}
                       {view === "frontdesk" && <FrontDesk token={session.access_token} onNavigate={select} />}
                       {view === "notifications" && <Notifications token={session.access_token} />}
+                      {view === "integrations" && <Integrations token={session.access_token} />}
                       {view === "reservations" && (
                         <Reservations token={session.access_token} defaultPropertyId={propertyId ?? undefined} />
                       )}

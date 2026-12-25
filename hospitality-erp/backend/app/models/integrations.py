@@ -185,3 +185,143 @@ class BackgroundJob(Base):
     created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("identity.user.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class WebsiteConnection(Base):
+    __tablename__ = "website_connection"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "property_id", "name", name="uq_website_connection_name"),
+        UniqueConstraint("tenant_id", "id", name="uq_website_connection_tenant_id"),
+        UniqueConstraint("api_key_hash", name="uq_website_connection_key_hash"),
+        CheckConstraint("booking_mode IN ('request_to_book','instant_confirmation','deposit_confirmation')", name="ck_website_connection_mode"),
+        CheckConstraint("status IN ('active','disabled')", name="ck_website_connection_status"),
+        Index("ix_website_connection_property", "tenant_id", "property_id"),
+        Index("ix_website_connection_active", "tenant_id", "status"),
+        {"schema": "integrations"},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenancy.tenant.id"))
+    property_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    name: Mapped[str] = mapped_column(String(160))
+    website_domain: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    allowed_origins: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    booking_mode: Mapped[str] = mapped_column(String(30), server_default=text("'request_to_book'"))
+    status: Mapped[str] = mapped_column(String(20), server_default=text("'active'"))
+    api_key_hash: Mapped[str] = mapped_column(String(128))
+    api_key_prefix: Mapped[str] = mapped_column(String(16))
+    config: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("identity.user.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ChannelMapping(Base):
+    __tablename__ = "channel_mapping"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_channel_mapping_tenant_id"),
+        UniqueConstraint("tenant_id", "provider", "external_entity_type", "external_entity_id", "local_entity_type", "local_entity_id", name="uq_channel_mapping_external"),
+        CheckConstraint("direction IN ('inbound','outbound','both')", name="ck_channel_mapping_direction"),
+        Index("ix_channel_mapping_local", "tenant_id", "provider", "local_entity_type", "local_entity_id"),
+        Index("ix_channel_mapping_external", "tenant_id", "provider", "external_entity_type", "external_entity_id"),
+        {"schema": "integrations"},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenancy.tenant.id"))
+    property_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    connection_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    provider: Mapped[str] = mapped_column(String(60))
+    direction: Mapped[str] = mapped_column(String(20), server_default=text("'both'"))
+    local_entity_type: Mapped[str] = mapped_column(String(60))
+    local_entity_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    external_entity_type: Mapped[str] = mapped_column(String(60))
+    external_entity_id: Mapped[str] = mapped_column(String(160))
+    external_entity_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    is_active: Mapped[bool] = mapped_column(server_default=text("true"))
+    metadata_: Mapped[dict] = mapped_column("metadata", JSONB, server_default=text("'{}'::jsonb"))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("identity.user.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ExternalReservationLink(Base):
+    __tablename__ = "external_reservation_link"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_external_reservation_tenant_id"),
+        UniqueConstraint("tenant_id", "provider", "external_reservation_id", name="uq_external_reservation_provider_external"),
+        Index("ix_external_reservation_local", "tenant_id", "reservation_id"),
+        Index("ix_external_reservation_request", "tenant_id", "booking_request_id"),
+        {"schema": "integrations"},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenancy.tenant.id"))
+    property_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    reservation_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    booking_request_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    provider: Mapped[str] = mapped_column(String(60))
+    connection_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    external_reservation_id: Mapped[str] = mapped_column(String(160))
+    external_status: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    payload_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    last_payload: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ChannelSyncJob(Base):
+    __tablename__ = "channel_sync_job"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_channel_sync_job_tenant_id"),
+        UniqueConstraint("tenant_id", "provider", "dedupe_key", name="uq_channel_sync_job_dedupe"),
+        CheckConstraint("direction IN ('inbound','outbound')", name="ck_channel_sync_job_direction"),
+        CheckConstraint("status IN ('pending','processing','succeeded','failed','dead_letter')", name="ck_channel_sync_job_status"),
+        CheckConstraint("attempts >= 0", name="ck_channel_sync_job_attempts"),
+        Index("ix_channel_sync_job_status", "tenant_id", "status", "next_attempt_at"),
+        {"schema": "integrations"},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenancy.tenant.id"))
+    property_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    connection_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    provider: Mapped[str] = mapped_column(String(60))
+    direction: Mapped[str] = mapped_column(String(20))
+    resource_type: Mapped[str] = mapped_column(String(60))
+    resource_id: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    dedupe_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), server_default=text("'pending'"))
+    attempts: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    payload: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ChannelInboxEvent(Base):
+    __tablename__ = "channel_inbox_event"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_channel_inbox_tenant_id"),
+        UniqueConstraint("tenant_id", "provider", "payload_hash", name="uq_channel_inbox_dedupe"),
+        CheckConstraint("status IN ('pending','processed','failed','ignored')", name="ck_channel_inbox_status"),
+        Index("ix_channel_inbox_status", "tenant_id", "status", "received_at"),
+        {"schema": "integrations"},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenancy.tenant.id"))
+    connection_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    provider: Mapped[str] = mapped_column(String(60))
+    external_event_id: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    event_type: Mapped[str] = mapped_column(String(120))
+    signature_valid: Mapped[bool | None] = mapped_column(nullable=True)
+    payload_hash: Mapped[str] = mapped_column(String(128))
+    payload: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    status: Mapped[str] = mapped_column(String(20), server_default=text("'pending'"))
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

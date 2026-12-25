@@ -50,6 +50,8 @@ import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 import { usePrint } from "../lib/use-print";
 import { PrintSection } from "../components/ui/print-section";
 
+import { WebsiteRequestsPanel } from "./WebsiteRequestsPanel";
+
 interface Props {
   token: string;
   defaultPropertyId?: string;
@@ -106,6 +108,7 @@ function readDraft(): Partial<Record<string, string>> | null {
 
 export function Reservations({ token, defaultPropertyId }: Props) {
   const queryClient = useQueryClient();
+  const [tab, setTab] = useState<"reservations" | "website-requests">("reservations");
   const [draft] = useState(readDraft);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -427,13 +430,40 @@ export function Reservations({ token, defaultPropertyId }: Props) {
     <section>
       <PageHeader
         title={t("reservations.title")}
-        subtitle={t("reservations.subtitle")}
+        subtitle="Manage reservations and review website booking requests in one place."
         actions={
-          <Button variant="secondary" onClick={() => setQuickOpen(true)}>
-            {t("reservations.quickCreate")}
-          </Button>
+          tab === "reservations" ? (
+            <Button variant="secondary" onClick={() => setQuickOpen(true)}>
+              {t("reservations.quickCreate")}
+            </Button>
+          ) : null
         }
       />
+
+      <div className="mb-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setTab("reservations")}
+          className={`rounded-full px-4 py-2 text-sm font-medium border ${tab === "reservations" ? "bg-brand-soft text-brand-strong border-brand" : "bg-surface text-muted border-line"}`}
+        >
+          Reservations
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("website-requests")}
+          className={`rounded-full px-4 py-2 text-sm font-medium border ${tab === "website-requests" ? "bg-brand-soft text-brand-strong border-brand" : "bg-surface text-muted border-line"}`}
+        >
+          Website requests
+        </button>
+      </div>
+
+      {tab === "website-requests" ? (
+        <WebsiteRequestsPanel token={token} />
+      ) : null}
+
+      {tab !== "reservations" ? null : (
+      <>
+
 
       {/* Fast path for a new booking: a three-step wizard, bottom sheet on mobile. */}
       <Modal
@@ -1017,6 +1047,8 @@ export function Reservations({ token, defaultPropertyId }: Props) {
         </div>
         {create.error && <InlineError error={create.error} />}
       </form>
+      </>
+      )}
     </section>
   );
 }

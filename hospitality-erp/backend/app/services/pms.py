@@ -151,6 +151,17 @@ async def create_reservation(
             property_id=property_id,
             payload={"reservation_id": str(reservation.id), "unit_id": str(accommodation_unit_id) if accommodation_unit_id else None},
         )
+        try:
+            from app.services.channel_connectors import enqueue_availability_sync_for_reservation
+            await enqueue_availability_sync_for_reservation(
+                session,
+                tenant_id=tenant_id,
+                property_id=property_id,
+                reservation_id=reservation.id,
+                reason="reservation.confirmed",
+            )
+        except Exception:
+            pass
     return reservation
 
 
@@ -334,6 +345,19 @@ async def transition_reservation(
         property_id=reservation.property_id,
         payload={"reservation_id": str(reservation.id), "from": old_code, "to": to_code},
     )
+    if to_code in ("confirmed", "checked_in", "checked_out", "cancelled", "no_show"):
+        try:
+            from app.services.channel_connectors import enqueue_availability_sync_for_reservation
+            await enqueue_availability_sync_for_reservation(
+                session,
+                tenant_id=reservation.tenant_id,
+                property_id=reservation.property_id,
+                reservation_id=reservation.id,
+                reason=f"reservation.{to_code}",
+            )
+        except Exception:
+            # Channel sync enqueue must not break core reservation flow.
+            pass
     return reservation
 
 

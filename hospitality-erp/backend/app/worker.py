@@ -22,6 +22,7 @@ from app.settings import get_settings
 from app.startup import check_security_methods, wait_for_database
 from app.tenant_context import tenant_session
 from app.workers.outbox_dispatcher import dispatch_due_events
+from app.services.channel_connectors import process_pending_channel_sync_jobs
 
 logger = logging.getLogger(__name__)
 
@@ -179,6 +180,32 @@ async def _heartbeat() -> dict:
 def heartbeat() -> dict:
     return asyncio.run(_heartbeat())
 
+
+
+async def dispatch_channel_sync_for_tenant(tenant_id: str) -> dict[str, int]:
+    tenant_uuid = uuid.UUID(tenant_id)
+    async with tenant_session(tenant_uuid) as session:
+        counts = await process_pending_channel_sync_jobs(session)
+        await session.commit()
+        return counts
+
+
+async def dispatch_channel_sync_all_tenants() -> dict[str, int]:
+    tenant_ids = await _active_tenant_ids()
+    totals = {"processed": 0, "succeeded": 0, "failed": 0, "dead_letter": 0}
+    for tenant_id in tenant_ids:
+        try:
+            counts = await dispatch_channel_sync_for_tenant(str(tenant_id))
+            for key in totals:
+                totals[key] += counts.get(key, 0)
+        except Exception:  # noqa: BLE001
+            continue
+    return totals
+
+
+@celery_app.task(name="channels.dispatch_all")
+def _dispatch_channel_sync_all() -> dict[str, int]:
+    return asyncio.run(dispatch_channel_sync_all_tenants())
 
 celery_app.conf.beat_schedule = {
     "dispatch-outbox": {"task": "outbox.dispatch_all", "schedule": 60.0},
