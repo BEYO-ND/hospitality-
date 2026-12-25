@@ -64,9 +64,11 @@ function NavGroupList({
   onMovePinned?: (id: string, direction: -1 | 1) => void;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
-  const itemRefs = useRef<Record<string, HTMLLIElement | null>>({});
-  const [indicator, setIndicator] = useState<{ top: number; height: number; visible: boolean }>({
+  const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [indicator, setIndicator] = useState<{ top: number; left: number; width: number; height: number; visible: boolean }>({
     top: 0,
+    left: 0,
+    width: 0,
     height: 0,
     visible: false,
   });
@@ -82,9 +84,13 @@ function NavGroupList({
     }
     const listRect = list.getBoundingClientRect();
     const rect = activeEl.getBoundingClientRect();
-    const top = rect.top - listRect.top;
-    const height = rect.height;
-    setIndicator({ top, height, visible: true });
+    setIndicator({
+      top: rect.top - listRect.top,
+      left: rect.left - listRect.left,
+      width: rect.width,
+      height: rect.height,
+      visible: true,
+    });
   }, [active, group.items, collapsed]);
 
   // Re-measure on resize (responsive/collapse changes).
@@ -96,19 +102,25 @@ function NavGroupList({
       if (!listRef.current || !activeEl || !group.items.some((item) => item.id === active)) return;
       const listRect = listRef.current.getBoundingClientRect();
       const rect = activeEl.getBoundingClientRect();
-      setIndicator({ top: rect.top - listRect.top, height: rect.height, visible: true });
+      setIndicator({
+        top: rect.top - listRect.top,
+        left: rect.left - listRect.left,
+        width: rect.width,
+        height: rect.height,
+        visible: true,
+      });
     });
     ro.observe(list);
     return () => ro.disconnect();
-  }, [active, group.items]);
+  }, [active, group.items, collapsed]);
 
   return (
     <ul ref={listRef} className={cn("relative grid gap-0.5", collapsed && "justify-items-center")}>
       {indicator.visible && (
         <span
           aria-hidden="true"
-          className="nav-liquid-indicator pointer-events-none absolute left-0 right-0 z-0 rounded-full bg-brand-soft shadow-[0_4px_14px_-6px_rgba(0,0,0,0.35)]"
-          style={{ top: indicator.top, height: indicator.height }}
+          className="nav-liquid-indicator pointer-events-none absolute z-0 rounded-full bg-brand-soft shadow-[0_4px_14px_-6px_rgba(0,0,0,0.35)]"
+          style={{ top: indicator.top, left: indicator.left, width: indicator.width, height: indicator.height }}
         >
           <span key={active} className="nav-liquid-goo absolute inset-0" />
         </span>
@@ -120,9 +132,6 @@ function NavGroupList({
         return (
           <li
             key={item.id}
-            ref={(el) => {
-              itemRefs.current[item.id] = el;
-            }}
             draggable={group.reorderable}
             onDragStart={(event) => {
               if (!group.reorderable) {
@@ -163,6 +172,9 @@ function NavGroupList({
             )}
           >
             <button
+              ref={(el) => {
+                itemRefs.current[item.id] = el;
+              }}
               type="button"
               onClick={() => onSelect(item.id)}
               onMouseEnter={() => onPrefetch?.(item.id)}
