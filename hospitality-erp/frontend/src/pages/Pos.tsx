@@ -119,6 +119,7 @@ export function Pos({ token }: Props) {
   const [scan, setScan] = useState("");
   const [tenders, setTenders] = useState<Tender[]>([]);
   const [tenderAmount, setTenderAmount] = useState("");
+  const [showKeypad, setShowKeypad] = useState(false);
   const [cashType, setCashType] = useState("in");
   const [cashAmount, setCashAmount] = useState("");
   const [cashReason, setCashReason] = useState("");
@@ -664,6 +665,26 @@ export function Pos({ token }: Props) {
     scanRef.current?.focus();
   }
 
+  function pressKeypad(key: string) {
+    if (key === "back") {
+      setTenderAmount((value) => value.slice(0, -1));
+      return;
+    }
+    if (key === "clear") {
+      setTenderAmount("");
+      return;
+    }
+    if (key === "exact") {
+      setTenderAmount(remaining.toFixed(2));
+      return;
+    }
+    if (key === ".") {
+      setTenderAmount((value) => (value.includes(".") ? value : `${value || "0"}.`));
+      return;
+    }
+    setTenderAmount((value) => `${value}${key}`);
+  }
+
   function addTender() {
     const amount = Number(tenderAmount || remaining);
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -1164,6 +1185,49 @@ export function Pos({ token }: Props) {
               <option value="room_charge">{t("pos.roomCharge")}</option>
               <option value="wallet">{t("pos.wallet")}</option>
             </Select>
+          </div>
+          <div className="grid gap-2">
+            <Button
+              variant="secondary"
+              className="min-h-9 justify-self-start px-3 text-xs"
+              aria-expanded={showKeypad}
+              onClick={() => setShowKeypad((value) => !value)}
+            >
+              {t("pos.keypad")}
+            </Button>
+            {showKeypad && (
+              <div
+                role="group"
+                aria-label={t("pos.keypad")}
+                className="grid grid-cols-3 gap-1.5 rounded-card border border-line bg-surface p-2"
+              >
+                {["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "back"].map((key) => (
+                  <Button
+                    key={key}
+                    variant="secondary"
+                    className="min-h-11 text-base tabular-nums"
+                    aria-label={key === "back" ? t("pos.keypadBackspace") : key}
+                    onClick={() => pressKeypad(key)}
+                  >
+                    {key === "back" ? "⌫" : key}
+                  </Button>
+                ))}
+                <Button
+                  variant="secondary"
+                  className="min-h-11 text-xs"
+                  onClick={() => pressKeypad("clear")}
+                >
+                  {t("pos.keypadClear")}
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="col-span-2 min-h-11 text-xs"
+                  onClick={() => pressKeypad("exact")}
+                >
+                  {t("pos.keypadExact")}
+                </Button>
+              </div>
+            )}
           </div>
           <div className="grid gap-1">
             <span className="text-sm font-medium">{t("pos.guestFolio")}</span>

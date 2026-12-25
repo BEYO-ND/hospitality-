@@ -608,3 +608,20 @@ test("creates a product from the POS products section", async () => {
     outlet_id: "out-1",
   });
 });
+
+test("enters the tender amount with the on-screen keypad", async () => {
+  renderWithQuery(<Pos token="t" />);
+  const grid = await screen.findByRole("region", { name: "Products" });
+  fireEvent.click(within(grid).getByRole("button", { name: /espresso/i }));
+  fireEvent.click(screen.getByRole("button", { name: "Keypad" }));
+  const keypad = screen.getByRole("group", { name: "Keypad" });
+  fireEvent.click(within(keypad).getByRole("button", { name: "1" }));
+  fireEvent.click(within(keypad).getByRole("button", { name: "2" }));
+  fireEvent.click(within(keypad).getByRole("button", { name: "." }));
+  fireEvent.click(within(keypad).getByRole("button", { name: "5" }));
+  expect(screen.getByLabelText("Amount tendered")).toHaveValue("12.5");
+  fireEvent.click(within(keypad).getByRole("button", { name: "Backspace" }));
+  expect(screen.getByLabelText("Amount tendered")).toHaveValue("12.");
+  fireEvent.click(within(keypad).getByRole("button", { name: "Clear" }));
+  expect(screen.getByLabelText("Amount tendered")).toHaveValue("");
+});
