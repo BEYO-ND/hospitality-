@@ -103,6 +103,25 @@ The host must have:
 Required repository secrets: `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`, and
 optionally `EC2_DEPLOY_DIR`.
 
-The deploy job runs `git pull --ff-only`, then
+The deploy job runs `git pull --ff-only`, seeds
+`hospitality-erp/.env` from `.env.example` when it does not exist yet, then
 `docker compose up -d --build` in `hospitality-erp/`, and waits for
 `http://127.0.0.1:8000/health/ready` to return 200 before finishing.
+
+For the compose deployment, set the container-network values in
+`hospitality-erp/.env` (edit the seeded file; the example uses
+`localhost`):
+
+```dotenv
+HOSPITALITY_DATABASE_URL=postgresql+asyncpg://hospitality:hospitality@postgres:5432/hospitality
+HOSPITALITY_REDIS_URL=redis://redis:6379/0
+HOSPITALITY_SECRET_KEY=<production random value>
+HOSPITALITY_CORS_ORIGINS=https://hospitality.example.com
+HOSPITALITY_PLATFORM_ADMIN_EMAIL=admin@your-hotel.com
+HOSPITALITY_PLATFORM_ADMIN_PASSWORD=<strong password>
+HOSPITALITY_PLATFORM_ADMIN_DISPLAY_NAME=Platform Admin
+HOSPITALITY_PLATFORM_ADMIN_TENANT_CODE=your-tenant
+```
+
+The bootstrap admin is only created when the credentials are configured;
+never reuse the example admin outside `local`.
