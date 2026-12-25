@@ -524,21 +524,39 @@ export function FolioDetailPage({ token }: Props) {
             }
           >
             <div id="print-section" className="grid gap-5 print:gap-4">
-              <div className="hidden border-b border-line pb-5 print:block">
-                <div className="flex items-start justify-between gap-6">
-                  <div className="flex items-start gap-3">
-                    <div className="rounded-xl border border-line/70 bg-white p-1.5">
-                      <BrandMark size="md" />
+              <div className="hidden print:block">
+                <div className="border-b-2 border-brand/20 pb-4">
+                  <div className="flex items-start justify-between gap-6">
+                    <div className="flex items-start gap-3">
+                      <div className="rounded-xl border border-line/70 bg-white p-1.5">
+                        <BrandMark size="md" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-brand-strong">Hospitality Plus</p>
+                        <p className="mt-1 font-display text-2xl font-semibold text-ink">{t("folio.printTitle", { code: detail.folio.code })}</p>
+                        <p className="mt-1 text-sm text-muted">Guest folio statement</p>
+                        {detail.property_name && (
+                          <p className="mt-2 text-xs text-muted"><span className="font-medium text-ink/80">{detail.property_name}</span></p>
+                        )}
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted">Hospitality Plus</p>
-                      <h1 className="mt-1 font-display text-2xl font-semibold text-ink">{t("folio.printTitle", { code: detail.folio.code })}</h1>
-                      <p className="mt-1 text-sm text-muted">Guest folio statement</p>
+                    <div className="grid gap-2 text-right">
+                      <div className="inline-flex items-center gap-2 self-end rounded-lg border border-brand/20 bg-brand-soft/40 px-3 py-2">
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Document No.</p>
+                          <p className="font-mono text-sm font-semibold text-ink">{detail.folio.code}</p>
+                        </div>
+                      </div>
+                      <div className="rounded-lg bg-canvas px-3 py-2 text-xs text-muted ring-1 ring-line/70">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Printed on</p>
+                        <p className="mt-0.5 font-medium text-ink">{formatDateTime(new Date().toISOString())}</p>
+                      </div>
                     </div>
                   </div>
-                  <div className="text-right text-xs text-muted">
-                    <p className="font-semibold uppercase tracking-[0.12em]">Printed on</p>
-                    <p className="mt-1 font-medium text-ink">{formatDateTime(new Date().toISOString())}</p>
+                  <div className="mt-4 flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.16em] text-muted">
+                    <span className="h-px flex-1 bg-line" aria-hidden="true" />
+                    <span>Official document</span>
+                    <span className="h-px flex-1 bg-line" aria-hidden="true" />
                   </div>
                 </div>
                 <div className="mt-4 grid grid-cols-4 gap-3 rounded-xl border border-line bg-canvas/40 p-4">
@@ -547,10 +565,13 @@ export function FolioDetailPage({ token }: Props) {
                     [t("common.status"), humanizeCode(detail.folio.status)],
                     [t("folio.openedAt"), formatDateTime(detail.folio.opened_at)],
                     [t("folio.balance"), formatMoney(detail.balance)],
-                  ].map(([label, value]) => (
-                    <div key={label}>
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">{label}</p>
-                      <p className="mt-1 text-sm font-medium text-ink">{value}</p>
+                  ].map(([label, value], index) => (
+                    <div key={label} className="min-w-0">
+                      <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+                        <span className="grid h-4 w-4 place-items-center rounded-full bg-brand-soft text-[9px] font-bold text-brand-strong" aria-hidden="true">{index + 1}</span>
+                        {label}
+                      </p>
+                      <p className="mt-1 pl-5 text-sm font-medium text-ink">{value}</p>
                     </div>
                   ))}
                 </div>
@@ -691,6 +712,30 @@ export function FolioDetailPage({ token }: Props) {
               <p className="text-right text-sm font-semibold">
                 {t("folio.balanceLine", { amount: formatMoney(detail.balance) })}
               </p>
+
+              <footer className="mt-6 hidden border-t-2 border-brand/20 pt-4 text-[11px] text-muted print:block print:break-inside-avoid">
+                <div className="flex items-end justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="font-semibold text-ink/85">{detail.property_name ?? "Hospitality Plus"}</p>
+                    <p>Hotel / Resort management system</p>
+                    <p>Guest folio statement</p>
+                  </div>
+                  <div className="space-y-1 text-right">
+                    <div className="inline-flex items-center gap-2 justify-end">
+                      <span className="grid h-7 w-7 place-items-center rounded-lg bg-ink text-[10px] font-bold tracking-tight text-white" aria-hidden="true">B</span>
+                      <span>
+                        <span className="block text-[10px] uppercase tracking-[0.14em] text-muted">Powered by</span>
+                        <span className="font-semibold text-ink">Beyond Software</span>
+                      </span>
+                    </div>
+                    <p>
+                      <span className="font-mono">Ref: {detail.folio.code}</span>
+                      <span className="mx-1.5 text-line" aria-hidden="true">|</span>
+                      <span>{formatDateTime(new Date().toISOString())}</span>
+                    </p>
+                  </div>
+                </div>
+              </footer>
             </div>
           </Section>
 

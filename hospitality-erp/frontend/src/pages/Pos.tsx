@@ -180,6 +180,7 @@ export function Pos({ token }: Props) {
   const can = (code: string) => (permissions.data ?? []).includes(code);
 
   const propertyId = storedPropertyId ?? properties.data?.[0]?.id ?? null;
+  const propertyName = (properties.data ?? []).find((p) => p.id === propertyId)?.name;
   const terminal = (terminals.data ?? []).find((row) => row.id === terminalId) ?? terminals.data?.[0] ?? null;
   const shiftId = terminal?.open_shift_id ?? null;
 
@@ -1405,13 +1406,16 @@ export function Pos({ token }: Props) {
         <PrintSection
           title={t("pos.receiptTitle", { number: lastSale.number })}
           subtitle={terminal?.name ?? t("pos.sale")}
+          documentNumber={lastSale.number}
+          propertyName={propertyName}
+          propertyDetail={terminal?.name ? `Terminal: ${terminal.name}` : undefined}
           meta={[
             { label: t("pos.sale"), value: lastSale.number },
             { label: t("pos.paymentMethod"), value: lastSale.method.replaceAll("_", " ") },
             { label: t("common.total"), value: formatMoney(lastSale.total) },
             { label: t("pos.items"), value: String(lastSale.lines.reduce((count, line) => count + line.quantity, 0)) },
           ]}
-          footer={<span>Customer receipt</span>}
+          footer={<span>Customer receipt — thank you for your visit.</span>}
         >
           <div className="mx-auto max-w-2xl overflow-hidden rounded-xl border border-line">
             <table className="w-full border-collapse text-sm">
@@ -1508,13 +1512,16 @@ export function Pos({ token }: Props) {
         <PrintSection
           title={t("pos.reportTitle", { kind: report.kind, terminal: report.terminal_code ?? "" })}
           subtitle={report.terminal_code ? `Terminal ${report.terminal_code}` : "Shift report"}
+          documentNumber={`${report.kind}-${report.terminal_code ?? "shift"}`}
+          propertyName={propertyName}
+          propertyDetail={report.terminal_code ? `Terminal: ${report.terminal_code}` : undefined}
           meta={[
             { label: t("pos.netSales"), value: formatMoney(report.net_sales) },
             { label: t("pos.expectedCash"), value: formatMoney(report.expected_cash) },
             { label: t("pos.countedCash"), value: report.counted_cash ? formatMoney(report.counted_cash) : "—" },
             { label: t("pos.variance"), value: report.cash_variance ? formatMoney(report.cash_variance) : "—" },
           ]}
-          footer={<span>Point of sale report</span>}
+          footer={<span>Point of sale report — internal use.</span>}
         >
           <div className="grid gap-4">
             <div className="overflow-hidden rounded-xl border border-line">

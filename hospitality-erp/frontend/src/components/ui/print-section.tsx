@@ -1,3 +1,4 @@
+import { Building2, CalendarClock, FileText, Hash } from "lucide-react";
 import { BrandMark } from "../layout/brand";
 import { formatDateTime } from "../../lib/format";
 
@@ -9,6 +10,12 @@ interface PrintMeta {
 interface Props {
   title: string;
   subtitle?: string;
+  /** Document/reference number shown in the letterhead and footer. */
+  documentNumber?: string;
+  /** Property / hotel / resort name shown in the letterhead. */
+  propertyName?: string;
+  /** Extra property detail line (address, phone, etc.). */
+  propertyDetail?: string;
   meta?: PrintMeta[];
   footer?: React.ReactNode;
   children: React.ReactNode;
@@ -19,38 +26,92 @@ interface Props {
  * the rest of the app. On screen it appears as a clean preview overlay while the
  * browser print dialog is opening.
  */
-export function PrintSection({ title, subtitle, meta, footer, children }: Props) {
+export function PrintSection({
+  title,
+  subtitle,
+  documentNumber,
+  propertyName,
+  propertyDetail,
+  meta,
+  footer,
+  children,
+}: Props) {
+  const printedAt = formatDateTime(new Date().toISOString());
   return (
     <div
       id="print-section"
       className="fixed inset-0 z-[60] overflow-auto bg-ink/20 p-3 backdrop-blur-[1px] print:static print:inset-auto print:z-auto print:overflow-visible print:bg-white print:p-0 print:backdrop-blur-0"
     >
       <div className="mx-auto w-full max-w-4xl rounded-2xl border border-line bg-white p-5 text-ink shadow-overlay print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none sm:p-8">
-        <header className="flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex items-start gap-3">
-            <div className="rounded-xl border border-line/70 bg-white p-1.5 shadow-sm print:shadow-none">
-              <BrandMark size="md" />
+        {/* Letterhead */}
+        <header className="border-b-2 border-brand/20 pb-5 print:pb-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="rounded-xl border border-line/70 bg-white p-1.5 shadow-sm print:shadow-none">
+                <BrandMark size="md" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-brand-strong">
+                  Hospitality Plus
+                </p>
+                <h1 className="mt-1 font-display text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl">
+                  {title}
+                </h1>
+                {subtitle ? <p className="mt-1 text-sm text-muted">{subtitle}</p> : null}
+                {(propertyName || propertyDetail) && (
+                  <div className="mt-2 flex items-start gap-1.5 text-xs text-muted">
+                    <Building2 size={13} className="mt-0.5 shrink-0 text-brand-strong" aria-hidden="true" />
+                    <span className="min-w-0">
+                      {propertyName && <span className="font-medium text-ink/80">{propertyName}</span>}
+                      {propertyName && propertyDetail ? <span className="text-muted"> · </span> : null}
+                      {propertyDetail ? <span>{propertyDetail}</span> : null}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted">Hospitality Plus</p>
-              <h1 className="mt-1 font-display text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl">
-                {title}
-              </h1>
-              {subtitle ? <p className="mt-1.5 text-sm text-muted">{subtitle}</p> : null}
+
+            <div className="grid gap-2 text-left sm:text-right">
+              {documentNumber && (
+                <div className="inline-flex items-center gap-2 self-start rounded-lg border border-brand/20 bg-brand-soft/40 px-3 py-2 sm:self-end">
+                  <Hash size={14} className="text-brand-strong" aria-hidden="true" />
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Document No.</p>
+                    <p className="font-mono text-sm font-semibold text-ink">{documentNumber}</p>
+                  </div>
+                </div>
+              )}
+              <div className="inline-flex items-center gap-2 self-start rounded-lg bg-canvas px-3 py-2 text-xs text-muted ring-1 ring-line/70 sm:self-end">
+                <CalendarClock size={14} className="text-muted" aria-hidden="true" />
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Printed on</p>
+                  <p className="mt-0.5 font-medium text-ink">{printedAt}</p>
+                </div>
+              </div>
             </div>
           </div>
-          <div className="shrink-0 rounded-xl bg-canvas px-3 py-2 text-left text-xs text-muted ring-1 ring-line/70 sm:text-right">
-            <p className="font-semibold uppercase tracking-[0.12em] text-[10px] text-muted">Printed on</p>
-            <p className="mt-1 font-medium text-ink">{formatDateTime(new Date().toISOString())}</p>
+
+          <div className="mt-4 flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.16em] text-muted">
+            <span className="h-px flex-1 bg-line" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5">
+              <FileText size={11} aria-hidden="true" className="text-brand-strong" />
+              Official document
+            </span>
+            <span className="h-px flex-1 bg-line" aria-hidden="true" />
           </div>
         </header>
 
         {meta && meta.length > 0 ? (
-          <dl className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-line bg-canvas/40 p-4 sm:grid-cols-2 lg:grid-cols-4">
-            {meta.map((item) => (
+          <dl className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-line bg-canvas/40 p-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4">
+            {meta.map((item, index) => (
               <div key={item.label} className="min-w-0">
-                <dt className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">{item.label}</dt>
-                <dd className="mt-1 truncate text-sm font-medium text-ink">{item.value}</dd>
+                <dt className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+                  <span className="grid h-4 w-4 place-items-center rounded-full bg-brand-soft text-[9px] font-bold text-brand-strong" aria-hidden="true">
+                    {index + 1}
+                  </span>
+                  {item.label}
+                </dt>
+                <dd className="mt-1 truncate pl-5 text-sm font-medium text-ink">{item.value}</dd>
               </div>
             ))}
           </dl>
@@ -58,12 +119,29 @@ export function PrintSection({ title, subtitle, meta, footer, children }: Props)
 
         <div className="mt-5">{children}</div>
 
-        <footer className="mt-8 flex flex-col gap-2 border-t border-line pt-4 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between">
-          <p className="font-medium text-ink/80">Hospitality Plus</p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {footer ?? <span>System generated document</span>}
-            <span className="hidden sm:inline" aria-hidden="true">•</span>
-            <span>{formatDateTime(new Date().toISOString())}</span>
+        <footer className="mt-8 border-t-2 border-brand/20 pt-4 text-[11px] text-muted print:break-inside-avoid">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="space-y-1">
+              <p className="font-semibold text-ink/85">{propertyName ?? "Hospitality Plus"}</p>
+              <p>{propertyDetail ?? "Hotel / Resort management system"}</p>
+              {footer ? <div className="pt-1 text-muted">{footer}</div> : <p className="text-muted">System generated document</p>}
+            </div>
+            <div className="space-y-1 sm:text-right">
+              <div className="inline-flex items-center gap-2 sm:justify-end">
+                <span className="grid h-7 w-7 place-items-center rounded-lg bg-ink text-[10px] font-bold tracking-tight text-white" aria-hidden="true">
+                  B
+                </span>
+                <span>
+                  <span className="block text-[10px] uppercase tracking-[0.14em] text-muted">Powered by</span>
+                  <span className="font-semibold text-ink">Beyond Software</span>
+                </span>
+              </div>
+              <p>
+                {documentNumber ? <span className="font-mono">Ref: {documentNumber}</span> : null}
+                {documentNumber ? <span className="mx-1.5 text-line" aria-hidden="true">|</span> : null}
+                <span>{printedAt}</span>
+              </p>
+            </div>
           </div>
         </footer>
       </div>
