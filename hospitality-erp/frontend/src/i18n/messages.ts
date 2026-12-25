@@ -599,6 +599,7 @@ export const messages = {
   "home.glanceArrivals": "Arrivals",
   "home.glanceInHouse": "In house",
   "home.glanceDepartures": "Departures",
+  "home.viewReservations": "Open reservations",
   "home.glanceOccupied": "Occupied",
   "home.occupancyToday": "Occupancy today",
   "home.adr": "ADR",

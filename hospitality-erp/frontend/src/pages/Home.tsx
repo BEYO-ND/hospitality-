@@ -316,11 +316,14 @@ export function Home({ token, onNavigate }: Props) {
       <Section
         title={t("home.board")}
         actions={
-          <span className="type-caption">
-            {arrivals.length + inHouse.length + departures.length === 1
-              ? t("home.movementOne")
-              : t("home.movements", { count: arrivals.length + inHouse.length + departures.length })}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="type-caption">
+              {arrivals.length + inHouse.length + departures.length === 1
+                ? t("home.movementOne")
+                : t("home.movements", { count: arrivals.length + inHouse.length + departures.length })}
+            </span>
+            {onNavigate && <Button variant="ghost" className="min-h-8 px-2 text-xs" onClick={() => onNavigate("reservations")}>{t("home.viewReservations")}</Button>}
+          </div>
         }
       >
         <div className="stagger-in grid gap-3 lg:grid-cols-3">

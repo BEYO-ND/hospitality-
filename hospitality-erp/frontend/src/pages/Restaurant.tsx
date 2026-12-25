@@ -17,6 +17,7 @@ import { PageHeader } from "../components/layout/page";
 import { Input } from "../components/ui/input";
 import { DataTable } from "../components/ui/data-table";
 import { StatusBadge } from "../components/ui/badge";
+import { StatusLegend } from "../components/ui/status-legend";
 import { formatMoney } from "../lib/format";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { toast } from "../components/ui/toast";
@@ -152,6 +153,7 @@ export function Restaurant({ token }: Props) {
       />
       {mutationError && <InlineError error={mutationError} />}
 
+      <StatusLegend statuses={["draft","submitted","completed","cancelled"]} className="mb-1" />
       <DataTable
         storageKey="restaurant-orders"
         columns={[
