@@ -471,33 +471,36 @@ export function FolioDetailPage({ token }: Props) {
     <div className="grid gap-6">
       <PageHeader title={t("folio.title")} subtitle={t("folio.subtitle")} />
 
-      <Section title={t("folio.select")}>
-        {folios.isLoading && (
-          <p role="status" className="text-sm text-muted">
-            {t("folio.listLoading")}
-          </p>
-        )}
-        {folios.error && <InlineError error={folios.error} onRetry={() => void folios.refetch()} />}
-        {folios.data && folios.data.length === 0 && (
-          <EmptyState title={t("folio.listEmpty")} description={t("folio.listEmptyDesc")} />
-        )}
-        {folios.data && folios.data.length > 0 && (
-          <div className="max-w-xl">
-            <EntitySelect
-              label={t("folio.select")}
-              options={folios.data.map((row) => ({
-                value: row.id,
-                label: `${row.code} · ${row.guest_name}`,
-                description: `${humanizeCode(row.status)} · ${formatMoney(row.balance)}${
-                  row.reservation_code ? ` · ${row.reservation_code}` : ""
-                }`,
-              }))}
-              value={folioId}
-              onChange={setFolioId}
-              placeholder={t("folio.selectPlaceholder")}
-            />
-          </div>
-        )}
+      <Section title={t("folio.select")} actions={detail ? <StatusBadge status={detail.folio.status} /> : null}>
+        <div className="rounded-card border border-line bg-canvas/40 p-4">
+          {folios.isLoading && (
+            <p role="status" className="text-sm text-muted">
+              {t("folio.listLoading")}
+            </p>
+          )}
+          {folios.error && <InlineError error={folios.error} onRetry={() => void folios.refetch()} />}
+          {folios.data && folios.data.length === 0 && (
+            <EmptyState title={t("folio.listEmpty")} description={t("folio.listEmptyDesc")} />
+          )}
+          {folios.data && folios.data.length > 0 && (
+            <div className="max-w-2xl">
+              <EntitySelect
+                label={t("folio.select")}
+                options={folios.data.map((row) => ({
+                  value: row.id,
+                  label: `${row.code} · ${row.guest_name}`,
+                  description: `${humanizeCode(row.status)} · ${formatMoney(row.balance)}${
+                    row.reservation_code ? ` · ${row.reservation_code}` : ""
+                  }`,
+                }))}
+                value={folioId}
+                onChange={setFolioId}
+                placeholder={t("folio.selectPlaceholder")}
+              />
+              <p className="mt-2 text-xs text-muted">Select a folio to review charges, payments, deposits, and refunds.</p>
+            </div>
+          )}
+        </div>
       </Section>
 
       {!folioId && folios.data && folios.data.length > 0 && (
