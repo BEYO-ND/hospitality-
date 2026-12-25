@@ -221,6 +221,8 @@ export function Laundry({ token }: Props) {
               value={newLinen.inventory_item_id}
               onChange={(inventory_item_id) => setNewLinen({ ...newLinen, inventory_item_id })}
               disabled={inventoryItems.isLoading}
+              emptyMessage="No inventory items found."
+              emptyAction={<a href="#inventory" className="font-medium text-brand-strong underline">Create inventory item</a>}
             />
             <Button
               className="w-40"
@@ -248,6 +250,8 @@ export function Laundry({ token }: Props) {
             value={jobForm.property_id}
             onChange={(property_id) => setJobForm({ ...jobForm, property_id })}
             disabled={properties.isLoading}
+            emptyMessage="No properties found."
+            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
           />
           <label className="grid gap-1 text-sm font-medium">
             {t("laundry.serviceMode")}
@@ -267,6 +271,7 @@ export function Laundry({ token }: Props) {
               value={jobForm.provider_id}
               onChange={(provider_id) => setJobForm({ ...jobForm, provider_id })}
               disabled={providers.isLoading}
+              emptyMessage="No laundry providers found."
             />
           )}
           <Button
