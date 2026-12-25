@@ -82,6 +82,14 @@ The browser application calls a protected API. Authentication identifies a user 
 - Create housekeeping tasks, assign them to an employee, move them through task states, record an inspection and complete the work.
 - Record a maintenance request and progress a work order with costed lines through completion.
 
+### Website booking requests (direct website)
+
+- Connect a property website to Hospitality Plus (for example, Villa 123 website) with a secure booking connection and API key.
+- Choose the booking mode per property: **Request to book** (staff approves), **Instant confirmation** (auto-confirm when available/rules pass), or **Deposit-based confirmation**.
+- Receive website reservation requests into **Reservations → Website requests** with guest details, stay dates, pricing snapshot, status and activity history.
+- Review requests, mark under review, approve/confirm, decline, request/record deposit, or cancel with notes and audit trail.
+- Confirmed website requests create/link to normal PMS reservations so front desk, housekeeping, folio and reporting use the same source of truth.
+
 ### Food service, cashiering and stock
 
 - Create restaurant orders and submit them to the kitchen workflow; kitchen staff can work tickets and mark lines ready.
@@ -128,6 +136,18 @@ Access is configured for each tenant. The examples below describe typical respon
 ![Reservation and guest stay journey](media/guest-journey.png)
 
 **Typical handoff:** the front desk handles the guest/reservation record; housekeeping receives and completes room work; finance reviews settlement and accounting records.
+
+### 2a. Property website / reservations team — website request through confirmation
+
+1. An administrator opens **Integrations** and creates a Website Booking Connection for the property (select property, name the website, set allowed website origins, choose booking mode, and configure deposit/hold/currency rules).
+2. Copy the generated API key once and provide it to the website developer (the key is shown only at creation/rotation).
+3. The property website calls the public booking API to show availability/pricing and submit a reservation request (or instant-confirmed booking, depending on mode).
+4. Staff open **Reservations → Website requests** to review new requests (guest, dates, room/category, total, deposit, status, notes).
+5. For Request-to-book: mark under review, then approve/confirm or decline (with reason). For deposit flows: approve to request deposit, then mark deposit paid/verified before confirmation.
+6. On confirmation, Hospitality Plus creates/links the normal PMS reservation and keeps request history/audit. Front desk, housekeeping and folio workflows continue from that reservation.
+7. If dates are no longer available or a hold expired, the request is not auto-confirmed; staff reconcile payment/alternatives manually.
+
+**Outcome:** direct website bookings enter the same Hospitality Plus inventory and reservation workflow, without manual re-entry or double-booking.
 
 ### 3. Housekeeping lead or room attendant — task through room readiness
 
@@ -316,6 +336,7 @@ The codebase contains a broad working foundation, but some capabilities have kno
 | Multi-property oversight | Property selection and property-level operations are available; consolidated group-wide financial reporting should be confirmed as a separate requirement. |
 | Guest CRM | Guest records and folios exist; loyalty, marketing campaigns, duplicate detection and a full guest 360-degree profile are outside the confirmed current scope. |
 | External channels and payments | Do not assume OTA/channel-manager connectivity, payment-gateway capture or card tokenization; confirm each provider and integration before promising it. |
+| Direct website booking | Website booking connections, public availability/request APIs, website-request review/approval flow, and channel mapping/sync foundations are now implemented. Confirm per-property booking mode, deposit rules, allowed origins, rate source, and gateway (e.g. PayHere) before go-live. Real-time Agoda/Booking.com sync still requires certified provider/channel-manager adapters. |
 | Approval orchestration | Module-level approvals exist in workflows such as refunds, purchase requests, leave/expenses or payroll; a unified delegated approval inbox is not part of the confirmed baseline. |
 | HR depth | Payroll runs are exposed; employee/contract, leave-calendar, attendance-correction and payslip workflows should be verified for the selected client build. |
 | Reporting automation | Date-filtered reports are available; scheduled reports, a report catalogue and direct PDF export should be treated as additional scope unless separately demonstrated. |

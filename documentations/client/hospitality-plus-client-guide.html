@@ -195,6 +195,24 @@ through task states, record an inspection and complete the work.</li>
 <li>Record a maintenance request and progress a work order with costed
 lines through completion.</li>
 </ul>
+<h3 id="website-booking-requests-direct-website">Website booking
+requests (direct website)</h3>
+<ul>
+<li>Connect a property website to Hospitality Plus (for example, Villa
+123 website) with a secure booking connection and API key.</li>
+<li>Choose the booking mode per property: <strong>Request to
+book</strong> (staff approves), <strong>Instant confirmation</strong>
+(auto-confirm when available/rules pass), or <strong>Deposit-based
+confirmation</strong>.</li>
+<li>Receive website reservation requests into <strong>Reservations →
+Website requests</strong> with guest details, stay dates, pricing
+snapshot, status and activity history.</li>
+<li>Review requests, mark under review, approve/confirm, decline,
+request/record deposit, or cancel with notes and audit trail.</li>
+<li>Confirmed website requests create/link to normal PMS reservations so
+front desk, housekeeping, folio and reporting use the same source of
+truth.</li>
+</ul>
 <h3 id="food-service-cashiering-and-stock">Food service, cashiering and
 stock</h3>
 <ul>
@@ -286,6 +304,35 @@ journey</figcaption>
 <p><strong>Typical handoff:</strong> the front desk handles the
 guest/reservation record; housekeeping receives and completes room work;
 finance reviews settlement and accounting records.</p>
+<h3
+id="a.-property-website-reservations-team-website-request-through-confirmation">2a.
+Property website / reservations team — website request through
+confirmation</h3>
+<ol type="1">
+<li>An administrator opens <strong>Integrations</strong> and creates a
+Website Booking Connection for the property (select property, name the
+website, set allowed website origins, choose booking mode, and configure
+deposit/hold/currency rules).</li>
+<li>Copy the generated API key once and provide it to the website
+developer (the key is shown only at creation/rotation).</li>
+<li>The property website calls the public booking API to show
+availability/pricing and submit a reservation request (or
+instant-confirmed booking, depending on mode).</li>
+<li>Staff open <strong>Reservations → Website requests</strong> to
+review new requests (guest, dates, room/category, total, deposit,
+status, notes).</li>
+<li>For Request-to-book: mark under review, then approve/confirm or
+decline (with reason). For deposit flows: approve to request deposit,
+then mark deposit paid/verified before confirmation.</li>
+<li>On confirmation, Hospitality Plus creates/links the normal PMS
+reservation and keeps request history/audit. Front desk, housekeeping
+and folio workflows continue from that reservation.</li>
+<li>If dates are no longer available or a hold expired, the request is
+not auto-confirmed; staff reconcile payment/alternatives manually.</li>
+</ol>
+<p><strong>Outcome:</strong> direct website bookings enter the same
+Hospitality Plus inventory and reservation workflow, without manual
+re-entry or double-booking.</p>
 <h3
 id="housekeeping-lead-or-room-attendant-task-through-room-readiness">3.
 Housekeeping lead or room attendant — task through room readiness</h3>
@@ -709,30 +756,39 @@ capture or card tokenization; confirm each provider and integration
 before promising it.</td>
 </tr>
 <tr class="even">
+<td>Direct website booking</td>
+<td>Website booking connections, public availability/request APIs,
+website-request review/approval flow, and channel mapping/sync
+foundations are now implemented. Confirm per-property booking mode,
+deposit rules, allowed origins, rate source, and gateway (e.g. PayHere)
+before go-live. Real-time Agoda/Booking.com sync still requires
+certified provider/channel-manager adapters.</td>
+</tr>
+<tr class="odd">
 <td>Approval orchestration</td>
 <td>Module-level approvals exist in workflows such as refunds, purchase
 requests, leave/expenses or payroll; a unified delegated approval inbox
 is not part of the confirmed baseline.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>HR depth</td>
 <td>Payroll runs are exposed; employee/contract, leave-calendar,
 attendance-correction and payslip workflows should be verified for the
 selected client build.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Reporting automation</td>
 <td>Date-filtered reports are available; scheduled reports, a report
 catalogue and direct PDF export should be treated as additional scope
 unless separately demonstrated.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Restaurant operations</td>
 <td>Orders and kitchen tickets are available; table management, menu
 modifiers, order transfer/splitting and advanced floor planning need
 separate confirmation.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Scale and operations</td>
 <td>Validate data volume, latency, concurrency, backup/restore
 objectives and support monitoring against the client’s deployment and
