@@ -556,7 +556,7 @@ async def _find_or_create_guest(
     email: str | None,
     phone: str | None,
     country: str | None,
-    created_by: uuid.UUID | None,
+    created_by: uuid.UUID,
 ) -> GuestProfile:
     if email:
         existing = (
@@ -568,16 +568,17 @@ async def _find_or_create_guest(
             # light update of missing fields
             if not existing.phone and phone:
                 existing.phone = phone
-            if not existing.country and country:
-                existing.country = country
+            if country and not (existing.address or {}).get("country"):
+                existing.address = {**(existing.address or {}), "country": country}
             return existing
     guest = GuestProfile(
         tenant_id=tenant_id,
+        guest_type="individual",
         first_name=first_name.strip(),
         last_name=last_name.strip(),
         email=(email or "").strip() or None,
         phone=(phone or "").strip() or None,
-        country=(country or "").strip() or None,
+        address={"country": country.strip()} if country and country.strip() else None,
         created_by=created_by,
     )
     session.add(guest)
