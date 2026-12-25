@@ -54,8 +54,17 @@ interface Props {
 /** KPI card using the orange / yellow / black theme indicators. */
 export function StatCard({ label, value, hint, icon: Icon, tone = "brand", trend, change }: Props) {
   return (
-    <div className="card-lift relative overflow-hidden rounded-card border border-line bg-surface p-5 shadow-card">
+    <div className="group card-lift relative overflow-hidden rounded-card border border-line bg-surface p-5 shadow-card">
       <span aria-hidden="true" className={cn("absolute inset-x-0 top-0 h-1", tones[tone].bar)} />
+      <div
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full opacity-0 blur-2xl transition-opacity duration-300 group-hover:opacity-100",
+          tone === "brand" && "bg-brand/10",
+          tone === "accent" && "bg-accent/15",
+          tone === "danger" && "bg-danger/10",
+        )}
+      />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p className="type-caption uppercase tracking-[0.16em]">{label}</p>
@@ -85,12 +94,17 @@ export function StatCard({ label, value, hint, icon: Icon, tone = "brand", trend
           </div>
         </div>
         {Icon && (
-          <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full", tones[tone].chip)}>
-            <Icon size={16} aria-hidden="true" />
+          <span
+            className={cn(
+              "grid h-10 w-10 shrink-0 place-items-center rounded-2xl ring-1 ring-black/5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-105",
+              tones[tone].chip,
+            )}
+          >
+            <Icon size={17} aria-hidden="true" />
           </span>
         )}
       </div>
-      {trend && <Sparkline values={trend} className={cn("mt-3", tones[tone].spark)} />}
+      {trend && <Sparkline values={trend} className={cn("mt-4", tones[tone].spark)} />}
     </div>
   );
 }

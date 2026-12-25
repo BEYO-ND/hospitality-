@@ -432,7 +432,7 @@ export function Dashboard({ session, onLogout }: Props) {
   ];
 
   return (
-    <div className="flex min-h-screen" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <div className="flex min-h-screen bg-canvas" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       {/* Route changes are announced to screen readers. */}
       <div aria-live="polite" role="status" className="sr-only">
         {announcement}
@@ -440,17 +440,17 @@ export function Dashboard({ session, onLogout }: Props) {
       <div
         key={view}
         aria-hidden="true"
-        className="fixed left-0 top-0 z-50 h-0.5 w-full origin-left bg-brand animate-[route-progress_400ms_ease-out] motion-reduce:hidden"
+        className="fixed left-0 top-0 z-50 h-[3px] w-full origin-left bg-gradient-to-r from-brand via-accent to-brand shadow-[0_0_16px_rgb(var(--color-brand)/0.45)] animate-[route-progress_520ms_cubic-bezier(0.22,1,0.36,1)] motion-reduce:hidden"
       />
       {pull > 0 && (
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-x-0 top-2 z-50 flex justify-center lg:hidden"
-          style={{ opacity: Math.min(1, pull / 70) }}
+          style={{ opacity: Math.min(1, pull / 70), transform: `translateY(${Math.min(pull * 0.15, 10)}px)` }}
         >
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-surface shadow-card ring-1 ring-line">
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-surface/95 shadow-card ring-1 ring-line backdrop-blur">
             <RefreshCw
-              size={14}
+              size={15}
               className={pull >= 70 ? "text-brand-strong" : "text-muted"}
               style={{ transform: `rotate(${pull * 4}deg)` }}
             />
@@ -462,18 +462,24 @@ export function Dashboard({ session, onLogout }: Props) {
       <aside
         aria-label="Modules"
         className={cn(
-          "on-deep sticky top-0 hidden h-screen shrink-0 flex-col overflow-hidden bg-deep py-5 text-paper transition-[width] duration-500 ease-spring lg:flex",
-          collapsed ? "w-[4.5rem] px-2" : "w-64 px-3",
+          "on-deep sticky top-0 hidden h-screen shrink-0 flex-col overflow-hidden border-r border-white/5 bg-deep py-5 text-paper shadow-[8px_0_30px_-20px_rgba(0,0,0,0.6)] transition-[width] duration-500 ease-spring lg:flex",
+          collapsed ? "w-[4.75rem] px-2" : "w-[17rem] px-3",
         )}
       >
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <div className="absolute -top-20 left-0 h-48 w-48 rounded-full bg-brand/15 blur-3xl" />
+          <div className="absolute bottom-10 -right-10 h-40 w-40 rounded-full bg-accent/10 blur-3xl" />
+        </div>
         <div
-          className={cn("mb-6 flex items-center gap-2.5", collapsed ? "flex-col justify-center gap-2 px-0" : "px-1")}
+          className={cn("relative mb-6 flex items-center gap-2.5", collapsed ? "flex-col justify-center gap-2 px-0" : "px-1")}
         >
-          <BrandMark size="md" />
+          <div className="grid place-items-center rounded-2xl bg-white/5 p-1 ring-1 ring-white/10">
+            <BrandMark size="md" className="rounded-xl" />
+          </div>
           {!collapsed && (
             <span className="min-w-0 flex-1">
-              <BrandWordmark className="max-h-12 max-w-[180px]" />
-              <span className="block text-[10px] uppercase tracking-[0.18em] text-white/60">ERP Suite</span>
+              <BrandWordmark className="max-h-11 max-w-[170px]" />
+              <span className="mt-0.5 block text-[10px] uppercase tracking-[0.2em] text-white/55">ERP Suite</span>
             </span>
           )}
           <button
@@ -481,7 +487,7 @@ export function Dashboard({ session, onLogout }: Props) {
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
             onClick={() => setCollapsed((value) => !value)}
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white/65 transition-all hover:bg-white/10 hover:text-white"
           >
             {collapsed ? (
               <PanelLeftOpen size={ICON.sm} aria-hidden="true" />
@@ -490,7 +496,7 @@ export function Dashboard({ session, onLogout }: Props) {
             )}
           </button>
         </div>
-        <div id="sidebar-nav" className="min-h-0 flex-1 overflow-y-auto">
+        <div id="sidebar-nav" className="relative min-h-0 flex-1 overflow-y-auto pr-0.5">
           <SidebarNav
             collapsed={collapsed}
             groups={displayGroups}
@@ -504,144 +510,167 @@ export function Dashboard({ session, onLogout }: Props) {
           />
         </div>
         {!collapsed && (
-          <div className="mt-4 shrink-0 space-y-1 px-2.5 text-[11px] leading-relaxed text-white/70">
-            <p className="flex items-center gap-1.5">
-              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
-              <span className="truncate">{activeTenant?.tenant_name ?? t("shell.workspace")}</span>
+          <div className="relative mt-4 shrink-0 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-3 text-[11px] leading-relaxed text-white/70">
+            <p className="flex items-center gap-2">
+              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent shadow-[0_0_0_4px_rgb(var(--color-accent)/0.12)]" />
+              <span className="truncate font-medium text-white/85">{activeTenant?.tenant_name ?? t("shell.workspace")}</span>
             </p>
-            {activeTenant?.tenant_code && <p className="pl-3">{activeTenant.tenant_code}</p>}
+            {activeTenant?.tenant_code && <p className="mt-1 pl-4 text-white/55">{activeTenant.tenant_code}</p>}
           </div>
         )}
       </aside>
 
       {/* Mobile drawer */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-30 flex lg:hidden">
+        <div className="fixed inset-0 z-40 flex lg:hidden">
           <button
             type="button"
             aria-label="Close menu"
-            className="absolute inset-0 bg-ink/40 backdrop-blur-sm animate-fade-in"
+            className="absolute inset-0 bg-ink/45 backdrop-blur-[3px] animate-fade-in"
             onClick={() => setDrawerOpen(false)}
           />
           <aside
             aria-label="Menu"
-            className="on-deep relative z-10 h-full w-72 max-w-[calc(100vw-2rem)] animate-[slide-in-left_250ms_ease-out] overflow-y-auto bg-deep p-4 text-paper shadow-overlay"
+            className="on-deep relative z-10 h-full w-[min(20rem,calc(100vw-1.25rem))] animate-[slide-in-left_260ms_cubic-bezier(0.22,1,0.36,1)] overflow-y-auto border-r border-white/10 bg-deep p-4 text-paper shadow-overlay"
           >
-            <div className="mb-4 flex items-center justify-between">
-              <BrandMark size="lg" />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+              <div className="absolute -top-16 right-0 h-40 w-40 rounded-full bg-brand/20 blur-3xl" />
+            </div>
+            <div className="relative mb-5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <BrandMark size="lg" className="rounded-2xl bg-white/5 p-1 ring-1 ring-white/10" />
+                <div>
+                  <p className="font-display text-base font-semibold text-white">Hospitality Plus</p>
+                  <p className="text-[10px] uppercase tracking-[0.18em] text-white/55">Navigation</p>
+                </div>
+              </div>
               <Button
                 variant="ghost"
-                className="text-white hover:bg-surface/10"
+                className="h-10 w-10 rounded-full p-0 text-white hover:bg-white/10"
                 aria-label="Close menu"
                 onClick={() => setDrawerOpen(false)}
               >
                 <X size={ICON.md} />
               </Button>
             </div>
-            <SidebarNav
-              groups={displayGroups}
-              active={view}
-              onSelect={select}
-              pinnedIds={pinned}
-              onTogglePin={togglePin}
-              onPrefetch={(id) => void pageLoaders[id as LoaderId]?.()}
-              onReorderPinned={(from, to) => reorderPinned(from, to)}
-              onMovePinned={(id, direction) => movePinned(id, direction)}
-            />
+            <div className="relative">
+              <SidebarNav
+                groups={displayGroups}
+                active={view}
+                onSelect={select}
+                pinnedIds={pinned}
+                onTogglePin={togglePin}
+                onPrefetch={(id) => void pageLoaders[id as LoaderId]?.()}
+                onReorderPinned={(from, to) => reorderPinned(from, to)}
+                onMovePinned={(id, direction) => movePinned(id, direction)}
+              />
+            </div>
           </aside>
         </div>
       )}
 
       {/* Main column */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex flex-col items-stretch gap-2 border-b border-line bg-surface/90 px-3 py-2.5 backdrop-blur sm:flex-row sm:items-center sm:gap-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2 sm:flex-1 sm:gap-3">
-            <Button
-              variant="ghost"
-              className="shrink-0 lg:hidden"
-              aria-label="Open menu"
-              onClick={() => setDrawerOpen(true)}
-            >
-              <Menu size={ICON.lg} />
-            </Button>
-            <div className="min-w-0 flex-1">
-              <Breadcrumbs group={activeGroup?.label} label={activeLabel} onHome={() => select("home")} />
-            </div>
-            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-              <div className="hidden w-56 md:block">
-                <label htmlFor="property-switcher" className="sr-only">
-                  Active property
-                </label>
-                <Combobox
-                  id="property-switcher"
-                  options={propertyOptions}
-                  value={propertyId ?? ""}
-                  onChange={chooseProperty}
-                  placeholder={t("shell.dashboard")}
-                />
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute -top-24 right-0 h-72 w-72 rounded-full bg-brand/[0.06] blur-3xl" />
+          <div className="absolute top-40 -left-10 h-56 w-56 rounded-full bg-accent/[0.08] blur-3xl" />
+        </div>
+        <header className="sticky top-0 z-20 border-b border-line/80 bg-surface/85 px-3 py-2.5 backdrop-blur-xl supports-[backdrop-filter]:bg-surface/75 sm:px-5 sm:py-3 lg:px-8">
+          <div className="flex flex-col gap-2.5 sm:gap-3">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <Button
+                variant="ghost"
+                className="h-10 w-10 shrink-0 rounded-xl p-0 lg:hidden"
+                aria-label="Open menu"
+                onClick={() => setDrawerOpen(true)}
+              >
+                <Menu size={ICON.lg} />
+              </Button>
+              <div className="min-w-0 flex-1">
+                <Breadcrumbs group={activeGroup?.label} label={activeLabel} onHome={() => select("home")} />
+                <p className="mt-0.5 hidden truncate text-xs text-muted sm:block">
+                  {activeTenant?.tenant_name ? `${activeTenant.tenant_name} workspace` : "Your hospitality workspace"}
+                </p>
               </div>
-              <details className="relative">
-                <summary
-                  aria-label="Quick create"
-                  className="flex h-11 w-11 cursor-pointer list-none items-center justify-center gap-1.5 rounded-full bg-brand-strong text-sm font-semibold text-white transition-all hover:brightness-90 sm:h-auto sm:w-auto sm:justify-start sm:px-4 sm:py-2 [&::-webkit-details-marker]:hidden"
-                >
-                  <Plus size={ICON.sm} aria-hidden="true" />
-                  <span className="hidden sm:inline">New</span>
-                </summary>
-                <div className="absolute right-0 z-20 mt-2 w-56 animate-fade-in rounded-card border border-line bg-surface p-1.5 shadow-overlay">
-                  {quickCreate.map((action) => {
-                    const Icon = action.icon;
-                    return (
-                      <button
-                        key={action.id}
-                        type="button"
-                        onClick={(event) => {
-                          action.run();
-                          event.currentTarget.closest("details")?.removeAttribute("open");
-                        }}
-                        className="flex w-full items-center gap-2 rounded-control px-2.5 py-2 text-left text-sm transition-colors hover:bg-brand-soft/50"
-                      >
-                        <Icon size={ICON.sm} aria-hidden="true" className="text-muted" />
-                        {action.label}
-                      </button>
-                    );
-                  })}
+              <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+                <div className="hidden w-52 md:block lg:w-60">
+                  <label htmlFor="property-switcher" className="sr-only">
+                    Active property
+                  </label>
+                  <Combobox
+                    id="property-switcher"
+                    options={propertyOptions}
+                    value={propertyId ?? ""}
+                    onChange={chooseProperty}
+                    placeholder={t("shell.dashboard")}
+                  />
                 </div>
-              </details>
-              {visibleIds.has("notifications") && (
+                <details className="relative">
+                  <summary
+                    aria-label="Quick create"
+                    className="flex h-10 w-10 cursor-pointer list-none items-center justify-center gap-1.5 rounded-full bg-brand-strong text-sm font-semibold text-white shadow-[0_8px_20px_-10px_rgb(var(--color-brand)/0.8)] transition-all hover:-translate-y-0.5 hover:brightness-95 sm:h-10 sm:w-auto sm:justify-start sm:px-4 [&::-webkit-details-marker]:hidden"
+                  >
+                    <Plus size={ICON.sm} aria-hidden="true" />
+                    <span className="hidden sm:inline">New</span>
+                  </summary>
+                  <div className="absolute right-0 z-20 mt-2 w-60 animate-[scale-in_180ms_ease-out] rounded-2xl border border-line bg-surface/95 p-1.5 shadow-overlay backdrop-blur">
+                    <p className="px-2.5 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Quick create</p>
+                    {quickCreate.map((action) => {
+                      const Icon = action.icon;
+                      return (
+                        <button
+                          key={action.id}
+                          type="button"
+                          onClick={(event) => {
+                            action.run();
+                            event.currentTarget.closest("details")?.removeAttribute("open");
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left text-sm transition-all hover:bg-brand-soft/60 hover:translate-x-0.5"
+                        >
+                          <span className="grid h-7 w-7 place-items-center rounded-lg bg-canvas text-muted ring-1 ring-line">
+                            <Icon size={ICON.sm} aria-hidden="true" />
+                          </span>
+                          {action.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </details>
+                {visibleIds.has("notifications") && (
+                  <Suspense fallback={null}>
+                    <NotificationInbox token={session.access_token} onViewAll={() => select("notifications")} />
+                  </Suspense>
+                )}
+                <Tooltip label={theme === "dark" ? t("shell.theme.light") : t("shell.theme.dark")}>
+                  <Button variant="secondary" className="h-10 w-10 rounded-full p-0 sm:w-10" aria-label="Toggle theme" onClick={toggleTheme}>
+                    {theme === "dark" ? <Sun size={ICON.md} /> : <Moon size={ICON.md} />}
+                  </Button>
+                </Tooltip>
                 <Suspense fallback={null}>
-                  <NotificationInbox token={session.access_token} onViewAll={() => select("notifications")} />
+                  <AccountMenu tenantId={session.tenant_id} token={session.access_token} onLogout={onLogout} />
                 </Suspense>
-              )}
-              <Tooltip label={theme === "dark" ? t("shell.theme.light") : t("shell.theme.dark")}>
-                <Button variant="secondary" aria-label="Toggle theme" onClick={toggleTheme}>
-                  {theme === "dark" ? <Sun size={ICON.md} /> : <Moon size={ICON.md} />}
-                </Button>
-              </Tooltip>
-              <Suspense fallback={null}>
-                <AccountMenu tenantId={session.tenant_id} token={session.access_token} onLogout={onLogout} />
-              </Suspense>
+              </div>
             </div>
-          </div>
-          <div className="w-full md:hidden">
-            <label htmlFor="property-switcher-mobile" className="sr-only">
-              Active property
-            </label>
-            <Combobox
-              id="property-switcher-mobile"
-              options={propertyOptions}
-              value={propertyId ?? ""}
-              onChange={chooseProperty}
-              placeholder={t("shell.dashboard")}
-            />
+            <div className="w-full md:hidden">
+              <label htmlFor="property-switcher-mobile" className="sr-only">
+                Active property
+              </label>
+              <Combobox
+                id="property-switcher-mobile"
+                options={propertyOptions}
+                value={propertyId ?? ""}
+                onChange={chooseProperty}
+                placeholder={t("shell.dashboard")}
+              />
+            </div>
           </div>
         </header>
 
-        <main id="main-content" className="min-w-0 flex-1 px-3 pb-24 pt-3 text-ink sm:px-6 sm:pt-5 lg:px-8 lg:pb-5">
-          <div className="min-h-full rounded-card border border-line bg-surface p-3 shadow-card sm:p-5 lg:p-7">
+        <main id="main-content" className="relative min-w-0 flex-1 px-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3 text-ink sm:px-5 sm:pb-8 sm:pt-5 lg:px-8 lg:pt-6">
+          <div className="min-h-full rounded-[1.25rem] border border-line/80 bg-surface/95 p-3 shadow-[0_1px_2px_rgba(17,17,17,0.04),0_18px_40px_-28px_rgba(17,17,17,0.35)] backdrop-blur-sm sm:rounded-card sm:p-5 lg:p-7">
             <Suspense fallback={<PageSkeleton />}>
               <ErrorBoundary key={view}>
-                <div className="animate-fade-up motion-reduce:animate-none">
+                <div key={view} className="motion-safe:animate-[fade-up_320ms_cubic-bezier(0.22,1,0.36,1)_both]">
                   {!accessLoaded && <PageSkeleton />}
                   {accessLoaded && accessDenied && (
                     <PermissionDenied onHome={() => select("home")} onRetry={() => void permissions.refetch()} />
@@ -682,10 +711,10 @@ export function Dashboard({ session, onLogout }: Props) {
                           ) : (
                             <div className="grid gap-3">
                               {permissionGroups(permissions.data ?? []).map(([prefix, codes]) => (
-                                <div key={prefix} className="rounded-card border border-line p-4">
+                                <div key={prefix} className="rounded-card border border-line bg-canvas/30 p-4 transition-shadow hover:shadow-card">
                                   <p className="mb-2.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
                                     {prefix}
-                                    <span className="rounded-full bg-canvas px-1.5 py-0.5 text-[10px] tabular-nums">
+                                    <span className="rounded-full bg-surface px-1.5 py-0.5 text-[10px] tabular-nums ring-1 ring-line">
                                       {codes.length}
                                     </span>
                                   </p>
@@ -714,10 +743,10 @@ export function Dashboard({ session, onLogout }: Props) {
       {/* Mobile bottom tab bar */}
       <nav
         aria-label="Primary"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line/80 bg-surface/90 px-2 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl supports-[backdrop-filter]:bg-surface/80 lg:hidden"
       >
         <ul
-          className="grid"
+          className="mx-auto grid max-w-lg gap-1 rounded-2xl bg-canvas/60 p-1 ring-1 ring-line/60"
           style={{ gridTemplateColumns: `repeat(${Math.max(visibleTabs.length, 1)}, minmax(0, 1fr))` }}
         >
           {visibleTabs.map((tab) => {
@@ -730,13 +759,22 @@ export function Dashboard({ session, onLogout }: Props) {
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => visit(tab.id)}
                   className={cn(
-                    "relative flex min-h-12 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors",
-                    isActive ? "text-brand-strong" : "text-muted hover:text-ink",
+                    "relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[10px] font-medium transition-all duration-200",
+                    isActive
+                      ? "bg-surface text-brand-strong shadow-[0_6px_16px_-10px_rgba(17,17,17,0.45)] ring-1 ring-line/70"
+                      : "text-muted hover:bg-surface/70 hover:text-ink active:scale-[0.98]",
                   )}
                 >
-                  {isActive && <span aria-hidden="true" className="absolute top-0 h-0.5 w-8 rounded-full bg-brand" />}
-                  <Icon size={20} aria-hidden="true" />
-                  {tab.label}
+                  <span
+                    className={cn(
+                      "grid h-7 w-7 place-items-center rounded-lg transition-all duration-200",
+                      isActive ? "bg-brand-soft text-brand-strong" : "text-current",
+                    )}
+                  >
+                    <Icon size={18} aria-hidden="true" />
+                  </span>
+                  <span className="truncate">{tab.label}</span>
+                  {isActive && <span aria-hidden="true" className="absolute bottom-1 h-1 w-1 rounded-full bg-brand" />}
                 </a>
               </li>
             );

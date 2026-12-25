@@ -215,11 +215,15 @@
 /* ---- Motion library (all disabled under prefers-reduced-motion above) ---- */
 
 @keyframes route-progress {
-  from {
+  0% {
     transform: scaleX(0);
     opacity: 1;
   }
-  to {
+  60% {
+    transform: scaleX(0.7);
+    opacity: 1;
+  }
+  100% {
     transform: scaleX(1);
     opacity: 0;
   }
@@ -300,10 +304,56 @@
 @keyframes float-slow {
   0%,
   100% {
-    transform: translateY(0);
+    transform: translateY(0) rotate(0deg);
   }
   50% {
-    transform: translateY(-8px);
+    transform: translateY(-10px) rotate(1.5deg);
+  }
+}
+
+@keyframes float-medium {
+  0%,
+  100% {
+    transform: translateY(0px) translateX(0px);
+  }
+  33% {
+    transform: translateY(-14px) translateX(6px);
+  }
+  66% {
+    transform: translateY(6px) translateX(-4px);
+  }
+}
+
+@keyframes glow-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(var(--color-brand) / 0);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgb(var(--color-brand) / 0.08);
+  }
+}
+
+@keyframes gradient-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
