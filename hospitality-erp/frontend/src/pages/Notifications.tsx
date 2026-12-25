@@ -27,6 +27,7 @@ import { humanizeCode } from "../lib/format";
 import { t } from "../i18n/messages";
 import { scrollToSection } from "../lib/scroll-to-section";
 import { todayIso } from "../lib/dates";
+import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 
 type TemplateRow = Awaited<ReturnType<typeof listNotificationTemplates>>[number];
 
@@ -41,6 +42,11 @@ export function Notifications({ token }: Props) {
   const [templateForm, setTemplateForm] = useState(emptyTemplate);
   const [sendForm, setSendForm] = useState({ template_id: "", recipient_code: "" });
   const [undoableEvent, setUndoableEvent] = useState<string | null>(null);
+
+  useUnsavedChanges(
+    !!(templateForm.code || templateForm.name || templateForm.subject_template || templateForm.body_template || templateForm.channel !== "email") ||
+    !!(sendForm.template_id || sendForm.recipient_code),
+  );
 
   const templates = useQuery({
     queryKey: ["notification-templates"],

@@ -19,6 +19,7 @@ import { PageHeader, Section } from "../components/layout/page";
 import { t } from "../i18n/messages";
 import { scrollToSection } from "../lib/scroll-to-section";
 import { toast } from "../components/ui/toast";
+import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 
 type TenantRow = Awaited<ReturnType<typeof listPlatformTenants>>[number];
 
@@ -36,6 +37,13 @@ export function PlatformAdmin({ token }: Props) {
   const [tenantStatus, setTenantStatus] = useState("active");
   const [adminUserId, setAdminUserId] = useState("");
   const [tenantAdminForm, setTenantAdminForm] = useState({ email: "", display_name: "", password: "" });
+
+  useUnsavedChanges(
+    !!(tenantForm.code || tenantForm.name || tenantForm.region_code !== "eu-west" || tenantForm.currency_code !== "LKR" || tenantForm.timezone !== "UTC") ||
+    !!(tenantName || tenantStatus !== "active") ||
+    !!adminUserId ||
+    !!(tenantAdminForm.email || tenantAdminForm.display_name || tenantAdminForm.password),
+  );
 
   const tenants = useQuery({ queryKey: ["platform-tenants"], queryFn: () => listPlatformTenants(token) });
   const stats = useQuery({ queryKey: ["platform-stats"], queryFn: () => getPlatformStats(token) });

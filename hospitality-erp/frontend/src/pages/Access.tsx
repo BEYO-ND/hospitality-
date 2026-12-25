@@ -37,6 +37,7 @@ import { PageHeader, Section } from "../components/layout/page";
 import { t } from "../i18n/messages";
 import { formatDateTime } from "../lib/format";
 import { scrollToSection } from "../lib/scroll-to-section";
+import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 
 type RoleRow = Awaited<ReturnType<typeof listRoles>>[number];
 
@@ -66,6 +67,18 @@ export function Access({ token }: Props) {
     value: Record<string, unknown>;
     valid: boolean;
   }>({ key: "", value: {}, valid: true });
+
+  useUnsavedChanges(
+    !!(roleForm.code || roleForm.name) ||
+    !!(invite.email || invite.initial_role_id) ||
+    !!inviteToken ||
+    !!(userForm.email || userForm.display_name || userForm.password) ||
+    userRoles.length > 0 ||
+    !!resetPassword ||
+    !!(editName || userDepartment || userJobTitle) ||
+    !!selectedRole ||
+    !!settingForm.key,
+  );
 
   const roles = useQuery({ queryKey: ["roles"], queryFn: () => listRoles(token) });
   const tenantSettings = useQuery({ queryKey: ["tenant-settings"], queryFn: () => listTenantSettings(token) });
