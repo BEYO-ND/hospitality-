@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
   BellRing,
@@ -65,6 +65,7 @@ import { useHashRoute } from "../lib/use-hash-route";
 import { useGlobalShortcuts } from "../lib/use-global-shortcuts";
 import { usePullToRefresh } from "../lib/use-pull-to-refresh";
 import { cn } from "../lib/utils";
+import { formatTime } from "../lib/format";
 import { t } from "../i18n/messages";
 import { Combobox } from "../components/ui/combobox";
 import { Badge } from "../components/ui/badge";
@@ -347,6 +348,11 @@ export function Dashboard({ session, onLogout }: Props) {
   }, [activeLabel]);
 
   const queryClient = useQueryClient();
+  const fetching = useIsFetching();
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+  useEffect(() => {
+    if (fetching === 0) setLastSyncedAt(new Date());
+  }, [fetching]);
   const pull = usePullToRefresh(() => void queryClient.invalidateQueries());
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
@@ -636,6 +642,20 @@ export function Dashboard({ session, onLogout }: Props) {
                     })}
                   </div>
                 </details>
+                <div className="hidden items-center gap-2 text-xs text-muted xl:flex" aria-live="polite">
+                  {fetching > 0 ? <span>{t("shell.syncing")}</span> : lastSyncedAt ? <span>{t("shell.lastSynced", { time: formatTime(lastSyncedAt) })}</span> : null}
+                </div>
+                <Tooltip label={t("shell.refresh")}>
+                  <Button
+                    variant="secondary"
+                    className="h-10 w-10 rounded-full p-0"
+                    aria-label={t("shell.refresh")}
+                    onClick={() => void queryClient.invalidateQueries()}
+                    disabled={fetching > 0}
+                  >
+                    <RefreshCw size={ICON.md} className={cn(fetching > 0 && "animate-spin")} aria-hidden="true" />
+                  </Button>
+                </Tooltip>
                 {visibleIds.has("notifications") && (
                   <Suspense fallback={null}>
                     <NotificationInbox token={session.access_token} onViewAll={() => select("notifications")} />
