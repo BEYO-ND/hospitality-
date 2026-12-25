@@ -26,6 +26,7 @@ import { formatMoney } from "../lib/format";
 import { scrollToSection } from "../lib/scroll-to-section";
 import { toast } from "../components/ui/toast";
 import { t } from "../i18n/messages";
+import { CopyText } from "../components/ui/copy-text";
 import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 
 type JournalRow = Awaited<ReturnType<typeof listJournalEntries>>[number];
@@ -265,7 +266,7 @@ export function Finance({ token }: Props) {
               key: "journal_number",
               header: t("finance.number"),
               sortable: true,
-              render: (row) => <span className="font-mono">{row.journal_number}</span>,
+              render: (row) => <CopyText value={row.journal_number} />,
             },
             { key: "posting_date", header: t("finance.date"), sortable: true },
             { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
@@ -392,7 +393,7 @@ export function Finance({ token }: Props) {
               key: "invoice_number",
               header: "Number",
               sortable: true,
-              render: (row) => <span className="font-mono">{row.invoice_number}</span>,
+              render: (row) => <CopyText value={row.invoice_number} />,
             },
             { key: "total", header: t("common.total"), sortable: true, render: (row) => formatMoney(row.total) },
             { key: "balance", header: t("finance.balance"), sortable: true, render: (row) => formatMoney(row.balance) },

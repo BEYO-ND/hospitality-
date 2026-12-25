@@ -40,6 +40,7 @@ import { SubmitButton } from "../components/ui/submit-button";
 import { FormErrorSummary } from "../components/ui/form-error-summary";
 import { ErrorState } from "../components/feedback/error-state";
 import { formatDate, formatDateTime, formatMoney, normalizeAmount } from "../lib/format";
+import { CopyText } from "../components/ui/copy-text";
 import { addDaysIso, todayIso } from "../lib/dates";
 import { useDebouncedValue } from "../lib/use-debounced-value";
 import { InlineError } from "../components/feedback/inline-error";
@@ -692,7 +693,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
             <dl className="grid gap-2">
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">{t("reservations.code")}</dt>
-                <dd className="font-mono">{detail.data.code}</dd>
+                <dd><CopyText value={detail.data.code} /></dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">{t("common.status")}</dt>

@@ -35,6 +35,7 @@ import { Select } from "../components/ui/select";
 import { DetailSkeleton } from "../components/ui/skeleton";
 import { SubmitButton } from "../components/ui/submit-button";
 import { toast } from "../components/ui/toast";
+import { CopyText } from "../components/ui/copy-text";
 import { t } from "../i18n/messages";
 import { formatDateTime, formatMoney, humanizeCode } from "../lib/format";
 import { useHashParam } from "../lib/use-hash-route";
@@ -558,7 +559,7 @@ export function FolioDetailPage({ token }: Props) {
               <div className="flex flex-wrap items-start justify-between gap-4 print:hidden">
                 <div className="grid gap-2">
                   <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="font-mono font-semibold text-ink">{detail.folio.code}</span>
+                    <CopyText value={detail.folio.code} className="font-semibold text-ink" />
                     <StatusBadge status={detail.folio.status} />
                     {can("guests.profile.read") ? (
                       <a
