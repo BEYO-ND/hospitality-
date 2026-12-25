@@ -51,10 +51,25 @@ const STATUS_VARIANTS: Record<string, Variant> = {
   voided: "muted",
   active: "info",
   draft: "muted",
+  received: "info",
+  under_review: "warning",
+  awaiting_deposit: "warning",
+  awaiting_guest_acceptance: "warning",
+  additional_information_required: "warning",
+  alternative_proposed: "warning",
+  declined: "danger",
+  expired: "muted",
+  payment_pending: "warning",
+  paid: "success",
+  partially_paid: "warning",
+  not_required: "muted",
+  failed: "danger",
+  refunded_payment: "muted",
+  disabled: "muted",
 };
 
 /** Statuses that represent something happening right now get a live dot. */
-const LIVE_STATUSES = new Set(["checked_in", "open"]);
+const LIVE_STATUSES = new Set(["checked_in", "open", "received", "under_review", "awaiting_deposit"]);
 
 export function StatusBadge({ status }: { status: string }) {
   return (

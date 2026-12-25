@@ -145,58 +145,80 @@ export function WebsiteRequestsPanel({ token }: Props) {
           )}
         </div>
 
-        <div className="rounded-card border border-line bg-surface p-4 shadow-card">
+        <div className="rounded-card border border-line bg-surface p-5 shadow-card">
           {!selected ? (
-            <div className="text-sm text-muted">Select a request to review details and take action.</div>
+            <div className="flex min-h-[220px] flex-col items-center justify-center text-center">
+              <div className="rounded-full bg-canvas p-3 text-muted ring-1 ring-line"><Clock3 size={18} /></div>
+              <p className="mt-3 text-sm font-medium text-ink">No request selected</p>
+              <p className="mt-1 text-sm text-muted">Select a request from the list to review details and take action.</p>
+            </div>
           ) : (
-            <div className="grid gap-4">
-              <div>
-                <p className="type-overline text-muted">Website request</p>
-                <h3 className="mt-1 text-lg font-semibold text-ink">{selected.guest_first_name} {selected.guest_last_name}</h3>
-                <p className="text-sm text-muted">{selected.property_name} · {selected.source}</p>
+            <div className="grid gap-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="type-overline text-muted">Website request</p>
+                  <h3 className="mt-1 text-lg font-semibold text-ink">{selected.guest_first_name} {selected.guest_last_name}</h3>
+                  <p className="mt-1 text-sm text-muted">{selected.property_name || "Property"} · {labelMode(selected.booking_mode)}</p>
+                </div>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <StatusBadge status={selected.request_status} />
+                  <StatusBadge status={selected.payment_status} />
+                </div>
               </div>
 
-              <div className="flex flex-wrap gap-2">
-                <StatusBadge status={selected.request_status} />
-                <StatusBadge status={selected.payment_status} />
+              <div className="grid grid-cols-2 gap-3 rounded-control border border-line bg-canvas/50 p-3 text-sm">
+                <Detail label="Check-in" value={formatDate(selected.check_in_date)} />
+                <Detail label="Check-out" value={formatDate(selected.check_out_date)} />
+                <Detail label="Guests" value={`${selected.adults} adult${selected.adults === 1 ? "" : "s"}${selected.children ? `, ${selected.children} child${selected.children === 1 ? "" : "ren"}` : ""}`} />
+                <Detail label="Room / category" value={selected.accommodation_unit_name || selected.accommodation_category_name || "Not assigned"} />
+                <Detail label="Total" value={`${formatMoney(selected.total_amount)} ${selected.currency_code}`} />
+                <Detail label="Deposit" value={`${formatMoney(selected.deposit_amount)} ${selected.currency_code}`} />
+                <Detail label="Email" value={selected.guest_email || "—"} breakAll />
+                <Detail label="Phone" value={selected.guest_phone || "—"} />
               </div>
 
-              <dl className="grid grid-cols-2 gap-3 text-sm">
-                <div><dt className="text-muted">Check-in</dt><dd className="font-medium text-ink">{formatDate(selected.check_in_date)}</dd></div>
-                <div><dt className="text-muted">Check-out</dt><dd className="font-medium text-ink">{formatDate(selected.check_out_date)}</dd></div>
-                <div><dt className="text-muted">Guests</dt><dd className="font-medium text-ink">{selected.adults} adults{selected.children ? `, ${selected.children} children` : ""}</dd></div>
-                <div><dt className="text-muted">Room</dt><dd className="font-medium text-ink">{selected.accommodation_unit_name || selected.accommodation_category_name || "—"}</dd></div>
-                <div><dt className="text-muted">Total</dt><dd className="font-medium text-ink">{formatMoney(selected.total_amount)} {selected.currency_code}</dd></div>
-                <div><dt className="text-muted">Deposit</dt><dd className="font-medium text-ink">{formatMoney(selected.deposit_amount)} {selected.currency_code}</dd></div>
-                <div><dt className="text-muted">Email</dt><dd className="font-medium text-ink break-all">{selected.guest_email || "—"}</dd></div>
-                <div><dt className="text-muted">Phone</dt><dd className="font-medium text-ink">{selected.guest_phone || "—"}</dd></div>
-              </dl>
+              {selected.special_requests && (
+                <div className="rounded-control border border-line p-3">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted">Special requests</p>
+                  <p className="mt-2 text-sm text-ink whitespace-pre-wrap">{selected.special_requests}</p>
+                </div>
+              )}
+              {selected.decline_reason && (
+                <div className="rounded-control border border-danger/20 bg-danger/5 p-3">
+                  <p className="text-xs font-medium uppercase tracking-wide text-danger">Decline reason</p>
+                  <p className="mt-2 text-sm text-ink whitespace-pre-wrap">{selected.decline_reason}</p>
+                </div>
+              )}
+              {selected.reservation_code && (
+                <div className="rounded-control bg-brand-soft/40 px-3 py-2 text-sm ring-1 ring-brand/15">
+                  <span className="text-muted">Linked reservation: </span>
+                  <span className="font-semibold text-ink">{selected.reservation_code}</span>
+                </div>
+              )}
 
-              {selected.special_requests && <div><p className="text-xs font-medium text-muted uppercase tracking-wide">Special requests</p><p className="mt-1 text-sm text-ink whitespace-pre-wrap">{selected.special_requests}</p></div>}
-              {selected.decline_reason && <div><p className="text-xs font-medium text-muted uppercase tracking-wide">Decline reason</p><p className="mt-1 text-sm text-ink whitespace-pre-wrap">{selected.decline_reason}</p></div>}
-              {selected.reservation_code && <div className="rounded-control bg-canvas px-3 py-2 text-sm"><span className="text-muted">Linked reservation: </span><span className="font-medium text-ink">{selected.reservation_code}</span></div>}
+              <div className="border-t border-line pt-4">
+                <Field label="Management note / reason">
+                  <Input id="br-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional note for staff or guest communication" />
+                </Field>
 
-              <Field label="Management note / reason">
-                <Input id="br-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional note for the guest or audit trail" />
-              </Field>
-
-              <div className="flex flex-wrap gap-2">
-                {["received"].includes(selected.request_status) && <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "review", note })}>Mark under review</Button>}
-                {["received","under_review","additional_information_required","awaiting_guest_acceptance"].includes(selected.request_status) && <Button disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "approve", note })}>Approve / next step</Button>}
-                {["received","under_review","awaiting_deposit","awaiting_guest_acceptance","additional_information_required"].includes(selected.request_status) && <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "confirm", note })}>Confirm now</Button>}
-                {selected.request_status === "awaiting_deposit" && <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "deposit-paid", note })}>Mark deposit paid</Button>}
-                {!["declined","cancelled","expired","confirmed"].includes(selected.request_status) && <Button variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "decline", reason: note || "Declined by management" })}><XCircle size={14} /> Decline</Button>}
-                {!["cancelled","declined","expired"].includes(selected.request_status) && <Button variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "cancel", reason: note || "Cancelled" })}>Cancel</Button>}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {["received"].includes(selected.request_status) && <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "review", note })}>Mark under review</Button>}
+                  {["received", "under_review", "additional_information_required", "awaiting_guest_acceptance"].includes(selected.request_status) && <Button disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "approve", note })}>Approve / next step</Button>}
+                  {["received", "under_review", "awaiting_deposit", "awaiting_guest_acceptance", "additional_information_required"].includes(selected.request_status) && <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "confirm", note })}>Confirm now</Button>}
+                  {selected.request_status === "awaiting_deposit" && <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "deposit-paid", note })}>Mark deposit paid</Button>}
+                  {!["declined", "cancelled", "expired", "confirmed"].includes(selected.request_status) && <Button variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "decline", reason: note || "Declined by management" })}><XCircle size={14} /> Decline</Button>}
+                  {!["cancelled", "declined", "expired"].includes(selected.request_status) && <Button variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "cancel", reason: note || "Cancelled" })}>Cancel</Button>}
+                </div>
               </div>
 
-              <div>
-                <p className="text-xs font-medium text-muted uppercase tracking-wide mb-2">Activity</p>
+              <div className="border-t border-line pt-4">
+                <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Activity</p>
                 {events.isLoading ? <Skeleton className="h-20 w-full" /> : (
-                  <div className="space-y-2 max-h-56 overflow-auto pr-1">
+                  <div className="space-y-3 max-h-56 overflow-auto pr-1">
                     {(events.data ?? []).length === 0 ? <p className="text-sm text-muted">No activity yet.</p> : (events.data ?? []).map((ev) => (
-                      <div key={ev.id} className="border-l-2 border-line pl-3 text-sm">
-                        <p className="text-ink">{ev.message || ev.event_type}</p>
-                        <p className="text-xs text-muted">{ev.from_status ? `${ev.from_status} → ${ev.to_status || ""}` : ev.to_status || ""} · {formatDateTime(ev.created_at)}</p>
+                      <div key={ev.id} className="relative border-l-2 border-line pl-3 text-sm">
+                        <p className="font-medium text-ink">{ev.message || ev.event_type.replaceAll("_", " ")}</p>
+                        <p className="mt-0.5 text-xs text-muted">{ev.from_status || "—"} → {ev.to_status || "—"} · {formatDateTime(ev.created_at)}</p>
                       </div>
                     ))}
                   </div>
@@ -212,9 +234,31 @@ export function WebsiteRequestsPanel({ token }: Props) {
 
 function StatCard({ icon, label, value }: { icon: ReactNode; label: string; value: number }) {
   return (
-    <div className="flex items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-card min-w-[140px]">
-      <div className="text-muted">{icon}</div>
-      <div><p className="text-xl font-semibold text-ink">{value}</p><p className="text-xs text-muted">{label}</p></div>
+    <div className="flex min-w-[150px] items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-card">
+      <div className="rounded-control bg-canvas p-2 text-muted ring-1 ring-line">{icon}</div>
+      <div><p className="text-xl font-semibold leading-none text-ink">{value}</p><p className="mt-1 text-xs text-muted">{label}</p></div>
     </div>
   );
+}
+
+function Detail({ label, value, breakAll }: { label: string; value: string; breakAll?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className={`mt-0.5 font-medium text-ink ${breakAll ? "break-all" : ""}`}>{value}</dd>
+    </div>
+  );
+}
+
+function labelMode(mode: BookingRequestRow["booking_mode"]) {
+  switch (mode) {
+    case "request_to_book":
+      return "Request to book";
+    case "instant_confirmation":
+      return "Instant confirmation";
+    case "deposit_confirmation":
+      return "Deposit confirmation";
+    default:
+      return mode;
+  }
 }
