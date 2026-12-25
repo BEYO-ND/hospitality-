@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Banknote, BedDouble, Boxes } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { getOccupancyReport, getRevenueReport, getStockReport, requestIdOf } from "../api";
 import { DataTable } from "../components/ui/data-table";
 import { DateRangeField } from "../components/ui/date-range-field";
@@ -36,19 +36,41 @@ export function Reports({ token }: Props) {
   const occupancy = useQuery({
     queryKey: ["report", "occupancy", applied],
     queryFn: () => getOccupancyReport(token, applied.start, applied.end),
+    refetchInterval: 60_000,
   });
   const revenue = useQuery({
     queryKey: ["report", "revenue", applied],
     queryFn: () => getRevenueReport(token, applied.start, applied.end),
+    refetchInterval: 60_000,
   });
   const stock = useQuery({
     queryKey: ["report", "stock"],
     queryFn: () => getStockReport(token),
+    refetchInterval: 60_000,
   });
 
   const roomsOccupied = (occupancy.data ?? []).reduce((sum, row) => sum + Number(row.rooms_occupied), 0);
   const revenueTotal = (revenue.data ?? []).reduce((sum, row) => sum + Number(row.amount), 0);
   const stockValue = (stock.data ?? []).reduce((sum, row) => sum + Number(row.value_amount), 0);
+
+  const occupancyTrend = (() => {
+    const byDate = new Map<string, number>();
+    for (const row of occupancy.data ?? []) {
+      byDate.set(row.stay_date, (byDate.get(row.stay_date) ?? 0) + Number(row.rooms_occupied));
+    }
+    return [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, value]) => value);
+  })();
+  const revenueTrend = (() => {
+    const byDate = new Map<string, number>();
+    for (const row of revenue.data ?? []) {
+      byDate.set(row.business_date, (byDate.get(row.business_date) ?? 0) + Number(row.amount));
+    }
+    return [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, value]) => value);
+  })();
+  const stockTrend = (stock.data ?? []).slice(0, 12).map((row) => Number(row.value_amount));
+
+  const loadingValue = (loading: boolean, value: ReactNode) =>
+    loading ? <span className="inline-block h-8 w-20 animate-pulse rounded bg-line/70 align-middle" /> : value;
 
   return (
     <div className="grid gap-6">
@@ -67,22 +89,25 @@ export function Reports({ token }: Props) {
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard
           label={t("reports.roomsOccupied")}
-          value={roomsOccupied}
+          value={loadingValue(occupancy.isLoading, roomsOccupied)}
           hint={t("reports.hintPeriod")}
           icon={BedDouble}
+          trend={occupancyTrend.length > 1 ? occupancyTrend : undefined}
         />
         <StatCard
           label={t("reports.revenue")}
-          value={formatMoney(revenueTotal)}
+          value={loadingValue(revenue.isLoading, formatMoney(revenueTotal))}
           hint={t("reports.hintRevenue")}
           icon={Banknote}
           tone="accent"
+          trend={revenueTrend.length > 1 ? revenueTrend : undefined}
         />
         <StatCard
           label={t("reports.stock")}
-          value={formatMoney(stockValue)}
+          value={loadingValue(stock.isLoading, formatMoney(stockValue))}
           hint={t("reports.hintStock")}
           icon={Boxes}
+          trend={stockTrend.length > 1 ? stockTrend : undefined}
         />
       </div>
 
