@@ -221,6 +221,8 @@ export function Housekeeping({ token }: Props) {
               setLookedUpUnit(id);
             }}
             disabled={units.isLoading}
+            emptyMessage="No rooms/units found."
+            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Set up rooms</a>}
           />
           <Button variant="secondary" onClick={() => setLookedUpUnit(unitId)} disabled={!unitId}>
             {t("housekeeping.lookUp")}
@@ -358,13 +360,17 @@ export function Housekeeping({ token }: Props) {
             value={taskForm.property_id}
             onChange={(property_id) => setTaskForm({ property_id, accommodation_unit_id: "", task_type_id: "" })}
             disabled={properties.isLoading}
+            emptyMessage="No properties found."
+            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
           />
           <EntitySelect
             label={t("housekeeping.room")}
             options={unitOptions}
             value={taskForm.accommodation_unit_id}
             onChange={(accommodation_unit_id) => setTaskForm({ ...taskForm, accommodation_unit_id })}
-            disabled={units.isLoading}
+            disabled={units.isLoading || !taskForm.property_id}
+            emptyMessage={taskForm.property_id ? "No rooms found for this property." : "Select a property first."}
+            emptyAction={taskForm.property_id ? <a href="#properties" className="font-medium text-brand-strong underline">Set up rooms</a> : undefined}
           />
           <EntitySelect
             label={t("housekeeping.taskType")}
@@ -372,6 +378,7 @@ export function Housekeeping({ token }: Props) {
             value={taskForm.task_type_id}
             onChange={(task_type_id) => setTaskForm({ ...taskForm, task_type_id })}
             disabled={taskTypes.isLoading}
+            emptyMessage="No housekeeping task types found."
           />
           <Button
             className="w-40"
@@ -399,6 +406,8 @@ export function Housekeeping({ token }: Props) {
               value={maintenance.propertyId}
               onChange={(propertyId) => setMaintenance((value) => ({ ...value, propertyId, unitId: "" }))}
               disabled={properties.isLoading}
+              emptyMessage="No properties found."
+              emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
             />
             <EntitySelect
               label={t("housekeeping.room")}
@@ -407,7 +416,9 @@ export function Housekeeping({ token }: Props) {
                 .map((unit) => ({ value: unit.id, label: unit.name || unit.code, description: unit.code }))}
               value={maintenance.unitId}
               onChange={(unitId) => setMaintenance((value) => ({ ...value, unitId }))}
-              disabled={units.isLoading}
+              disabled={units.isLoading || !maintenance.propertyId}
+              emptyMessage={maintenance.propertyId ? "No rooms found for this property." : "Select a property first."}
+              emptyAction={maintenance.propertyId ? <a href="#properties" className="font-medium text-brand-strong underline">Set up rooms</a> : undefined}
             />
             <Input
               aria-label={t("housekeeping.requestTitle")}
