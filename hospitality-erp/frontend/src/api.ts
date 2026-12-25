@@ -472,6 +472,35 @@ export function listInventoryItems(token: string): Promise<InventoryItemRow[]> {
   return request<InventoryItemRow[]>("/items", { headers: auth(token) });
 }
 
+export interface InventoryCategoryRow {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+}
+
+export function listInventoryCategories(token: string): Promise<InventoryCategoryRow[]> {
+  return request<InventoryCategoryRow[]>("/categories", { headers: auth(token) });
+}
+
+export interface ItemCreate {
+  category_id: string;
+  base_uom_id: string;
+  code: string;
+  name: string;
+  property_id?: string;
+  is_batch_tracked?: boolean;
+  is_expiry_tracked?: boolean;
+}
+
+export function createInventoryItem(token: string, body: ItemCreate): Promise<{ id: string; code: string }> {
+  return request<{ id: string; code: string }>("/items", {
+    method: "POST",
+    headers: auth(token),
+    body: JSON.stringify(body),
+  });
+}
+
 export function listWarehouses(token: string): Promise<InventoryWarehouseRow[]> {
   return request<InventoryWarehouseRow[]>("/warehouses", { headers: auth(token) });
 }

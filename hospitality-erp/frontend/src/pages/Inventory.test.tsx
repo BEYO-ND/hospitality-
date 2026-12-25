@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
-import { postStockMovement } from "../api";
+import { createInventoryItem, postStockMovement } from "../api";
 import { Inventory } from "./Inventory";
 
 vi.mock("../api", () => ({
@@ -41,6 +41,10 @@ vi.mock("../api", () => ({
     .fn()
     .mockResolvedValue([{ id: "wh-1", code: "MAIN", name: "Main Store", warehouse_type: "central" }]),
   listUoms: vi.fn().mockResolvedValue([{ id: "uom-1", code: "BTL", name: "Bottle", dimension: "count" }]),
+  listInventoryCategories: vi.fn().mockResolvedValue([
+    { id: "cat-1", code: "FOOD", name: "Food", status: "active" },
+  ]),
+  createInventoryItem: vi.fn().mockResolvedValue({ id: "item-2", code: "RICE" }),
   postStockMovement: vi.fn().mockResolvedValue({ id: "m2", quantity: "1.0000", unit_cost: "3.0000" }),
 }));
 
@@ -72,6 +76,27 @@ test("shows human-readable balances and posts a movement via named selectors", a
   expect(payload.uom_id).toBe("uom-1");
   expect(payload.quantity).toBe("3");
   expect(payload.unit_cost).toBe("4");
+});
+
+test("creates an item via the new item form", async () => {
+  renderWithQuery(<Inventory token="t" />);
+  await screen.findByText("Food — FOOD");
+  const form = document.getElementById("new-item")!;
+  fireEvent.change(within(form).getByLabelText("Code"), { target: { value: "RICE" } });
+  fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Rice" } });
+  const createButton = within(form).getByRole("button", { name: "Create item" });
+  expect(createButton).toBeDisabled();
+  fireEvent.change(within(form).getByRole("combobox", { name: "Category" }), { target: { value: "cat-1" } });
+  fireEvent.change(within(form).getByRole("combobox", { name: "Base unit" }), { target: { value: "uom-1" } });
+  expect(createButton).toBeEnabled();
+  fireEvent.click(createButton);
+  await waitFor(() => expect(vi.mocked(createInventoryItem)).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(createInventoryItem).mock.calls[0][1]).toMatchObject({
+    code: "RICE",
+    name: "Rice",
+    category_id: "cat-1",
+    base_uom_id: "uom-1",
+  });
 });
 
 test("has no detectable accessibility violations", async () => {

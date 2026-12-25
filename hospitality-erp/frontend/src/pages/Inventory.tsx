@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
+  createInventoryItem,
+  listInventoryCategories,
   listInventoryItems,
   listProperties,
   listStockBalances,
@@ -12,6 +14,7 @@ import {
 import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { EntitySelect } from "../components/ui/entity-select";
+import { Checkbox } from "../components/ui/checkbox";
 import { Input } from "../components/ui/input";
 import { DataTable } from "../components/ui/data-table";
 import { ErrorState } from "../components/feedback/error-state";
@@ -41,6 +44,15 @@ const emptyMovement = {
 export function Inventory({ token }: Props) {
   const queryClient = useQueryClient();
   const [movement, setMovement] = useState(emptyMovement);
+  const [item, setItem] = useState({
+    code: "",
+    name: "",
+    category_id: "",
+    base_uom_id: "",
+    property_id: "",
+    is_batch_tracked: false,
+    is_expiry_tracked: false,
+  });
 
   const balances = useQuery({ queryKey: ["stock-balances"], queryFn: () => listStockBalances(token) });
   const movements = useQuery({ queryKey: ["stock-movements"], queryFn: () => listStockMovements(token) });
@@ -48,6 +60,7 @@ export function Inventory({ token }: Props) {
   const items = useQuery({ queryKey: ["inventory-items"], queryFn: () => listInventoryItems(token) });
   const warehouses = useQuery({ queryKey: ["warehouses"], queryFn: () => listWarehouses(token) });
   const uoms = useQuery({ queryKey: ["uoms"], queryFn: () => listUoms(token) });
+  const categories = useQuery({ queryKey: ["inventory-categories"], queryFn: () => listInventoryCategories(token) });
 
   const canPost =
     !!movement.property_id &&
@@ -57,11 +70,30 @@ export function Inventory({ token }: Props) {
     movement.quantity.trim() !== "" &&
     Number(movement.quantity) > 0;
 
+  const canCreateItem =
+    item.code.trim() !== "" && item.name.trim() !== "" && item.category_id !== "" && item.base_uom_id !== "";
+
   const lowStock = useMemo(
     () => (balances.data ?? []).filter((row) => Number(row.quantity) <= 0),
     [balances.data],
   );
-  useUnsavedChanges(!!(movement.property_id || movement.item_id || movement.warehouse_id || movement.uom_id || (movement.quantity && movement.quantity !== "0") || (movement.unit_cost && movement.unit_cost !== "0")));
+  useUnsavedChanges(
+    !!(
+      movement.property_id ||
+      movement.item_id ||
+      movement.warehouse_id ||
+      movement.uom_id ||
+      (movement.quantity && movement.quantity !== "0") ||
+      (movement.unit_cost && movement.unit_cost !== "0") ||
+      item.code ||
+      item.name ||
+      item.category_id ||
+      item.base_uom_id ||
+      item.property_id ||
+      item.is_batch_tracked ||
+      item.is_expiry_tracked
+    ),
+  );
   const post = useMutation({
     mutationFn: () =>
       postStockMovement(token, {
@@ -98,6 +130,27 @@ export function Inventory({ token }: Props) {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["stock-balances"] });
       void queryClient.invalidateQueries({ queryKey: ["stock-movements"] });
+    },
+  });
+
+  const createItemMutation = useMutation({
+    mutationFn: () =>
+      createInventoryItem(token, {
+        code: item.code.trim(),
+        name: item.name.trim(),
+        category_id: item.category_id,
+        base_uom_id: item.base_uom_id,
+        property_id: item.property_id || undefined,
+        is_batch_tracked: item.is_batch_tracked,
+        is_expiry_tracked: item.is_expiry_tracked,
+      }),
+    onSuccess: () => {
+      setItem({ code: "", name: "", category_id: "", base_uom_id: "", property_id: "", is_batch_tracked: false, is_expiry_tracked: false });
+      toast(t("inventory.itemCreated"), "success");
+      void queryClient.invalidateQueries({ queryKey: ["inventory-items"] });
+    },
+    onError: (error: Error) => {
+      toast(error.message, "error");
     },
   });
 
@@ -194,6 +247,66 @@ export function Inventory({ token }: Props) {
             }
           />
         )}
+      </Section>
+
+      <Section title={t("inventory.newItem")}>
+        <div id="new-item" className="grid max-w-xl gap-3">
+          <label className="grid gap-1 text-sm font-medium">
+            {t("common.code")}
+            <Input
+              aria-label={t("common.code")}
+              placeholder={t("common.code")}
+              value={item.code}
+              onChange={(event) => setItem({ ...item, code: event.target.value })}
+            />
+          </label>
+          <label className="grid gap-1 text-sm font-medium">
+            {t("common.name")}
+            <Input
+              aria-label={t("common.name")}
+              placeholder={t("common.name")}
+              value={item.name}
+              onChange={(event) => setItem({ ...item, name: event.target.value })}
+            />
+          </label>
+          <EntitySelect
+            label={t("inventory.category")}
+            options={(categories.data ?? []).map((row) => ({ value: row.id, label: row.name, description: row.code }))}
+            value={item.category_id}
+            onChange={(category_id) => setItem({ ...item, category_id })}
+            disabled={categories.isLoading}
+          />
+          <EntitySelect
+            label={t("inventory.baseUom")}
+            options={(uoms.data ?? []).map((row) => ({ value: row.id, label: row.name, description: row.code }))}
+            value={item.base_uom_id}
+            onChange={(base_uom_id) => setItem({ ...item, base_uom_id })}
+            disabled={uoms.isLoading}
+          />
+          <EntitySelect
+            label={t("common.property")}
+            options={(properties.data ?? []).map((row) => ({ value: row.id, label: row.name, description: row.code }))}
+            value={item.property_id}
+            onChange={(property_id) => setItem({ ...item, property_id })}
+            disabled={properties.isLoading}
+          />
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={item.is_batch_tracked} onChange={(event) => setItem({ ...item, is_batch_tracked: event.target.checked })} />
+            {t("inventory.isBatchTracked")}
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={item.is_expiry_tracked} onChange={(event) => setItem({ ...item, is_expiry_tracked: event.target.checked })} />
+            {t("inventory.isExpiryTracked")}
+          </label>
+          <Button
+            className="w-40"
+            disabled={createItemMutation.isPending || !canCreateItem}
+            onClick={() => createItemMutation.mutate()}
+          >
+            {createItemMutation.isPending ? t("inventory.creating") : t("inventory.createItem")}
+          </Button>
+          {createItemMutation.error && <InlineError error={createItemMutation.error} />}
+        </div>
       </Section>
 
       <Section title={t("inventory.postMovement")}>
