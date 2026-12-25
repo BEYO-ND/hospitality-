@@ -79,6 +79,7 @@ export const messages = {
   "kitchen.done": "Done",
   "kitchen.empty": "No open tickets",
   "kitchen.emptyDesc": "Submitted restaurant orders appear here for the kitchen.",
+  "kitchen.newOrder": "New order",
   "restaurant.orders": "Restaurant orders",
   "restaurant.emptyTitle": "No orders yet",
   "restaurant.emptyDescription": "Create the first order below.",

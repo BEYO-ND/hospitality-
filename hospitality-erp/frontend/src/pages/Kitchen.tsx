@@ -42,13 +42,18 @@ export function Kitchen({ token }: Props) {
         title={t("kitchen.title")}
         subtitle={t("kitchen.subtitle")}
         actions={
-          <Input
-            aria-label={t("kitchen.station")}
-            placeholder={t("kitchen.station")}
-            className="w-40"
-            value={station}
-            onChange={(event) => setStation(event.target.value)}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              aria-label={t("kitchen.station")}
+              placeholder={t("kitchen.station")}
+              className="w-40"
+              value={station}
+              onChange={(event) => setStation(event.target.value)}
+            />
+            <Button variant="secondary" onClick={() => { window.location.hash = "restaurant"; }}>
+              {t("kitchen.newOrder")}
+            </Button>
+          </div>
         }
       />
 
@@ -65,7 +70,15 @@ export function Kitchen({ token }: Props) {
           ))}
         </div>
       ) : (tickets.data ?? []).length === 0 ? (
-        <EmptyState title={t("kitchen.empty")} description={t("kitchen.emptyDesc")} />
+        <EmptyState
+          title={t("kitchen.empty")}
+          description={t("kitchen.emptyDesc")}
+          action={
+            <Button variant="secondary" onClick={() => { window.location.hash = "restaurant"; }}>
+              {t("kitchen.newOrder")}
+            </Button>
+          }
+        />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {(tickets.data ?? []).map((ticket) => (

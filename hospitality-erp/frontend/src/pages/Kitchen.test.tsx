@@ -39,6 +39,14 @@ test("lists tickets and marks a line ready", async () => {
   await waitFor(() => expect(vi.mocked(markTicketLinePrepared)).toHaveBeenCalledWith("t", "line-1", "2.0000"));
 });
 
+test("links to the restaurant order form to create a kitchen ticket", async () => {
+  window.location.hash = "";
+  renderWithQuery(<Kitchen token="t" />);
+  await screen.findByText("#ORD-1");
+  fireEvent.click(screen.getByRole("button", { name: "New order" }));
+  expect(window.location.hash).toBe("#restaurant");
+});
+
 test("has no detectable accessibility violations", async () => {
   const { container } = renderWithQuery(<Kitchen token="t" />);
   await screen.findByText("#ORD-1");
