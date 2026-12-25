@@ -362,25 +362,45 @@ export function Access({ token }: Props) {
               value={permissionSearch}
               onChange={(event) => setPermissionSearch(event.target.value)}
             />
-            <div className="grid max-h-80 gap-1 overflow-y-auto rounded-control border border-line p-2 text-sm">
-              {(allPermissions.data ?? [])
-                .filter((row) => row.code.includes(permissionSearch.trim().toLowerCase()))
-                .map((row) => (
-                  <label key={row.id} className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      className="accent-brand"
-                      checked={rolePermissionIds.includes(row.id)}
-                      onChange={() =>
-                        setRolePermissionIds((current) =>
-                          current.includes(row.id) ? current.filter((id) => id !== row.id) : [...current, row.id],
-                        )
-                      }
-                    />
-                    <span className="font-mono text-xs">{row.code}</span>
-                  </label>
-                ))}
-            </div>
+            {(() => {
+              const q = permissionSearch.trim().toLowerCase();
+              const filtered = (allPermissions.data ?? []).filter((row) => !q || row.code.toLowerCase().includes(q));
+              const allFilteredIds = filtered.map((r) => r.id);
+              const allSelected = allFilteredIds.length > 0 && allFilteredIds.every((id) => rolePermissionIds.includes(id));
+              return (
+                <>
+                  <div className="flex items-center justify-between gap-2 text-xs text-muted">
+                    <span>{t("access.permissionsSelected", { count: rolePermissionIds.length })}</span>
+                    <div className="flex gap-2">
+                      <Button variant="ghost" className="min-h-7 px-2 text-xs" onClick={() => setRolePermissionIds((cur) => Array.from(new Set([...cur, ...allFilteredIds])))}>
+                        {t("access.selectAllVisible")}
+                      </Button>
+                      <Button variant="ghost" className="min-h-7 px-2 text-xs" onClick={() => setRolePermissionIds((cur) => allSelected ? cur.filter((id) => !allFilteredIds.includes(id)) : cur.filter((id) => !allFilteredIds.includes(id)))}>
+                        {t("access.clearVisible")}
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="grid max-h-80 gap-1 overflow-y-auto rounded-control border border-line p-2 text-sm">
+                    {filtered.map((row) => (
+                      <label key={row.id} className="flex items-start gap-2">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 accent-brand"
+                          checked={rolePermissionIds.includes(row.id)}
+                          onChange={() =>
+                            setRolePermissionIds((current) =>
+                              current.includes(row.id) ? current.filter((id) => id !== row.id) : [...current, row.id],
+                            )
+                          }
+                        />
+                        <span className="font-mono text-xs">{row.code}</span>
+                      </label>
+                    ))}
+                    {filtered.length === 0 && <p className="px-1 py-2 text-xs text-muted">{t("permissions.empty")}</p>}
+                  </div>
+                </>
+              );
+            })()}
             <Button
               className="w-40"
               variant="secondary"
