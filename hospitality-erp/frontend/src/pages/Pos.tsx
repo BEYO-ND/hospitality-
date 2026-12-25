@@ -957,6 +957,8 @@ export function Pos({ token }: Props) {
                 value={newItem.property_id}
                 onChange={(property_id) => setNewItem({ ...newItem, property_id, outlet_id: "" })}
                 disabled={properties.isLoading}
+                emptyMessage="No properties found."
+                emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
               />
               <EntitySelect
                 label={t("restaurant.outlet")}
@@ -965,7 +967,9 @@ export function Pos({ token }: Props) {
                   .map((o) => ({ value: o.id, label: o.name, description: o.code }))}
                 value={newItem.outlet_id}
                 onChange={(outlet_id) => setNewItem({ ...newItem, outlet_id })}
-                disabled={outlets.isLoading}
+                disabled={outlets.isLoading || !newItem.property_id}
+                emptyMessage={newItem.property_id ? "No outlets found for this property." : "Select a property first."}
+                emptyAction={newItem.property_id ? <a href="#restaurant" className="font-medium text-brand-strong underline">Set up outlets</a> : undefined}
               />
               <Button
                 className="w-40"
