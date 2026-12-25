@@ -196,8 +196,7 @@ export function Home({ token, onNavigate }: Props) {
           </span>
           <h2 className="type-title mt-4 text-ink">{t("home.welcomeTitle")}</h2>
           <p className="mt-1 max-w-md text-sm text-muted">
-            Nothing is set up yet. Start with a property, then add rooms and your first reservation - the dashboard
-            fills in as you go.
+            {t("home.welcomeDesc")}
           </p>
           <ol className="mt-6 grid max-w-2xl gap-3">
             {[
@@ -246,7 +245,7 @@ export function Home({ token, onNavigate }: Props) {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title={t("home.title")} subtitle={`Today at a glance · ${formatDate(today)}`} />
+      <PageHeader title={t("home.title")} subtitle={t("home.subtitle", { date: formatDate(today) })} />
 
       {/* Today at a glance */}
       <div className="flex flex-wrap items-center gap-2">

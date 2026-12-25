@@ -67,7 +67,7 @@ export function SidebarNav({
     : groups;
 
   return (
-    <nav aria-label="Modules" className="min-h-0">
+    <nav aria-label={t("shell.modules")} className="min-h-0">
       {!collapsed && (
         <div className="relative mb-4">
           <Search
@@ -77,7 +77,7 @@ export function SidebarNav({
           />
           <input
             type="search"
-            aria-label="Filter modules"
+            aria-label={t("shell.filterModules")}
             placeholder={t("shell.filterModules")}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -210,7 +210,7 @@ export function SidebarNav({
           </div>
         ))}
         {visibleGroups.length === 0 && (
-          <p className="px-2.5 py-4 text-center text-xs text-white/60">No modules match "{query}".</p>
+          <p className="px-2.5 py-4 text-center text-xs text-white/60">{t("shell.noModules", { query })}</p>
         )}
       </div>
     </nav>

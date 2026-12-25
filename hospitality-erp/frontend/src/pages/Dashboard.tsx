@@ -403,7 +403,7 @@ export function Dashboard({ session, onLogout }: Props) {
       .filter((property): property is NonNullable<typeof property> => !!property);
     const rest = all.filter((property) => !recentPropertyIds.includes(property.id));
     return [
-      { value: "", label: "All properties" },
+      { value: "", label: t("shell.allProperties") },
       ...[...recent, ...rest].map((property) => ({ value: property.id, label: `${property.code} - ${property.name}` })),
     ];
   }, [properties.data, recentPropertyIds]);
@@ -416,16 +416,16 @@ export function Dashboard({ session, onLogout }: Props) {
     }
   }
   const quickCreate = [
-    { id: "new-reservation", label: "New reservation", icon: CalendarDays, run: () => select("reservations") },
-    { id: "new-order", label: "New restaurant order", icon: Utensils, run: () => select("restaurant") },
-    { id: "new-invoice", label: "New AP invoice", icon: Landmark, run: () => select("finance") },
+    { id: "new-reservation", label: t("shell.action.newReservation"), icon: CalendarDays, run: () => select("reservations") },
+    { id: "new-order", label: t("shell.action.newOrder"), icon: Utensils, run: () => select("restaurant") },
+    { id: "new-invoice", label: t("shell.action.newInvoice"), icon: Landmark, run: () => select("finance") },
   ];
   const paletteActions: PaletteAction[] = [
     ...quickCreate,
-    { id: "toggle-theme", label: "Toggle theme", icon: Moon, run: toggleTheme },
+    { id: "toggle-theme", label: t("shell.action.toggleTheme"), icon: Moon, run: toggleTheme },
     {
       id: "shortcuts",
-      label: "Keyboard shortcuts",
+      label: t("shell.action.shortcuts"),
       icon: Keyboard,
       run: () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "?" })),
     },
@@ -525,12 +525,12 @@ export function Dashboard({ session, onLogout }: Props) {
         <div className="fixed inset-0 z-40 flex lg:hidden">
           <button
             type="button"
-            aria-label="Close menu"
+            aria-label={t("shell.closeMenu")}
             className="absolute inset-0 bg-ink/45 backdrop-blur-[3px] animate-fade-in"
             onClick={() => setDrawerOpen(false)}
           />
           <aside
-            aria-label="Menu"
+            aria-label={t("shell.navigation")}
             className="on-deep relative z-10 h-full w-[min(20rem,calc(100vw-1.25rem))] animate-[slide-in-left_260ms_cubic-bezier(0.22,1,0.36,1)] overflow-y-auto border-r border-white/10 bg-deep p-4 text-paper shadow-overlay"
           >
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -541,13 +541,13 @@ export function Dashboard({ session, onLogout }: Props) {
                 <BrandMark size="lg" className="rounded-2xl bg-white/5 p-1 ring-1 ring-white/10" />
                 <div>
                   <p className="font-display text-base font-semibold text-white">Hospitality Plus</p>
-                  <p className="text-[10px] uppercase tracking-[0.18em] text-white/55">Navigation</p>
+                  <p className="text-[10px] uppercase tracking-[0.18em] text-white/55">{t("shell.navigation")}</p>
                 </div>
               </div>
               <Button
                 variant="ghost"
                 className="h-10 w-10 rounded-full p-0 text-white hover:bg-white/10"
-                aria-label="Close menu"
+                aria-label={t("shell.closeMenu")}
                 onClick={() => setDrawerOpen(false)}
               >
                 <X size={ICON.md} />
@@ -581,7 +581,7 @@ export function Dashboard({ session, onLogout }: Props) {
               <Button
                 variant="ghost"
                 className="h-10 w-10 shrink-0 rounded-xl p-0 lg:hidden"
-                aria-label="Open menu"
+                aria-label={t("shell.openMenu")}
                 onClick={() => setDrawerOpen(true)}
               >
                 <Menu size={ICON.lg} />
@@ -589,13 +589,13 @@ export function Dashboard({ session, onLogout }: Props) {
               <div className="min-w-0 flex-1">
                 <Breadcrumbs group={activeGroup?.label} label={activeLabel} onHome={() => select("home")} />
                 <p className="mt-0.5 hidden truncate text-xs text-muted sm:block">
-                  {activeTenant?.tenant_name ? `${activeTenant.tenant_name} workspace` : "Your hospitality workspace"}
+                  {activeTenant?.tenant_name ? t("shell.workspaceLabel", { name: activeTenant.tenant_name }) : t("shell.workspaceFallback")}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1 sm:gap-2">
                 <div className="hidden w-52 md:block lg:w-60">
                   <label htmlFor="property-switcher" className="sr-only">
-                    Active property
+                    {t("shell.property")}
                   </label>
                   <Combobox
                     id="property-switcher"
@@ -607,14 +607,14 @@ export function Dashboard({ session, onLogout }: Props) {
                 </div>
                 <details className="relative">
                   <summary
-                    aria-label="Quick create"
+                    aria-label={t("shell.quickCreate")}
                     className="flex h-10 w-10 cursor-pointer list-none items-center justify-center gap-1.5 rounded-full bg-brand-strong text-sm font-semibold text-white shadow-[0_8px_20px_-10px_rgb(var(--color-brand)/0.8)] transition-all hover:-translate-y-0.5 hover:brightness-95 sm:h-10 sm:w-auto sm:justify-start sm:px-4 [&::-webkit-details-marker]:hidden"
                   >
                     <Plus size={ICON.sm} aria-hidden="true" />
-                    <span className="hidden sm:inline">New</span>
+                    <span className="hidden sm:inline">{t("shell.new")}</span>
                   </summary>
                   <div className="absolute right-0 z-20 mt-2 w-60 animate-[scale-in_180ms_ease-out] rounded-2xl border border-line bg-surface/95 p-1.5 shadow-overlay backdrop-blur">
-                    <p className="px-2.5 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Quick create</p>
+                    <p className="px-2.5 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">{t("shell.quickCreate")}</p>
                     {quickCreate.map((action) => {
                       const Icon = action.icon;
                       return (
@@ -642,7 +642,7 @@ export function Dashboard({ session, onLogout }: Props) {
                   </Suspense>
                 )}
                 <Tooltip label={theme === "dark" ? t("shell.theme.light") : t("shell.theme.dark")}>
-                  <Button variant="secondary" className="h-10 w-10 rounded-full p-0 sm:w-10" aria-label="Toggle theme" onClick={toggleTheme}>
+                  <Button variant="secondary" className="h-10 w-10 rounded-full p-0 sm:w-10" aria-label={t("shell.action.toggleTheme")} onClick={toggleTheme}>
                     {theme === "dark" ? <Sun size={ICON.md} /> : <Moon size={ICON.md} />}
                   </Button>
                 </Tooltip>
@@ -653,7 +653,7 @@ export function Dashboard({ session, onLogout }: Props) {
             </div>
             <div className="w-full md:hidden">
               <label htmlFor="property-switcher-mobile" className="sr-only">
-                Active property
+                {t("shell.property")}
               </label>
               <Combobox
                 id="property-switcher-mobile"
