@@ -266,6 +266,24 @@ export function Home({ token, onNavigate }: Props) {
         actions={<WidgetToggles visible={widgetVisible} onToggle={toggleWidget} />}
       />
 
+      {!properties.isLoading && (properties.data ?? []).length === 0 && (
+        <div className="rounded-card border border-brand/20 bg-brand-soft/30 p-5">
+          <p className="type-heading text-ink">Set up your property to get started</p>
+          <p className="mt-1 text-sm text-muted">Create a property, rooms, and rates before taking bookings and managing operations.</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {onNavigate && <Button onClick={() => onNavigate("properties")}>Open Properties setup</Button>}
+            {onNavigate && <Button variant="secondary" onClick={() => onNavigate("guests")}>Add guests</Button>}
+          </div>
+        </div>
+      )}
+      {!properties.isLoading && (properties.data ?? []).length > 0 && !units.isLoading && (units.data ?? []).length === 0 && (
+        <div className="rounded-card border border-warning/25 bg-warning/5 p-5">
+          <p className="type-heading text-ink">Add rooms to start managing bookings</p>
+          <p className="mt-1 text-sm text-muted">Your property is set up, but there are no rooms/units yet. Add room categories and units in Properties.</p>
+          {onNavigate && <div className="mt-4"><Button variant="secondary" onClick={() => onNavigate("properties")}>Set up rooms</Button></div>}
+        </div>
+      )}
+
       {/* Today at a glance */}
       <div className={cn("flex flex-wrap items-center gap-2", !widgetVisible.glance && "hidden")}>
         <GlanceItem icon={LogIn} label={t("home.glanceArrivals")} value={arrivals.length} />
