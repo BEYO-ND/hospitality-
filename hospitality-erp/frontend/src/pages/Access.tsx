@@ -280,7 +280,7 @@ export function Access({ token }: Props) {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title={t("access.title")} subtitle={t("access.subtitle")} />
+      <PageHeader title="Users & Access" subtitle="Manage team members, roles, invitations, and security settings." />
       {stats.data && (
         <div className="flex flex-wrap gap-2 text-sm">
           {(
