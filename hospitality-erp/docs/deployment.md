@@ -86,3 +86,23 @@ cd hospitality-erp/backend
   `/metrics` (pool, queue, disk, worker heartbeat and threshold alerts).
 - The worker must run for outbox dispatch, billing/reporting consumers and
   heartbeat-based monitoring: `celery -A app.worker.celery_app worker --loglevel=info`.
+
+## EC2 deployment
+
+A GitHub Actions workflow (`.github/workflows/deploy-ec2.yml`) deploys to an
+EC2 host over SSH whenever files under `hospitality-erp/` or the workflow
+itself change on `main`, or when run manually (`workflow_dispatch`).
+
+The host must have:
+
+- the repository checked out (default `/opt/hospitality-plus`, override
+  with the `EC2_DEPLOY_DIR` secret),
+- Docker with the compose plugin,
+- `curl` for the post-deploy health check.
+
+Required repository secrets: `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`, and
+optionally `EC2_DEPLOY_DIR`.
+
+The deploy job runs `git pull --ff-only`, then
+`docker compose up -d --build` in `hospitality-erp/`, and waits for
+`http://127.0.0.1:8000/health/ready` to return 200 before finishing.
