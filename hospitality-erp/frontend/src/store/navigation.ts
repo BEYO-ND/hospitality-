@@ -1,24 +1,36 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
+export interface RecentRecord {
+  id: string;
+  label: string;
+  sublabel?: string;
+  type: "reservation" | "guest" | "folio" | string;
+  url: string;
+}
+
 interface NavigationState {
   recent: string[];
   pinned: string[];
+  recentRecords: RecentRecord[];
   visit: (id: string) => void;
   togglePin: (id: string) => void;
   /** Moves a pinned item to just before another pinned item. */
   reorderPinned: (fromId: string, toId: string) => void;
   /** Keyboard alternative: swaps a pinned item with its neighbor. */
   movePinned: (id: string, direction: -1 | 1) => void;
+  visitRecord: (record: RecentRecord) => void;
 }
 
 const MAX_RECENT = 5;
+const MAX_RECENT_RECORDS = 6;
 
 export const useNavigationStore = create<NavigationState>()(
   persist(
     (set) => ({
       recent: [],
       pinned: [],
+      recentRecords: [],
       visit: (id) =>
         set((state) => ({
           recent: [id, ...state.recent.filter((item) => item !== id)].slice(0, MAX_RECENT),
@@ -47,6 +59,10 @@ export const useNavigationStore = create<NavigationState>()(
           [next[index], next[target]] = [next[target], next[index]];
           return { pinned: next };
         }),
+      visitRecord: (record) =>
+        set((state) => ({
+          recentRecords: [record, ...state.recentRecords.filter((item) => !(item.id === record.id && item.type === record.type))].slice(0, MAX_RECENT_RECORDS),
+        })),
     }),
     { name: "hospitality-navigation", storage: createJSONStorage(() => localStorage) },
   ),

@@ -9,6 +9,7 @@ import { cn } from "../../lib/utils";
 import { Input } from "../ui/input";
 import { Modal } from "../ui/modal";
 import type { NavGroup } from "./sidebar";
+import { useNavigationStore } from "../../store/navigation";
 
 export interface PaletteAction {
   id: string;
@@ -68,6 +69,8 @@ export function CommandPalette({ groups, onSelect, actions = [], token }: Props)
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const recentRecords = useNavigationStore((s) => s.recentRecords);
+  const visitRecord = useNavigationStore((s) => s.visitRecord);
 
   useEffect(() => {
     if (query.trim().length < 2 || !token) {
@@ -118,7 +121,22 @@ export function CommandPalette({ groups, onSelect, actions = [], token }: Props)
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  const recentEntries: Entry[] = query.trim() === ""
+    ? recentRecords.map((record) => ({
+        id: `recent-${record.type}-${record.id}`,
+        label: record.label,
+        icon: record.type === "reservation" ? Calendar : record.type === "guest" ? User : Wallet,
+        group: "Recent records",
+        sublabel: record.sublabel,
+        run: () => {
+          visitRecord(record);
+          window.location.hash = record.url;
+        },
+      }))
+    : [];
+
   const entries: Entry[] = [
+    ...recentEntries,
     ...groups.flatMap((group) =>
       group.items.map((item) => ({
         id: item.id,
@@ -142,6 +160,7 @@ export function CommandPalette({ groups, onSelect, actions = [], token }: Props)
       group: result.type,
       sublabel: result.sublabel,
       run: () => {
+        visitRecord({ id: result.id, label: result.label, sublabel: result.sublabel, type: result.type, url: result.url });
         window.location.hash = result.url;
       },
     })),
