@@ -1,5 +1,6 @@
 """Restaurant order and kitchen endpoints."""
 import uuid
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -9,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.idempotency import IdempotentRoute
-from app.models.restaurant import MenuItem, Outlet, SalesOrder, WasteRecord
+from app.models.restaurant import MenuItem, MenuItemPrice, Outlet, SalesOrder, WasteRecord
 from app.schemas.restaurant import DiscountCreate, MenuItemCreate, OrderCreate, OrderLineCreate, PreparedUpdate, WasteCreate
 from app.services import restaurant as service
 
@@ -63,12 +64,29 @@ async def create_menu_item(
     principal: Annotated[TenantPrincipal, Depends(require_permission("restaurant.menu_item.create"))],
     session: Annotated[AsyncSession, Depends(get_tenant_session)],
 ) -> dict:
-    row = MenuItem(tenant_id=principal.tenant_id, created_by=principal.user_id, **payload.model_dump())
+    row = MenuItem(
+        tenant_id=principal.tenant_id,
+        created_by=principal.user_id,
+        **payload.model_dump(exclude={"price"}),
+    )
     session.add(row)
     try:
         await session.flush()
     except IntegrityError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate menu item code")
+    if payload.price is not None:
+        session.add(
+            MenuItemPrice(
+                tenant_id=principal.tenant_id,
+                property_id=payload.property_id,
+                outlet_id=payload.outlet_id,
+                menu_item_id=row.id,
+                amount=payload.price,
+                effective_from=date.today(),
+                status="active",
+            )
+        )
+        await session.flush()
     return {"id": str(row.id), "code": row.code}
 
 

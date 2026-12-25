@@ -292,6 +292,7 @@ async def _scenario() -> None:
                     "code": "SALAD",
                     "name": "Salad",
                     "item_type": "food",
+                    "price": "6.5000",
                 },
                 headers=headers,
             )

@@ -45,7 +45,7 @@ export function Restaurant({ token }: Props) {
   const [draftLines, setDraftLines] = useState<{ menu_item_id: string; quantity: string }[]>([]);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [failedOrder, setFailedOrder] = useState<string | null>(null);
-  const [newItem, setNewItem] = useState({ code: "", name: "", property_id: "", outlet_id: "" });
+  const [newItem, setNewItem] = useState({ code: "", name: "", price: "", property_id: "", outlet_id: "" });
 
   const orders = useQuery({ queryKey: ["orders"], queryFn: () => listOrders(token) });
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
@@ -100,9 +100,10 @@ export function Restaurant({ token }: Props) {
         name: newItem.name.trim(),
         property_id: newItem.property_id,
         outlet_id: newItem.outlet_id,
+        price: newItem.price.trim() || undefined,
       }),
     onSuccess: () => {
-      setNewItem({ code: "", name: "", property_id: "", outlet_id: "" });
+      setNewItem({ code: "", name: "", price: "", property_id: "", outlet_id: "" });
       toast(t("restaurant.itemCreated"), "success");
       void queryClient.invalidateQueries({ queryKey: ["menu-items"] });
     },
@@ -164,6 +165,7 @@ export function Restaurant({ token }: Props) {
       order.outlet_id !== "" ||
       newItem.code !== "" ||
       newItem.name !== "" ||
+      newItem.price !== "" ||
       newItem.property_id !== "" ||
       newItem.outlet_id !== "",
   );
@@ -260,6 +262,15 @@ export function Restaurant({ token }: Props) {
           placeholder={t("common.name")}
           value={newItem.name}
           onChange={(event) => setNewItem({ ...newItem, name: event.target.value })}
+        />
+        <Input
+          aria-label={t("common.price")}
+          placeholder={t("common.price")}
+          type="number"
+          min="0"
+          step="0.01"
+          value={newItem.price}
+          onChange={(event) => setNewItem({ ...newItem, price: event.target.value })}
         />
         <EntitySelect
           label={t("common.property")}

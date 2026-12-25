@@ -393,6 +393,7 @@ export interface MenuItemCreate {
   is_stock_tracked?: boolean;
   inventory_item_id?: string;
   tax_code_id?: string;
+  price?: string;
 }
 
 export function createMenuItem(token: string, body: MenuItemCreate): Promise<{ id: string; code: string }> {

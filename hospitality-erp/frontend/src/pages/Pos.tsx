@@ -139,7 +139,7 @@ export function Pos({ token }: Props) {
   const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({});
   const [returnReason, setReturnReason] = useState("");
   const [showNewItem, setShowNewItem] = useState(false);
-  const [newItem, setNewItem] = useState({ code: "", name: "", property_id: "", outlet_id: "" });
+  const [newItem, setNewItem] = useState({ code: "", name: "", price: "", property_id: "", outlet_id: "" });
   const scanRef = useRef<HTMLInputElement>(null);
   const debouncedSearch = useDebouncedValue(search, 200);
 
@@ -162,9 +162,10 @@ export function Pos({ token }: Props) {
         name: newItem.name.trim(),
         property_id: newItem.property_id,
         outlet_id: newItem.outlet_id,
+        price: newItem.price.trim() || undefined,
       }),
     onSuccess: () => {
-      setNewItem({ code: "", name: "", property_id: propertyId ?? "", outlet_id: "" });
+      setNewItem({ code: "", name: "", price: "", property_id: propertyId ?? "", outlet_id: "" });
       setShowNewItem(false);
       toast(t("pos.itemCreated"), "success");
       void queryClient.invalidateQueries({ queryKey: ["pos-products"] });
@@ -897,7 +898,7 @@ export function Pos({ token }: Props) {
               aria-expanded={showNewItem}
               onClick={() => {
                 if (!showNewItem) {
-                  setNewItem({ code: "", name: "", property_id: propertyId ?? "", outlet_id: "" });
+                  setNewItem({ code: "", name: "", price: "", property_id: propertyId ?? "", outlet_id: "" });
                 }
                 setShowNewItem((value) => !value);
               }}
@@ -918,6 +919,15 @@ export function Pos({ token }: Props) {
                 placeholder={t("common.name")}
                 value={newItem.name}
                 onChange={(event) => setNewItem({ ...newItem, name: event.target.value })}
+              />
+              <Input
+                aria-label={t("common.price")}
+                placeholder={t("common.price")}
+                type="number"
+                min="0"
+                step="0.01"
+                value={newItem.price}
+                onChange={(event) => setNewItem({ ...newItem, price: event.target.value })}
               />
               <EntitySelect
                 label={t("common.property")}

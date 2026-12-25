@@ -34,6 +34,7 @@ class MenuItemCreate(ApiModel):
     is_stock_tracked: bool = False
     inventory_item_id: uuid.UUID | None = None
     tax_code_id: uuid.UUID | None = None
+    price: Decimal | None = Field(default=None, ge=0)
 
 
 class PreparedUpdate(ApiModel):

@@ -445,6 +445,7 @@ export const messages = {
   "billing.issueInvoice": "Issue invoice",
   "common.code": "Code",
   "common.name": "Name",
+  "common.price": "Price",
   "common.save": "Save",
   "common.details": "Details",
   "common.email": "Email",
