@@ -351,7 +351,7 @@ async def _overlapping_confirmed_reservation_exists(
           AND accommodation_unit_id = :unit_id
           AND status_code IN ('confirmed','checked_in')
           AND daterange(check_in_date, check_out_date, '[)') && daterange(:check_in, :check_out, '[)')
-          AND (:exclude_id IS NULL OR id <> :exclude_id)
+          AND (CAST(:exclude_id AS uuid) IS NULL OR id <> CAST(:exclude_id AS uuid))
         LIMIT 1
         """
     )
@@ -396,7 +396,7 @@ async def _overlapping_active_hold_exists(
                   AND request_status IN ('received','under_review','additional_information_required','alternative_proposed','awaiting_guest_acceptance','awaiting_deposit')
                   AND (hold_expires_at IS NULL OR hold_expires_at > :now)
                   AND daterange(check_in_date, check_out_date, '[)') && daterange(:check_in, :check_out, '[)')
-                  AND (:exclude_id IS NULL OR id <> :exclude_id)
+                  AND (CAST(:exclude_id AS uuid) IS NULL OR id <> CAST(:exclude_id AS uuid))
                 LIMIT 1
                 """
             ),
