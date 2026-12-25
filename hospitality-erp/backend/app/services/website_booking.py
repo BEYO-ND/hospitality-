@@ -137,7 +137,15 @@ async def create_website_connection(
         ),
         {"hash": key_hash, "tenant_id": tenant_id, "connection_id": row.id},
     )
-    await record_audit(session, tenant_id=tenant_id, actor_user_id=created_by, action="website_connection.created", entity_type="website_connection", entity_id=row.id, after_value={"property_id": str(property_id), "name": row.name, "booking_mode": booking_mode})
+    await record_audit(
+        session,
+        tenant_id=tenant_id,
+        actor_id=created_by,
+        action_code="website_connection.created",
+        resource_type="website_connection",
+        resource_id=row.id,
+        details={"property_id": str(property_id), "name": row.name, "booking_mode": booking_mode},
+    )
     return row, raw
 
 
@@ -191,7 +199,15 @@ async def update_website_connection(
         row.config = {**(row.config or {}), **config}
     row.updated_at = _now()
     await session.flush()
-    await record_audit(session, tenant_id=row.tenant_id, actor_user_id=actor_user_id, action="website_connection.updated", entity_type="website_connection", entity_id=row.id, before_value=before, after_value={"name": row.name, "booking_mode": row.booking_mode, "status": row.status})
+    await record_audit(
+        session,
+        tenant_id=row.tenant_id,
+        actor_id=actor_user_id,
+        action_code="website_connection.updated",
+        resource_type="website_connection",
+        resource_id=row.id,
+        details={"before": before, "after": {"name": row.name, "booking_mode": row.booking_mode, "status": row.status}},
+    )
     return row
 
 
@@ -216,7 +232,14 @@ async def rotate_website_connection_key(session: AsyncSession, *, connection_id:
         ),
         {"hash": key_hash, "tenant_id": row.tenant_id, "connection_id": row.id, "active": row.status == "active"},
     )
-    await record_audit(session, tenant_id=row.tenant_id, actor_user_id=actor_user_id, action="website_connection.key_rotated", entity_type="website_connection", entity_id=row.id)
+    await record_audit(
+        session,
+        tenant_id=row.tenant_id,
+        actor_id=actor_user_id,
+        action_code="website_connection.key_rotated",
+        resource_type="website_connection",
+        resource_id=row.id,
+    )
     return row, raw
 
 
@@ -751,7 +774,15 @@ async def submit_booking_request(
         property_id=req.property_id,
         payload={"booking_request_id": str(req.id), "status": req.request_status, "property_id": str(req.property_id)},
     )
-    await record_audit(session, tenant_id=req.tenant_id, actor_user_id=None, action="booking_request.received", entity_type="booking_request", entity_id=req.id, after_value={"status": req.request_status, "property_id": str(req.property_id), "source": "website"})
+    await record_audit(
+        session,
+        tenant_id=req.tenant_id,
+        actor_id=None,
+        action_code="booking_request.received",
+        resource_type="booking_request",
+        resource_id=req.id,
+        details={"status": req.request_status, "property_id": str(req.property_id), "source": "website"},
+    )
     return req
 
 
@@ -913,7 +944,15 @@ async def _confirm_request_with_reservation(
         property_id=req.property_id,
         payload={"booking_request_id": str(req.id), "reservation_id": str(reservation.id)},
     )
-    await record_audit(session, tenant_id=req.tenant_id, actor_user_id=actor_user_id, action="booking_request.confirmed", entity_type="booking_request", entity_id=req.id, after_value={"status": "confirmed", "reservation_id": str(reservation.id)})
+    await record_audit(
+        session,
+        tenant_id=req.tenant_id,
+        actor_id=actor_user_id,
+        action_code="booking_request.confirmed",
+        resource_type="booking_request",
+        resource_id=req.id,
+        details={"status": "confirmed", "reservation_id": str(reservation.id)},
+    )
     return reservation
 
 
