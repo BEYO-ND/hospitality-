@@ -440,18 +440,18 @@ export function Reservations({ token, defaultPropertyId }: Props) {
         }
       />
 
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-5 inline-flex flex-wrap gap-1 rounded-full border border-line bg-canvas/70 p-1">
         <button
           type="button"
           onClick={() => setTab("reservations")}
-          className={`rounded-full px-4 py-2 text-sm font-medium border ${tab === "reservations" ? "bg-brand-soft text-brand-strong border-brand" : "bg-surface text-muted border-line"}`}
+          className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${tab === "reservations" ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink"}`}
         >
           Reservations
         </button>
         <button
           type="button"
           onClick={() => setTab("website-requests")}
-          className={`rounded-full px-4 py-2 text-sm font-medium border ${tab === "website-requests" ? "bg-brand-soft text-brand-strong border-brand" : "bg-surface text-muted border-line"}`}
+          className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${tab === "website-requests" ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink"}`}
         >
           Website requests
         </button>
