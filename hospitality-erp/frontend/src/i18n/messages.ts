@@ -484,6 +484,8 @@ export const messages = {
   "access.revoke": "Revoke",
   "access.invitationRevoked": "Invitation revoked",
   "access.activity": "Activity",
+  "access.allActions": "All actions",
+  "access.allResults": "All results",
   "access.systemActor": "System",
   "access.unknownActor": "Former user",
   "access.tenantSettings": "Tenant settings",

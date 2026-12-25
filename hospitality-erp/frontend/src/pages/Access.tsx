@@ -90,6 +90,8 @@ export function Access({ token }: Props) {
     enabled: (permissions.data ?? []).includes("property.department.read"),
   });
   const canReadAudit = (permissions.data ?? []).includes("audit.read");
+  const [auditActionFilter, setAuditActionFilter] = useState("");
+  const [auditResultFilter, setAuditResultFilter] = useState("");
   const canInvite = (permissions.data ?? []).includes("identity.membership.invite");
   const invitations = useQuery({
     queryKey: ["invitations"],
@@ -774,7 +776,25 @@ export function Access({ token }: Props) {
       </Section>
 
       {canReadAudit && (
-        <Section title={t("access.activity")}>
+        <Section
+          title={t("access.activity")}
+          actions={
+            <div className="flex flex-wrap gap-2">
+              <select className="rounded-control border border-line bg-surface px-3 py-2 text-sm" value={auditActionFilter} onChange={(e) => setAuditActionFilter(e.target.value)}>
+                <option value="">{t("access.allActions")}</option>
+                {[...new Set((auditLog.data ?? []).map((r) => r.action_code))].sort().map((code) => (
+                  <option key={code} value={code}>{code}</option>
+                ))}
+              </select>
+              <select className="rounded-control border border-line bg-surface px-3 py-2 text-sm" value={auditResultFilter} onChange={(e) => setAuditResultFilter(e.target.value)}>
+                <option value="">{t("access.allResults")}</option>
+                {[...new Set((auditLog.data ?? []).map((r) => r.result))].sort().map((code) => (
+                  <option key={code} value={code}>{code}</option>
+                ))}
+              </select>
+            </div>
+          }
+        >
           <DataTable
             storageKey="access-activity"
             caption={t("access.activity")}
@@ -797,7 +817,7 @@ export function Access({ token }: Props) {
                 render: (row) => <span>{actorLabel(row.actor_id)}</span>,
               },
             ]}
-            rows={auditLog.data ?? []}
+            rows={(auditLog.data ?? []).filter((row) => (!auditActionFilter || row.action_code === auditActionFilter) && (!auditResultFilter || row.result === auditResultFilter))}
             rowKey={(row) => row.id}
             loading={auditLog.isLoading}
             searchable
