@@ -131,7 +131,7 @@ const mobileTabs = [
   { id: "home", label: "Home", icon: LayoutDashboard },
   { id: "frontdesk", label: "Front Desk", icon: Building2 },
   { id: "reservations", label: "Bookings", icon: CalendarDays },
-  { id: "restaurant", label: "Dining", icon: Utensils },
+  { id: "restaurant", label: "Restaurant", icon: Utensils },
 ] as const;
 
 /** Groups permission codes by their module prefix ("pms.reservation.read" -> "pms"). */
@@ -153,7 +153,7 @@ const groups: NavGroup[] = [
     label: "Front office",
     items: [
       { id: "frontdesk", label: "Front Desk", icon: Building2, permissions: ["pms.reservation.read"] },
-      { id: "reservations", label: "Reservations", icon: CalendarDays, permissions: ["pms.reservation.read"] },
+      { id: "reservations", label: "Bookings", icon: CalendarDays, permissions: ["pms.reservation.read"] },
       { id: "guests", label: "Guests", icon: Contact, permissions: ["guests.profile.read"] },
       { id: "folio", label: "Folio", icon: Wallet, permissions: ["guests.folio.read"] },
       {
@@ -229,7 +229,7 @@ const groups: NavGroup[] = [
       },
       {
         id: "access",
-        label: "Access",
+        label: "Users & Access",
         icon: ShieldCheck,
         permissions: ["identity.role.read", "identity.membership.read"],
       },
@@ -247,7 +247,7 @@ const groups: NavGroup[] = [
       },
       { id: "platform", label: "Platform Admin", icon: Building2, permissions: ["platform.admin"] },
       { id: "reports", label: "Reports", icon: BarChart3, permissions: ["reporting.read"] },
-      { id: "permissions", label: "Permissions", icon: KeyRound, permissions: ["identity.permission.read"] },
+      { id: "permissions", label: "Permissions (Admin)", icon: KeyRound, permissions: ["identity.permission.read"] },
     ],
   },
 ];
