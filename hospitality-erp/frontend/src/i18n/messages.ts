@@ -615,6 +615,7 @@ export const messages = {
   "home.checkInRow": "Check in {code}",
   "home.checkOutRow": "Check out {code}",
   "home.welcomeTitle": "Welcome to Hospitality Plus",
+  "home.welcomeDesc": "Nothing is set up yet. Start with a property, then add rooms and your first reservation - the dashboard fills in as you go.",
   "home.stepProperty": "Add a property",
   "home.stepPropertyDesc": "The hotel, resort or restaurant you operate.",
   "home.stepPropertyAction": "Open platform admin",
