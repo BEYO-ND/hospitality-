@@ -222,8 +222,8 @@ export function Integrations({ token }: Props) {
                 <Select value={mapForm.local_entity_id} onChange={(e) => setMapForm({ ...mapForm, local_entity_id: e.target.value })}>
                   <option value="">Select local entity</option>
                   {mapForm.local_entity_type === "property" && (properties.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  {mapForm.local_entity_type === "accommodation_unit" && (units.data ?? []).filter((u: any) => !mapForm.property_id || u.property_id === mapForm.property_id).map((u: any) => <option key={u.id} value={u.id}>{u.name || u.code}</option>)}
-                  {mapForm.local_entity_type === "accommodation_category" && (categories.data ?? []).filter((c: any) => !mapForm.property_id || c.property_id === mapForm.property_id).map((c: any) => <option key={c.id} value={c.id}>{c.name || c.code}</option>)}
+                  {mapForm.local_entity_type === "accommodation_unit" && (units.data ?? []).filter((u) => !mapForm.property_id || u.property_id === mapForm.property_id).map((u) => <option key={u.id} value={u.id}>{u.name || u.code}</option>)}
+                  {mapForm.local_entity_type === "accommodation_category" && (categories.data ?? []).filter((c) => !mapForm.property_id || c.property_id === mapForm.property_id).map((c) => <option key={c.id} value={c.id}>{c.name || c.code}</option>)}
                 </Select>
               </Field>
               <Field label="External entity type"><Input value={mapForm.external_entity_type} onChange={(e) => setMapForm({ ...mapForm, external_entity_type: e.target.value })} placeholder="room_type / property / rate_plan" /></Field>
@@ -239,12 +239,12 @@ export function Integrations({ token }: Props) {
           {(mappings.data?.length ?? 0) > 0 ? (
             <DataTable
               rows={mappings.data ?? []}
-              rowKey={(r: any) => r.id}
+              rowKey={(r) => r.id}
               columns={[
-                { key: "provider", header: "Provider", render: (r: any) => <span className="font-medium text-ink capitalize">{String(r.provider).replaceAll("_", " ")}</span> },
-                { key: "local", header: "Local", render: (r: any) => <span className="text-sm text-muted">{String(r.local_entity_type).replaceAll("_", " ")} · <span className="font-mono text-xs">{String(r.local_entity_id).slice(0, 8)}</span></span> },
-                { key: "external", header: "External", render: (r: any) => <span className="text-sm text-muted">{r.external_entity_type} · <span className="font-medium text-ink">{r.external_entity_id}</span></span> },
-                { key: "dir", header: "Direction", render: (r: any) => <span className="text-sm text-muted">{r.direction}</span> },
+                { key: "provider", header: "Provider", render: (r) => <span className="font-medium text-ink capitalize">{String(r.provider).replaceAll("_", " ")}</span> },
+                { key: "local", header: "Local", render: (r) => <span className="text-sm text-muted">{String(r.local_entity_type).replaceAll("_", " ")} · <span className="font-mono text-xs">{String(r.local_entity_id).slice(0, 8)}</span></span> },
+                { key: "external", header: "External", render: (r) => <span className="text-sm text-muted">{r.external_entity_type} · <span className="font-medium text-ink">{r.external_entity_id}</span></span> },
+                { key: "dir", header: "Direction", render: (r) => <span className="text-sm text-muted">{r.direction}</span> },
               ]}
             />
           ) : (
