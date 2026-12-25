@@ -230,6 +230,8 @@ export function Restaurant({ token }: Props) {
           value={order.property_id}
           onChange={(property_id) => setOrder({ ...order, property_id, outlet_id: "" })}
           disabled={properties.isLoading}
+          emptyMessage="No properties found."
+          emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
         />
         <EntitySelect
           label={t("restaurant.outlet")}
@@ -238,7 +240,9 @@ export function Restaurant({ token }: Props) {
             .map((o) => ({ value: o.id, label: o.name, description: o.code }))}
           value={order.outlet_id}
           onChange={(outlet_id) => setOrder({ ...order, outlet_id })}
-          disabled={outlets.isLoading}
+          disabled={outlets.isLoading || !order.property_id}
+          emptyMessage={order.property_id ? "No outlets found for this property." : "Select a property first."}
+          emptyAction={order.property_id ? <span className="text-muted">Create an outlet first in Restaurant setup.</span> : undefined}
         />
         <Button
           className="w-40"
@@ -278,6 +282,8 @@ export function Restaurant({ token }: Props) {
           value={newItem.property_id}
           onChange={(property_id) => setNewItem({ ...newItem, property_id, outlet_id: "" })}
           disabled={properties.isLoading}
+          emptyMessage="No properties found."
+          emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
         />
         <EntitySelect
           label={t("restaurant.outlet")}
@@ -286,7 +292,8 @@ export function Restaurant({ token }: Props) {
             .map((o) => ({ value: o.id, label: o.name, description: o.code }))}
           value={newItem.outlet_id}
           onChange={(outlet_id) => setNewItem({ ...newItem, outlet_id })}
-          disabled={outlets.isLoading}
+          disabled={outlets.isLoading || !newItem.property_id}
+          emptyMessage={newItem.property_id ? "No outlets found for this property." : "Select a property first."}
         />
         <Button
           className="w-40"
@@ -315,6 +322,7 @@ export function Restaurant({ token }: Props) {
               value={line.menu_item_id}
               onChange={(menu_item_id) => setLine({ ...line, menu_item_id })}
               disabled={menuItems.isLoading}
+              emptyMessage="No menu items found."
             />
             <Input
               placeholder={t("common.quantity")}
