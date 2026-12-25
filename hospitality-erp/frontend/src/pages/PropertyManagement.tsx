@@ -186,22 +186,24 @@ export function PropertyManagement({ token }: Props) {
         >
           {activeTab !== "departments" && activeTab !== "organizations" && activeTab !== "room-categories" && activeTab !== "rooms" && (
             <Field label="Organization">
-              <Select value={form.organization_id} onChange={(event) => setForm((value) => ({ ...value, organization_id: event.target.value }))} required>
-                <option value="">Choose organization</option>
+              <Select value={form.organization_id} onChange={(event) => setForm((value) => ({ ...value, organization_id: event.target.value }))} required disabled={(organizations.data ?? []).length === 0}>
+                <option value="">{(organizations.data ?? []).length === 0 ? "No organizations available" : "Choose organization"}</option>
                 {(organizations.data ?? []).map((organization) => (
                   <option key={organization.id} value={organization.id}>{organization.code} - {organization.name}</option>
                 ))}
               </Select>
+              {(organizations.data ?? []).length === 0 && <p className="text-xs text-muted">Create an organization first from the Organizations tab.</p>}
             </Field>
           )}
           {(activeTab === "departments" || activeTab === "room-categories" || activeTab === "rooms" || activeTab === "finance-setup") && (
             <Field label="Property">
-              <Select value={form.property_id} onChange={(event) => setForm((value) => ({ ...value, property_id: event.target.value }))} required>
-                <option value="">Choose property</option>
+              <Select value={form.property_id} onChange={(event) => setForm((value) => ({ ...value, property_id: event.target.value }))} required disabled={(properties.data ?? []).length === 0}>
+                <option value="">{(properties.data ?? []).length === 0 ? "No properties available" : "Choose property"}</option>
                 {(properties.data ?? []).map((property) => (
                   <option key={property.id} value={property.id}>{property.code} - {property.name}</option>
                 ))}
               </Select>
+              {(properties.data ?? []).length === 0 && <p className="text-xs text-muted">Create a property first from the Properties tab.</p>}
             </Field>
           )}
           {activeTab === "finance-setup" && (
