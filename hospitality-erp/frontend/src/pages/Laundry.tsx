@@ -15,6 +15,7 @@ import { Button } from "../components/ui/button";
 import { EntitySelect } from "../components/ui/entity-select";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
+import { StatusLegend } from "../components/ui/status-legend";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
 import { formatMoney } from "../lib/format";
@@ -106,6 +107,7 @@ export function Laundry({ token }: Props) {
       {error && <InlineError error={error} />}
 
       <Section title={t("laundry.jobs")}>
+        <StatusLegend statuses={["pending","dispatched","received","completed","cancelled"]} className="mb-3" />
         <DataTable
           storageKey="laundry-jobs"
           caption={t("laundry.jobs")}

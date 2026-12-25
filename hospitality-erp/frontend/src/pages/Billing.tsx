@@ -18,6 +18,7 @@ import { Button } from "../components/ui/button";
 import { EntitySelect } from "../components/ui/entity-select";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
+import { StatusLegend } from "../components/ui/status-legend";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
 import { formatMoney } from "../lib/format";
@@ -186,6 +187,7 @@ export function Billing({ token }: Props) {
       {error && <InlineError error={error} />}
 
       <Section title={t("billing.subscriptions")}>
+        <StatusLegend statuses={["trial","active","past_due","cancelled"]} className="mb-3" />
         <DataTable
           storageKey="billing-subscriptions"
           caption={t("billing.captionSubscriptions")}

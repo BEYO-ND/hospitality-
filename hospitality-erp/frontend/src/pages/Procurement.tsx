@@ -19,6 +19,7 @@ import { Button } from "../components/ui/button";
 import { EntitySelect } from "../components/ui/entity-select";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
+import { StatusLegend } from "../components/ui/status-legend";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
 import { t } from "../i18n/messages";
@@ -141,6 +142,7 @@ export function Procurement({ token }: Props) {
       {error && <InlineError error={error} />}
 
       <Section title={t("procurement.requests")}>
+        <StatusLegend statuses={["draft","submitted","approved","rejected"]} className="mb-3" />
         <div id="purchase-requests">
           <DataTable
             storageKey="procurement-requests"
@@ -179,6 +181,7 @@ export function Procurement({ token }: Props) {
       </Section>
 
       <Section title={t("procurement.orders")}>
+        <StatusLegend statuses={["draft","issued","received","cancelled"]} className="mb-3" />
         <DataTable
           storageKey="procurement-orders"
           caption={t("procurement.orders")}
