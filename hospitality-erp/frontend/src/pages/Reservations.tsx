@@ -563,8 +563,9 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                   <Select
                     value={quick.accommodation_category_id}
                     onChange={(e) => setQuick({ ...quick, accommodation_category_id: e.target.value })}
+                    disabled={!quick.property_id}
                   >
-                    <option value="">{t("reservations.selectCategory")}</option>
+                    <option value="">{quick.property_id ? t("reservations.selectCategory") : "Select a property first"}</option>
                     {quickPropertyCategories.map((row) => (
                       <option key={row.id} value={row.id}>
                         {row.code} - {row.name}
@@ -963,8 +964,8 @@ export function Reservations({ token, defaultPropertyId }: Props) {
             {t("reservations.newGuest")}
           </a>
           <Field label={t("reservations.category")} error={errors.accommodation_category_id?.message}>
-            <Select {...register("accommodation_category_id")}>
-              <option value="">{t("reservations.selectCategory")}</option>
+            <Select {...register("accommodation_category_id")} disabled={!watch("property_id")}>
+              <option value="">{watch("property_id") ? t("reservations.selectCategory") : "Select a property first"}</option>
               {selectedPropertyCategories.map((row) => (
                 <option key={row.id} value={row.id}>
                   {row.code} - {row.name}
@@ -978,8 +979,8 @@ export function Reservations({ token, defaultPropertyId }: Props) {
             </p>
           )}
           <Field label={t("reservations.unitOptional")} error={errors.accommodation_unit_id?.message}>
-            <Select {...register("accommodation_unit_id")}>
-              <option value="">{t("reservations.noUnit")}</option>
+            <Select {...register("accommodation_unit_id")} disabled={!watch("property_id")}>
+              <option value="">{watch("property_id") ? t("reservations.noUnit") : "Select a property first"}</option>
               {selectedPropertyUnits
                 .filter(
                   (row) =>
