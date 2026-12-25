@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "../../lib/use-focus-trap";
@@ -44,17 +45,28 @@ export function Modal({ open, onClose, title, children, footer, placement = "cen
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
-          "relative z-10 w-full border border-line/80 bg-surface p-6 shadow-overlay outline-none motion-reduce:animate-none",
+          "relative z-10 flex w-full flex-col border border-line/80 bg-surface p-5 shadow-overlay outline-none motion-reduce:animate-none sm:p-6",
+          "max-h-[calc(100dvh-2rem)]",
           placement === "bottom"
             ? "max-w-none animate-[sheet-up_280ms_cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none rounded-t-[1.25rem] border-b-0 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:max-w-lg sm:animate-scale-in sm:rounded-[1.25rem] sm:border-b sm:pb-6"
             : "max-w-lg animate-scale-in rounded-[1.25rem] motion-reduce:animate-none",
         )}
       >
-        <h2 id={titleId} className="type-heading text-ink">
-          {title}
-        </h2>
-        {children && <div className="mt-3 text-sm text-ink">{children}</div>}
-        {footer && <div className="mt-6 flex justify-end gap-2">{footer}</div>}
+        <div className="flex items-start justify-between gap-4">
+          <h2 id={titleId} className="type-heading text-ink">
+            {title}
+          </h2>
+          <button
+            type="button"
+            aria-label={t("ui.closeDialog")}
+            onClick={onClose}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+        {children && <div className="mt-4 min-h-0 overflow-y-auto text-sm text-ink">{children}</div>}
+        {footer && <div className="mt-6 flex shrink-0 justify-end gap-2">{footer}</div>}
       </div>
     </div>,
     document.body,
