@@ -1248,25 +1248,49 @@ export function Pos({ token }: Props) {
       </div>
 
       {printing && lastSale && (
-        <PrintSection title={t("pos.receiptTitle", { number: lastSale.number })}>
-          <dl className="mx-auto grid w-[80mm] max-w-full gap-1 font-mono text-xs">
-            {lastSale.lines.map((line) => (
-              <div key={line.key} className="flex justify-between gap-4 border-b border-line/60 py-1">
-                <dt>
-                  {line.quantity} × {line.description}
-                </dt>
-                <dd className="tabular-nums">{formatMoney(Number(line.unitPrice) * line.quantity)}</dd>
+        <PrintSection
+          title={t("pos.receiptTitle", { number: lastSale.number })}
+          subtitle={terminal?.name ?? t("pos.sale")}
+          meta={[
+            { label: t("pos.sale"), value: lastSale.number },
+            { label: t("pos.paymentMethod"), value: lastSale.method.replaceAll("_", " ") },
+            { label: t("common.total"), value: formatMoney(lastSale.total) },
+            { label: t("pos.items"), value: String(lastSale.lines.reduce((count, line) => count + line.quantity, 0)) },
+          ]}
+          footer={<span>Customer receipt</span>}
+        >
+          <div className="mx-auto max-w-2xl overflow-hidden rounded-xl border border-line">
+            <table className="w-full border-collapse text-sm">
+              <thead className="bg-canvas/60">
+                <tr>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Item</th>
+                  <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Qty</th>
+                  <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lastSale.lines.map((line) => (
+                  <tr key={line.key} className="border-t border-line">
+                    <td className="px-4 py-3 text-ink">{line.description}</td>
+                    <td className="px-4 py-3 text-right tabular-nums text-muted">{line.quantity}</td>
+                    <td className="px-4 py-3 text-right font-medium tabular-nums text-ink">
+                      {formatMoney(Number(line.unitPrice) * line.quantity)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="grid gap-2 border-t border-line bg-canvas/30 px-4 py-4">
+              <div className="flex items-center justify-between gap-4 text-sm">
+                <span className="text-muted">{t("pos.paymentMethod")}</span>
+                <span className="font-medium capitalize text-ink">{lastSale.method.replaceAll("_", " ")}</span>
               </div>
-            ))}
-            <div className="flex justify-between gap-4 pt-2 font-semibold">
-              <dt>{t("pos.total")}</dt>
-              <dd className="tabular-nums">{formatMoney(lastSale.total)}</dd>
+              <div className="flex items-center justify-between gap-4 border-t border-line pt-2">
+                <span className="text-sm font-semibold text-ink">{t("pos.total")}</span>
+                <span className="font-display text-2xl font-semibold tabular-nums text-ink">{formatMoney(lastSale.total)}</span>
+              </div>
             </div>
-            <div className="flex justify-between gap-4 text-muted">
-              <dt>{t("pos.paymentMethod")}</dt>
-              <dd>{lastSale.method}</dd>
-            </div>
-          </dl>
+          </div>
         </PrintSection>
       )}
 
@@ -1327,33 +1351,45 @@ export function Pos({ token }: Props) {
       />
 
       {reportPrint.printing && !printing && report && (
-        <PrintSection title={t("pos.reportTitle", { kind: report.kind, terminal: report.terminal_code ?? "" })}>
-          <dl className="grid gap-1 text-sm">
-            {Object.entries(report.payments).map(([method, entry]) => (
-              <div key={method} className="flex justify-between gap-4 border-b border-line/60 py-1">
-                <dt className="capitalize">{method.replace("_", " ")}</dt>
-                <dd className="tabular-nums">
-                  {entry.count} × {formatMoney(entry.amount)}
-                </dd>
-              </div>
-            ))}
-            <div className="flex justify-between gap-4 pt-2 font-semibold">
-              <dt>{t("pos.netSales")}</dt>
-              <dd className="tabular-nums">{formatMoney(report.net_sales)}</dd>
+        <PrintSection
+          title={t("pos.reportTitle", { kind: report.kind, terminal: report.terminal_code ?? "" })}
+          subtitle={report.terminal_code ? `Terminal ${report.terminal_code}` : "Shift report"}
+          meta={[
+            { label: t("pos.netSales"), value: formatMoney(report.net_sales) },
+            { label: t("pos.expectedCash"), value: formatMoney(report.expected_cash) },
+            { label: t("pos.countedCash"), value: report.counted_cash ? formatMoney(report.counted_cash) : "—" },
+            { label: t("pos.variance"), value: report.cash_variance ? formatMoney(report.cash_variance) : "—" },
+          ]}
+          footer={<span>Point of sale report</span>}
+        >
+          <div className="grid gap-4">
+            <div className="overflow-hidden rounded-xl border border-line">
+              <table className="w-full border-collapse text-sm">
+                <thead className="bg-canvas/60">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Payment method</th>
+                    <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Count</th>
+                    <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(report.payments).map(([method, entry]) => (
+                    <tr key={method} className="border-t border-line">
+                      <td className="px-4 py-3 font-medium capitalize text-ink">{method.replaceAll("_", " ")}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-muted">{entry.count}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-ink">{formatMoney(entry.amount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <div className="flex justify-between gap-4">
-              <dt>{t("pos.expectedCash")}</dt>
-              <dd className="tabular-nums">{formatMoney(report.expected_cash)}</dd>
+            <div className="grid gap-2 rounded-xl border border-line bg-canvas/30 p-4 sm:max-w-sm sm:justify-self-end">
+              <div className="flex items-center justify-between gap-4 text-sm"><span className="text-muted">{t("pos.netSales")}</span><span className="font-medium tabular-nums text-ink">{formatMoney(report.net_sales)}</span></div>
+              <div className="flex items-center justify-between gap-4 text-sm"><span className="text-muted">{t("pos.expectedCash")}</span><span className="tabular-nums text-ink">{formatMoney(report.expected_cash)}</span></div>
+              <div className="flex items-center justify-between gap-4 text-sm"><span className="text-muted">{t("pos.countedCash")}</span><span className="tabular-nums text-ink">{report.counted_cash ? formatMoney(report.counted_cash) : "—"}</span></div>
+              <div className="flex items-center justify-between gap-4 border-t border-line pt-2 text-sm"><span className="font-semibold text-ink">{t("pos.variance")}</span><span className="font-semibold tabular-nums text-ink">{report.cash_variance ? formatMoney(report.cash_variance) : "—"}</span></div>
             </div>
-            <div className="flex justify-between gap-4">
-              <dt>{t("pos.countedCash")}</dt>
-              <dd className="tabular-nums">{report.counted_cash ? formatMoney(report.counted_cash) : "—"}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt>{t("pos.variance")}</dt>
-              <dd className="tabular-nums">{report.cash_variance ? formatMoney(report.cash_variance) : "—"}</dd>
-            </div>
-          </dl>
+          </div>
         </PrintSection>
       )}
     </div>

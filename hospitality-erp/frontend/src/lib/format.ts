@@ -42,6 +42,17 @@ export function formatDateTime(value: string | Date | null | undefined, timeZone
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone }).format(date);
 }
 
+export function formatTime(value: string | Date | null | undefined): string {
+  if (!value) {
+    return "—";
+  }
+  const date = value instanceof Date ? value : new Date(typeof value === "string" && /^\d{1,2}:\d{2}/.test(value) ? `1970-01-01T${value}` : value);
+  if (Number.isNaN(date.getTime())) {
+    return String(value);
+  }
+  return new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(date);
+}
+
 /** Normalizes a user-entered amount to a plain decimal string ("1,200.5" -> "1200.50"). */
 export function normalizeAmount(value: string): string {
   const cleaned = value.replace(/[^0-9.-]/g, "");

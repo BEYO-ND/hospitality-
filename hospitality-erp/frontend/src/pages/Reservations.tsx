@@ -217,6 +217,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
     }
     return unit.name ? `${unit.code} - ${unit.name}` : unit.code;
   };
+
   const {
     register,
     handleSubmit,
@@ -780,23 +781,42 @@ export function Reservations({ token, defaultPropertyId }: Props) {
       </Drawer>
 
       {printing && detail.data && (
-        <PrintSection title={t("reservations.printTitle", { code: detail.data.code })}>
-          <dl className="grid gap-1 text-sm">
-            {(
-              [
-                [t("common.status"), detail.data.status_code],
-                [t("reservations.checkIn"), formatDate(detail.data.check_in_date)],
-                [t("reservations.checkOut"), formatDate(detail.data.check_out_date)],
-                [t("reservations.unit"), unitLabel(detail.data.accommodation_unit_id)],
-                [t("common.total"), formatMoney(detail.data.total_amount)],
-              ] as [string, string][]
-            ).map(([label, value]) => (
-              <div key={label} className="flex justify-between gap-4 border-b border-line/60 py-1">
-                <dt className="text-muted">{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
+        <PrintSection
+          title={t("reservations.printTitle", { code: detail.data.code })}
+          subtitle="Reservation confirmation"
+          meta={[
+            { label: "Reservation", value: detail.data.code },
+            { label: t("reservations.detailUnit"), value: unitLabel(detail.data.accommodation_unit_id) },
+            { label: t("common.status"), value: detail.data.status_code.replaceAll("_", " ") },
+            { label: t("reservations.checkIn"), value: formatDate(detail.data.check_in_date) },
+            { label: t("reservations.checkOut"), value: formatDate(detail.data.check_out_date) },
+            { label: t("common.total"), value: formatMoney(detail.data.total_amount) },
+          ]}
+          footer={<span>Reservation record</span>}
+        >
+          <div className="overflow-hidden rounded-xl border border-line">
+            <table className="w-full border-collapse text-sm">
+              <tbody>
+                {(
+                  [
+                    ["Reservation", detail.data.code],
+                    [t("reservations.detailUnit"), unitLabel(detail.data.accommodation_unit_id)],
+                    [t("common.status"), detail.data.status_code.replaceAll("_", " ")],
+                    [t("reservations.checkIn"), formatDate(detail.data.check_in_date)],
+                    [t("reservations.checkOut"), formatDate(detail.data.check_out_date)],
+                    [t("common.total"), formatMoney(detail.data.total_amount)],
+                  ] as [string, string][]
+                ).map(([label, value], index) => (
+                  <tr key={label} className={index % 2 === 0 ? "bg-white" : "bg-canvas/30"}>
+                    <th className="w-40 border-b border-line px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                      {label}
+                    </th>
+                    <td className="border-b border-line px-4 py-3 font-medium text-ink">{value}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </PrintSection>
       )}
 

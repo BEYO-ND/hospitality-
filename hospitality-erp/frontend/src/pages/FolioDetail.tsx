@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Printer } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { BrandMark } from "../components/layout/brand";
 import {
   applyDeposit,
   approveRefund,
@@ -521,12 +522,40 @@ export function FolioDetailPage({ token }: Props) {
               </Button>
             }
           >
-            <div id="print-section" className="grid gap-5">
-              <p className="hidden text-xl font-semibold print:block">
-                {t("folio.printTitle", { code: detail.folio.code })}
-              </p>
+            <div id="print-section" className="grid gap-5 print:gap-4">
+              <div className="hidden border-b border-line pb-5 print:block">
+                <div className="flex items-start justify-between gap-6">
+                  <div className="flex items-start gap-3">
+                    <div className="rounded-xl border border-line/70 bg-white p-1.5">
+                      <BrandMark size="md" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted">Hospitality Plus</p>
+                      <h1 className="mt-1 font-display text-2xl font-semibold text-ink">{t("folio.printTitle", { code: detail.folio.code })}</h1>
+                      <p className="mt-1 text-sm text-muted">Guest folio statement</p>
+                    </div>
+                  </div>
+                  <div className="text-right text-xs text-muted">
+                    <p className="font-semibold uppercase tracking-[0.12em]">Printed on</p>
+                    <p className="mt-1 font-medium text-ink">{formatDateTime(new Date().toISOString())}</p>
+                  </div>
+                </div>
+                <div className="mt-4 grid grid-cols-4 gap-3 rounded-xl border border-line bg-canvas/40 p-4">
+                  {[
+                    ["Guest", detail.guest_name],
+                    [t("common.status"), humanizeCode(detail.folio.status)],
+                    [t("folio.openedAt"), formatDateTime(detail.folio.opened_at)],
+                    [t("folio.balance"), formatMoney(detail.balance)],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">{label}</p>
+                      <p className="mt-1 text-sm font-medium text-ink">{value}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
 
-              <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex flex-wrap items-start justify-between gap-4 print:hidden">
                 <div className="grid gap-2">
                   <div className="flex flex-wrap items-center gap-2 text-sm">
                     <span className="font-mono font-semibold text-ink">{detail.folio.code}</span>
