@@ -233,6 +233,8 @@ export function Hr({ token }: Props) {
               onChange={setJournalId}
               disabled={journals.isLoading}
               placeholder={postedJournals.length ? t("hr.chooseJournal") : t("hr.noPostedJournals")}
+              emptyMessage="No posted journal entries found."
+              emptyAction={<a href="#finance" className="font-medium text-brand-strong underline">Open Finance</a>}
             />
             <Button
               className="w-40"
