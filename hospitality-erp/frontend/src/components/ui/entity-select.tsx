@@ -17,16 +17,33 @@ interface Props {
   disabled?: boolean;
   /** Show a text filter when there are more options than this. Defaults to 8. */
   searchThreshold?: number;
+  /** Optional message shown when there are no options. */
+  emptyMessage?: string;
+  /** Optional action (button/link) shown when there are no options. */
+  emptyAction?: React.ReactNode;
 }
 
 /** Searchable dropdown using human-readable labels instead of technical IDs. */
-export function EntitySelect({ label, options, value, onChange, placeholder, disabled, searchThreshold = 8 }: Props) {
+export function EntitySelect({
+  label,
+  options,
+  value,
+  onChange,
+  placeholder,
+  disabled,
+  searchThreshold = 8,
+  emptyMessage,
+  emptyAction,
+}: Props) {
   const [query, setQuery] = useState("");
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return options;
     return options.filter((o) => `${o.label} ${o.description ?? ""}`.toLowerCase().includes(q));
   }, [options, query]);
+
+  const hasOptions = options.length > 0;
+  const noMatches = hasOptions && filtered.length === 0;
 
   return (
     <div className="grid gap-1">
@@ -36,17 +53,23 @@ export function EntitySelect({ label, options, value, onChange, placeholder, dis
           placeholder={t("entitySelect.filter", { label })}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          disabled={disabled}
+          disabled={disabled || !hasOptions}
         />
       )}
       <select
         aria-label={label}
-        className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm focus:outline-none focus:ring-2 focus:ring-brand"
+        className="min-h-11 w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm outline-none transition-all duration-200 hover:border-muted/40 focus:border-brand focus:ring-4 focus:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        disabled={disabled}
+        disabled={disabled || !hasOptions}
       >
-        <option value="">{placeholder ?? t("entitySelect.choose")}</option>
+        <option value="">
+          {!hasOptions
+            ? (emptyMessage ?? `No ${label.toLowerCase()} available`)
+            : noMatches
+              ? "No matches"
+              : (placeholder ?? t("entitySelect.choose"))}
+        </option>
         {filtered.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -54,6 +77,12 @@ export function EntitySelect({ label, options, value, onChange, placeholder, dis
           </option>
         ))}
       </select>
+      {!hasOptions && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+          <span>{emptyMessage ?? "Create this record first, then select it here."}</span>
+          {emptyAction}
+        </div>
+      )}
     </div>
   );
 }

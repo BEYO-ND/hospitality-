@@ -323,6 +323,8 @@ export function Finance({ token }: Props) {
               setJournalForm({ ...journalForm, accounting_book_id, financial_period_id: "" })
             }
             disabled={books.isLoading}
+            emptyMessage="No active accounting books configured."
+            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Open Property Management</a>}
           />
           <EntitySelect
             label={t("finance.financialPeriod")}
@@ -439,6 +441,8 @@ export function Finance({ token }: Props) {
             value={apForm.property_id}
             onChange={(property_id) => setApForm({ ...apForm, property_id })}
             disabled={properties.isLoading}
+            emptyMessage="No properties available."
+            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
           />
           <EntitySelect
             label={t("finance.legalEntity")}
@@ -460,6 +464,7 @@ export function Finance({ token }: Props) {
             value={apForm.supplier_id}
             onChange={(supplier_id) => setApForm({ ...apForm, supplier_id })}
             disabled={suppliers.isLoading}
+            emptyMessage="No suppliers available."
           />
           <Input
             placeholder={t("finance.invoiceNumber")}

@@ -534,6 +534,8 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                     }))}
                     value={quick.property_id}
                     onChange={(value) => setQuick({ ...quick, property_id: value, accommodation_category_id: "" })}
+                    emptyMessage="No properties found."
+                    emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
                   />
                 </Field>
                 <Field label={t("reservations.guestProfile")}>
@@ -543,6 +545,8 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                     options={(guests.data ?? []).map((row) => ({ value: row.id, label: row.name }))}
                     value={quick.guest_profile_id}
                     onChange={(value) => setQuick({ ...quick, guest_profile_id: value })}
+                    emptyMessage="No guests found."
+                    emptyAction={<a href="#guests" className="font-medium text-brand-strong underline">Create a guest</a>}
                   />
                 </Field>
                 <a
@@ -937,6 +941,8 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               options={(properties.data ?? []).map((row) => ({ value: row.id, label: `${row.code} - ${row.name}` }))}
               value={watch("property_id")}
               onChange={(value) => setValue("property_id", value, { shouldValidate: true })}
+              emptyMessage="No properties found."
+              emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
             />
           </Field>
           <Field label={t("reservations.guestProfile")} error={errors.guest_profile_id?.message}>
@@ -946,6 +952,8 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               options={(guests.data ?? []).map((row) => ({ value: row.id, label: row.name }))}
               value={watch("guest_profile_id")}
               onChange={(value) => setValue("guest_profile_id", value, { shouldValidate: true })}
+              emptyMessage="No guests found."
+              emptyAction={<a href="#guests" className="font-medium text-brand-strong underline">Create a guest</a>}
             />
           </Field>
           <a

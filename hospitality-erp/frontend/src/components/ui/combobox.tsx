@@ -21,6 +21,9 @@ interface Props {
   loading?: boolean;
   /** Remote search failed. */
   error?: string;
+  /** Message/action shown when no options are available. */
+  emptyMessage?: string;
+  emptyAction?: React.ReactNode;
 }
 
 /** Searchable single-select for long id lists, local or remote. */
@@ -33,6 +36,8 @@ export function Combobox({
   onSearch,
   loading = false,
   error,
+  emptyMessage,
+  emptyAction,
 }: Props) {
   const generatedId = useId();
   const controlId = id ?? generatedId;
@@ -127,7 +132,12 @@ export function Combobox({
             </li>
           )}
           {!loading && !error && filtered.length === 0 && (
-            <li className="px-3 py-2 text-sm text-muted">{t("ui.noMatches")}</li>
+            <li className="px-3 py-2 text-sm text-muted">
+              <div className="grid gap-1">
+                <span>{options.length === 0 ? (emptyMessage ?? "No options available. Create one first.") : t("ui.noMatches")}</span>
+                {options.length === 0 && emptyAction ? <div>{emptyAction}</div> : null}
+              </div>
+            </li>
           )}
           {filtered.map((option, index) => (
             <li
