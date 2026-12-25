@@ -253,6 +253,7 @@ export function Billing({ token }: Props) {
               });
             }}
             disabled={plans.isLoading}
+            emptyMessage="No billing plans found."
           />
           <label className="grid gap-1 text-sm font-medium">
             {t("billing.billingInterval")}
@@ -312,6 +313,7 @@ export function Billing({ token }: Props) {
                 value={moduleForm.module_id}
                 onChange={(module_id) => setModuleForm({ ...moduleForm, module_id })}
                 disabled={modules.isLoading}
+                emptyMessage="No modules found."
               />
               <Input
                 aria-label={t("billing.moduleFee")}
@@ -334,6 +336,8 @@ export function Billing({ token }: Props) {
                 value={propertyForm.property_id}
                 onChange={(property_id) => setPropertyForm({ ...propertyForm, property_id })}
                 disabled={properties.isLoading}
+                emptyMessage="No properties found."
+                emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
               />
               <Input
                 aria-label={t("billing.propertyFee")}
