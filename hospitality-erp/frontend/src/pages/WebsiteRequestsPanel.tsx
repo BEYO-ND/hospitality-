@@ -114,8 +114,9 @@ export function WebsiteRequestsPanel({ token }: Props) {
             {STATUS_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Select>
         </Field>
-        <div className="flex items-end">
+        <div className="flex items-end gap-2">
           <Button variant="secondary" onClick={() => { setSearch(""); setStatusFilter(""); setPropertyFilter(""); }}>Clear filters</Button>
+          <Button variant="ghost" onClick={() => { void requests.refetch(); void events.refetch(); }}>Refresh</Button>
         </div>
       </div>
 
