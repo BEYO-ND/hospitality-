@@ -469,7 +469,7 @@ export function FolioDetailPage({ token }: Props) {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title={t("folio.title")} subtitle={t("folio.subtitle")} />
+      <PageHeader title={t("folio.title")} subtitle={t("folio.subtitle")} actions={<a href="#reservations" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/50">Open Bookings</a>} />
 
       <Section title={t("folio.select")} actions={detail ? <StatusBadge status={detail.folio.status} /> : null}>
         <div className="rounded-card border border-line bg-canvas/40 p-4">
