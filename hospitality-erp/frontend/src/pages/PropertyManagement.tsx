@@ -104,7 +104,8 @@ export function PropertyManagement({ token }: Props) {
       return createDepartment(token, form.property_id, { code: form.code, name: form.name, department_type: form.department_type });
     },
     onSuccess: () => {
-      toast("Record created successfully", "success");
+      const next = activeTab === "properties" ? " Next: add room categories and rooms." : activeTab === "room-categories" ? " Next: add rooms." : activeTab === "organizations" ? " Next: create legal entities and properties." : "";
+      toast(`Record created.${next}`, "success");
       setCreateOpen(false);
       setForm({ code: "", name: "", organization_id: "", property_id: "", accommodation_category_id: "", organization_type: "operating", property_type: "hotel", department_type: "operations", timezone: "UTC", legal_name: "", legal_entity_id: "", effective_from: new Date().toISOString().slice(0, 10), book_code: "MAIN", book_name: "Main operational book" });
       void queryClient.invalidateQueries();
