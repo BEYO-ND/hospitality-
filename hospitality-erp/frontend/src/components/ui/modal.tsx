@@ -33,7 +33,7 @@ export function Modal({ open, onClose, title, children, footer, placement = "cen
     >
       <button
         type="button"
-        aria-label={t("ui.closeDialog")}
+        aria-label="Dismiss dialog"
         tabIndex={-1}
         className="absolute inset-0 h-full w-full cursor-default"
         onClick={onClose}
