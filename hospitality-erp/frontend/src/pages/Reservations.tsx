@@ -15,6 +15,7 @@ import {
   listAccommodationUnits,
   listGuestProfiles,
   listProperties,
+  listBookingRequests,
   listReservations,
   quoteRate,
   reservationAction,
@@ -142,6 +143,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
   const [roomChangeUnit, setRoomChangeUnit] = useState("");
   const { printing, print } = usePrint();
   const reservations = useQuery({ queryKey: ["reservations"], queryFn: () => listReservations(token) });
+  const bookingRequests = useQuery({ queryKey: ["booking-requests-count"], queryFn: () => listBookingRequests(token) });
   const guests = useQuery({ queryKey: ["guest-profiles"], queryFn: () => listGuestProfiles(token) });
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
   const action = useMutation({
@@ -478,9 +480,14 @@ export function Reservations({ token, defaultPropertyId }: Props) {
         <button
           type="button"
           onClick={() => setTab("website-requests")}
-          className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${tab === "website-requests" ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink"}`}
+          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors ${tab === "website-requests" ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink"}`}
         >
           Website requests
+          {(bookingRequests.data ?? []).filter((r) => ["received", "under_review", "awaiting_deposit"].includes(r.request_status)).length > 0 && (
+            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-brand/15 px-1.5 py-0.5 text-[11px] font-semibold text-brand-strong">
+              {(bookingRequests.data ?? []).filter((r) => ["received", "under_review", "awaiting_deposit"].includes(r.request_status)).length}
+            </span>
+          )}
         </button>
       </div>
 
