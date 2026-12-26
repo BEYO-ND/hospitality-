@@ -137,7 +137,7 @@ export function Procurement({ token }: Props) {
       <PageHeader
         title={t("procurement.title")}
         subtitle={t("procurement.subtitle")}
-        actions={<Button onClick={() => scrollToSection("new-request")}>{t("procurement.createRequest")}</Button>}
+        actions={<Button variant="secondary" onClick={() => scrollToSection("new-request")}>New request</Button>}
       />
       {error && <InlineError error={error} />}
 

@@ -258,7 +258,7 @@ export function Finance({ token }: Props) {
       <PageHeader
         title={t("finance.title")}
         subtitle={t("finance.subtitle")}
-        actions={<Button onClick={() => scrollToSection("new-journal")}>{t("finance.createJournal")}</Button>}
+        actions={<Button variant="secondary" onClick={() => scrollToSection("new-journal")}>New journal entry</Button>}
       />
       {error && <InlineError error={error} />}
 
