@@ -800,13 +800,13 @@ export function Access({ token }: Props) {
           title={t("access.activity")}
           actions={
             <div className="flex flex-wrap gap-2">
-              <select className="rounded-control border border-line bg-surface px-3 py-2 text-sm" value={auditActionFilter} onChange={(e) => setAuditActionFilter(e.target.value)}>
+              <select aria-label={t("access.allActions")} className="rounded-control border border-line bg-surface px-3 py-2 text-sm" value={auditActionFilter} onChange={(e) => setAuditActionFilter(e.target.value)}>
                 <option value="">{t("access.allActions")}</option>
                 {[...new Set((auditLog.data ?? []).map((r) => r.action_code))].sort().map((code) => (
                   <option key={code} value={code}>{code}</option>
                 ))}
               </select>
-              <select className="rounded-control border border-line bg-surface px-3 py-2 text-sm" value={auditResultFilter} onChange={(e) => setAuditResultFilter(e.target.value)}>
+              <select aria-label={t("access.allResults")} className="rounded-control border border-line bg-surface px-3 py-2 text-sm" value={auditResultFilter} onChange={(e) => setAuditResultFilter(e.target.value)}>
                 <option value="">{t("access.allResults")}</option>
                 {[...new Set((auditLog.data ?? []).map((r) => r.result))].sort().map((code) => (
                   <option key={code} value={code}>{code}</option>
