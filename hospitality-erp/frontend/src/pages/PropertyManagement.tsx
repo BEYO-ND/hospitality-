@@ -209,12 +209,13 @@ export function PropertyManagement({ token }: Props) {
           {activeTab === "finance-setup" && (
             <>
               <Field label="Primary legal entity">
-                <Select value={form.legal_entity_id} onChange={(event) => setForm((value) => ({ ...value, legal_entity_id: event.target.value }))} required>
-                  <option value="">Choose legal entity</option>
+                <Select value={form.legal_entity_id} onChange={(event) => setForm((value) => ({ ...value, legal_entity_id: event.target.value }))} required disabled={(legalEntities.data ?? []).length === 0}>
+                  <option value="">{(legalEntities.data ?? []).length === 0 ? "No legal entities available" : "Choose legal entity"}</option>
                   {(legalEntities.data ?? []).map((entity) => (
                     <option key={entity.id} value={entity.id}>{entity.code} - {entity.legal_name}</option>
                   ))}
                 </Select>
+                {(legalEntities.data ?? []).length === 0 && <p className="text-xs text-muted">Create a legal entity first from the Legal Entities tab.</p>}
               </Field>
               <Field label="Effective from">
                 <Input type="date" value={form.effective_from} onChange={(event) => setForm((value) => ({ ...value, effective_from: event.target.value }))} required />
