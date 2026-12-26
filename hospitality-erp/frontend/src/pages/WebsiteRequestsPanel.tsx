@@ -214,6 +214,7 @@ export function WebsiteRequestsPanel({ token }: Props) {
                   ) : (
                     <span className="font-semibold text-ink">{selected.reservation_code}</span>
                   )}
+                  <button type="button" className="ml-2 text-xs text-muted underline" onClick={async () => { await navigator.clipboard.writeText(selected.reservation_code || ""); toast("Reservation code copied", "success"); }}>Copy</button>
                 </div>
               )}
 
