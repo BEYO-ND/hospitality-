@@ -245,7 +245,15 @@ export function Integrations({ token }: Props) {
               rowKey={(r) => r.id}
               columns={[
                 { key: "provider", header: "Provider", render: (r) => <span className="font-medium text-ink capitalize">{String(r.provider).replaceAll("_", " ")}</span> },
-                { key: "local", header: "Local", render: (r) => <span className="text-sm text-muted">{String(r.local_entity_type).replaceAll("_", " ")} · <span className="font-mono text-xs">{String(r.local_entity_id).slice(0, 8)}</span></span> },
+                { key: "local", header: "Local", render: (r) => {
+                  const localId = String(r.local_entity_id);
+                  const name =
+                    r.local_entity_type === "property" ? (properties.data ?? []).find((p) => p.id === localId)?.name :
+                    r.local_entity_type === "accommodation_unit" ? (units.data ?? []).find((u) => u.id === localId)?.name || (units.data ?? []).find((u) => u.id === localId)?.code :
+                    r.local_entity_type === "accommodation_category" ? (categories.data ?? []).find((c) => c.id === localId)?.name :
+                    undefined;
+                  return <span className="text-sm text-muted">{String(r.local_entity_type).replaceAll("_", " ")} · <span className="font-medium text-ink">{name || `ID ${localId.slice(0, 8)}`}</span></span>;
+                } },
                 { key: "external", header: "External", render: (r) => <span className="text-sm text-muted">{r.external_entity_type} · <span className="font-medium text-ink">{r.external_entity_id}</span></span> },
                 { key: "dir", header: "Direction", render: (r) => <span className="text-sm text-muted">{r.direction}</span> },
               ]}
