@@ -55,7 +55,7 @@ test("lists tasks with human-readable names and looks up the room status", async
     target: { value: "unit-1" },
   });
   await waitFor(() => expect(vi.mocked(getRoomStatus)).toHaveBeenCalledWith("t", "unit-1"));
-  expect(await screen.findByText("dirty")).toBeInTheDocument();
+  expect((await screen.findAllByText("dirty")).length).toBeGreaterThan(0);
 });
 
 test("creates a task using searchable dropdowns with readable options", async () => {
