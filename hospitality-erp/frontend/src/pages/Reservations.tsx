@@ -1030,7 +1030,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               value={watch("guest_profile_id")}
               onChange={(value) => setValue("guest_profile_id", value, { shouldValidate: true })}
               emptyMessage="No guests found."
-              emptyAction={<a href="#guests" className="font-medium text-brand-strong underline">Create a guest</a>}
+              emptyAction={<button type="button" onClick={() => setGuestModalOpen(true)} className="font-medium text-brand-strong underline">Create a guest</button>}
             />
           </Field>
           <button
