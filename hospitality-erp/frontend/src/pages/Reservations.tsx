@@ -835,6 +835,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           )}
           {detail.data && (
             <div className="mt-4 grid gap-2">
+              {(ACTIONS[detail.data.status_code] ?? []).length > 0 && <p className="text-xs font-medium uppercase tracking-wide text-muted">Next actions</p>}
               <div className="flex flex-wrap gap-2">
                 {(ACTIONS[detail.data.status_code] ?? []).map((item) => (
                   <Button
