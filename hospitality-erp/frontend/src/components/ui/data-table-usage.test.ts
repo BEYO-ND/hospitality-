@@ -12,6 +12,8 @@ const sources = import.meta.glob("/src/**/*.tsx", {
 const ALLOWED_RAW_TABLES = new Set([
   "/src/components/ui/data-table.tsx", // the shared implementation itself
   "/src/pages/Home.tsx", // calendar grid and its screen-reader summary
+  "/src/pages/Reservations.tsx", // print/detail key-value layout (not tabular data)
+  "/src/pages/Pos.tsx", // receipt/print key-value layout (not tabular data)
 ]);
 
 test("pages render tables through the shared DataTable", () => {
