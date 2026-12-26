@@ -7,6 +7,7 @@ import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import {
   ApiError,
+  createGuestProfile,
   createReservation,
   getReservation,
   getReservationHistory,
@@ -112,6 +113,8 @@ export function Reservations({ token, defaultPropertyId }: Props) {
   const [draft] = useState(readDraft);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
+  const [guestModalOpen, setGuestModalOpen] = useState(false);
+  const [newGuest, setNewGuest] = useState({ guest_type: "individual" as "individual" | "company", first_name: "", last_name: "", company_name: "", email: "", phone: "" });
   const [quickStep, setQuickStep] = useState(0);
   const [transitioningId, setTransitioningId] = useState<string | null>(null);
   const [createdFlash, setCreatedFlash] = useState(false);
@@ -285,6 +288,30 @@ export function Reservations({ token, defaultPropertyId }: Props) {
       setValue("base_amount", quote.data.total);
     }
   }, [quote.data, setValue]);
+  const createGuest = useMutation({
+    mutationFn: () =>
+      createGuestProfile(token, {
+        guest_type: newGuest.guest_type,
+        first_name: newGuest.first_name || undefined,
+        last_name: newGuest.last_name || undefined,
+        company_name: newGuest.company_name || undefined,
+        email: newGuest.email || undefined,
+        phone: newGuest.phone || undefined,
+      }),
+    onSuccess: (created) => {
+      toast("Guest created", "success");
+      setGuestModalOpen(false);
+      setNewGuest({ guest_type: "individual", first_name: "", last_name: "", company_name: "", email: "", phone: "" });
+      void queryClient.invalidateQueries({ queryKey: ["guests"] });
+      const guestId = (created as { id?: string }).id;
+      if (guestId) {
+        setValue("guest_profile_id", guestId, { shouldValidate: true });
+        setQuick((q) => ({ ...q, guest_profile_id: guestId }));
+      }
+    },
+    onError: (err: Error) => toast(err.message, "error"),
+  });
+
   const create = useMutation({
     mutationFn: (values: FormValues) =>
       createReservation(token, {
@@ -465,6 +492,53 @@ export function Reservations({ token, defaultPropertyId }: Props) {
       <>
 
 
+      <Modal
+        open={guestModalOpen}
+        onClose={() => setGuestModalOpen(false)}
+        title="Quick add guest"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setGuestModalOpen(false)}>Cancel</Button>
+            <Button
+              onClick={() => createGuest.mutate()}
+              disabled={createGuest.isPending || (newGuest.guest_type === "company" ? !newGuest.company_name.trim() : (!newGuest.first_name.trim() || !newGuest.last_name.trim()))}
+            >
+              {createGuest.isPending ? "Saving..." : "Create guest"}
+            </Button>
+          </>
+        }
+      >
+        <div className="grid gap-3">
+          <Field label="Guest type">
+            <Select value={newGuest.guest_type} onChange={(e) => setNewGuest({ ...newGuest, guest_type: e.target.value as "individual" | "company" })}>
+              <option value="individual">Individual</option>
+              <option value="company">Company</option>
+            </Select>
+          </Field>
+          {newGuest.guest_type === "company" ? (
+            <Field label="Company name">
+              <Input value={newGuest.company_name} onChange={(e) => setNewGuest({ ...newGuest, company_name: e.target.value })} placeholder="Company name" />
+            </Field>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="First name">
+                <Input value={newGuest.first_name} onChange={(e) => setNewGuest({ ...newGuest, first_name: e.target.value })} placeholder="First name" />
+              </Field>
+              <Field label="Last name">
+                <Input value={newGuest.last_name} onChange={(e) => setNewGuest({ ...newGuest, last_name: e.target.value })} placeholder="Last name" />
+              </Field>
+            </div>
+          )}
+          <Field label="Email (optional)">
+            <Input type="email" value={newGuest.email} onChange={(e) => setNewGuest({ ...newGuest, email: e.target.value })} placeholder="guest@example.com" />
+          </Field>
+          <Field label="Phone (optional)">
+            <Input value={newGuest.phone} onChange={(e) => setNewGuest({ ...newGuest, phone: e.target.value })} placeholder="+94..." />
+          </Field>
+          <p className="text-xs text-muted">After saving, the guest will be selected automatically in this booking form.</p>
+        </div>
+      </Modal>
+
       {/* Fast path for a new booking: a three-step wizard, bottom sheet on mobile. */}
       <Modal
         open={quickOpen}
@@ -549,12 +623,13 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                     emptyAction={<a href="#guests" className="font-medium text-brand-strong underline">Create a guest</a>}
                   />
                 </Field>
-                <a
-                  href="#guests"
+                <button
+                  type="button"
+                  onClick={() => setGuestModalOpen(true)}
                   className="justify-self-start text-xs font-medium text-brand-strong underline-offset-2 hover:underline"
                 >
-                  {t("reservations.newGuest")}
-                </a>
+                  + {t("reservations.newGuest")}
+                </button>
               </>
             )}
             {quickStep === 1 && (
@@ -957,12 +1032,13 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               emptyAction={<a href="#guests" className="font-medium text-brand-strong underline">Create a guest</a>}
             />
           </Field>
-          <a
-            href="#guests"
+          <button
+            type="button"
+            onClick={() => setGuestModalOpen(true)}
             className="justify-self-start text-xs font-medium text-brand-strong underline-offset-2 hover:underline"
           >
-            {t("reservations.newGuest")}
-          </a>
+            + {t("reservations.newGuest")}
+          </button>
           <Field label={t("reservations.category")} error={errors.accommodation_category_id?.message}>
             <Select {...register("accommodation_category_id")} disabled={!watch("property_id")}>
               <option value="">{watch("property_id") ? t("reservations.selectCategory") : "Select a property first"}</option>
