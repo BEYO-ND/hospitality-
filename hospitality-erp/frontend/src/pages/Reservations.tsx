@@ -650,7 +650,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                 </Field>
                 {quick.property_id && quickPropertyCategories.length === 0 && (
                   <p className="text-xs text-muted">
-                    No room categories are configured for this property. <a href="#properties" className="font-medium text-brand-strong underline">Set up properties and rooms</a>.
+                    No room categories are configured for this property. <a href="#properties" className="font-medium text-brand-strong underline">Open Properties setup</a> (create room categories and rooms first).
                   </p>
                 )}
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -1051,7 +1051,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           </Field>
           {watch("property_id") && selectedPropertyCategories.length === 0 && (
             <p className="text-xs text-muted">
-              No room categories are configured for this property. <a href="#properties" className="font-medium text-brand-strong underline">Set up properties and rooms</a>.
+              No room categories are configured for this property. <a href="#properties" className="font-medium text-brand-strong underline">Open Properties setup</a> (create room categories and rooms first).
             </p>
           )}
           <Field label={t("reservations.unitOptional")} error={errors.accommodation_unit_id?.message}>
@@ -1073,7 +1073,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           </Field>
           {watch("property_id") && selectedPropertyUnits.length === 0 && (
             <p className="text-xs text-muted">
-              No rooms are configured for this property. <a href="#properties" className="font-medium text-brand-strong underline">Set up properties and rooms</a>.
+              No rooms are configured for this property. <a href="#properties" className="font-medium text-brand-strong underline">Open Properties setup</a> (create rooms first).
             </p>
           )}
         </div>
