@@ -128,15 +128,15 @@ export function PropertyManagement({ token }: Props) {
       case "properties":
         return <PropertiesTable data={properties.data} isLoading={properties.isLoading} error={properties.error} onRetry={() => void properties.refetch()} onCreate={() => setCreateOpen(true)} />;
       case "organizations":
-        return <OrganizationsTable data={organizations.data} isLoading={organizations.isLoading} error={organizations.error} onRetry={() => void organizations.refetch()} />;
+        return <OrganizationsTable data={organizations.data} isLoading={organizations.isLoading} error={organizations.error} onRetry={() => void organizations.refetch()} onCreate={() => setCreateOpen(true)} />;
       case "legal-entities":
-        return <LegalEntitiesTable data={legalEntities.data} isLoading={legalEntities.isLoading} error={legalEntities.error} onRetry={() => void legalEntities.refetch()} />;
+        return <LegalEntitiesTable data={legalEntities.data} isLoading={legalEntities.isLoading} error={legalEntities.error} onRetry={() => void legalEntities.refetch()} onCreate={() => setCreateOpen(true)} />;
       case "departments":
-        return <DepartmentsTable data={departments.data} isLoading={departments.isLoading} error={departments.error} onRetry={() => void departments.refetch()} />;
+        return <DepartmentsTable data={departments.data} isLoading={departments.isLoading} error={departments.error} onRetry={() => void departments.refetch()} onCreate={() => setCreateOpen(true)} />;
       case "room-categories":
-        return <RoomCategoriesTable data={roomCategories.data} isLoading={roomCategories.isLoading} error={roomCategories.error} onRetry={() => void roomCategories.refetch()} />;
+        return <RoomCategoriesTable data={roomCategories.data} isLoading={roomCategories.isLoading} error={roomCategories.error} onRetry={() => void roomCategories.refetch()} onCreate={() => setCreateOpen(true)} />;
       case "rooms":
-        return <RoomsTable data={rooms.data} isLoading={rooms.isLoading} error={rooms.error} onRetry={() => void rooms.refetch()} />;
+        return <RoomsTable data={rooms.data} isLoading={rooms.isLoading} error={rooms.error} onRetry={() => void rooms.refetch()} onCreate={() => setCreateOpen(true)} />;
       case "finance-setup":
         return <EmptyState title="Finance setup" description="Use Create to link a primary legal entity and active operational accounting book to a property." />;
       default:
@@ -322,7 +322,7 @@ function PropertiesTable<T extends TableRow>({ data, isLoading, error, onRetry, 
   );
 }
 
-function OrganizationsTable<T extends TableRow>({ data, isLoading, error, onRetry }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
+function OrganizationsTable<T extends TableRow>({ data, isLoading, error, onRetry, onCreate }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void; onCreate: () => void }) {
   if (isLoading) {
     return <Skeleton className="h-64" />;
   }
@@ -332,7 +332,7 @@ function OrganizationsTable<T extends TableRow>({ data, isLoading, error, onRetr
   }
 
   if (!data || data.length === 0) {
-    return <EmptyState title="No organizations" description="Create your first organization to get started" />;
+    return <EmptyState title="No organizations" description="Create your first organization to get started" action={<Button onClick={onCreate}>Create organization</Button>} />;
   }
 
   return (
@@ -349,7 +349,7 @@ function OrganizationsTable<T extends TableRow>({ data, isLoading, error, onRetr
   );
 }
 
-function LegalEntitiesTable<T extends TableRow>({ data, isLoading, error, onRetry }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
+function LegalEntitiesTable<T extends TableRow>({ data, isLoading, error, onRetry, onCreate }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void; onCreate: () => void }) {
   if (isLoading) {
     return <Skeleton className="h-64" />;
   }
@@ -359,7 +359,7 @@ function LegalEntitiesTable<T extends TableRow>({ data, isLoading, error, onRetr
   }
 
   if (!data || data.length === 0) {
-    return <EmptyState title="No legal entities" description="Create your first legal entity to get started" />;
+    return <EmptyState title="No legal entities" description="Create your first legal entity to get started" action={<Button onClick={onCreate}>Create legal entity</Button>} />;
   }
 
   return (
@@ -375,10 +375,10 @@ function LegalEntitiesTable<T extends TableRow>({ data, isLoading, error, onRetr
   );
 }
 
-function RoomCategoriesTable<T extends TableRow>({ data, isLoading, error, onRetry }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
+function RoomCategoriesTable<T extends TableRow>({ data, isLoading, error, onRetry, onCreate }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void; onCreate: () => void }) {
   if (isLoading) return <Skeleton className="h-64" />;
   if (error) return <ErrorState message={error.message} onRetry={onRetry} />;
-  if (!data || data.length === 0) return <EmptyState title="No room categories" description="Create a room category before adding rooms" />;
+  if (!data || data.length === 0) return <EmptyState title="No room categories" description="Create a room category before adding rooms" action={<Button onClick={onCreate}>Create room category</Button>} />;
   return (
     <DataTable
       columns={[
@@ -392,10 +392,10 @@ function RoomCategoriesTable<T extends TableRow>({ data, isLoading, error, onRet
   );
 }
 
-function RoomsTable<T extends TableRow>({ data, isLoading, error, onRetry }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
+function RoomsTable<T extends TableRow>({ data, isLoading, error, onRetry, onCreate }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void; onCreate: () => void }) {
   if (isLoading) return <Skeleton className="h-64" />;
   if (error) return <ErrorState message={error.message} onRetry={onRetry} />;
-  if (!data || data.length === 0) return <EmptyState title="No rooms" description="Create the first room for this property" />;
+  if (!data || data.length === 0) return <EmptyState title="No rooms" description="Create the first room for this property" action={<Button onClick={onCreate}>Create room</Button>} />;
   return (
     <DataTable
       columns={[
@@ -409,7 +409,7 @@ function RoomsTable<T extends TableRow>({ data, isLoading, error, onRetry }: { d
   );
 }
 
-function DepartmentsTable<T extends TableRow>({ data, isLoading, error, onRetry }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
+function DepartmentsTable<T extends TableRow>({ data, isLoading, error, onRetry, onCreate }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void; onCreate: () => void }) {
   if (isLoading) {
     return <Skeleton className="h-64" />;
   }
@@ -419,7 +419,7 @@ function DepartmentsTable<T extends TableRow>({ data, isLoading, error, onRetry 
   }
 
   if (!data || data.length === 0) {
-    return <EmptyState title="No departments" description="Create your first department to get started" />;
+    return <EmptyState title="No departments" description="Create your first department to get started" action={<Button onClick={onCreate}>Create department</Button>} />;
   }
 
   return (
