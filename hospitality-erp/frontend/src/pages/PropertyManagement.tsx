@@ -126,7 +126,7 @@ export function PropertyManagement({ token }: Props) {
   function renderContent() {
     switch (activeTab) {
       case "properties":
-        return <PropertiesTable data={properties.data} isLoading={properties.isLoading} error={properties.error} onRetry={() => void properties.refetch()} />;
+        return <PropertiesTable data={properties.data} isLoading={properties.isLoading} error={properties.error} onRetry={() => void properties.refetch()} onCreate={() => setCreateOpen(true)} />;
       case "organizations":
         return <OrganizationsTable data={organizations.data} isLoading={organizations.isLoading} error={organizations.error} onRetry={() => void organizations.refetch()} />;
       case "legal-entities":
@@ -295,7 +295,7 @@ export function PropertyManagement({ token }: Props) {
 }
 
 type TableRow = { id: string };
-function PropertiesTable<T extends TableRow>({ data, isLoading, error, onRetry }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void }) {
+function PropertiesTable<T extends TableRow>({ data, isLoading, error, onRetry, onCreate }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void; onCreate: () => void }) {
   if (isLoading) {
     return <Skeleton className="h-64" />;
   }
@@ -305,7 +305,7 @@ function PropertiesTable<T extends TableRow>({ data, isLoading, error, onRetry }
   }
 
   if (!data || data.length === 0) {
-    return <EmptyState title="No properties" description="Create your first property to get started" />;
+    return <EmptyState title="No properties" description="Create your first property to get started" action={<Button onClick={onCreate}>Create property</Button>} />;
   }
 
   return (
