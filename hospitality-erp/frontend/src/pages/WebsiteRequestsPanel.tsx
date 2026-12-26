@@ -192,8 +192,20 @@ export function WebsiteRequestsPanel({ token }: Props) {
                 <Detail label="Room / category" value={selected.accommodation_unit_name || selected.accommodation_category_name || "Not assigned"} />
                 <Detail label="Total" value={`${formatMoney(selected.total_amount)} ${selected.currency_code}`} />
                 <Detail label="Deposit" value={`${formatMoney(selected.deposit_amount)} ${selected.currency_code}`} />
-                <Detail label="Email" value={selected.guest_email || "—"} breakAll />
-                <Detail label="Phone" value={selected.guest_phone || "—"} />
+                <div className="min-w-0">
+                  <dt className="text-xs text-muted">Email</dt>
+                  <dd className="mt-0.5 font-medium text-ink break-all">
+                    {selected.guest_email || "—"}
+                    {selected.guest_email && <button type="button" className="ml-2 text-xs text-muted underline" onClick={async () => { await navigator.clipboard.writeText(selected.guest_email || ""); toast("Email copied", "success"); }}>Copy</button>}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-xs text-muted">Phone</dt>
+                  <dd className="mt-0.5 font-medium text-ink">
+                    {selected.guest_phone || "—"}
+                    {selected.guest_phone && <button type="button" className="ml-2 text-xs text-muted underline" onClick={async () => { await navigator.clipboard.writeText(selected.guest_phone || ""); toast("Phone copied", "success"); }}>Copy</button>}
+                  </dd>
+                </div>
               </div>
 
               {selected.special_requests && (
