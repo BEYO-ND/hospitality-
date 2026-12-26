@@ -494,6 +494,7 @@ export function Dashboard({ session, onLogout }: Props) {
   }
   const quickCreate = [
     { id: "new-reservation", label: t("shell.action.newReservation"), icon: CalendarDays, run: () => select("reservations") },
+    { id: "new-guest", label: "New guest", icon: Contact, run: () => select("guests") },
     { id: "new-order", label: t("shell.action.newOrder"), icon: Utensils, run: () => select("restaurant") },
     { id: "new-invoice", label: t("shell.action.newInvoice"), icon: Landmark, run: () => select("finance") },
     { id: "website-requests", label: "Website requests", icon: Globe, run: () => { window.location.hash = "reservations?tab=website-requests"; } },
