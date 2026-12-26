@@ -742,7 +742,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           rowKey={(row) => row.id}
           loading={reservations.isLoading}
           searchable
-          searchText={(row) => `${row.code} ${row.status_code}`}
+          searchText={(row) => `${row.code} ${row.status_code} ${row.guest_name ?? ""} ${row.property_name ?? ""}`}
           filters={[
             {
               key: "status_code",
