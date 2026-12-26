@@ -100,6 +100,18 @@ export function WebsiteRequestsPanel({ token }: Props) {
       </div>
 
       <div className="grid gap-4 rounded-card border border-line bg-surface p-4 md:grid-cols-4">
+        <div className="md:col-span-4 flex flex-wrap gap-2">
+          {[
+            ["", "All"],
+            ["received", "Needs review"],
+            ["awaiting_deposit", "Awaiting deposit"],
+            ["confirmed", "Confirmed"],
+          ].map(([value, label]) => (
+            <button key={value || "all"} type="button" onClick={() => setStatusFilter(value)} className={`rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition-colors ${statusFilter === value ? "bg-brand-soft text-brand-strong ring-brand/20" : "bg-canvas text-muted ring-line hover:text-ink"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
         <Field label="Search">
           <Input id="br-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Guest, property, reservation..." />
         </Field>
