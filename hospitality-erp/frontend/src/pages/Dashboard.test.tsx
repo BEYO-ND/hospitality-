@@ -72,7 +72,7 @@ test("renders the default page, hides modules without permission, and shows the 
   renderWithQuery(<Dashboard session={session} onLogout={() => {}} />);
 
   await waitFor(() => expect(screen.queryByRole("button", { name: "Finance" })).not.toBeInTheDocument());
-  expect(screen.getByRole("button", { name: "Reservations" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Bookings" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Billing" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Platform Admin" })).not.toBeInTheDocument();
   expect(screen.getAllByText("Grand Horizon Hotel").length).toBeGreaterThan(0);
@@ -101,6 +101,6 @@ test("only exposes platform administration to platform admins", async () => {
 
 test("has no detectable accessibility violations", async () => {
   const { container } = renderWithQuery(<Dashboard session={session} onLogout={() => {}} />);
-  await waitFor(() => expect(screen.getByRole("button", { name: "Reservations" })).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Bookings" })).toBeInTheDocument());
   await expectNoA11yViolations(container);
 });

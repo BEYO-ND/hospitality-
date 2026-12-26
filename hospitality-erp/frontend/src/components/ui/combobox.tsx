@@ -134,8 +134,8 @@ export function Combobox({
           {!loading && !error && filtered.length === 0 && (
             <li className="px-3 py-2 text-sm text-muted">
               <div className="grid gap-1">
-                <span>{options.length === 0 ? (emptyMessage ?? "No options available. Create one first.") : t("ui.noMatches")}</span>
-                {options.length === 0 && emptyAction ? <div>{emptyAction}</div> : null}
+                <span>{options.length === 0 && !onSearch ? (emptyMessage ?? "No options available. Create one first.") : (emptyMessage && options.length === 0 ? emptyMessage : t("ui.noMatches"))}</span>
+                {options.length === 0 && !onSearch && emptyAction ? <div>{emptyAction}</div> : null}
               </div>
             </li>
           )}
