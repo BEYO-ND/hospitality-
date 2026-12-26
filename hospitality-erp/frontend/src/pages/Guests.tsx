@@ -748,10 +748,15 @@ export function Guests({ token }: Props) {
         onClose={() => setGuestId("")}
         title={t("guests.profileTitle")}
         footer={
-          detail.data && canUpdate ? (
-            <Button variant="secondary" onClick={() => openEdit(detail.data.profile)}>
-              {t("guests.edit")}
-            </Button>
+          detail.data ? (
+            <div className="flex flex-wrap gap-2">
+              <a href="#reservations" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/50">New booking</a>
+              {canUpdate && (
+                <Button variant="secondary" onClick={() => openEdit(detail.data.profile)}>
+                  {t("guests.edit")}
+                </Button>
+              )}
+            </div>
           ) : undefined
         }
       >
