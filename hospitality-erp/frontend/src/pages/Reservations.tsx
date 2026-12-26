@@ -859,6 +859,11 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               </div>
             </dl>
           )}
+          {detail.data && ["checked_in", "checked_out", "confirmed"].includes(detail.data.status_code) && (
+            <div className="mt-3">
+              <a href="#folio" className="text-sm font-medium text-brand-strong underline">Open Folio</a>
+            </div>
+          )}
           {detail.data && (
             <div className="mt-4 grid gap-2">
               {(ACTIONS[detail.data.status_code] ?? []).length > 0 && <p className="text-xs font-medium uppercase tracking-wide text-muted">Next actions</p>}
