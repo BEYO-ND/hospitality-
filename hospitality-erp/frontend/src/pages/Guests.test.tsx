@@ -12,7 +12,6 @@ import {
   type GuestProfile360,
   type GuestProfileRow,
 } from "../api";
-import { formatMoney } from "../lib/format";
 import { Guests } from "./Guests";
 
 vi.mock("../api", () => ({

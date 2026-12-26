@@ -717,6 +717,12 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               render: (row) => <CopyText value={row.code} />,
             },
             {
+              key: "guest_name",
+              header: "Guest",
+              sortable: true,
+              render: (row) => row.guest_name || "—",
+            },
+            {
               key: "status_code",
               header: t("common.status"),
               sortable: true,
@@ -820,6 +826,14 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">{t("reservations.code")}</dt>
                 <dd><CopyText value={detail.data.code} /></dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted">Guest</dt>
+                <dd className="font-medium text-ink">{detail.data.guest_name || "—"}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted">Property</dt>
+                <dd>{detail.data.property_name || "—"}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">{t("common.status")}</dt>
