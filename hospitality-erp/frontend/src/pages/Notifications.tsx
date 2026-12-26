@@ -243,14 +243,16 @@ export function Notifications({ token }: Props) {
             <Select
               value={sendForm.template_id}
               onChange={(e) => setSendForm({ ...sendForm, template_id: e.target.value })}
+              disabled={(templates.data ?? []).length === 0}
             >
-              <option value="">{t("notifications.selectTemplate")}</option>
+              <option value="">{(templates.data ?? []).length === 0 ? "No templates available" : t("notifications.selectTemplate")}</option>
               {(templates.data ?? []).map((row) => (
                 <option key={row.id} value={row.id}>
                   {row.name} ({row.channel})
                 </option>
               ))}
             </Select>
+            {(templates.data ?? []).length === 0 && <span className="text-xs text-muted">Create a notification template first.</span>}
           </label>
           <Input
             placeholder={t("notifications.recipientCode")}
