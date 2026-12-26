@@ -7,6 +7,7 @@ import {
   listBookingRequestEvents,
   listBookingRequests,
   listProperties,
+  listWebsiteConnections,
   type BookingRequestRow,
 } from "../api";
 import { Button } from "../components/ui/button";
@@ -45,6 +46,7 @@ export function WebsiteRequestsPanel({ token }: Props) {
   const [note, setNote] = useState("");
 
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
+  const connections = useQuery({ queryKey: ["website-connections"], queryFn: () => listWebsiteConnections(token) });
   const requests = useQuery({
     queryKey: ["booking-requests", propertyFilter, statusFilter],
     queryFn: () => listBookingRequests(token, { property_id: propertyFilter || undefined, status: statusFilter || undefined, source: "website" }),
@@ -140,9 +142,9 @@ export function WebsiteRequestsPanel({ token }: Props) {
             <ErrorState message={requests.error.message} onRetry={() => void requests.refetch()} />
           ) : rows.length === 0 ? (
             <EmptyState
-              title="No website requests"
-              description="New requests submitted from connected property websites will appear here. If you haven't connected a website yet, set it up in Integrations."
-              action={<a href="#integrations" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/50">Open Integrations</a>}
+              title={(connections.data?.length ?? 0) === 0 ? "No website connection yet" : "No website requests"}
+              description={(connections.data?.length ?? 0) === 0 ? "Connect your property website first. Once connected, booking requests will appear here for review and approval." : "New requests submitted from connected property websites will appear here."}
+              action={<a href="#integrations" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/50">{(connections.data?.length ?? 0) === 0 ? "Set up website connection" : "Open Integrations"}</a>}
             />
           ) : (
             <DataTable<BookingRequestRow>
