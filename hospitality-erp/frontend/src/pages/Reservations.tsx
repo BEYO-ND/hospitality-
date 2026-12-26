@@ -49,6 +49,7 @@ import { useDebouncedValue } from "../lib/use-debounced-value";
 import { InlineError } from "../components/feedback/inline-error";
 import { t } from "../i18n/messages";
 import { useUnsavedChanges } from "../lib/use-unsaved-changes";
+import { useHashParam } from "../lib/use-hash-route";
 import { usePrint } from "../lib/use-print";
 import { PrintSection } from "../components/ui/print-section";
 
@@ -111,6 +112,10 @@ function readDraft(): Partial<Record<string, string>> | null {
 export function Reservations({ token, defaultPropertyId }: Props) {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<"reservations" | "website-requests">("reservations");
+  const [tabParam] = useHashParam("tab", "");
+  useEffect(() => {
+    if (tabParam === "website-requests") setTab("website-requests");
+  }, [tabParam]);
   const [draft] = useState(readDraft);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
