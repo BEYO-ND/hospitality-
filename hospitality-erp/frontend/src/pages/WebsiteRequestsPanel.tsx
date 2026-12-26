@@ -197,7 +197,11 @@ export function WebsiteRequestsPanel({ token }: Props) {
               {selected.reservation_code && (
                 <div className="rounded-control bg-brand-soft/40 px-3 py-2 text-sm ring-1 ring-brand/15">
                   <span className="text-muted">Linked reservation: </span>
-                  <span className="font-semibold text-ink">{selected.reservation_code}</span>
+                  {selected.reservation_id ? (
+                    <a href={`#reservations?reservation=${selected.reservation_id}`} className="font-semibold text-brand-strong underline">{selected.reservation_code}</a>
+                  ) : (
+                    <span className="font-semibold text-ink">{selected.reservation_code}</span>
+                  )}
                 </div>
               )}
 
