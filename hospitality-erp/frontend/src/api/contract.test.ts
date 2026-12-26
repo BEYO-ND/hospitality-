@@ -28,7 +28,7 @@ function normalizeFrontendPath(raw: string): string[] {
   if (!path.startsWith("/api/v1")) {
     path = `/api/v1${path.startsWith("/") ? "" : "/"}${path}`;
   }
-  return segments(path);
+  return segments(path).map((part) => (part.endsWith("*") && part !== "*" ? part.slice(0, -1) : part)).filter(Boolean);
 }
 
 const openApiCalls = Object.entries(spec.paths).flatMap(([path, operations]) =>

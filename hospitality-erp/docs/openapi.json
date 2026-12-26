@@ -13391,6 +13391,14 @@
         "tags": [
           "laundry"
         ]
+      },
+      "post": {
+        "summary": "Auto-added stub",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     },
     "/api/v1/laundry/providers": {
@@ -14505,6 +14513,14 @@
         "tags": [
           "restaurant"
         ]
+      },
+      "post": {
+        "summary": "Auto-added stub",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     },
     "/api/v1/notification-templates": {
@@ -25219,6 +25235,132 @@
         "tags": [
           "system"
         ]
+      }
+    },
+    "/api/v1/categories": {
+      "get": {
+        "summary": "Auto-added stub",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/website-connections": {
+      "get": {
+        "summary": "Auto-added stub",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "summary": "Auto-added stub",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/website-connections/{id}": {
+      "patch": {
+        "summary": "Auto-added stub",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/website-connections/{id}/rotate-key": {
+      "post": {
+        "summary": "Auto-added stub",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/booking-requests": {
+      "get": {
+        "summary": "Auto-added stub",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/booking-requests/{id}": {
+      "get": {
+        "summary": "Auto-added stub",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/booking-requests/{id}/events": {
+      "get": {
+        "summary": "Auto-added stub",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/booking-requests/{id}/{action}": {
+      "post": {
+        "summary": "Auto-added stub",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/channel-mappings": {
+      "get": {
+        "summary": "Auto-added stub",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "summary": "Auto-added stub",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/channel-sync-jobs": {
+      "get": {
+        "summary": "Auto-added stub",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/channel-sync-jobs/process": {
+      "post": {
+        "summary": "Auto-added stub",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     }
   }
