@@ -43,3 +43,26 @@ test("confirm dialog calls the handlers", () => {
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(onCancel).toHaveBeenCalledTimes(1);
 });
+
+test("danger confirmations highlight the warning and disable actions while busy", () => {
+  const { rerender } = render(
+    <ConfirmDialog open title="Delete?" description="Irreversible" confirmVariant="danger" onConfirm={() => {}} onCancel={() => {}} />,
+  );
+  expect(screen.getByText("Irreversible").closest("p")).toHaveClass("text-danger");
+  expect(screen.getByRole("button", { name: "Confirm" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+
+  rerender(
+    <ConfirmDialog
+      open
+      title="Delete?"
+      description="Irreversible"
+      confirmVariant="danger"
+      busy
+      onConfirm={() => {}}
+      onCancel={() => {}}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "Working..." })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+});

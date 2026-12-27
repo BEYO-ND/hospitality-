@@ -1077,6 +1077,8 @@ export const messages = {
   "ui.editHeader": "Edit {header}",
   "ui.saving": "Saving",
   "ui.saved": "Saved",
+  "ui.confirm": "Confirm",
+  "ui.working": "Working...",
   "ui.showingRange": "Showing {from}–{to} of {total}",
   "ui.goToPage": "Go to page",
   "ui.page": "Page",

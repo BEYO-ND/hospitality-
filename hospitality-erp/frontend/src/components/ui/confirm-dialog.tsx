@@ -1,3 +1,5 @@
+import { AlertTriangle } from "lucide-react";
+import { t } from "../../i18n/messages";
 import { Button } from "./button";
 import { Modal } from "./modal";
 
@@ -6,6 +8,7 @@ interface Props {
   title: string;
   description?: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   confirmVariant?: "default" | "danger";
   busy?: boolean;
   onConfirm: () => void;
@@ -16,12 +19,14 @@ export function ConfirmDialog({
   open,
   title,
   description,
-  confirmLabel = "Confirm",
+  confirmLabel,
+  cancelLabel,
   confirmVariant = "default",
   busy = false,
   onConfirm,
   onCancel,
 }: Props) {
+  const danger = confirmVariant === "danger";
   return (
     <Modal
       open={open}
@@ -30,15 +35,20 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="secondary" onClick={onCancel} disabled={busy}>
-            Cancel
+            {cancelLabel ?? t("common.cancel")}
           </Button>
           <Button variant={confirmVariant} onClick={onConfirm} disabled={busy}>
-            {busy ? "Working..." : confirmLabel}
+            {busy ? t("ui.working") : (confirmLabel ?? t("ui.confirm"))}
           </Button>
         </>
       }
     >
-      {description && <p>{description}</p>}
+      {description && (
+        <p className={danger ? "flex items-start gap-2 text-danger" : undefined}>
+          {danger && <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />}
+          <span>{description}</span>
+        </p>
+      )}
     </Modal>
   );
 }
