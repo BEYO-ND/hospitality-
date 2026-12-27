@@ -578,7 +578,7 @@ export function Dashboard({ session, onLogout }: Props) {
             )}
           </button>
         </div>
-        <div id="sidebar-nav" className="relative min-h-0 flex-1 overflow-y-auto pr-0.5">
+        <div id="sidebar-nav" className="relative min-h-0 flex-1 overflow-y-auto">
           <SidebarNav
             collapsed={collapsed}
             groups={displayGroups}
