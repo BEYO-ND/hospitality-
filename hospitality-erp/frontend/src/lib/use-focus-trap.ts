@@ -28,13 +28,23 @@ export function useFocusTrap(open: boolean, panelRef: React.RefObject<HTMLElemen
       if (event.key !== "Tab" || !panelRef.current) {
         return;
       }
-      const focusable = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+      const focusable = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (element) =>
+          !element.hasAttribute("disabled") &&
+          element.getAttribute("aria-hidden") !== "true" &&
+          !element.closest("[hidden]"),
+      );
       if (focusable.length === 0) {
         event.preventDefault();
         return;
       }
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
+      if (!panelRef.current.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
