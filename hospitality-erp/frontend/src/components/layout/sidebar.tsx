@@ -328,6 +328,7 @@ export function SidebarNav({
                 "mb-1.5 flex items-center gap-2 px-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-white/75",
                 collapsed && "sr-only",
               )}
+              title={collapsed ? group.label : undefined}
             >
               <span aria-hidden="true" className="h-1 w-1 rounded-full bg-accent" />
               {group.label}
