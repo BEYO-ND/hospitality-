@@ -34,7 +34,7 @@ Complete checklist of all discovered UI/UX enhancement deliverables (numbered, e
 30. [x] 06.05 — Form Actions
 31. [x] 07.01 — Table Appearance
 32. [x] 07.02 — Search
-33. [ ] 07.03 — Filtering and Sorting
+33. [x] 07.03 — Filtering and Sorting
 34. [ ] 07.04 — Pagination
 35. [ ] 07.05 — Row Actions and Responsive Tables
 36. [ ] 08.01 — Modal Design
