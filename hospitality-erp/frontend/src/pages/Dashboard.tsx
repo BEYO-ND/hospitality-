@@ -740,7 +740,7 @@ export function Dashboard({ session, onLogout }: Props) {
                   </Suspense>
                 )}
                 <Tooltip label={theme === "dark" ? t("shell.theme.light") : t("shell.theme.dark")}>
-                  <Button variant="secondary" className="h-10 w-10 rounded-full p-0 sm:w-10" aria-label={t("shell.action.toggleTheme")} onClick={toggleTheme}>
+                  <Button variant="secondary" className="h-10 w-10 rounded-full p-0" aria-label={t("shell.action.toggleTheme")} onClick={toggleTheme}>
                     {theme === "dark" ? <Sun size={ICON.md} /> : <Moon size={ICON.md} />}
                   </Button>
                 </Tooltip>
