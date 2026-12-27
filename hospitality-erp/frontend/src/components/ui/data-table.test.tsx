@@ -204,6 +204,11 @@ test("exposes sortable headers as keyboard buttons with aria-sort", () => {
   expect(button).toHaveFocus();
   fireEvent.click(button);
   expect(header).toHaveAttribute("aria-sort", "ascending");
+  fireEvent.click(button);
+  expect(header).toHaveAttribute("aria-sort", "descending");
+  fireEvent.click(button);
+  expect(header).toHaveAttribute("aria-sort", "none");
+  expect(screen.getAllByRole("row").slice(1)[0]).toHaveTextContent("RSV-B");
 });
 
 test("delegates pagination to the server when provided", () => {

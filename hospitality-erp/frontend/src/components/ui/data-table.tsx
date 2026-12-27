@@ -532,11 +532,12 @@ export function DataTable<T>({
 
   function toggleSort(key: string) {
     setPage(0);
-    setSort((current) =>
-      current?.key === key
-        ? { key, direction: current.direction === "asc" ? "desc" : "asc" }
-        : { key, direction: "asc" },
-    );
+    setSort((current) => {
+      if (current?.key !== key) {
+        return { key, direction: "asc" };
+      }
+      return current.direction === "asc" ? { key, direction: "desc" } : null;
+    });
   }
 
   function toggleGroup(group: string) {
@@ -1202,6 +1203,13 @@ export function DataTable<T>({
                           <button
                             type="button"
                             onClick={() => toggleSort(column.key)}
+                            title={
+                              sort?.key !== column.key
+                                ? t("ui.sortAscending")
+                                : sort.direction === "asc"
+                                  ? t("ui.sortDescending")
+                                  : t("ui.clearSort")
+                            }
                             className="group inline-flex items-center gap-1 transition-colors hover:text-ink"
                           >
                             {column.header}

@@ -1086,6 +1086,7 @@ export const messages = {
   "ui.defaultOrder": "Default order",
   "ui.sortAscending": "Sort ascending",
   "ui.sortDescending": "Sort descending",
+  "ui.clearSort": "Clear sort",
   "ui.previous": "Previous",
   "ui.next": "Next",
   "common.balance": "Balance: {amount}",
