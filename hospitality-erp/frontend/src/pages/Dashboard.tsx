@@ -779,7 +779,14 @@ export function Dashboard({ session, onLogout }: Props) {
                   )}
                   {accessLoaded && !accessDenied && isKnown && isAllowed && (
                     <>
-                      {view === "home" && <Home token={session.access_token} onNavigate={select} />}
+                      {view === "home" && (
+                        <Home
+                          token={session.access_token}
+                          onNavigate={select}
+                          canCheckIn={granted.has("pms.reservation.checkin")}
+                          canCheckOut={granted.has("pms.reservation.checkout")}
+                        />
+                      )}
                       {view === "frontdesk" && <FrontDesk token={session.access_token} onNavigate={select} />}
                       {view === "notifications" && <Notifications token={session.access_token} />}
                       {view === "integrations" && <Integrations token={session.access_token} />}

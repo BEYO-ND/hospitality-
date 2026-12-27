@@ -59,11 +59,18 @@ test("shows revenue mix shares in the analytics legend", async () => {
   expect((await screen.findAllByText("100.0%")).length).toBeGreaterThan(0);
 });
 
-test("one-click check-in calls the reservation action", async () => {
-  renderWithQuery(<Home token="t" />);
+test("one-click check-in calls the reservation action when permitted", async () => {
+  renderWithQuery(<Home token="t" canCheckIn canCheckOut />);
   const button = await screen.findByRole("button", { name: "Check in RSV-2" });
   fireEvent.click(button);
   await waitFor(() => expect(vi.mocked(reservationAction)).toHaveBeenCalledWith("t", "r2", "check-in"));
+});
+
+test("hides quick check-in and check-out actions for read-only roles", async () => {
+  renderWithQuery(<Home token="t" />);
+  await screen.findByText("Reservations staying now");
+  expect(screen.queryByRole("button", { name: /check in rsv/i })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /check out rsv/i })).not.toBeInTheDocument();
 });
 
 test("exposes the dashboard widget customize control", async () => {

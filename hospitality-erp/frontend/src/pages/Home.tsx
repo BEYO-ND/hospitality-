@@ -29,6 +29,9 @@ import { useHomeWidgets, type HomeWidgetId } from "../store/home-widgets";
 interface Props {
   token: string;
   onNavigate?: (id: string) => void;
+  /** Quick actions are hidden unless the role has the matching permission. */
+  canCheckIn?: boolean;
+  canCheckOut?: boolean;
 }
 
 const HOME_WIDGETS: { id: HomeWidgetId; label: string }[] = [
@@ -46,7 +49,7 @@ function sum(values: number[]): number {
   return values.reduce((total, value) => total + value, 0);
 }
 
-export function Home({ token, onNavigate }: Props) {
+export function Home({ token, onNavigate, canCheckIn = false, canCheckOut = false }: Props) {
   const queryClient = useQueryClient();
   const widgetVisible = useHomeWidgets((state) => state.visible);
   const toggleWidget = useHomeWidgets((state) => state.toggle);
@@ -376,17 +379,21 @@ export function Home({ token, onNavigate }: Props) {
             count={arrivals.length}
             loading={reservations.isLoading}
             rows={arrivals}
-            action={(row) => (
-              <Button
-                variant="secondary"
-                className="min-h-8 px-3 text-xs"
-                aria-label={t("home.checkInRow", { code: row.code })}
-                disabled={transition.isPending}
-                onClick={() => transition.mutate({ id: row.id, action: "check-in" })}
-              >
-                {t("home.checkIn")}
-              </Button>
-            )}
+            action={
+              canCheckIn
+                ? (row) => (
+                    <Button
+                      variant="secondary"
+                      className="min-h-8 px-3 text-xs"
+                      aria-label={t("home.checkInRow", { code: row.code })}
+                      disabled={transition.isPending}
+                      onClick={() => transition.mutate({ id: row.id, action: "check-in" })}
+                    >
+                      {t("home.checkIn")}
+                    </Button>
+                  )
+                : undefined
+            }
           />
           <BoardColumn
             title={t("home.glanceInHouse")}
@@ -403,17 +410,21 @@ export function Home({ token, onNavigate }: Props) {
             count={departures.length}
             loading={reservations.isLoading}
             rows={departures}
-            action={(row) => (
-              <Button
-                variant="secondary"
-                className="min-h-8 px-3 text-xs"
-                aria-label={t("home.checkOutRow", { code: row.code })}
-                disabled={transition.isPending}
-                onClick={() => transition.mutate({ id: row.id, action: "check-out" })}
-              >
-                {t("home.checkOut")}
-              </Button>
-            )}
+            action={
+              canCheckOut
+                ? (row) => (
+                    <Button
+                      variant="secondary"
+                      className="min-h-8 px-3 text-xs"
+                      aria-label={t("home.checkOutRow", { code: row.code })}
+                      disabled={transition.isPending}
+                      onClick={() => transition.mutate({ id: row.id, action: "check-out" })}
+                    >
+                      {t("home.checkOut")}
+                    </Button>
+                  )
+                : undefined
+            }
           />
         </div>
       </Section>
