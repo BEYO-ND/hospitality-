@@ -58,7 +58,7 @@ export function EntitySelect({
       )}
       <select
         aria-label={label}
-        className="min-h-11 w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm outline-none transition-all duration-200 hover:border-muted/40 focus:border-brand focus:ring-4 focus:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0"
+        className="min-h-11 w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm outline-none transition-all duration-200 hover:border-muted/40 focus:border-brand focus:ring-4 focus:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-60"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled || !hasOptions}
