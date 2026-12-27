@@ -25,7 +25,7 @@ Complete checklist of all discovered UI/UX enhancement deliverables (numbered, e
 21. [x] 05.01 — Buttons
 22. [x] 05.02 — Cards
 23. [x] 05.03 — Status Indicators
-24. [ ] 05.04 — Dropdowns and Action Menus
+24. [x] 05.04 — Dropdowns and Action Menus
 25. [ ] 05.05 — Tabs and Interactive Controls
 26. [ ] 06.01 — Input Fields
 27. [ ] 06.02 — Labels and Form Layouts
