@@ -21,13 +21,13 @@ export function Breadcrumbs({ group, label, onHome }: Props) {
         </li>
         {group && (
           <>
-            <li aria-hidden="true">/</li>
+            <li aria-hidden="true">›</li>
             <li className="max-w-[14rem] truncate" title={group}>
               {group}
             </li>
           </>
         )}
-        <li aria-hidden="true">/</li>
+        <li aria-hidden="true">›</li>
         <li aria-current="page" className="max-w-[16rem] truncate font-medium text-ink" title={label}>
           {label}
         </li>
