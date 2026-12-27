@@ -188,7 +188,7 @@ Complete checklist of all discovered UI/UX enhancement deliverables (numbered, e
 184. [x] 13.03 — Dark Theme Components
 185. [x] 13.04 — Theme Switching
 186. [x] 13.05 — Theme Verification
-187. [ ] 14.01 — Loading Indicators
+187. [x] 14.01 — Loading Indicators
 188. [ ] 14.02 — Skeleton Screens
 189. [ ] 14.03 — Empty States
 190. [ ] 14.04 — Error States
