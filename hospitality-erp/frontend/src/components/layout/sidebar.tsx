@@ -325,7 +325,7 @@ export function SidebarNav({
           <div key={group.label} className={cn(collapsed && groupIndex > 0 && "border-t border-white/15 pt-2")}>
             <p
               className={cn(
-                "mb-1.5 flex items-center gap-2 px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/75",
+                "mb-1.5 flex items-center gap-2 px-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-white/75",
                 collapsed && "sr-only",
               )}
             >
