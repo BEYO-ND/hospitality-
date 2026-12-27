@@ -24,6 +24,7 @@ import { Modal } from "../components/ui/modal";
 import { Select } from "../components/ui/select";
 import { StatusBadge } from "../components/ui/badge";
 import { toast } from "../components/ui/toast";
+import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 import { EmptyState } from "../components/feedback/empty-state";
 import { ErrorState } from "../components/feedback/error-state";
 import { Skeleton } from "../components/ui/skeleton";
@@ -54,6 +55,19 @@ export function Integrations({ token }: Props) {
   const [form, setForm] = useState(emptyForm);
   const [revealedKey, setRevealedKey] = useState<{ name: string; key: string } | null>(null);
   const [mapForm, setMapForm] = useState({ property_id: "", provider: "agoda", local_entity_type: "accommodation_unit", local_entity_id: "", external_entity_type: "room_type", external_entity_id: "", external_entity_name: "" });
+
+  useUnsavedChanges(
+    (createOpen && (
+      !!form.property_id ||
+      !!form.name ||
+      !!form.website_domain ||
+      !!form.allowed_origins ||
+      !!form.base_nightly_rate
+    )) ||
+      !!mapForm.local_entity_id ||
+      !!mapForm.external_entity_id ||
+      !!mapForm.external_entity_name,
+  );
 
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
   const connections = useQuery({ queryKey: ["website-connections"], queryFn: () => listWebsiteConnections(token) });
@@ -193,6 +207,7 @@ export function Integrations({ token }: Props) {
           <EmptyState title="No website connections yet" description="Create a connection for a property website to receive reservation requests directly into Hospitality Plus." action={<Button onClick={() => setCreateOpen(true)}><Plus size={14} /> Add connection</Button>} />
         ) : (
           <DataTable<WebsiteConnectionRow>
+            storageKey="integrations-connections"
             rows={connections.data ?? []}
             rowKey={(r) => r.id}
             columns={[
@@ -241,6 +256,7 @@ export function Integrations({ token }: Props) {
 
           {(mappings.data?.length ?? 0) > 0 ? (
             <DataTable
+              storageKey="integrations-mappings"
               rows={mappings.data ?? []}
               rowKey={(r) => r.id}
               columns={[
@@ -273,6 +289,7 @@ export function Integrations({ token }: Props) {
           <EmptyState title="No sync jobs yet" description="When channel adapters are connected, reservation and availability changes will be queued here for reliable delivery." />
         ) : (
           <DataTable
+            storageKey="integrations-sync-jobs"
             rows={(syncJobs.data ?? []).slice(0, 20)}
             rowKey={(r) => r.id}
             columns={[
