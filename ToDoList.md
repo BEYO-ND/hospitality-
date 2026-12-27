@@ -90,7 +90,7 @@ Complete checklist of all discovered UI/UX enhancement deliverables (numbered, e
 86. [x] 10.05 — Module Editing Page (Guests)
 87. [x] 10.06 — Module-Specific Workflows (Guests)
 88. [x] 10.01 — Module Landing Page (Folio)
-89. [ ] 10.02 — Module Listing Page (Folio)
+89. [x] 10.02 — Module Listing Page (Folio)
 90. [ ] 10.03 — Module Creation Page (Folio)
 91. [ ] 10.04 — Module Detail Page (Folio)
 92. [ ] 10.05 — Module Editing Page (Folio)
