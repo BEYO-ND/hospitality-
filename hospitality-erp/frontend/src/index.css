@@ -245,7 +245,7 @@
   }
 
   main thead th {
-    @apply whitespace-nowrap px-2 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-muted;
+    @apply whitespace-nowrap px-2 py-2.5 text-left text-xs font-semibold uppercase tracking-[0.08em] text-muted;
   }
 
   main tbody td {
