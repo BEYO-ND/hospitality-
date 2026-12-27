@@ -27,7 +27,7 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, subtitle, actions }: PageHeaderProps) {
   return (
-    <header className="mb-1 flex flex-col gap-3 border-b border-line/70 pb-5 sm:flex-row sm:items-start sm:justify-between">
+    <header className="mb-4 flex flex-col gap-3 border-b border-line/70 pb-6 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
         <h1 className="type-title text-ink">{title}</h1>
         {subtitle && <div className="mt-1.5 max-w-3xl text-sm leading-6 text-muted">{subtitle}</div>}
