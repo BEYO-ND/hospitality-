@@ -546,7 +546,7 @@ export function Dashboard({ session, onLogout }: Props) {
       <aside
         aria-label="Modules"
         className={cn(
-          "on-deep sticky top-0 hidden h-screen shrink-0 flex-col overflow-hidden border-r border-white/5 bg-deep py-5 text-paper shadow-[8px_0_30px_-20px_rgba(0,0,0,0.6)] transition-[width] duration-500 ease-spring lg:flex",
+          "on-deep sticky top-0 hidden h-screen shrink-0 flex-col overflow-hidden border-r border-white/5 bg-deep py-5 text-paper shadow-rail transition-[width] duration-500 ease-spring lg:flex",
           collapsed ? "w-[4.75rem] px-2" : "w-[17rem] px-3",
         )}
       >
@@ -692,7 +692,7 @@ export function Dashboard({ session, onLogout }: Props) {
                 <details className="relative">
                   <summary
                     aria-label={t("shell.quickCreate")}
-                    className="flex h-10 w-10 cursor-pointer list-none items-center justify-center gap-1.5 rounded-full bg-brand-strong text-sm font-semibold text-white shadow-[0_8px_20px_-10px_rgb(var(--color-brand)/0.8)] transition-all hover:-translate-y-0.5 hover:brightness-95 sm:h-10 sm:w-auto sm:justify-start sm:px-4 [&::-webkit-details-marker]:hidden"
+                    className="flex h-10 w-10 cursor-pointer list-none items-center justify-center gap-1.5 rounded-full bg-brand-strong text-sm font-semibold text-white shadow-glow transition-all hover:-translate-y-0.5 hover:brightness-95 sm:h-10 sm:w-auto sm:justify-start sm:px-4 [&::-webkit-details-marker]:hidden"
                   >
                     <Plus size={ICON.sm} aria-hidden="true" />
                     <span className="hidden sm:inline">{t("shell.new")}</span>
