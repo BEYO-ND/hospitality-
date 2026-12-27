@@ -66,7 +66,7 @@ export function Modal({ open, onClose, title, children, footer, placement = "cen
           </button>
         </div>
         {children && <div className="mt-4 min-h-0 overflow-y-auto text-sm text-ink">{children}</div>}
-        {footer && <div className="mt-6 flex shrink-0 justify-end gap-2">{footer}</div>}
+        {footer && <div className="mt-6 flex shrink-0 flex-wrap items-center justify-end gap-2">{footer}</div>}
       </div>
     </div>,
     document.body,

@@ -47,7 +47,7 @@ export function Drawer({ open, onClose, title, children, footer }: Props) {
           </Button>
         </div>
         <div className="flex-1 text-sm">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-line pt-4">{footer}</div>}
+        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">{footer}</div>}
       </div>
     </div>,
     document.body,
