@@ -765,7 +765,7 @@ export function Dashboard({ session, onLogout }: Props) {
         </header>
 
         <main id="main-content" className="relative min-w-0 flex-1 px-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3 text-ink sm:px-5 sm:pb-8 sm:pt-5 lg:px-8 lg:pt-6">
-          <div className="min-h-full rounded-card border border-line/80 bg-surface/95 p-3 shadow-lift backdrop-blur-sm sm:rounded-card sm:p-5 lg:p-7">
+          <div className="min-h-full rounded-card border border-line/80 bg-surface/95 p-3 shadow-lift backdrop-blur-sm sm:p-5 lg:p-7">
             <Suspense fallback={<PageSkeleton />}>
               <ErrorBoundary key={view}>
                 <div key={view} className="motion-safe:animate-[fade-up_320ms_cubic-bezier(0.22,1,0.36,1)_both]">
