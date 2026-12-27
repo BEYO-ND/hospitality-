@@ -42,7 +42,7 @@ export function PrintSection({
       id="print-section"
       className="fixed inset-0 z-[60] overflow-auto bg-ink/20 p-3 backdrop-blur-[1px] print:static print:inset-auto print:z-auto print:overflow-visible print:bg-white print:p-0 print:backdrop-blur-0"
     >
-      <div className="mx-auto w-full max-w-4xl rounded-2xl border border-line bg-white p-5 text-ink shadow-overlay print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none sm:p-8">
+      <div className="mx-auto w-full max-w-4xl rounded-card border border-line bg-white p-5 text-ink shadow-overlay print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none sm:p-8">
         {/* Letterhead */}
         <header className="border-b-2 border-brand/20 pb-5 print:pb-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
