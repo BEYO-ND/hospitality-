@@ -907,6 +907,8 @@ export const messages = {
   "ui.compactRows": "Compact rows",
   "ui.comfortableRows": "Comfortable rows",
   "ui.columns": "Columns",
+  "ui.rows": "Rows",
+  "ui.printedRows": "{count} rows",
   "ui.moveLeft": "Move {header} left",
   "ui.moveRight": "Move {header} right",
   "ui.views": "Views",

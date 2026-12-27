@@ -28,6 +28,7 @@ import { useSessionStore } from "../../store/session";
 import { Button } from "./button";
 import { EmptyState } from "../feedback/empty-state";
 import { ConfirmDialog } from "./confirm-dialog";
+import { PrintSection } from "./print-section";
 import { Input } from "./input";
 import { TableSkeleton } from "./skeleton";
 import { toast } from "./toast";
@@ -1326,31 +1327,48 @@ export function DataTable<T>({
 
       {/* Printable view: the global print styles show only #print-section. */}
       {printing && (
-        <div id="print-section" className="bg-surface p-4 text-ink">
-          <h2 className="mb-2 font-display text-lg font-semibold">{caption ?? emptyTitle}</h2>
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-line text-left">
-                {columns.map((column) => (
-                  <th key={column.key} scope="col" className="px-2 py-1.5">
-                    {column.header}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.map((row) => (
-                <tr key={rowKey(row)} className="border-b border-line/60">
+        <PrintSection
+          title={caption ?? emptyTitle ?? "Report"}
+          subtitle={t("ui.printedRows", { count: String(sorted.length) })}
+          documentNumber={caption ?? undefined}
+          meta={[
+            { label: t("ui.rows"), value: String(sorted.length) },
+            { label: t("ui.columns"), value: String(columns.length) },
+          ]}
+          footer={<span>System generated report</span>}
+        >
+          <div className="overflow-hidden rounded-xl border border-line">
+            <table className="w-full border-collapse text-sm">
+              <thead className="bg-canvas/60">
+                <tr className="border-b border-line text-left">
                   {columns.map((column) => (
-                    <td key={column.key} className="px-2 py-1.5">
-                      {String(column.csv ? column.csv(row) : (rawValue(row, column) ?? "—"))}
-                    </td>
+                    <th key={column.key} scope="col" className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                      {column.header}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {sorted.map((row, index) => (
+                  <tr key={rowKey(row)} className="border-b border-line/60">
+                    {columns.map((column, colIndex) => (
+                      <td key={column.key} className="px-4 py-2.5 text-ink">
+                        {colIndex === 0 ? (
+                          <span className="inline-flex items-center gap-2">
+                            <span className="text-[10px] tabular-nums text-muted">{index + 1}.</span>
+                            <span>{String(column.csv ? column.csv(row) : (rawValue(row, column) ?? "—"))}</span>
+                          </span>
+                        ) : (
+                          String(column.csv ? column.csv(row) : (rawValue(row, column) ?? "—"))
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </PrintSection>
       )}
 
       <ConfirmDialog
