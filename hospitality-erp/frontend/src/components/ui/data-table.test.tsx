@@ -41,6 +41,7 @@ test("sorts by a column in both directions", () => {
 test("searches and paginates", async () => {
   renderTable({ searchable: true });
   expect(screen.getByLabelText("Go to page")).toHaveValue(1);
+  expect(screen.getByText(/showing/i)).toHaveAttribute("aria-live", "polite");
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   expect(screen.getByLabelText("Go to page")).toHaveValue(2);
   fireEvent.change(screen.getByLabelText("Search"), { target: { value: "RSV-A" } });

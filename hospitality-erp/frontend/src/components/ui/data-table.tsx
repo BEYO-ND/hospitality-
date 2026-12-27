@@ -447,10 +447,11 @@ export function DataTable<T>({
   /* ----------------------------- Actions ---------------------------- */
 
   function goToPage(next: number) {
+    const clamped = Math.max(0, Math.min(next, pageCount - 1));
     if (paging) {
-      paging.onPageChange(next);
+      paging.onPageChange(clamped);
     } else {
-      setPage(next);
+      setPage(clamped);
     }
   }
 
@@ -1274,7 +1275,7 @@ export function DataTable<T>({
           )}
           {paginated && (pageCount > 1 || (!paging && !minimal)) && (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-muted">
+              <span role="status" aria-live="polite" className="text-xs text-muted">
                 {t("ui.showingRange", { from: rangeStart, to: rangeEnd, total: totalRows })}
               </span>
               <div className="flex items-center gap-2">
@@ -1298,7 +1299,12 @@ export function DataTable<T>({
                     </select>
                   </label>
                 )}
-                <Button variant="secondary" disabled={currentPage === 0} onClick={() => goToPage(currentPage - 1)}>
+                <Button
+                  variant="secondary"
+                  className="px-3 text-xs"
+                  disabled={currentPage === 0}
+                  onClick={() => goToPage(currentPage - 1)}
+                >
                   <ChevronLeft size={ICON.sm} aria-hidden="true" />
                   {t("ui.previous")}
                 </Button>
@@ -1324,6 +1330,7 @@ export function DataTable<T>({
                 </label>
                 <Button
                   variant="secondary"
+                  className="px-3 text-xs"
                   disabled={currentPage >= pageCount - 1}
                   onClick={() => goToPage(currentPage + 1)}
                 >
