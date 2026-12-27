@@ -315,7 +315,7 @@ export function SidebarNav({
             placeholder={t("shell.filterModules")}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="w-full rounded-full border border-white/15 bg-white/10 py-1.5 pl-8 pr-3 text-xs text-white outline-none transition-all duration-200 placeholder:text-white/50 focus:border-white/40 focus:bg-white/15 focus:ring-2 focus:ring-white/20 [&::-webkit-search-cancel-button]:hidden"
+            className="min-h-11 w-full rounded-full border border-white/15 bg-white/10 py-1.5 pl-8 pr-3 text-xs text-white outline-none transition-all duration-200 placeholder:text-white/50 focus:border-white/40 focus:bg-white/15 focus:ring-2 focus:ring-white/20 [&::-webkit-search-cancel-button]:hidden"
           />
         </div>
       )}
