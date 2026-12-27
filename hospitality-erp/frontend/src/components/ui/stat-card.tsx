@@ -84,7 +84,7 @@ export function StatCard({ label, value, hint, icon: Icon, tone = "brand", trend
             {change && (
               <span
                 className={cn(
-                  "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
+                  "inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
                   change.value > 0
                     ? "bg-brand-soft text-brand-strong"
                     : change.value < 0
@@ -98,7 +98,7 @@ export function StatCard({ label, value, hint, icon: Icon, tone = "brand", trend
                 {formatPercent(change.value)}
               </span>
             )}
-            {change?.period && <span className="text-[11px] text-muted">{change.period}</span>}
+            {change?.period && <span className="text-xs text-muted">{change.period}</span>}
             {hint && <span className="text-xs text-muted">{hint}</span>}
           </div>
         </div>
