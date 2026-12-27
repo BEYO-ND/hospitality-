@@ -12,9 +12,9 @@ Legend: `- [ ]` Pending, `- [x]` Completed.
 ## Phase 02 — Global Design Foundation
 - [x] 02.01 — Color System
 - [x] 02.02 — Typography System
-- [ ] 02.03 — Spacing System
-- [ ] 02.04 — Borders and Shadows
-- [ ] 02.05 — Global Styling Cleanup
+- [x] 02.03 — Spacing System
+- [x] 02.04 — Borders and Shadows
+- [x] 02.05 — Global Styling Cleanup
 
 ## Phase 03 — Application Layout
 - [ ] 03.01 — Main Application Shell
