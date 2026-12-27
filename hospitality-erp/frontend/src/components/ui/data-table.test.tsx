@@ -146,6 +146,28 @@ test("sorts cards on small screens", () => {
   }
 });
 
+test("row actions work on small screens without hijacking nested controls", () => {
+  const original = window.matchMedia;
+  const onRowClick = vi.fn();
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: true,
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+  try {
+    renderTable({ selectable: true, onRowClick });
+    const card = screen.getByRole("button", { name: /RSV-B/ });
+    fireEvent.click(screen.getAllByRole("checkbox", { name: /select row/i })[0]);
+    expect(onRowClick).not.toHaveBeenCalled();
+    fireEvent.click(card);
+    fireEvent.keyDown(card, { key: "Enter" });
+    expect(onRowClick).toHaveBeenCalledTimes(2);
+  } finally {
+    window.matchMedia = original;
+  }
+});
+
 test("long tables scroll with a sticky header and action bar", () => {
   renderTable({ selectable: true, pageSize: 10 });
   const table = screen.getByRole("table");

@@ -1111,12 +1111,38 @@ export function DataTable<T>({
                 </div>
               )}
               <ul className="grid gap-2">
-                {visible.map((row) => {
+                {visible.map((row, index) => {
                   const key = rowKey(row);
+                  const rowErrorText = rowError?.(row) ?? cellErrors[key];
                   return (
                     <li
                       key={key}
-                      className="rounded-card border border-line bg-surface p-3 shadow-card transition-colors hover:border-brand/30"
+                      {...(onRowClick
+                        ? {
+                            role: "button",
+                            tabIndex: 0,
+                            onClick: (event: React.MouseEvent) => {
+                              if ((event.target as HTMLElement).closest("button, a, input, select, textarea, summary")) {
+                                return;
+                              }
+                              onRowClick(row);
+                            },
+                            onKeyDown: (event: React.KeyboardEvent) => {
+                              if ((event.target as HTMLElement).closest("button, a, input, select, textarea, summary")) {
+                                return;
+                              }
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                onRowClick(row);
+                              }
+                            },
+                          }
+                        : {})}
+                      className={cn(
+                        "rounded-card border border-line bg-surface p-3 shadow-card transition-colors hover:border-brand/30",
+                        onRowClick && "cursor-pointer",
+                        index === activeRow && "border-brand/40 bg-brand-soft/30",
+                      )}
                     >
                       <dl className="grid gap-1.5 text-sm">
                         {visibleColumns.map((column) => (
@@ -1128,9 +1154,9 @@ export function DataTable<T>({
                           </div>
                         ))}
                       </dl>
-                      {rowError?.(row) && (
+                      {rowErrorText && (
                         <p role="alert" className="mt-2 text-xs text-danger">
-                          {rowError(row)}
+                          {rowErrorText}
                         </p>
                       )}
                       {renderExpanded && (
