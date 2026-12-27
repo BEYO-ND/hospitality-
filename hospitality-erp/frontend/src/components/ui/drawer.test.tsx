@@ -9,6 +9,8 @@ test("renders a dialog with its title and closes on Escape", () => {
     </Drawer>,
   );
   expect(screen.getByRole("dialog")).toHaveTextContent("Reservation");
+  expect(screen.getByRole("heading", { name: "Reservation" }).parentElement).toHaveClass("border-b");
+  expect(screen.getByRole("button", { name: /close/i })).toHaveClass("h-11", "w-11");
   fireEvent.keyDown(document, { key: "Escape" });
   expect(onClose).toHaveBeenCalledTimes(1);
 });

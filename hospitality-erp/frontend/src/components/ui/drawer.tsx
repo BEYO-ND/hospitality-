@@ -38,12 +38,12 @@ export function Drawer({ open, onClose, title, children, footer }: Props) {
         tabIndex={-1}
         className="relative z-10 flex h-full w-full max-w-md animate-[slide-in-right_250ms_ease-out] flex-col gap-4 overflow-y-auto border-l border-line bg-surface p-6 text-ink shadow-overlay outline-none motion-reduce:animate-none"
       >
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-4 border-b border-line/70 pb-4">
           <h2 id={titleId} className="type-heading">
             {title}
           </h2>
-          <Button variant="ghost" aria-label={t("ui.closePanel")} onClick={onClose}>
-            <X size={16} />
+          <Button variant="ghost" className="h-11 w-11 shrink-0 p-0" aria-label={t("ui.closePanel")} onClick={onClose}>
+            <X size={16} aria-hidden="true" />
           </Button>
         </div>
         <div className="flex-1 text-sm">{children}</div>
