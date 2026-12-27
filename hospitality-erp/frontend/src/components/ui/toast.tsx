@@ -90,7 +90,7 @@ export function Toaster() {
         return (
           <div
             key={item.id}
-            role="status"
+            role={item.variant === "error" ? "alert" : "status"}
             className={cn(
               "relative flex items-start gap-3 overflow-hidden rounded-card border border-line border-l-2 bg-surface px-3.5 py-3 text-sm shadow-overlay",
               isLeaving
@@ -116,8 +116,9 @@ export function Toaster() {
               </button>
             )}
             <button
+              type="button"
               aria-label={t("ui.dismiss")}
-              className="rounded p-1 text-muted transition-colors hover:bg-canvas hover:text-ink"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded text-muted transition-colors hover:bg-canvas hover:text-ink"
               onClick={() => dismiss(item.id)}
             >
               <X size={13} aria-hidden="true" />
@@ -142,7 +143,7 @@ export function Toaster() {
           onClick={() => setExpanded(true)}
           className="justify-self-end rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-muted shadow-card transition-colors hover:text-ink"
         >
-          +{hiddenCount} more
+          {t("ui.moreToasts", { count: hiddenCount })}
         </button>
       )}
       {expanded && toasts.length > MAX_VISIBLE && (
@@ -151,7 +152,7 @@ export function Toaster() {
           onClick={() => setExpanded(false)}
           className="justify-self-end rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-muted shadow-card transition-colors hover:text-ink"
         >
-          Show less
+          {t("ui.showLess")}
         </button>
       )}
     </div>

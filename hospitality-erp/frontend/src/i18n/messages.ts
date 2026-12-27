@@ -865,6 +865,8 @@ export const messages = {
   "ui.closeDialog": "Close dialog",
   "ui.closePanel": "Close panel",
   "ui.dismiss": "Dismiss",
+  "ui.moreToasts": "{count} more",
+  "ui.showLess": "Show less",
   "ui.copied": "Copied",
   "ui.copy": "Copy {label}",
   "ui.noMatches": "No matches",
