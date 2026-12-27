@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { Banknote, BedDouble, Boxes } from "lucide-react";
+import { Banknote, BedDouble, Boxes, RefreshCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { getOccupancyReport, getRevenueReport, getStockReport, requestIdOf } from "../api";
+import { Button } from "../components/ui/button";
 import { DataTable } from "../components/ui/data-table";
 import { DateRangeField } from "../components/ui/date-range-field";
 import { StatCard } from "../components/ui/stat-card";
@@ -74,7 +75,20 @@ export function Reports({ token }: Props) {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title={t("reports.title")} subtitle={t("reports.subtitle")} />
+      <PageHeader
+        title={t("reports.title")}
+        subtitle={t("reports.subtitle")}
+        actions={
+          <Button
+            variant="secondary"
+            onClick={() => { void occupancy.refetch(); void revenue.refetch(); void stock.refetch(); }}
+            disabled={occupancy.isFetching || revenue.isFetching || stock.isFetching}
+          >
+            <RefreshCw size={16} aria-hidden="true" />
+            {t("common.refresh")}
+          </Button>
+        }
+      />
 
       {!occupancy.isLoading && !revenue.isLoading && !stock.isLoading && (occupancy.data ?? []).length === 0 && (revenue.data ?? []).length === 0 && (stock.data ?? []).length === 0 && (
         <div className="rounded-card border border-line bg-canvas/40 px-4 py-3 text-sm text-muted">
