@@ -6,7 +6,7 @@ Legend: `- [ ]` Pending, `- [x]` Completed.
 - [ ] 01.01 — Project Structure Audit
 - [x] 01.02 — Page and Route Inventory
 - [x] 01.03 — Component Inventory
-- [ ] 01.04 — Visual Audit
+- [x] 01.04 — Visual Audit
 - [ ] 01.05 — UX Workflow Audit
 
 ## Phase 02 — Global Design Foundation
