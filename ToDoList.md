@@ -154,7 +154,7 @@ Complete checklist of all discovered UI/UX enhancement deliverables (numbered, e
 150. [x] 10.03 — Module Creation Page (Notifications)
 151. [x] 10.04 — Module Detail Page (Notifications)
 152. [x] 10.05 — Module Editing Page (Notifications)
-153. [ ] 10.06 — Module-Specific Workflows (Notifications)
+153. [x] 10.06 — Module-Specific Workflows (Notifications)
 154. [ ] 10.01 — Module Landing Page (Integrations)
 155. [ ] 10.02 — Module Listing Page (Integrations)
 156. [ ] 10.03 — Module Creation Page (Integrations)
