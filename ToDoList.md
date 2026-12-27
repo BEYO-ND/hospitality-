@@ -144,7 +144,7 @@ Complete checklist of all discovered UI/UX enhancement deliverables (numbered, e
 140. [x] 10.05 — Module Editing Page (Properties)
 141. [x] 10.06 — Module-Specific Workflows (Properties)
 142. [x] 10.01 — Module Landing Page (Users & Access)
-143. [ ] 10.02 — Module Listing Page (Users & Access)
+143. [x] 10.02 — Module Listing Page (Users & Access)
 144. [ ] 10.03 — Module Creation Page (Users & Access)
 145. [ ] 10.04 — Module Detail Page (Users & Access)
 146. [ ] 10.05 — Module Editing Page (Users & Access)
