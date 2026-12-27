@@ -140,7 +140,7 @@ test("sorts cards on small screens", () => {
 test("long tables scroll with a sticky header and action bar", () => {
   renderTable({ selectable: true, pageSize: 10 });
   const table = screen.getByRole("table");
-  expect(table.parentElement).toHaveClass("overflow-auto");
+  expect(table.parentElement).toHaveClass("overflow-auto", "rounded-card", "bg-surface", "shadow-card");
   expect(table.querySelector("thead")).toHaveClass("sticky");
 
   fireEvent.click(screen.getByRole("checkbox", { name: /select all/i }));

@@ -1149,7 +1149,7 @@ export function DataTable<T>({
               </ul>
             </>
           ) : (
-            <div className="max-h-[70vh] overflow-auto rounded-card border border-line/70">
+            <div className="max-h-[70vh] overflow-auto rounded-card border border-line/70 bg-surface shadow-card">
               <table className="w-full border-collapse text-sm">
                 {caption && <caption className="sr-only">{caption}</caption>}
                 <colgroup>
@@ -1212,7 +1212,7 @@ export function DataTable<T>({
                               <ArrowUp
                                 size={ICON.xs}
                                 aria-hidden="true"
-                                className="opacity-0 transition-opacity group-hover:opacity-40"
+                                className="opacity-30 transition-opacity group-hover:opacity-70"
                               />
                             )}
                           </button>
