@@ -697,7 +697,7 @@ export function Dashboard({ session, onLogout }: Props) {
                     <Plus size={ICON.sm} aria-hidden="true" />
                     <span className="hidden sm:inline">{t("shell.new")}</span>
                   </summary>
-                  <div className="absolute right-0 z-20 mt-2 w-60 animate-[scale-in_180ms_ease-out] rounded-2xl border border-line bg-surface/95 p-1.5 shadow-overlay backdrop-blur">
+                  <div className="absolute right-0 z-20 mt-2 w-60 animate-[scale-in_180ms_ease-out] rounded-card border border-line bg-surface/95 p-1.5 shadow-overlay backdrop-blur">
                     <p className="px-2.5 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">{t("shell.quickCreate")}</p>
                     {quickCreate.map((action) => {
                       const Icon = action.icon;
