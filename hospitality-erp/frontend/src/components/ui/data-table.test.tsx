@@ -47,6 +47,14 @@ test("searches and paginates", async () => {
   await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
 });
 
+test("ignores surrounding whitespace in search", async () => {
+  renderTable({ searchable: true });
+  fireEvent.change(screen.getByLabelText("Search"), { target: { value: "  RSV-A  " } });
+  await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
+  fireEvent.change(screen.getByLabelText("Search"), { target: { value: "   " } });
+  await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(3));
+});
+
 test("shows search progress, then clears the query", async () => {
   renderTable({ searchable: true });
   fireEvent.change(screen.getByLabelText("Search"), { target: { value: "RSV-A" } });

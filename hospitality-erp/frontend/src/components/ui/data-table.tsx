@@ -358,7 +358,10 @@ export function DataTable<T>({
     if (!debouncedQuery) {
       return rows;
     }
-    const needle = debouncedQuery.toLowerCase();
+    const needle = debouncedQuery.trim().toLowerCase();
+    if (!needle) {
+      return rows;
+    }
     return rows.filter((row) => {
       const haystack = searchText
         ? searchText(row)
@@ -856,7 +859,7 @@ export function DataTable<T>({
                     type="button"
                     aria-label={t("ui.clearSearch")}
                     onClick={() => setQuery("")}
-                    className="absolute right-2 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink"
+                    className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink"
                   >
                     <X size={ICON.xs} aria-hidden="true" />
                   </button>
