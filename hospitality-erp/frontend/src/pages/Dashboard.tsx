@@ -270,10 +270,12 @@ export function Dashboard({ session, onLogout }: Props) {
   const properties = useQuery({
     queryKey: ["properties"],
     queryFn: () => listProperties(session.access_token),
+    staleTime: 60_000,
   });
   const myTenants = useQuery({
     queryKey: ["my-tenants"],
     queryFn: () => listMyTenants(session.access_token),
+    staleTime: 60_000,
   });
   const activeTenant = myTenants.data?.find((row) => row.tenant_id === session.tenant_id);
   const permissions = useQuery({
@@ -287,9 +289,11 @@ export function Dashboard({ session, onLogout }: Props) {
       }
       return data ?? [];
     },
+    staleTime: 60_000,
   });
   const platformAdmin = useQuery({
     queryKey: ["platform-admin"],
+    staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await api.GET("/api/v1/platform/me", {
         headers: { Authorization: `Bearer ${session.access_token}` },
