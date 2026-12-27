@@ -3,6 +3,7 @@ import { Bell } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { listNotifications, markNotificationRead } from "../../api";
 import { ICON } from "../../lib/icons";
+import { cn } from "../../lib/utils";
 import { t } from "../../i18n/messages";
 import { StatusBadge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -74,11 +75,11 @@ export function NotificationInbox({ token, onViewAll }: Props) {
           className="absolute right-0 z-20 mt-2 w-80 origin-top-right animate-scale-in rounded-card motion-reduce:animate-none border border-line bg-surface p-2 text-sm shadow-overlay"
         >
           <p className="flex items-center justify-between px-2 py-1">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">{t("inbox.title")}</span>
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">{t("inbox.title")}</span>
             {unread.length > 0 && (
               <button
                 type="button"
-                className="text-[10px] font-medium text-brand-strong hover:underline"
+                className="text-xs font-medium text-brand-strong hover:underline"
                 disabled={markRead.isPending}
                 onClick={() => markRead.mutate(unread.map((row) => row.id))}
               >
@@ -104,10 +105,15 @@ export function NotificationInbox({ token, onViewAll }: Props) {
               {rows.slice(0, 6).map((row) => (
                 <li
                   key={row.id}
-                  className="flex items-center justify-between gap-2 rounded-control px-2 py-1.5 transition-colors hover:bg-brand-soft/40"
+                  className={cn(
+                    "flex items-center justify-between gap-2 rounded-control px-2 py-1.5 transition-colors hover:bg-brand-soft/40",
+                    !row.read_at && "bg-brand-soft/35",
+                  )}
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-medium text-ink">{row.recipient_code}</span>
+                    <span className={cn("block truncate text-xs text-ink", !row.read_at ? "font-semibold" : "font-medium")}>
+                      {row.recipient_code}
+                    </span>
                     <span className="block text-[10px] text-muted">
                       {row.created_at.replace("T", " ").slice(0, 16)}
                     </span>
