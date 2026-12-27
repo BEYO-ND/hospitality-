@@ -99,6 +99,13 @@ test("only exposes platform administration to platform admins", async () => {
   await waitFor(() => expect(screen.getByRole("button", { name: "Platform Admin" })).toBeInTheDocument());
 });
 
+test("constrains the main content card on wide screens", async () => {
+  renderWithQuery(<Dashboard session={session} onLogout={() => {}} />);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Bookings" })).toBeInTheDocument());
+  const main = document.getElementById("main-content");
+  expect(main?.firstElementChild).toHaveClass("mx-auto", "w-full", "max-w-[1600px]");
+});
+
 test("has no detectable accessibility violations", async () => {
   const { container } = renderWithQuery(<Dashboard session={session} onLogout={() => {}} />);
   await waitFor(() => expect(screen.getByRole("button", { name: "Bookings" })).toBeInTheDocument());
