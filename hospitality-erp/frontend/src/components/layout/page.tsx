@@ -10,7 +10,7 @@ export function Page({ children, className }: PageProps) {
   return (
     <div
       className={cn(
-        "mx-auto w-full max-w-7xl animate-fade-up text-ink motion-reduce:animate-none",
+        "mx-auto w-full max-w-7xl animate-fade-up px-4 text-ink motion-reduce:animate-none sm:px-6 lg:px-8",
         className,
       )}
     >
