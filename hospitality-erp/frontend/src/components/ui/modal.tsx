@@ -48,8 +48,8 @@ export function Modal({ open, onClose, title, children, footer, placement = "cen
           "relative z-10 flex w-full flex-col border border-line/80 bg-surface p-5 shadow-overlay outline-none motion-reduce:animate-none sm:p-6",
           "max-h-[calc(100dvh-2rem)]",
           placement === "bottom"
-            ? "max-w-none animate-[sheet-up_280ms_cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none rounded-t-[1.25rem] border-b-0 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:max-w-lg sm:animate-scale-in sm:rounded-[1.25rem] sm:border-b sm:pb-6"
-            : "max-w-lg animate-scale-in rounded-[1.25rem] motion-reduce:animate-none",
+            ? "max-w-none animate-[sheet-up_280ms_cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none rounded-t-[1.25rem] border-b-0 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:max-w-lg sm:animate-scale-in sm:rounded-card sm:border-b sm:pb-6"
+            : "max-w-lg animate-scale-in rounded-card motion-reduce:animate-none",
         )}
       >
         <div className="flex items-start justify-between gap-4">

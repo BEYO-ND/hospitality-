@@ -283,7 +283,7 @@ export function Housekeeping({ token }: Props) {
                           type="button"
                           onClick={() => setSelected(task.id)}
                           className={cn(
-                            "w-full rounded-control border bg-surface p-2.5 text-left shadow-[0_1px_2px_rgba(17,17,17,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card",
+                            "w-full rounded-control border bg-surface p-2.5 text-left shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card",
                             selected === task.id ? "border-brand/60 ring-1 ring-brand/30" : "border-line",
                           )}
                         >
