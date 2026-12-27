@@ -52,7 +52,7 @@ export function Modal({ open, onClose, title, children, footer, placement = "cen
             : "max-w-lg animate-scale-in rounded-card motion-reduce:animate-none",
         )}
       >
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start justify-between gap-4 border-b border-line/70 pb-4">
           <h2 id={titleId} className="type-heading text-ink">
             {title}
           </h2>
@@ -60,13 +60,17 @@ export function Modal({ open, onClose, title, children, footer, placement = "cen
             type="button"
             aria-label={t("ui.closeDialog")}
             onClick={onClose}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink"
+            className="-mr-2 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink"
           >
             <X size={16} aria-hidden="true" />
           </button>
         </div>
         {children && <div className="mt-4 min-h-0 overflow-y-auto text-sm text-ink">{children}</div>}
-        {footer && <div className="mt-6 flex shrink-0 flex-wrap items-center justify-end gap-2">{footer}</div>}
+        {footer && (
+          <div className="mt-6 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line/70 pt-4">
+            {footer}
+          </div>
+        )}
       </div>
     </div>,
     document.body,

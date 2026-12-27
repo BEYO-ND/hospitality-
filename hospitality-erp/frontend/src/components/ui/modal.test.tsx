@@ -21,6 +21,18 @@ test("renders a modal only when open and closes on Escape", () => {
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
+test("modal header and footer are separated and the close button is touch-sized", () => {
+  render(
+    <Modal open onClose={() => {}} title="Details" footer={<button type="button">Done</button>}>
+      Body
+    </Modal>,
+  );
+  const dialog = screen.getByRole("dialog");
+  expect(dialog.querySelector("h2")?.parentElement).toHaveClass("border-b");
+  expect(screen.getByText("Done").parentElement).toHaveClass("border-t");
+  expect(screen.getByRole("button", { name: /close/i })).toHaveClass("h-11", "w-11");
+});
+
 test("confirm dialog calls the handlers", () => {
   const onConfirm = vi.fn();
   const onCancel = vi.fn();
