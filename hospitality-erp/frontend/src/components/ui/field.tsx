@@ -1,4 +1,5 @@
-import { Info } from "lucide-react";
+import { AlertCircle, Info } from "lucide-react";
+import { cn } from "../../lib/utils";
 
 interface FieldProps {
   label: string;
@@ -15,14 +16,21 @@ interface FieldProps {
  */
 export function Field({ label, hint, error, help, children }: FieldProps) {
   return (
-    <label className="grid gap-1 text-sm font-medium">
+    <label
+      className={cn(
+        "grid gap-1 text-sm font-medium",
+        error &&
+          "[&_:is(input,select,textarea)]:border-danger/70 [&_:is(input,select,textarea)]:focus:border-danger [&_:is(input,select,textarea)]:focus:ring-danger/15",
+      )}
+    >
       <span className="flex items-center gap-1.5">
         {label}
         {help && <FieldHelp text={help} />}
       </span>
       {children}
       {error ? (
-        <span role="alert" className="text-xs font-normal text-danger">
+        <span role="alert" className="flex items-center gap-1 text-xs font-normal text-danger">
+          <AlertCircle size={12} aria-hidden="true" />
           {error}
         </span>
       ) : (

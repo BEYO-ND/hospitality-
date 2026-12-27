@@ -2,7 +2,9 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { vi } from "vitest";
 import { DateRangeField } from "./date-range-field";
+import { Field } from "./field";
 import { FormErrorSummary } from "./form-error-summary";
+import { Input } from "./input";
 import { MoneyInput } from "./money-input";
 
 test("money input groups when idle and normalizes on blur", () => {
@@ -44,4 +46,19 @@ test("error summary jumps to the invalid field", () => {
   render(<FormErrorSummary errors={{ email: { message: "Required" } }} labels={{ email: "Email" }} onJump={onJump} />);
   fireEvent.click(screen.getByRole("button", { name: /email: required/i }));
   expect(onJump).toHaveBeenCalledWith("email");
+});
+
+test("field errors highlight the associated control and announce the message", () => {
+  render(
+    <Field label="Email" error="Enter a valid email">
+      <Input aria-label="Email" />
+    </Field>,
+  );
+  expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid email");
+  expect(screen.getByLabelText("Email").closest("label")?.className).toContain("border-danger/70");
+});
+
+test("aria-invalid controls receive danger styling", () => {
+  render(<Input aria-label="Email" aria-invalid />);
+  expect(screen.getByLabelText("Email").className).toContain("aria-[invalid=true]:border-danger/70");
 });

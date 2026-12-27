@@ -14,5 +14,5 @@ test("shows the group and page and links home", () => {
 
 test("omits the group when there is none", () => {
   render(<Breadcrumbs label="Permissions" onHome={() => {}} />);
-  expect(screen.getByRole("navigation")).toHaveTextContent("Dashboard/Permissions");
+  expect(screen.getByRole("navigation")).toHaveTextContent("Dashboard›Permissions");
 });
