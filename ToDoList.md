@@ -1,0 +1,1004 @@
+# ToDoList
+
+Complete checklist of all discovered UI/UX enhancement deliverables (expanded to 1000 items).
+
+- [ ] 01.01 — Project Structure Audit
+- [x] 01.02 — Page and Route Inventory
+- [x] 01.03 — Component Inventory
+- [x] 01.04 — Visual Audit
+- [x] 01.05 — UX Workflow Audit
+- [x] 02.01 — Color System
+- [x] 02.02 — Typography System
+- [ ] 02.03 — Spacing System
+- [ ] 02.04 — Borders and Shadows
+- [ ] 02.05 — Global Styling Cleanup
+- [ ] 03.01 — Main Application Shell
+- [ ] 03.02 — Page Content Containers
+- [ ] 03.03 — Page Headers
+- [ ] 03.04 — Grid and Alignment System
+- [ ] 03.05 — Scrolling and Screen Utilization
+- [ ] 04.01 — Sidebar Design
+- [ ] 04.02 — Active Navigation States
+- [ ] 04.03 — Collapsible Navigation
+- [ ] 04.04 — Header Navigation
+- [ ] 04.05 — Breadcrumbs and Navigation Flow
+- [ ] 05.01 — Buttons
+- [ ] 05.02 — Cards
+- [ ] 05.03 — Status Indicators
+- [ ] 05.04 — Dropdowns and Action Menus
+- [ ] 05.05 — Tabs and Interactive Controls
+- [ ] 06.01 — Input Fields
+- [ ] 06.02 — Labels and Form Layouts
+- [ ] 06.03 — Selection Components
+- [ ] 06.04 — Validation and Feedback
+- [ ] 06.05 — Form Actions
+- [ ] 07.01 — Table Appearance
+- [ ] 07.02 — Search
+- [ ] 07.03 — Filtering and Sorting
+- [ ] 07.04 — Pagination
+- [ ] 07.05 — Row Actions and Responsive Tables
+- [ ] 08.01 — Modal Design
+- [ ] 08.02 — Modal Interaction
+- [ ] 08.03 — Confirmation Dialogs
+- [ ] 08.04 — Drawers and Side Panels
+- [ ] 08.05 — Notifications and Toasts
+- [ ] 09.01 — Dashboard Layout
+- [ ] 09.02 — KPI Cards
+- [ ] 09.03 — Charts and Analytics
+- [ ] 09.04 — Activities and Alerts
+- [ ] 09.05 — Role-Specific Dashboards
+- [ ] 10.01 — Module Landing Page (Home)
+- [ ] 10.02 — Module Listing Page (Home)
+- [ ] 10.03 — Module Creation Page (Home)
+- [ ] 10.04 — Module Detail Page (Home)
+- [ ] 10.05 — Module Editing Page (Home)
+- [ ] 10.06 — Module-Specific Workflows (Home)
+- [ ] 10.01 — Module Landing Page (Front Desk)
+- [ ] 10.02 — Module Listing Page (Front Desk)
+- [ ] 10.03 — Module Creation Page (Front Desk)
+- [ ] 10.04 — Module Detail Page (Front Desk)
+- [ ] 10.05 — Module Editing Page (Front Desk)
+- [ ] 10.06 — Module-Specific Workflows (Front Desk)
+- [ ] 10.01 — Module Landing Page (Bookings)
+- [ ] 10.02 — Module Listing Page (Bookings)
+- [ ] 10.03 — Module Creation Page (Bookings)
+- [ ] 10.04 — Module Detail Page (Bookings)
+- [ ] 10.05 — Module Editing Page (Bookings)
+- [ ] 10.06 — Module-Specific Workflows (Bookings)
+- [ ] 10.01 — Module Landing Page (Restaurant)
+- [ ] 10.02 — Module Listing Page (Restaurant)
+- [ ] 10.03 — Module Creation Page (Restaurant)
+- [ ] 10.04 — Module Detail Page (Restaurant)
+- [ ] 10.05 — Module Editing Page (Restaurant)
+- [ ] 10.06 — Module-Specific Workflows (Restaurant)
+- [ ] 10.01 — Module Landing Page (Kitchen)
+- [ ] 10.02 — Module Listing Page (Kitchen)
+- [ ] 10.03 — Module Creation Page (Kitchen)
+- [ ] 10.04 — Module Detail Page (Kitchen)
+- [ ] 10.05 — Module Editing Page (Kitchen)
+- [ ] 10.06 — Module-Specific Workflows (Kitchen)
+- [ ] 10.01 — Module Landing Page (POS)
+- [ ] 10.02 — Module Listing Page (POS)
+- [ ] 10.03 — Module Creation Page (POS)
+- [ ] 10.04 — Module Detail Page (POS)
+- [ ] 10.05 — Module Editing Page (POS)
+- [ ] 10.06 — Module-Specific Workflows (POS)
+- [ ] 10.01 — Module Landing Page (Guests)
+- [ ] 10.02 — Module Listing Page (Guests)
+- [ ] 10.03 — Module Creation Page (Guests)
+- [ ] 10.04 — Module Detail Page (Guests)
+- [ ] 10.05 — Module Editing Page (Guests)
+- [ ] 10.06 — Module-Specific Workflows (Guests)
+- [ ] 10.01 — Module Landing Page (Folio)
+- [ ] 10.02 — Module Listing Page (Folio)
+- [ ] 10.03 — Module Creation Page (Folio)
+- [ ] 10.04 — Module Detail Page (Folio)
+- [ ] 10.05 — Module Editing Page (Folio)
+- [ ] 10.06 — Module-Specific Workflows (Folio)
+- [ ] 10.01 — Module Landing Page (Housekeeping)
+- [ ] 10.02 — Module Listing Page (Housekeeping)
+- [ ] 10.03 — Module Creation Page (Housekeeping)
+- [ ] 10.04 — Module Detail Page (Housekeeping)
+- [ ] 10.05 — Module Editing Page (Housekeeping)
+- [ ] 10.06 — Module-Specific Workflows (Housekeeping)
+- [ ] 10.01 — Module Landing Page (Inventory)
+- [ ] 10.02 — Module Listing Page (Inventory)
+- [ ] 10.03 — Module Creation Page (Inventory)
+- [ ] 10.04 — Module Detail Page (Inventory)
+- [ ] 10.05 — Module Editing Page (Inventory)
+- [ ] 10.06 — Module-Specific Workflows (Inventory)
+- [ ] 10.01 — Module Landing Page (Procurement)
+- [ ] 10.02 — Module Listing Page (Procurement)
+- [ ] 10.03 — Module Creation Page (Procurement)
+- [ ] 10.04 — Module Detail Page (Procurement)
+- [ ] 10.05 — Module Editing Page (Procurement)
+- [ ] 10.06 — Module-Specific Workflows (Procurement)
+- [ ] 10.01 — Module Landing Page (Laundry)
+- [ ] 10.02 — Module Listing Page (Laundry)
+- [ ] 10.03 — Module Creation Page (Laundry)
+- [ ] 10.04 — Module Detail Page (Laundry)
+- [ ] 10.05 — Module Editing Page (Laundry)
+- [ ] 10.06 — Module-Specific Workflows (Laundry)
+- [ ] 10.01 — Module Landing Page (Finance)
+- [ ] 10.02 — Module Listing Page (Finance)
+- [ ] 10.03 — Module Creation Page (Finance)
+- [ ] 10.04 — Module Detail Page (Finance)
+- [ ] 10.05 — Module Editing Page (Finance)
+- [ ] 10.06 — Module-Specific Workflows (Finance)
+- [ ] 10.01 — Module Landing Page (Billing)
+- [ ] 10.02 — Module Listing Page (Billing)
+- [ ] 10.03 — Module Creation Page (Billing)
+- [ ] 10.04 — Module Detail Page (Billing)
+- [ ] 10.05 — Module Editing Page (Billing)
+- [ ] 10.06 — Module-Specific Workflows (Billing)
+- [ ] 10.01 — Module Landing Page (HR)
+- [ ] 10.02 — Module Listing Page (HR)
+- [ ] 10.03 — Module Creation Page (HR)
+- [ ] 10.04 — Module Detail Page (HR)
+- [ ] 10.05 — Module Editing Page (HR)
+- [ ] 10.06 — Module-Specific Workflows (HR)
+- [ ] 10.01 — Module Landing Page (Properties)
+- [ ] 10.02 — Module Listing Page (Properties)
+- [ ] 10.03 — Module Creation Page (Properties)
+- [ ] 10.04 — Module Detail Page (Properties)
+- [ ] 10.05 — Module Editing Page (Properties)
+- [ ] 10.06 — Module-Specific Workflows (Properties)
+- [ ] 10.01 — Module Landing Page (Users & Access)
+- [ ] 10.02 — Module Listing Page (Users & Access)
+- [ ] 10.03 — Module Creation Page (Users & Access)
+- [ ] 10.04 — Module Detail Page (Users & Access)
+- [ ] 10.05 — Module Editing Page (Users & Access)
+- [ ] 10.06 — Module-Specific Workflows (Users & Access)
+- [ ] 10.01 — Module Landing Page (Notifications)
+- [ ] 10.02 — Module Listing Page (Notifications)
+- [ ] 10.03 — Module Creation Page (Notifications)
+- [ ] 10.04 — Module Detail Page (Notifications)
+- [ ] 10.05 — Module Editing Page (Notifications)
+- [ ] 10.06 — Module-Specific Workflows (Notifications)
+- [ ] 10.01 — Module Landing Page (Integrations)
+- [ ] 10.02 — Module Listing Page (Integrations)
+- [ ] 10.03 — Module Creation Page (Integrations)
+- [ ] 10.04 — Module Detail Page (Integrations)
+- [ ] 10.05 — Module Editing Page (Integrations)
+- [ ] 10.06 — Module-Specific Workflows (Integrations)
+- [ ] 10.01 — Module Landing Page (Platform Admin)
+- [ ] 10.02 — Module Listing Page (Platform Admin)
+- [ ] 10.03 — Module Creation Page (Platform Admin)
+- [ ] 10.04 — Module Detail Page (Platform Admin)
+- [ ] 10.05 — Module Editing Page (Platform Admin)
+- [ ] 10.06 — Module-Specific Workflows (Platform Admin)
+- [ ] 10.01 — Module Landing Page (Reports)
+- [ ] 10.02 — Module Listing Page (Reports)
+- [ ] 10.03 — Module Creation Page (Reports)
+- [ ] 10.04 — Module Detail Page (Reports)
+- [ ] 10.05 — Module Editing Page (Reports)
+- [ ] 10.06 — Module-Specific Workflows (Reports)
+- [ ] 11.01 — Login Page
+- [ ] 11.02 — Registration and Account Setup
+- [ ] 11.03 — Password Recovery
+- [ ] 11.04 — User Profile
+- [ ] 11.05 — Session Experience
+- [ ] 12.01 — Mobile Layout
+- [ ] 12.02 — Tablet Layout
+- [ ] 12.03 — Laptop Layout
+- [ ] 12.04 — Desktop and Large Screens
+- [ ] 12.05 — Responsive Component Verification
+- [ ] 13.01 — Light Theme
+- [ ] 13.02 — Dark Theme Foundation
+- [ ] 13.03 — Dark Theme Components
+- [ ] 13.04 — Theme Switching
+- [ ] 13.05 — Theme Verification
+- [ ] 14.01 — Loading Indicators
+- [ ] 14.02 — Skeleton Screens
+- [ ] 14.03 — Empty States
+- [ ] 14.04 — Error States
+- [ ] 14.05 — Error Pages
+- [ ] 15.01 — Workflow Simplification
+- [ ] 15.02 — Human-Readable Interfaces
+- [ ] 15.03 — Quick Actions
+- [ ] 15.04 — Contextual Guidance
+- [ ] 15.05 — Workflow Feedback
+- [ ] 16.01 — Keyboard Navigation
+- [ ] 16.02 — Color Contrast
+- [ ] 16.03 — Semantic Structure
+- [ ] 16.04 — Accessible Forms and Dialogs
+- [ ] 16.05 — Motion and Interaction
+- [ ] 17.01 — Rendering Optimization
+- [ ] 17.02 — Route Loading
+- [ ] 17.03 — Data Fetching
+- [ ] 17.04 — Assets and Styles
+- [ ] 17.05 — Large Data Rendering
+- [ ] 18.01 — Page-by-Page Verification
+- [ ] 18.02 — Role-Based Experience Verification
+- [ ] 18.03 — Responsive and Theme Verification
+- [ ] 18.04 — Functional Regression Testing
+- [ ] 18.05 — Final Production Readiness
+- [ ] audit documentations/client/build_client_pack.py
+- [ ] audit documentations/client/hospitality-plus-client-guide.css
+- [ ] audit documentations/client/hospitality-plus-client-guide.docx
+- [ ] audit documentations/client/hospitality-plus-client-guide.html
+- [ ] audit documentations/client/hospitality-plus-client-guide.md
+- [ ] audit documentations/client/hospitality-plus-client-guide.pdf
+- [ ] audit documentations/client/hospitality-plus-client-template.html
+- [ ] audit documentations/client/hospitality-plus-overview.html
+- [ ] audit documentations/client/media/guest-journey.png
+- [ ] audit documentations/client/media/hospitality-plus-logo.png
+- [ ] audit documentations/client/media/procure-to-pay.png
+- [ ] audit documentations/client/media/product-architecture.png
+- [ ] audit documentations/client/media/sample-folio-chart.png
+- [ ] audit documentations/client/media/workspace-map.png
+- [ ] audit documentations/hospitality-erp-architecture/.gitignore
+- [ ] audit documentations/hospitality-erp-architecture/00-project-overview/assumptions.md
+- [ ] audit documentations/hospitality-erp-architecture/00-project-overview/business-requirements.md
+- [ ] audit documentations/hospitality-erp-architecture/00-project-overview/document-index.md
+- [ ] audit documentations/hospitality-erp-architecture/00-project-overview/glossary.md
+- [ ] audit documentations/hospitality-erp-architecture/00-project-overview/project-scope.md
+- [ ] audit documentations/hospitality-erp-architecture/00-project-overview/requirements-register.md
+- [ ] audit documentations/hospitality-erp-architecture/01-architecture/deployment/A10-production-deployment.mmd
+- [ ] audit documentations/hospitality-erp-architecture/01-architecture/high-level-architecture/A02-high-level-architecture.mmd
+- [ ] audit documentations/hospitality-erp-architecture/01-architecture/integrations/A08-external-integration.mmd
+- [ ] audit documentations/hospitality-erp-architecture/01-architecture/integrations/A09-event-driven-communication.mmd
+- [ ] audit documentations/hospitality-erp-architecture/01-architecture/modular-architecture/A03-modular-monolith.mmd
+- [ ] audit documentations/hospitality-erp-architecture/01-architecture/modular-architecture/A04-module-dependency.mmd
+- [ ] audit documentations/hospitality-erp-architecture/01-architecture/multi-property-architecture/A06-multi-property.mmd
+- [ ] audit documentations/hospitality-erp-architecture/01-architecture/system-context/A01-system-context.mmd
+- [ ] audit documentations/hospitality-erp-architecture/01-architecture/system-context/A05-tenant-organization-hierarchy.mmd
+- [ ] audit documentations/hospitality-erp-architecture/01-architecture/system-context/A07-user-access-authorization.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/activity-diagrams/E01-reservation-booking.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/activity-diagrams/E02-guest-check-in.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/activity-diagrams/E03-guest-check-out.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/activity-diagrams/E04-reservation-cancellation.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/activity-diagrams/E05-housekeeping-cleaning-workflow.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/activity-diagrams/E06-restaurant-order-fulfilment.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/activity-diagrams/E07-stock-receipt-and-put-away.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/activity-diagrams/E08-stock-issue-and-consumption.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/activity-diagrams/E09-stock-count-and-adjustment.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/activity-diagrams/E10-purchase-request-to-purchase-order.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/activity-diagrams/E11-supplier-invoice-three-way-match.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/activity-diagrams/E12-journal-entry-preparation-and-posting.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/activity-diagrams/E13-tenant-provisioning.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/activity-diagrams/E14-platform-admin-operation.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/activity-diagrams/E15-module-activation.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/class-diagrams/B01-platform-and-saas.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/class-diagrams/B02-organization-and-legal-entities.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/class-diagrams/B03-property-and-department.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/class-diagrams/B04-property-and-legal-entity-mapping.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/class-diagrams/B05-property-settings-and-department-role-scopes.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/class-diagrams/B06-user-membership-and-role.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/class-diagrams/B07-invitation-and-session.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/class-diagrams/B08-accommodation-unit-and-room-type.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/class-diagrams/B09-rate-plan-season-and-rate.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/class-diagrams/B10-reservation-lifecycle-and-status.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/class-diagrams/B11-guest-profile-and-folio.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/class-diagrams/B12-restaurant-order-and-pos.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/class-diagrams/B13-meal-packages-and-recipes.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/class-diagrams/B14-inventory-item-and-stock-movement.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/class-diagrams/B15-procurement-and-supplier.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/class-diagrams/B16-laundry-job-linen-and-provider.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/class-diagrams/B17-finance-ledger-and-accounting-book.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D01-guest-check-in.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D02-guest-check-out.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D03-reservation-creation-and-confirmation.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D04-reservation-cancellation-and-no-show.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D05-room-assignment-and-move.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D06-folio-charge-posting.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D07-folio-payment-and-allocation.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D08-deposit-receipt-and-application.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D09-refund-approval-and-processing.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D10-restaurant-order-lifecycle.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D11-kitchen-ticket-preparation.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D12-inventory-receipt-from-goods-receipt.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D13-stock-issue-and-consumption.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D14-stock-count-and-adjustment.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D15-purchase-request-and-approval.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D16-supplier-invoice-and-three-way-match.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D17-supplier-payment-request-and-execution.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D18-journal-entry-posting.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D19-journal-reversal.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D20-bank-reconciliation.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D21-fixed-asset-acquisition-and-depreciation.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D22-linen-condition-change.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D23-laundry-job-dispatch-and-return.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D24-housekeeping-room-status-update.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D25-maintenance-request-to-work-order.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D26-hr-employee-onboarding.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D27-attendance-recording-and-correction.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D28-leave-request-and-balance-update.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D29-payroll-run-calculation-and-posting.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D30-employee-expense-reimbursement.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D31-subscription-change-and-saas-invoice.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D32-saas-payment-and-allocation.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D33-outbox-event-dispatch-and-retry.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/sequence-diagrams/D34-tenant-provisioning-and-invitation.mmd
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/state-diagrams/F01-reservation-state-machine.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/state-diagrams/F02-folio-state-machine.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/state-diagrams/F03-sales-order-state-machine.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/state-diagrams/F04-linen-condition-state-machine.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/state-diagrams/F05-laundry-job-state-machine.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/state-diagrams/F06-stock-movement-state-machine.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/state-diagrams/F07-purchase-order-state-machine.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/state-diagrams/F08-supplier-invoice-state-machine.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/state-diagrams/F09-journal-entry-state-machine.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/state-diagrams/F10-financial-period-state-machine.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/state-diagrams/F11-tenant-state-machine.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/state-diagrams/F12-subscription-state-machine.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/state-diagrams/F13-saas-invoice-state-machine.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/state-diagrams/F14-saas-payment-state-machine.puml
+- [ ] audit documentations/hospitality-erp-architecture/02-uml/state-diagrams/F15-outbox-event-state-machine.puml
+- [ ] audit documentations/hospitality-erp-architecture/03-database/constraints/constraint-catalog.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/README.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/audit.platform_audit_log.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/billing.billing_period.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/billing.saas_invoice.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/billing.saas_invoice_line.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/billing.saas_payment.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/billing.saas_payment_allocation.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/billing.saas_tax_rule.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/billing.usage_adjustment.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/billing.usage_rate.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/billing.usage_record.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/billing.usage_summary.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.account.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.accounting_book.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.ap_invoice.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.ar_invoice.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.asset.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.asset_category.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.asset_depreciation.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.bank_account.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.bank_reconciliation.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.budget.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.consolidation_group.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.consolidation_group_member.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.cost_center.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.deposit_policy.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.elimination_entry.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.financial_period.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.intercompany_transaction.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.journal_entry.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.journal_line.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.payment.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.payment_allocation.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.tax_code.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.tax_component.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/finance.tax_rule.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/guests.deposit.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/guests.folio.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/guests.folio_authorization.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/guests.folio_line.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/guests.folio_line_tax.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/guests.folio_payment.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/guests.guest_profile.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/guests.payment_allocation.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/guests.refund.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/guests.reservation_guest.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.attendance_record.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.employee.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.employee_assignment.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.employee_compensation.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.employee_expense.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.employee_expense_line.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.employment_contract.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.expense_category.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.leave_balance.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.leave_request.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.leave_transaction.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.leave_type.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.payroll_component.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.payroll_line_detail.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.payroll_run.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.payroll_run_line.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.position.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.shift.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/hr.shift_assignment.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/identity.password_reset_token.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/identity.permission.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/identity.role.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/identity.role_permission.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/identity.scoped_role_assignment.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/identity.sensitive_action_approval.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/identity.tenant_invitation.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/identity.tenant_membership.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/identity.tenant_membership_role.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/identity.user.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/identity.user_credential.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/identity.user_session.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/integrations.background_job.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/integrations.integration_connection.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/integrations.integration_log.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/integrations.outbox_dead_letter.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/integrations.outbox_event.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/integrations.webhook_delivery.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/integrations.webhook_endpoint.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/inventory.batch.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/inventory.category.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/inventory.cost_layer.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/inventory.item.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/inventory.location.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/inventory.reorder_rule.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/inventory.stock_balance.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/inventory.stock_count.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/inventory.stock_count_line.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/inventory.stock_movement.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/inventory.uom.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/inventory.uom_conversion.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/inventory.warehouse.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/laundry.job.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/laundry.job_event.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/laundry.job_line.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/laundry.linen_batch.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/laundry.linen_condition.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/laundry.linen_condition_log.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/laundry.linen_condition_transition.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/laundry.linen_exception.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/laundry.linen_type.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/laundry.provider.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/laundry.provider_price.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/notifications.notification.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/notifications.notification_delivery.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/notifications.notification_template.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/operations.asset_condition.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/operations.asset_condition_log.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/operations.housekeeping_schedule.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/operations.housekeeping_status.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/operations.housekeeping_task.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/operations.housekeeping_task_type.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/operations.maintenance_asset.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/operations.maintenance_asset_category.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/operations.maintenance_request.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/operations.maintenance_schedule.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/operations.maintenance_schedule_run.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/operations.room_inspection.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/operations.room_inspection_item.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/operations.room_status.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/operations.room_status_log.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/operations.work_order.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/operations.work_order_line.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/organization.business_registration.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/organization.legal_entity.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/organization.organization.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/organization.organization_setting.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/platform.module.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/platform.plan.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/platform.plan_module.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/platform.platform_admin.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/platform.platform_setting.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/platform.usage_metric.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/pms.accommodation_category.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/pms.accommodation_unit.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/pms.accommodation_unit_attribute.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/pms.availability_block.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/pms.rate.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/pms.rate_plan.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/pms.rate_plan_version.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/pms.reservation.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/pms.reservation_change.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/pms.reservation_nightly_rate.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/pms.reservation_status.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/pms.reservation_status_transition.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/pms.season.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/procurement.goods_receipt.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/procurement.goods_receipt_line.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/procurement.purchase_approval.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/procurement.purchase_order.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/procurement.purchase_order_line.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/procurement.purchase_request.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/procurement.purchase_request_line.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/procurement.supplier.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/procurement.supplier_contact.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/procurement.supplier_invoice.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/procurement.supplier_invoice_line.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/procurement.supplier_payment_request.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/procurement.supplier_return.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/procurement.supplier_return_line.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/procurement.supplier_statement.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/property.department.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/property.property.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/property.property_legal_entity.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/property.property_setting.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.folio_charge_request.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.ingredient_consumption.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.kitchen_ticket.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.kitchen_ticket_line.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.meal_package.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.meal_package_item.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.meal_package_revision.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.meal_package_revision_item.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.menu.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.menu_item.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.menu_item_price.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.menu_item_recipe.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.menu_section.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.menu_section_item.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.order_discount.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.order_line.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.order_line_tax.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.order_status.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.outlet.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.payment.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.recipe.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.recipe_version.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.recipe_version_ingredient.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.sales_order.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/restaurant.waste_record.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/tenancy.subscription.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/tenancy.subscription_change.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/tenancy.subscription_module.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/tenancy.subscription_property_fee.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/tenancy.tenant.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/data-dictionary/tenancy.tenant_setting.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/erd/C01-platform-and-tenancy.mmd
+- [ ] audit documentations/hospitality-erp-architecture/03-database/erd/C02-organization-and-property.mmd
+- [ ] audit documentations/hospitality-erp-architecture/03-database/erd/C03-identity-and-access.mmd
+- [ ] audit documentations/hospitality-erp-architecture/03-database/erd/C04-pms-core.mmd
+- [ ] audit documentations/hospitality-erp-architecture/03-database/erd/C05-guests-and-folios.mmd
+- [ ] audit documentations/hospitality-erp-architecture/03-database/erd/C06-restaurant-and-pos.mmd
+- [ ] audit documentations/hospitality-erp-architecture/03-database/erd/C07-meal-packages-and-recipes.mmd
+- [ ] audit documentations/hospitality-erp-architecture/03-database/erd/C08-inventory.mmd
+- [ ] audit documentations/hospitality-erp-architecture/03-database/erd/C09-procurement-and-suppliers.mmd
+- [ ] audit documentations/hospitality-erp-architecture/03-database/erd/C10-laundry.mmd
+- [ ] audit documentations/hospitality-erp-architecture/03-database/erd/C11-finance.mmd
+- [ ] audit documentations/hospitality-erp-architecture/03-database/erd/C12-hr.mmd
+- [ ] audit documentations/hospitality-erp-architecture/03-database/erd/C13-housekeeping-and-maintenance.mmd
+- [ ] audit documentations/hospitality-erp-architecture/03-database/erd/C14-saas-billing.mmd
+- [ ] audit documentations/hospitality-erp-architecture/03-database/erd/C15-integrations-notifications-and-audit.mmd
+- [ ] audit documentations/hospitality-erp-architecture/03-database/indexes/index-catalog.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/schema-definitions/00-database-conventions.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/schema-definitions/billing.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/schema-definitions/finance.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/schema-definitions/guests-folios.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/schema-definitions/hr.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/schema-definitions/identity-access.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/schema-definitions/integrations.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/schema-definitions/inventory.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/schema-definitions/laundry.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/schema-definitions/meal-packages-recipes.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/schema-definitions/operations.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/schema-definitions/organization-property.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/schema-definitions/platform-tenancy.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/schema-definitions/pms.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/schema-definitions/procurement-suppliers.md
+- [ ] audit documentations/hospitality-erp-architecture/03-database/schema-definitions/restaurant-pos.md
+- [ ] audit documentations/hospitality-erp-architecture/04-business-processes/finance/H05-monthly-financial-close.mmd
+- [ ] audit documentations/hospitality-erp-architecture/04-business-processes/finance/H09-group-consolidation.mmd
+- [ ] audit documentations/hospitality-erp-architecture/04-business-processes/finance/H10-saas-subscription-billing.mmd
+- [ ] audit documentations/hospitality-erp-architecture/04-business-processes/hr/H06-payroll-to-payment.mmd
+- [ ] audit documentations/hospitality-erp-architecture/04-business-processes/laundry/H08-laundry-operations.mmd
+- [ ] audit documentations/hospitality-erp-architecture/04-business-processes/operations/H07-housekeeping-daily-operations.mmd
+- [ ] audit documentations/hospitality-erp-architecture/04-business-processes/procurement/H04-procure-to-pay.mmd
+- [ ] audit documentations/hospitality-erp-architecture/04-business-processes/reservation/H01-reservation-to-check-in.mmd
+- [ ] audit documentations/hospitality-erp-architecture/04-business-processes/reservation/H02-check-out-to-folio-settlement.mmd
+- [ ] audit documentations/hospitality-erp-architecture/04-business-processes/restaurant/H03-restaurant-service-to-folio-charge.mmd
+- [ ] audit documentations/hospitality-erp-architecture/05-security/authentication/G02-authentication-and-session.mmd
+- [ ] audit documentations/hospitality-erp-architecture/05-security/authorization/G03-authorization-decision.mmd
+- [ ] audit documentations/hospitality-erp-architecture/05-security/authorization/G04-sensitive-action-approval.mmd
+- [ ] audit documentations/hospitality-erp-architecture/05-security/backup-recovery/G06-backup-and-recovery.mmd
+- [ ] audit documentations/hospitality-erp-architecture/05-security/data-flow/G05-audit-trail.mmd
+- [ ] audit documentations/hospitality-erp-architecture/05-security/data-flow/G07-secrets-and-credentials.mmd
+- [ ] audit documentations/hospitality-erp-architecture/05-security/data-flow/G08-data-classification-and-retention.mmd
+- [ ] audit documentations/hospitality-erp-architecture/05-security/data-flow/G09-financial-controls-and-segregation-of-duties.mmd
+- [ ] audit documentations/hospitality-erp-architecture/05-security/data-flow/G10-pii-and-guest-data-protection.mmd
+- [ ] audit documentations/hospitality-erp-architecture/05-security/tenant-isolation/G01-tenant-isolation.mmd
+- [ ] audit documentations/hospitality-erp-architecture/06-api/api-overview.md
+- [ ] audit documentations/hospitality-erp-architecture/06-api/endpoint-catalog.md
+- [ ] audit documentations/hospitality-erp-architecture/06-api/event-catalog.md
+- [ ] audit documentations/hospitality-erp-architecture/07-technology/development-environment.md
+- [ ] audit documentations/hospitality-erp-architecture/07-technology/infrastructure.md
+- [ ] audit documentations/hospitality-erp-architecture/07-technology/technology-stack.md
+- [ ] audit documentations/hospitality-erp-architecture/08-development/development-roadmap.md
+- [ ] audit documentations/hospitality-erp-architecture/09-validation/architecture-review.md
+- [ ] audit documentations/hospitality-erp-architecture/09-validation/diagram-inventory.md
+- [ ] audit documentations/hospitality-erp-architecture/09-validation/final-validation-report.md
+- [ ] audit documentations/hospitality-erp-architecture/09-validation/open-decisions.md
+- [ ] audit documentations/hospitality-erp-architecture/09-validation/render-log.md
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/drawio/A02-high-level-architecture.drawio
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/drawio/A10-production-deployment.drawio
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/drawio/G04-sensitive-action-approval.drawio
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/drawio/G10-pii-and-guest-data-protection.drawio
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/drawio/H09-group-consolidation.drawio
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/A01-system-context.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/A02-high-level-architecture.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/A03-modular-monolith.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/A04-module-dependency.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/A05-tenant-organization-hierarchy.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/A06-multi-property.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/A07-user-access-authorization.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/A08-external-integration.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/A09-event-driven-communication.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/A10-production-deployment.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/B01-platform-and-saas.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/B02-organization-and-legal-entities.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/B03-property-and-department.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/B04-property-and-legal-entity-mapping.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/B05-property-settings-and-department-role-scopes.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/B06-user-membership-and-role.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/B07-invitation-and-session.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/B08-accommodation-unit-and-room-type.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/B09-rate-plan-season-and-rate.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/B10-reservation-lifecycle-and-status.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/B11-guest-profile-and-folio.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/B12-restaurant-order-and-pos.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/B13-meal-packages-and-recipes.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/B14-inventory-item-and-stock-movement.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/B15-procurement-and-supplier.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/B16-laundry-job-linen-and-provider.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/B17-finance-ledger-and-accounting-book.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/C01-platform-and-tenancy.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/C02-organization-and-property.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/C03-identity-and-access.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/C04-pms-core.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/C05-guests-and-folios.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/C06-restaurant-and-pos.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/C07-meal-packages-and-recipes.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/C08-inventory.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/C09-procurement-and-suppliers.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/C10-laundry.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/C11-finance.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/C12-hr.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/C13-housekeeping-and-maintenance.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/C14-saas-billing.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/C15-integrations-notifications-and-audit.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D01-guest-check-in.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D02-guest-check-out.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D03-reservation-creation-and-confirmation.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D04-reservation-cancellation-and-no-show.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D05-room-assignment-and-move.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D06-folio-charge-posting.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D07-folio-payment-and-allocation.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D08-deposit-receipt-and-application.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D09-refund-approval-and-processing.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D10-restaurant-order-lifecycle.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D11-kitchen-ticket-preparation.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D12-inventory-receipt-from-goods-receipt.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D13-stock-issue-and-consumption.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D14-stock-count-and-adjustment.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D15-purchase-request-and-approval.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D16-supplier-invoice-and-three-way-match.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D17-supplier-payment-request-and-execution.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D18-journal-entry-posting.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D19-journal-reversal.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D20-bank-reconciliation.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D21-fixed-asset-acquisition-and-depreciation.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D22-linen-condition-change.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D23-laundry-job-dispatch-and-return.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D24-housekeeping-room-status-update.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D25-maintenance-request-to-work-order.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D26-hr-employee-onboarding.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D27-attendance-recording-and-correction.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D28-leave-request-and-balance-update.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D29-payroll-run-calculation-and-posting.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D30-employee-expense-reimbursement.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D31-subscription-change-and-saas-invoice.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D32-saas-payment-and-allocation.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D33-outbox-event-dispatch-and-retry.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/D34-tenant-provisioning-and-invitation.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/E01-reservation-booking.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/E02-guest-check-in.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/E03-guest-check-out.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/E04-reservation-cancellation.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/E05-housekeeping-cleaning-workflow.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/E06-restaurant-order-fulfilment.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/E07-stock-receipt-and-put-away.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/E08-stock-issue-and-consumption.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/E09-stock-count-and-adjustment.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/E10-purchase-request-to-purchase-order.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/E11-supplier-invoice-three-way-match.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/E12-journal-entry-preparation-and-posting.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/E13-tenant-provisioning.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/E14-platform-admin-operation.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/E15-module-activation.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/F01-reservation-state-machine.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/F02-folio-state-machine.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/F03-sales-order-state-machine.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/F04-linen-condition-state-machine.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/F05-laundry-job-state-machine.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/F06-stock-movement-state-machine.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/F07-purchase-order-state-machine.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/F08-supplier-invoice-state-machine.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/F09-journal-entry-state-machine.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/F10-financial-period-state-machine.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/F11-tenant-state-machine.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/F12-subscription-state-machine.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/F13-saas-invoice-state-machine.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/F14-saas-payment-state-machine.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/F15-outbox-event-state-machine.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/G01-tenant-isolation.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/G02-authentication-and-session.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/G03-authorization-decision.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/G04-sensitive-action-approval.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/G05-audit-trail.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/G06-backup-and-recovery.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/G07-secrets-and-credentials.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/G08-data-classification-and-retention.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/G09-financial-controls-and-segregation-of-duties.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/G10-pii-and-guest-data-protection.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/H01-reservation-to-check-in.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/H02-check-out-to-folio-settlement.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/H03-restaurant-service-to-folio-charge.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/H04-procure-to-pay.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/H05-monthly-financial-close.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/H06-payroll-to-payment.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/H07-housekeeping-daily-operations.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/H08-laundry-operations.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/H09-group-consolidation.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/pdf/H10-saas-subscription-billing.pdf
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/A01-system-context.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/A02-high-level-architecture.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/A03-modular-monolith.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/A04-module-dependency.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/A05-tenant-organization-hierarchy.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/A06-multi-property.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/A07-user-access-authorization.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/A08-external-integration.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/A09-event-driven-communication.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/A10-production-deployment.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/B01-platform-and-saas.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/B02-organization-and-legal-entities.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/B03-property-and-department.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/B04-property-and-legal-entity-mapping.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/B05-property-settings-and-department-role-scopes.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/B06-user-membership-and-role.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/B07-invitation-and-session.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/B08-accommodation-unit-and-room-type.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/B09-rate-plan-season-and-rate.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/B10-reservation-lifecycle-and-status.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/B11-guest-profile-and-folio.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/B12-restaurant-order-and-pos.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/B13-meal-packages-and-recipes.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/B14-inventory-item-and-stock-movement.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/B15-procurement-and-supplier.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/B16-laundry-job-linen-and-provider.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/B17-finance-ledger-and-accounting-book.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/C01-platform-and-tenancy.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/C02-organization-and-property.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/C03-identity-and-access.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/C04-pms-core.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/C05-guests-and-folios.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/C06-restaurant-and-pos.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/C07-meal-packages-and-recipes.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/C08-inventory.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/C09-procurement-and-suppliers.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/C10-laundry.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/C11-finance.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/C12-hr.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/C13-housekeeping-and-maintenance.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/C14-saas-billing.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/C15-integrations-notifications-and-audit.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D01-guest-check-in.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D02-guest-check-out.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D03-reservation-creation-and-confirmation.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D04-reservation-cancellation-and-no-show.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D05-room-assignment-and-move.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D06-folio-charge-posting.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D07-folio-payment-and-allocation.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D08-deposit-receipt-and-application.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D09-refund-approval-and-processing.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D10-restaurant-order-lifecycle.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D11-kitchen-ticket-preparation.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D12-inventory-receipt-from-goods-receipt.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D13-stock-issue-and-consumption.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D14-stock-count-and-adjustment.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D15-purchase-request-and-approval.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D16-supplier-invoice-and-three-way-match.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D17-supplier-payment-request-and-execution.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D18-journal-entry-posting.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D19-journal-reversal.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D20-bank-reconciliation.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D21-fixed-asset-acquisition-and-depreciation.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D22-linen-condition-change.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D23-laundry-job-dispatch-and-return.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D24-housekeeping-room-status-update.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D25-maintenance-request-to-work-order.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D26-hr-employee-onboarding.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D27-attendance-recording-and-correction.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D28-leave-request-and-balance-update.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D29-payroll-run-calculation-and-posting.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D30-employee-expense-reimbursement.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D31-subscription-change-and-saas-invoice.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D32-saas-payment-and-allocation.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D33-outbox-event-dispatch-and-retry.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/D34-tenant-provisioning-and-invitation.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/E01-reservation-booking.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/E02-guest-check-in.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/E03-guest-check-out.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/E04-reservation-cancellation.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/E05-housekeeping-cleaning-workflow.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/E06-restaurant-order-fulfilment.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/E07-stock-receipt-and-put-away.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/E08-stock-issue-and-consumption.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/E09-stock-count-and-adjustment.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/E10-purchase-request-to-purchase-order.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/E11-supplier-invoice-three-way-match.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/E12-journal-entry-preparation-and-posting.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/E13-tenant-provisioning.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/E14-platform-admin-operation.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/E15-module-activation.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/F01-reservation-state-machine.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/F02-folio-state-machine.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/F03-sales-order-state-machine.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/F04-linen-condition-state-machine.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/F05-laundry-job-state-machine.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/F06-stock-movement-state-machine.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/F07-purchase-order-state-machine.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/F08-supplier-invoice-state-machine.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/F09-journal-entry-state-machine.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/F10-financial-period-state-machine.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/F11-tenant-state-machine.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/F12-subscription-state-machine.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/F13-saas-invoice-state-machine.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/F14-saas-payment-state-machine.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/F15-outbox-event-state-machine.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/G01-tenant-isolation.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/G02-authentication-and-session.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/G03-authorization-decision.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/G04-sensitive-action-approval.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/G05-audit-trail.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/G06-backup-and-recovery.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/G07-secrets-and-credentials.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/G08-data-classification-and-retention.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/G09-financial-controls-and-segregation-of-duties.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/G10-pii-and-guest-data-protection.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/H01-reservation-to-check-in.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/H02-check-out-to-folio-settlement.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/H03-restaurant-service-to-folio-charge.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/H04-procure-to-pay.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/H05-monthly-financial-close.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/H06-payroll-to-payment.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/H07-housekeeping-daily-operations.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/H08-laundry-operations.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/H09-group-consolidation.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/png/H10-saas-subscription-billing.png
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/A01-system-context.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/A02-high-level-architecture.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/A03-modular-monolith.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/A04-module-dependency.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/A05-tenant-organization-hierarchy.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/A06-multi-property.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/A07-user-access-authorization.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/A08-external-integration.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/A09-event-driven-communication.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/A10-production-deployment.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/B01-platform-and-saas.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/B02-organization-and-legal-entities.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/B03-property-and-department.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/B04-property-and-legal-entity-mapping.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/B05-property-settings-and-department-role-scopes.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/B06-user-membership-and-role.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/B07-invitation-and-session.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/B08-accommodation-unit-and-room-type.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/B09-rate-plan-season-and-rate.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/B10-reservation-lifecycle-and-status.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/B11-guest-profile-and-folio.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/B12-restaurant-order-and-pos.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/B13-meal-packages-and-recipes.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/B14-inventory-item-and-stock-movement.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/B15-procurement-and-supplier.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/B16-laundry-job-linen-and-provider.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/B17-finance-ledger-and-accounting-book.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/C01-platform-and-tenancy.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/C02-organization-and-property.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/C03-identity-and-access.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/C04-pms-core.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/C05-guests-and-folios.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/C06-restaurant-and-pos.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/C07-meal-packages-and-recipes.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/C08-inventory.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/C09-procurement-and-suppliers.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/C10-laundry.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/C11-finance.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/C12-hr.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/C13-housekeeping-and-maintenance.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/C14-saas-billing.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/C15-integrations-notifications-and-audit.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D01-guest-check-in.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D02-guest-check-out.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D03-reservation-creation-and-confirmation.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D04-reservation-cancellation-and-no-show.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D05-room-assignment-and-move.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D06-folio-charge-posting.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D07-folio-payment-and-allocation.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D08-deposit-receipt-and-application.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D09-refund-approval-and-processing.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D10-restaurant-order-lifecycle.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D11-kitchen-ticket-preparation.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D12-inventory-receipt-from-goods-receipt.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D13-stock-issue-and-consumption.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D14-stock-count-and-adjustment.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D15-purchase-request-and-approval.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D16-supplier-invoice-and-three-way-match.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D17-supplier-payment-request-and-execution.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D18-journal-entry-posting.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D19-journal-reversal.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D20-bank-reconciliation.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D21-fixed-asset-acquisition-and-depreciation.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D22-linen-condition-change.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D23-laundry-job-dispatch-and-return.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D24-housekeeping-room-status-update.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D25-maintenance-request-to-work-order.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D26-hr-employee-onboarding.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D27-attendance-recording-and-correction.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D28-leave-request-and-balance-update.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D29-payroll-run-calculation-and-posting.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D30-employee-expense-reimbursement.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D31-subscription-change-and-saas-invoice.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D32-saas-payment-and-allocation.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D33-outbox-event-dispatch-and-retry.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/D34-tenant-provisioning-and-invitation.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/E01-reservation-booking.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/E02-guest-check-in.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/E03-guest-check-out.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/E04-reservation-cancellation.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/E05-housekeeping-cleaning-workflow.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/E06-restaurant-order-fulfilment.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/E07-stock-receipt-and-put-away.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/E08-stock-issue-and-consumption.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/E09-stock-count-and-adjustment.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/E10-purchase-request-to-purchase-order.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/E11-supplier-invoice-three-way-match.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/E12-journal-entry-preparation-and-posting.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/E13-tenant-provisioning.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/E14-platform-admin-operation.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/E15-module-activation.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/F01-reservation-state-machine.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/F02-folio-state-machine.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/F03-sales-order-state-machine.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/F04-linen-condition-state-machine.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/F05-laundry-job-state-machine.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/F06-stock-movement-state-machine.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/F07-purchase-order-state-machine.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/F08-supplier-invoice-state-machine.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/F09-journal-entry-state-machine.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/F10-financial-period-state-machine.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/F11-tenant-state-machine.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/F12-subscription-state-machine.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/F13-saas-invoice-state-machine.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/F14-saas-payment-state-machine.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/F15-outbox-event-state-machine.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/G01-tenant-isolation.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/G02-authentication-and-session.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/G03-authorization-decision.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/G04-sensitive-action-approval.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/G05-audit-trail.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/G06-backup-and-recovery.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/G07-secrets-and-credentials.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/G08-data-classification-and-retention.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/G09-financial-controls-and-segregation-of-duties.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/G10-pii-and-guest-data-protection.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/H01-reservation-to-check-in.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/H02-check-out-to-folio-settlement.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/H03-restaurant-service-to-folio-charge.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/H04-procure-to-pay.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/H05-monthly-financial-close.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/H06-payroll-to-payment.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/H07-housekeeping-daily-operations.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/H08-laundry-operations.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/H09-group-consolidation.svg
+- [ ] audit documentations/hospitality-erp-architecture/10-exports/svg/H10-saas-subscription-billing.svg
+- [ ] audit documentations/hospitality-erp-architecture/README.md
+- [ ] audit documentations/hospitality-erp-architecture/scripts/generate-documentation/generate_constraint_index_catalogs.py
+- [ ] audit documentations/hospitality-erp-architecture/scripts/generate-documentation/generate_data_dictionary.py
+- [ ] audit documentations/hospitality-erp-architecture/scripts/render-diagrams/export_pdfs.py
+- [ ] audit documentations/hospitality-erp-architecture/scripts/render-diagrams/package-lock.json
+- [ ] audit documentations/hospitality-erp-architecture/scripts/render-diagrams/package.json
+- [ ] audit documentations/hospitality-erp-architecture/scripts/render-diagrams/plantuml.jar
+- [ ] audit documentations/hospitality-erp-architecture/scripts/render-diagrams/render_all.py
+- [ ] audit documentations/hospitality-erp-architecture/scripts/render-diagrams/smoke-test/smoke.mmd
+- [ ] audit documentations/hospitality-erp-architecture/scripts/render-diagrams/smoke-test/smoke.puml
+- [ ] audit documentations/hospitality-erp-architecture/scripts/validate-documentation.py
+- [ ] audit hospitality-erp/docs/ui/component-inventory.md
+- [ ] audit hospitality-erp/docs/ui/progress.md
+- [ ] audit hospitality-erp/docs/ui/project-structure-audit.md
+- [ ] audit hospitality-erp/docs/ui/route-inventory.md
+- [ ] audit hospitality-erp/docs/ui/ux-workflow-audit.md
+- [ ] audit hospitality-erp/docs/ui/visual-audit.md
+- [ ] audit hospitality-erp/frontend/README.md
+- [ ] audit hospitality-erp/frontend/e2e/access.spec.ts
+- [ ] audit hospitality-erp/frontend/e2e/helpers.ts
+- [ ] audit hospitality-erp/frontend/e2e/login.spec.ts
+- [ ] audit hospitality-erp/frontend/e2e/pos.spec.ts
+- [ ] audit hospitality-erp/frontend/src/App.tsx
+- [ ] audit hospitality-erp/frontend/src/api.test.ts
+- [ ] audit hospitality-erp/frontend/src/api.ts
+- [ ] audit hospitality-erp/frontend/src/api/client.ts
+- [ ] audit hospitality-erp/frontend/src/api/contract.test.ts
+- [ ] audit hospitality-erp/frontend/src/api/msw.test.ts

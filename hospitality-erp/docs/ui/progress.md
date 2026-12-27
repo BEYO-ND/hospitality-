@@ -10,8 +10,8 @@ Legend: `- [ ]` Pending, `- [x]` Completed.
 - [x] 01.05 — UX Workflow Audit
 
 ## Phase 02 — Global Design Foundation
-- [ ] 02.01 — Color System
-- [ ] 02.02 — Typography System
+- [x] 02.01 — Color System
+- [x] 02.02 — Typography System
 - [ ] 02.03 — Spacing System
 - [ ] 02.04 — Borders and Shadows
 - [ ] 02.05 — Global Styling Cleanup
