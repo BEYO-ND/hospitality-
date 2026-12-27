@@ -677,6 +677,7 @@ export const messages = {
   "home.unknownProperty": "Unknown property",
   "home.heatmapCaption": "Occupancy heatmap by property and date",
   "home.revenueCaption": "Revenue mix by line type",
+  "home.share": "Share",
   "home.donutLabel": "Revenue mix donut chart",
   "home.cellTitle": "{property} · {date} · {rooms} rooms",
   "home.cellSr": "{date}: {rooms} rooms occupied",

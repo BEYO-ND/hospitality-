@@ -54,6 +54,11 @@ test("renders the KPIs from the reports", async () => {
   expect(screen.getByText("Reservations staying now")).toBeInTheDocument();
 });
 
+test("shows revenue mix shares in the analytics legend", async () => {
+  renderWithQuery(<Home token="t" />);
+  expect((await screen.findAllByText("100.0%")).length).toBeGreaterThan(0);
+});
+
 test("one-click check-in calls the reservation action", async () => {
   renderWithQuery(<Home token="t" />);
   const button = await screen.findByRole("button", { name: "Check in RSV-2" });

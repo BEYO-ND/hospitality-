@@ -20,7 +20,7 @@ import { CountUp } from "../components/ui/count-up";
 import { Skeleton } from "../components/ui/skeleton";
 import { StatCard } from "../components/ui/stat-card";
 import { toast } from "../components/ui/toast";
-import { formatDate, formatMoney } from "../lib/format";
+import { formatDate, formatMoney, formatPercent } from "../lib/format";
 import { addDaysIso, todayIso } from "../lib/dates";
 import { t } from "../i18n/messages";
 import { cn } from "../lib/utils";
@@ -567,6 +567,9 @@ export function Home({ token, onNavigate }: Props) {
                     />
                     <span className="truncate text-ink">{segment.label.replaceAll("_", " ")}</span>
                     <span className="ml-auto tabular-nums text-muted">{formatMoney(segment.value)}</span>
+                    <span className="w-12 text-right text-xs tabular-nums text-muted">
+                      {formatPercent(segment.fraction * 100)}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -577,6 +580,7 @@ export function Home({ token, onNavigate }: Props) {
                   <tr>
                     <th scope="col">{t("reports.lineType")}</th>
                     <th scope="col">{t("reports.amount")}</th>
+                    <th scope="col">{t("home.share")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -584,6 +588,7 @@ export function Home({ token, onNavigate }: Props) {
                     <tr key={segment.label}>
                       <td>{segment.label}</td>
                       <td>{formatMoney(segment.value)}</td>
+                      <td>{formatPercent(segment.fraction * 100)}</td>
                     </tr>
                   ))}
                 </tbody>
