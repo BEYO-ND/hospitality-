@@ -31,7 +31,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
   const queryClient = useQueryClient();
   const [selectedDate, setSelectedDate] = useState(today);
   const [selectedProperty, setSelectedProperty] = useState<string>("");
-  const [checkoutReservation, setCheckoutReservation] = useState<Reservation | null>(null);
+  const [pendingAction, setPendingAction] = useState<{ reservation: Reservation; action: "check-in" | "check-out" } | null>(null);
 
   const properties = useQuery({
     queryKey: ["properties"],
@@ -109,7 +109,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
         </div>
 
         <div className="mb-3 flex items-baseline justify-between">
-          <span className="text-sm text-muted">Balance</span>
+          <span className="text-sm text-muted">{t("frontdesk.balance")}</span>
           <span className="font-semibold text-ink">{formatMoney(reservation.total_amount)}</span>
         </div>
 
@@ -118,22 +118,30 @@ export function FrontDesk({ token, onNavigate }: Props) {
             variant={isArrival ? "default" : "secondary"}
             className="w-full"
             disabled={transition.isPending}
-            onClick={() => {
-              if (isDeparture) setCheckoutReservation(reservation);
-              else transition.mutate({ id: reservation.id, action: "check-in" });
-            }}
+            onClick={() =>
+              setPendingAction({ reservation, action: isArrival ? "check-in" : "check-out" })
+            }
           >
             {isArrival ? t("home.checkIn") : t("home.checkOut")}
           </Button>
         )}
 
-        <Button
-          variant="ghost"
-          className="mt-2 w-full text-xs"
-          onClick={() => onNavigate?.("reservations")}
-        >
-          View details
-        </Button>
+        {onNavigate ? (
+          <Button
+            variant="ghost"
+            className="mt-2 w-full text-xs"
+            onClick={() => onNavigate("reservations")}
+          >
+            {t("frontdesk.viewDetails")}
+          </Button>
+        ) : (
+          <a
+            href="#reservations"
+            className="mt-2 inline-flex min-h-8 w-full items-center justify-center rounded-control px-3 text-xs font-medium text-muted transition-colors hover:bg-canvas hover:text-ink"
+          >
+            {t("frontdesk.viewDetails")}
+          </a>
+        )}
       </div>
     );
   }
@@ -179,12 +187,16 @@ export function FrontDesk({ token, onNavigate }: Props) {
       <Section title={t("frontdesk.filters")} actions={null}>
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
+            <label htmlFor="frontdesk-date" className="type-caption">
+              {t("frontdesk.date")}
+            </label>
             <Calendar size={16} aria-hidden="true" className="text-muted" />
             <input
+              id="frontdesk-date"
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink"
+              className="min-h-11 rounded-control border border-line bg-surface px-3 text-sm text-ink"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -203,20 +215,36 @@ export function FrontDesk({ token, onNavigate }: Props) {
 
       {/* Stats */}
       <ConfirmDialog
-        open={checkoutReservation !== null}
-        title={t("frontdesk.checkoutConfirmTitle", { code: checkoutReservation?.code ?? "" })}
-        description={t("frontdesk.checkoutConfirmDescription", {
-          guest: checkoutReservation?.guest_name || t("guests.name"),
-          room: checkoutReservation?.accommodation_unit_name || t("reservations.noUnit"),
-        })}
-        confirmLabel={t("frontdesk.checkoutConfirmButton")}
+        open={pendingAction !== null}
+        title={
+          pendingAction?.action === "check-in"
+            ? t("frontdesk.checkinConfirmTitle", { code: pendingAction.reservation.code })
+            : t("frontdesk.checkoutConfirmTitle", { code: pendingAction?.reservation.code ?? "" })
+        }
+        description={
+          pendingAction?.action === "check-in"
+            ? t("frontdesk.checkinConfirmDescription", {
+                guest: pendingAction.reservation.guest_name || t("guests.name"),
+                room: pendingAction.reservation.accommodation_unit_name || t("reservations.noUnit"),
+              })
+            : t("frontdesk.checkoutConfirmDescription", {
+                guest: pendingAction?.reservation.guest_name || t("guests.name"),
+                room: pendingAction?.reservation.accommodation_unit_name || t("reservations.noUnit"),
+              })
+        }
+        confirmLabel={
+          pendingAction?.action === "check-in"
+            ? t("frontdesk.checkinConfirmButton")
+            : t("frontdesk.checkoutConfirmButton")
+        }
+        confirmVariant={pendingAction?.action === "check-in" ? "default" : "danger"}
         busy={transition.isPending}
-        onCancel={() => setCheckoutReservation(null)}
+        onCancel={() => setPendingAction(null)}
         onConfirm={() => {
-          if (checkoutReservation) {
+          if (pendingAction) {
             transition.mutate(
-              { id: checkoutReservation.id, action: "check-out" },
-              { onSettled: () => setCheckoutReservation(null) },
+              { id: pendingAction.reservation.id, action: pendingAction.action },
+              { onSettled: () => setPendingAction(null) },
             );
           }
         }}

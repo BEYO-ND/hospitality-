@@ -845,6 +845,12 @@ export const messages = {
   "frontdesk.checkoutConfirmDescription":
     "Check out {guest} from {room}. This closes the stay and marks the room ready for cleaning.",
   "frontdesk.checkoutConfirmButton": "Check out guest",
+  "frontdesk.checkinConfirmTitle": "Check in {code}?",
+  "frontdesk.checkinConfirmDescription": "Confirm the arrival of {guest} into {room}.",
+  "frontdesk.checkinConfirmButton": "Check in guest",
+  "frontdesk.date": "Date",
+  "frontdesk.balance": "Balance",
+  "frontdesk.viewDetails": "View details",
   "frontdesk.filters": "Filters",
   "frontdesk.allProperties": "All properties",
   "inbox.label": "Notifications",
