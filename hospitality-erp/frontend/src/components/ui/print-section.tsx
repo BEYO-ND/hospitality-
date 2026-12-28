@@ -63,7 +63,7 @@ export function PrintSection({
       aria-label={onClose ? title : undefined}
       className="fixed inset-0 z-[60] overflow-auto bg-deep/40 p-3 backdrop-blur-sm print:static print:inset-auto print:z-auto print:overflow-visible print:bg-white print:p-0 print:backdrop-blur-0 [--color-ink:17_17_17] [--color-muted:82_82_82] [--color-line:229_229_229] [--color-canvas:250_250_250] [--color-brand-strong:194_65_12] [--color-brand-soft:255_237_213]"
     >
-      <div className="relative mx-auto w-full max-w-4xl rounded-card border border-line bg-white p-5 text-ink shadow-overlay print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none sm:p-8">
+      <div className="relative mx-auto w-full max-w-4xl rounded-card border border-line bg-white p-5 text-ink shadow-overlay print:max-w-none print:rounded-none print:shadow-none sm:p-8">
         {onClose && (
           <button
             type="button"

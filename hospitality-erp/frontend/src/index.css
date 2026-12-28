@@ -585,6 +585,18 @@
   #print-section * {
     color: inherit;
   }
+  #print-section,
+  #print-section * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  /* Keep the letterhead, meta block and footer together on one page. */
+  #print-section header,
+  #print-section footer,
+  #print-section dl,
+  #print-section > div.relative {
+    break-inside: avoid;
+  }
   #print-section .text-muted {
     color: rgb(82 82 82) !important;
   }
