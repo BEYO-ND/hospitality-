@@ -238,11 +238,11 @@ export function Login({ onLogin }: Props) {
               <p className="mb-2 mt-5 text-xs font-semibold uppercase tracking-[0.24em] text-brand-soft/90">
                 {t("login.eyebrow")}
               </p>
-              <h1 className="font-display text-[2rem] font-medium leading-[1.05] tracking-tight text-white">
+              <p className="font-display text-[2rem] font-medium leading-[1.05] tracking-tight text-white">
                 {t("login.hero.line1")}
                 <br />
                 {t("login.hero.line2")} <span className="text-accent">{t("login.hero.accent")}</span>
-              </h1>
+              </p>
               <p className="mt-3 max-w-sm text-[13px] leading-relaxed text-paper/75">{t("login.hero.subtitle")}</p>
               <div className="mt-4 flex flex-wrap gap-2">
                 {HIGHLIGHTS.slice(0, 2).map((item) => (
@@ -255,14 +255,20 @@ export function Login({ onLogin }: Props) {
             </div>
           </div>
 
-          <div className="rounded-[1.5rem] border border-line/70 bg-surface/95 p-5 shadow-card backdrop-blur-sm sm:p-7 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none md:backdrop-blur-0">
-            <div className="mb-5 md:mb-7">
-              <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-brand-soft/70 px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-brand-strong">
+          <div className="rounded-[1.5rem] border border-line/70 bg-surface/95 p-5 shadow-card backdrop-blur-sm sm:p-7 md:rounded-[1.75rem] md:border md:bg-surface/95 md:p-8 md:shadow-card md:backdrop-blur-sm">
+            <div className="mb-6">
+              <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-brand-soft/70 px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-brand-strong">
                 <ShieldCheck size={ICON.xs} className="text-brand" aria-hidden="true" />
                 {t("login.secure")}
               </p>
-              <h2 className="type-title">{t("app.name")}</h2>
+              <h2 className="type-title">{mode === "invite" ? t("login.acceptSubmit") : t("app.name")}</h2>
               <p className="mt-1.5 text-sm leading-relaxed text-muted">{t("login.welcome")}</p>
+              {tenantCode.trim() ? (
+                <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-line bg-canvas/70 px-3 py-1.5 text-xs text-muted">
+                  <Building2 size={12} className="text-brand-strong" aria-hidden="true" />
+                  <span>{t("login.workspace")}: <span className="font-medium text-ink">{tenantCode.trim()}</span></span>
+                </p>
+              ) : null}
             </div>
 
             <form onSubmit={submit} noValidate className="grid gap-4">
@@ -288,7 +294,7 @@ export function Login({ onLogin }: Props) {
                     setEmail(e.target.value);
                     clearField("email");
                   }}
-                  className="h-12 bg-white/80"
+                  className="h-12 bg-surface/80"
                 />
               </Field>
               <div className="grid gap-1 text-sm font-medium">
@@ -373,10 +379,10 @@ export function Login({ onLogin }: Props) {
               </Button>
             </form>
 
-            <div className="mt-5 flex items-center justify-between gap-3 border-t border-line/70 pt-4">
+            <div className="mt-5 flex flex-col gap-3 border-t border-line/70 pt-4 sm:flex-row sm:items-center sm:justify-between">
               <button
                 type="button"
-                className="min-h-10 rounded-control px-3 py-1.5 text-sm font-medium text-brand-strong underline-offset-4 transition-colors hover:text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="min-h-10 self-start rounded-control px-1 py-1.5 text-sm font-medium text-brand-strong underline-offset-4 transition-colors hover:text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 onClick={() => {
                   setMode((current) => (current === "login" ? "invite" : "login"));
                   setError(null);
@@ -385,7 +391,14 @@ export function Login({ onLogin }: Props) {
               >
                 {mode === "login" ? t("login.acceptInvitation") : t("login.backToSignIn")}
               </button>
-              <span className="hidden text-xs text-muted sm:inline">Protected workspace</span>
+              <p className="text-xs leading-relaxed text-muted">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck size={12} className="text-success" aria-hidden="true" />
+                  {t("login.protectedWorkspace")}
+                </span>
+                <span className="mx-2 text-line" aria-hidden="true">·</span>
+                <span>{t("login.needHelp")}</span>
+              </p>
             </div>
           </div>
         </div>
