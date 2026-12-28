@@ -53,7 +53,10 @@ function renderWithQuery(ui: React.ReactElement) {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  window.location.hash = "";
+});
 
 test("renders reservations returned by the api", async () => {
   renderWithQuery(<Reservations token="test-token" />);
@@ -227,5 +230,47 @@ test("morphs the row into the drawer when view transitions are available", async
     expect(await screen.findByText("Reservation")).toBeInTheDocument();
   } finally {
     delete (document as unknown as Record<string, unknown>).startViewTransition;
+  }
+});
+
+test("opens the reservation drawer from a ?reservation= deep link", async () => {
+  window.location.hash = "#reservations?reservation=1";
+  try {
+    renderWithQuery(<Reservations token="t" />);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("RSV-1");
+  } finally {
+    window.location.hash = "";
+  }
+});
+
+test("prefills the guest profile from a ?new=1&guest= deep link", async () => {
+  window.location.hash = "#reservations?new=1&guest=g1";
+  try {
+    const { listGuestProfiles } = await import("../api");
+    vi.mocked(listGuestProfiles).mockResolvedValueOnce([
+      {
+        id: "g1",
+        name: "Ada Guest",
+        guest_type: "individual",
+        first_name: "Ada",
+        last_name: "Guest",
+        company_name: null,
+        email: "ada@example.com",
+        phone: null,
+        id_type: null,
+        id_number: null,
+        date_of_birth: null,
+        address: null,
+        preferences: null,
+        status: "active",
+        created_at: null,
+        updated_at: null,
+      },
+    ]);
+    renderWithQuery(<Reservations token="t" />);
+    expect(await screen.findByPlaceholderText("Ada Guest")).toBeInTheDocument();
+  } finally {
+    window.location.hash = "";
   }
 });

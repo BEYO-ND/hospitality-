@@ -36,7 +36,6 @@ import type { PaletteAction } from "../components/layout/command-palette";
 import { NotFound } from "../components/feedback/not-found";
 import { PermissionDenied } from "../components/feedback/permission-denied";
 import { BrandMark } from "../components/layout/brand";
-import { RetryStatusBar } from "../components/feedback/retry-status-bar";
 import { Breadcrumbs } from "../components/layout/breadcrumbs";
 import { ErrorBoundary } from "../components/feedback/error-boundary";
 
@@ -561,7 +560,7 @@ export function Dashboard({ session, onLogout }: Props) {
           {!collapsed && (
             <span className="min-w-0 flex-1">
               <span className="block truncate font-display text-base font-semibold text-white">Hospitality Plus</span>
-              <span className="mt-0.5 block text-[10px] uppercase tracking-[0.2em] text-white/55">ERP Suite</span>
+              <span className="mt-0.5 block text-[11px] uppercase tracking-[0.2em] text-white/65">ERP Suite</span>
             </span>
           )}
           <button
@@ -569,7 +568,7 @@ export function Dashboard({ session, onLogout }: Props) {
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
             onClick={() => setCollapsed((value) => !value)}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white/65 transition-all hover:bg-white/10 hover:text-white"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/15 bg-white/5 text-white/80 transition-all hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             {collapsed ? (
               <PanelLeftOpen size={ICON.sm} aria-hidden="true" />
@@ -629,7 +628,7 @@ export function Dashboard({ session, onLogout }: Props) {
               </div>
               <Button
                 variant="ghost"
-                className="h-10 w-10 rounded-full p-0 text-white hover:bg-white/10"
+                className="h-10 min-h-10 w-10 rounded-full p-0 text-white hover:bg-white/10"
                 aria-label={t("shell.closeMenu")}
                 onClick={() => setDrawerOpen(false)}
               >
@@ -664,7 +663,7 @@ export function Dashboard({ session, onLogout }: Props) {
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <Button
                 variant="ghost"
-                className="h-10 w-10 shrink-0 rounded-xl p-0 lg:hidden"
+                className="h-10 min-h-10 w-10 shrink-0 rounded-xl p-0 lg:hidden"
                 aria-label={t("shell.openMenu")}
                 onClick={() => setDrawerOpen(true)}
               >
@@ -692,13 +691,13 @@ export function Dashboard({ session, onLogout }: Props) {
                 <details className="relative">
                   <summary
                     aria-label={t("shell.quickCreate")}
-                    className="flex h-10 w-10 cursor-pointer list-none items-center justify-center gap-1.5 rounded-full bg-brand-strong text-sm font-semibold text-white shadow-glow transition-all hover:-translate-y-0.5 hover:brightness-95 sm:h-10 sm:w-auto sm:justify-start sm:px-4 [&::-webkit-details-marker]:hidden"
+                    className="flex min-h-10 w-10 cursor-pointer list-none items-center justify-center gap-1.5 rounded-full bg-brand-strong text-sm font-semibold text-white shadow-glow transition-all hover:-translate-y-0.5 hover:brightness-95 dark:bg-brand dark:text-deep sm:h-10 sm:w-auto sm:justify-start sm:px-4 [&::-webkit-details-marker]:hidden"
                   >
                     <Plus size={ICON.sm} aria-hidden="true" />
                     <span className="hidden sm:inline">{t("shell.new")}</span>
                   </summary>
                   <div className="absolute right-0 z-20 mt-2 w-60 animate-[scale-in_180ms_ease-out] rounded-card border border-line bg-surface/95 p-1.5 shadow-overlay backdrop-blur">
-                    <p className="px-2.5 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">{t("shell.quickCreate")}</p>
+                    <p className="px-2.5 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted">{t("shell.quickCreate")}</p>
                     {quickCreate.map((action) => {
                       const Icon = action.icon;
                       return (
@@ -709,7 +708,7 @@ export function Dashboard({ session, onLogout }: Props) {
                             action.run();
                             event.currentTarget.closest("details")?.removeAttribute("open");
                           }}
-                          className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left text-sm transition-all hover:bg-brand-soft/60 hover:translate-x-0.5"
+                          className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left text-sm transition-all hover:bg-brand-soft/60 focus-visible:bg-brand-soft/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                         >
                           <span className="grid h-7 w-7 place-items-center rounded-lg bg-canvas text-muted ring-1 ring-line">
                             <Icon size={ICON.sm} aria-hidden="true" />
@@ -726,7 +725,7 @@ export function Dashboard({ session, onLogout }: Props) {
                 <Tooltip label={t("shell.refresh")}>
                   <Button
                     variant="secondary"
-                    className="h-10 w-10 rounded-full p-0"
+                    className="h-10 min-h-10 w-10 rounded-full p-0"
                     aria-label={t("shell.refresh")}
                     onClick={() => void queryClient.invalidateQueries()}
                     disabled={fetching > 0}
@@ -740,7 +739,7 @@ export function Dashboard({ session, onLogout }: Props) {
                   </Suspense>
                 )}
                 <Tooltip label={theme === "dark" ? t("shell.theme.light") : t("shell.theme.dark")}>
-                  <Button variant="secondary" className="h-10 w-10 rounded-full p-0" aria-label={t("shell.action.toggleTheme")} onClick={toggleTheme}>
+                  <Button variant="secondary" className="h-10 min-h-10 w-10 rounded-full p-0" aria-label={t("shell.action.toggleTheme")} onClick={toggleTheme}>
                     {theme === "dark" ? <Sun size={ICON.md} /> : <Moon size={ICON.md} />}
                   </Button>
                 </Tooltip>
@@ -765,7 +764,7 @@ export function Dashboard({ session, onLogout }: Props) {
         </header>
 
         <main id="main-content" className="relative min-w-0 flex-1 px-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3 text-ink sm:px-5 sm:pb-8 sm:pt-5 lg:px-8 lg:pt-6">
-          <div className="mx-auto min-h-full w-full max-w-[1600px] rounded-card border border-line/80 bg-surface/95 p-3 shadow-lift backdrop-blur-sm sm:p-5 lg:p-7">
+          <div className="mx-auto min-h-full w-full max-w-[1600px]">
             <Suspense fallback={<PageSkeleton />}>
               <ErrorBoundary key={view}>
                 <div key={view} className="motion-safe:animate-[fade-up_320ms_cubic-bezier(0.22,1,0.36,1)_both]">
@@ -817,10 +816,10 @@ export function Dashboard({ session, onLogout }: Props) {
                           ) : (
                             <div className="grid gap-3">
                               {permissionGroups(permissions.data ?? []).map(([prefix, codes]) => (
-                                <div key={prefix} className="rounded-card border border-line bg-canvas/30 p-4 transition-shadow hover:shadow-card">
-                                  <p className="mb-2.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                                <div key={prefix} className="rounded-card border border-line bg-surface p-4 shadow-card transition-shadow hover:shadow-lift">
+                                  <p className="mb-2.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
                                     {prefix}
-                                    <span className="rounded-full bg-surface px-1.5 py-0.5 text-[10px] tabular-nums ring-1 ring-line">
+                                    <span className="rounded-full bg-surface px-2 py-0.5 text-xs tabular-nums ring-1 ring-line">
                                       {codes.length}
                                     </span>
                                   </p>
@@ -886,7 +885,7 @@ export function Dashboard({ session, onLogout }: Props) {
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => visit(tab.id)}
                   className={cn(
-                    "relative flex min-h-14 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl px-1 py-2 text-[10px] font-medium transition-all duration-200",
+                    "relative flex min-h-14 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl px-1 py-2 text-[11px] font-medium leading-tight transition-all duration-200",
                     isActive
                       ? "text-brand-strong"
                       : "text-muted hover:bg-surface/70 hover:text-ink active:scale-[0.98]",
@@ -909,7 +908,6 @@ export function Dashboard({ session, onLogout }: Props) {
         </ul>
       </nav>
 
-      <RetryStatusBar />
       <Suspense fallback={null}>
         <SessionExpiryDialog expiresAt={expiresAt} session={session} onRefreshed={setSession} onSignOut={onLogout} />
         <CommandPalette

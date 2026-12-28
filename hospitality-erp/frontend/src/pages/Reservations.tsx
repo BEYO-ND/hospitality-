@@ -111,11 +111,9 @@ function readDraft(): Partial<Record<string, string>> | null {
 
 export function Reservations({ token, defaultPropertyId }: Props) {
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<"reservations" | "website-requests">("reservations");
-  const [tabParam] = useHashParam("tab", "");
-  useEffect(() => {
-    if (tabParam === "website-requests") setTab("website-requests");
-  }, [tabParam]);
+  const [tabParam, setTabParam] = useHashParam("tab", "");
+  const tab: "reservations" | "website-requests" = tabParam === "website-requests" ? "website-requests" : "reservations";
+  const setTab = (next: "reservations" | "website-requests") => setTabParam(next === "website-requests" ? "website-requests" : "");
   const [draft] = useState(readDraft);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -143,12 +141,19 @@ export function Reservations({ token, defaultPropertyId }: Props) {
     });
     quickCreate.reset();
   }
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [reservationParam, setReservationParam] = useHashParam("reservation", "");
+  const [selectedId, setSelectedId] = useState<string | null>(reservationParam || null);
+  useEffect(() => {
+    setSelectedId(reservationParam || null);
+    setRoomChangeUnit("");
+  }, [reservationParam]);
+  const [newParam, setNewParam] = useHashParam("new", "");
+  const [guestParam, setGuestParam] = useHashParam("guest", "");
   const [confirmAction, setConfirmAction] = useState<ReservationActionName | null>(null);
   const [roomChangeUnit, setRoomChangeUnit] = useState("");
-  const { printing, print } = usePrint();
+  const { printing, print, close: closePrint } = usePrint();
   const reservations = useQuery({ queryKey: ["reservations"], queryFn: () => listReservations(token) });
-  const bookingRequests = useQuery({ queryKey: ["booking-requests-count"], queryFn: () => listBookingRequests(token) });
+  const bookingRequests = useQuery({ queryKey: ["booking-requests", "badge"], queryFn: () => listBookingRequests(token, { source: "website" }) });
   const guests = useQuery({ queryKey: ["guest-profiles"], queryFn: () => listGuestProfiles(token) });
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
   const action = useMutation({
@@ -228,7 +233,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
     }
     const unit = (units.data ?? []).find((row) => row.id === unitId);
     if (!unit) {
-      return t("reservations.unknownUnit");
+      return !units.data ? t("common.loading") : t("reservations.unknownUnit");
     }
     return unit.name ? `${unit.code} - ${unit.name}` : unit.code;
   };
@@ -295,6 +300,20 @@ export function Reservations({ token, defaultPropertyId }: Props) {
       setValue("base_amount", quote.data.total);
     }
   }, [quote.data, setValue]);
+  useEffect(() => {
+    if (newParam !== "1") return;
+    setTab("reservations");
+    if (guestParam) {
+      setValue("guest_profile_id", guestParam, { shouldValidate: true });
+    }
+    setNewParam("");
+    setGuestParam("");
+    requestAnimationFrame(() => {
+      const target = document.getElementById("new-reservation");
+      target?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newParam, guestParam]);
   const createGuest = useMutation({
     mutationFn: () =>
       createGuestProfile(token, {
@@ -309,7 +328,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
       toast("Guest created", "success");
       setGuestModalOpen(false);
       setNewGuest({ guest_type: "individual", first_name: "", last_name: "", company_name: "", email: "", phone: "" });
-      void queryClient.invalidateQueries({ queryKey: ["guests"] });
+      void queryClient.invalidateQueries({ queryKey: ["guest-profiles"] });
       const guestId = (created as { id?: string }).id;
       if (guestId) {
         setValue("guest_profile_id", guestId, { shouldValidate: true });
@@ -420,11 +439,15 @@ export function Reservations({ token, defaultPropertyId }: Props) {
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     if (!doc.startViewTransition || reducedMotion) {
       setSelectedId(row.id);
+      setReservationParam(row.id);
       return;
     }
     setTransitioningId(row.id);
     const transition = doc.startViewTransition(() => {
-      flushSync(() => setSelectedId(row.id));
+      flushSync(() => {
+        setSelectedId(row.id);
+        setReservationParam(row.id);
+      });
     });
     void transition.finished.finally(() => setTransitioningId(null));
   }
@@ -437,22 +460,17 @@ export function Reservations({ token, defaultPropertyId }: Props) {
     },
     { title: t("reservations.stepConfirm"), valid: true },
   ];
+  function lookupLabel(data: Array<{ id: string; name?: string | null }> | undefined, id: string): string {
+    const match = data?.find((row) => row.id === id)?.name;
+    if (match) return match;
+    return data ? "—" : t("common.loading");
+  }
   const quickReview = [
-    [
-      t("reservations.property"),
-      (properties.data ?? []).find((row) => row.id === quick.property_id)?.name ?? quick.property_id,
-    ],
-    [
-      t("reservations.guestProfile"),
-      (guests.data ?? []).find((row) => row.id === quick.guest_profile_id)?.name ?? quick.guest_profile_id,
-    ],
-    [
-      t("reservations.category"),
-      (categories.data ?? []).find((row) => row.id === quick.accommodation_category_id)?.name ??
-        quick.accommodation_category_id,
-    ],
-    [t("reservations.checkIn"), quick.check_in_date],
-    [t("reservations.checkOut"), quick.check_out_date],
+    [t("reservations.property"), lookupLabel(properties.data, quick.property_id)],
+    [t("reservations.guestProfile"), lookupLabel(guests.data, quick.guest_profile_id)],
+    [t("reservations.category"), lookupLabel(categories.data, quick.accommodation_category_id)],
+    [t("reservations.checkIn"), formatDate(quick.check_in_date)],
+    [t("reservations.checkOut"), formatDate(quick.check_out_date)],
   ];
   function closeQuick() {
     setQuickOpen(false);
@@ -477,19 +495,21 @@ export function Reservations({ token, defaultPropertyId }: Props) {
       <div className="mb-5 inline-flex flex-wrap gap-1 rounded-full border border-line bg-canvas/70 p-1">
         <button
           type="button"
+          aria-pressed={tab === "reservations"}
           onClick={() => setTab("reservations")}
-          className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${tab === "reservations" ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink"}`}
+          className={`min-h-10 rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${tab === "reservations" ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink"}`}
         >
-          Reservations
+          {t("reservations.title")}
         </button>
         <button
           type="button"
+          aria-pressed={tab === "website-requests"}
           onClick={() => setTab("website-requests")}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors ${tab === "website-requests" ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink"}`}
+          className={`inline-flex min-h-10 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${tab === "website-requests" ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink"}`}
         >
           Website requests
           {(bookingRequests.data ?? []).filter((r) => ["received", "under_review", "awaiting_deposit"].includes(r.request_status)).length > 0 && (
-            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-brand/15 px-1.5 py-0.5 text-[11px] font-semibold text-brand-strong">
+            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-brand-soft px-1.5 py-0.5 text-xs font-semibold text-brand-strong">
               {(bookingRequests.data ?? []).filter((r) => ["received", "under_review", "awaiting_deposit"].includes(r.request_status)).length}
             </span>
           )}
@@ -548,6 +568,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
             <Input value={newGuest.phone} onChange={(e) => setNewGuest({ ...newGuest, phone: e.target.value })} placeholder="+94..." />
           </Field>
           <p className="text-xs text-muted">After saving, the guest will be selected automatically in this booking form.</p>
+          {createGuest.error && <InlineError error={createGuest.error} />}
         </div>
       </Modal>
 
@@ -638,7 +659,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                 <button
                   type="button"
                   onClick={() => setGuestModalOpen(true)}
-                  className="justify-self-start text-xs font-medium text-brand-strong underline-offset-2 hover:underline"
+                  className="inline-flex min-h-10 items-center justify-self-start rounded-control px-2 text-xs font-medium text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 >
                   + {t("reservations.newGuest")}
                 </button>
@@ -660,11 +681,12 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                     ))}
                   </Select>
                 </Field>
-                {quick.property_id && quickPropertyCategories.length === 0 && (
+                {quick.property_id && categories.data && quickPropertyCategories.length === 0 && !categories.error && (
                   <p className="text-xs text-muted">
-                    No room categories are configured for this property. <a href="#properties" className="font-medium text-brand-strong underline">Open Properties setup</a> (create room categories and rooms first).
+                    No room categories are configured for this property. <a href="#properties?tab=room-categories" className="font-medium text-brand-strong underline">Open Properties setup</a> (create room categories and rooms first).
                   </p>
                 )}
+                {categories.error && <InlineError error={categories.error} onRetry={() => void categories.refetch()} />}
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label={t("reservations.checkIn")}>
                     <Input
@@ -684,6 +706,8 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               </>
             )}
             {quickStep === 2 && (
+              <div className="grid gap-2">
+              {quickCreate.error && <InlineError error={quickCreate.error} />}
               <dl className="grid gap-2 rounded-card border border-line bg-canvas/40 p-3 text-sm">
                 {quickReview.map(([label, value]) => (
                   <div key={label} className="flex items-start justify-between gap-3">
@@ -692,6 +716,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                   </div>
                 ))}
               </dl>
+              </div>
             )}
           </div>
         )}
@@ -728,8 +753,8 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               sortable: true,
               render: (row) => <StatusBadge status={row.status_code} />,
             },
-            { key: "check_in_date", header: t("reservations.checkIn"), sortable: true },
-            { key: "check_out_date", header: t("reservations.checkOut"), sortable: true },
+            { key: "check_in_date", header: t("reservations.checkIn"), sortable: true, render: (row) => formatDate(row.check_in_date) },
+            { key: "check_out_date", header: t("reservations.checkOut"), sortable: true, render: (row) => formatDate(row.check_out_date) },
             {
               key: "total_amount",
               header: t("common.total"),
@@ -806,10 +831,10 @@ export function Reservations({ token, defaultPropertyId }: Props) {
         />
         </>
       )}
-      <Drawer open={selectedId !== null} onClose={() => setSelectedId(null)} title={t("reservations.drawerTitle")}>
+      <Drawer open={selectedId !== null} onClose={() => { setSelectedId(null); setReservationParam(""); }} title={t("reservations.drawerTitle")}>
         <div className="mb-3 flex justify-end">
           <Button variant="secondary" className="no-print" onClick={print} disabled={!detail.data}>
-            <Printer size={14} aria-hidden="true" className="mr-1" /> {t("reservations.print")}
+            <Printer size={14} aria-hidden="true" /> {t("reservations.print")}
           </Button>
         </div>
         <div style={{ viewTransitionName: transitioningId ? "reservation-detail" : undefined }}>
@@ -843,11 +868,11 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">{t("reservations.checkIn")}</dt>
-                <dd>{detail.data.check_in_date}</dd>
+                <dd>{formatDate(detail.data.check_in_date)}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">{t("reservations.checkOut")}</dt>
-                <dd>{detail.data.check_out_date}</dd>
+                <dd>{formatDate(detail.data.check_out_date)}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">{t("reservations.detailUnit")}</dt>
@@ -891,9 +916,11 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                   <Field label={t("reservations.changeUnit")}>
                     <Select value={roomChangeUnit || detail.data.accommodation_unit_id || ""} onChange={(event) => setRoomChangeUnit(event.target.value)}>
                       <option value="">{t("reservations.noUnit")}</option>
-                      {(units.data ?? []).map((unit) => (
-                        <option key={unit.id} value={unit.id}>{unit.code}{unit.name ? ` - ${unit.name}` : ""}</option>
-                      ))}
+                      {(units.data ?? [])
+                        .filter((unit) => !detail.data?.property_id || unit.property_id === detail.data.property_id)
+                        .map((unit) => (
+                          <option key={unit.id} value={unit.id}>{unit.code}{unit.name ? ` - ${unit.name}` : ""}</option>
+                        ))}
                     </Select>
                   </Field>
                   <Button
@@ -909,7 +936,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
             </div>
           )}
           <div className="mt-6">
-            <h2 className="mb-2 text-base font-semibold">{t("reservations.history")}</h2>
+            <h2 className="mb-2 text-base font-semibold text-ink">{t("reservations.history")}</h2>
             {history.error && <InlineError error={history.error} onRetry={() => void history.refetch()} />}
             <ol className="relative grid gap-3 border-l border-line pl-4">
               {(history.data ?? []).map((row) => (
@@ -929,6 +956,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
 
       {printing && detail.data && (
         <PrintSection
+          onClose={closePrint}
           title={t("reservations.printTitle", { code: detail.data.code })}
           subtitle="Reservation confirmation"
           meta={[
@@ -941,8 +969,8 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           ]}
           footer={<span>Reservation record</span>}
         >
-          <div className="overflow-hidden rounded-xl border border-line">
-            <table className="w-full border-collapse text-sm">
+          <div className="overflow-x-auto rounded-xl border border-line">
+            <table className="w-full border-collapse text-xs sm:text-sm">
               <tbody>
                 {(
                   [
@@ -955,10 +983,10 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                   ] as [string, string][]
                 ).map(([label, value], index) => (
                   <tr key={label} className={index % 2 === 0 ? "bg-white" : "bg-canvas/30"}>
-                    <th className="w-40 border-b border-line px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                    <th className="w-auto border-b border-line px-2.5 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-muted sm:w-40 sm:px-4">
                       {label}
                     </th>
-                    <td className="border-b border-line px-4 py-3 font-medium text-ink">{value}</td>
+                    <td className="border-b border-line px-2.5 py-3 font-medium text-ink sm:px-4">{value}</td>
                   </tr>
                 ))}
               </tbody>
@@ -996,7 +1024,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
         }}
       />
 
-      <h2 id="new-reservation" className="mb-2 mt-8 text-base font-semibold">
+      <h2 id="new-reservation" className="mb-2 mt-8 scroll-mt-24 text-base font-semibold text-ink">
         New reservation
       </h2>
       <form onSubmit={handleSubmit((values) => create.mutate(values))} className="grid max-w-xl gap-3">
@@ -1017,7 +1045,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                     .getElementById(`reservation-${sectionId}`)
                     ?.scrollIntoView({ behavior: "smooth", block: "start" })
                 }
-                className="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-muted transition-colors hover:border-brand/40 hover:text-ink"
+                className="inline-flex min-h-10 items-center rounded-full border border-line bg-surface px-3 text-xs font-medium text-muted transition-colors hover:border-brand/40 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 {label}
               </button>
@@ -1042,6 +1070,8 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           />
         )}
         <div id="reservation-details" className="grid scroll-mt-24 gap-3">
+          {properties.error && <InlineError error={properties.error} onRetry={() => void properties.refetch()} />}
+          {guests.error && <InlineError error={guests.error} onRetry={() => void guests.refetch()} />}
           <Field label={t("reservations.property")} error={errors.property_id?.message}>
             <Combobox
               id="property"
@@ -1050,7 +1080,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               value={watch("property_id")}
               onChange={(value) => setValue("property_id", value, { shouldValidate: true })}
               emptyMessage="No properties found."
-              emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
+              emptyAction={properties.error ? undefined : <a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
             />
           </Field>
           <Field label={t("reservations.guestProfile")} error={errors.guest_profile_id?.message}>
@@ -1067,7 +1097,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           <button
             type="button"
             onClick={() => setGuestModalOpen(true)}
-            className="justify-self-start text-xs font-medium text-brand-strong underline-offset-2 hover:underline"
+            className="inline-flex min-h-10 items-center justify-self-start rounded-control px-2 text-xs font-medium text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             + {t("reservations.newGuest")}
           </button>
@@ -1081,9 +1111,11 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               ))}
             </Select>
           </Field>
-          {watch("property_id") && selectedPropertyCategories.length === 0 && (
+          {categories.error && <InlineError error={categories.error} onRetry={() => void categories.refetch()} />}
+          {units.error && <InlineError error={units.error} onRetry={() => void units.refetch()} />}
+          {watch("property_id") && categories.data && selectedPropertyCategories.length === 0 && !categories.error && (
             <p className="text-xs text-muted">
-              No room categories are configured for this property. <a href="#properties" className="font-medium text-brand-strong underline">Open Properties setup</a> (create room categories and rooms first).
+              No room categories are configured for this property. <a href="#properties?tab=room-categories" className="font-medium text-brand-strong underline">Open Properties setup</a> (create room categories and rooms first).
             </p>
           )}
           <Field label={t("reservations.unitOptional")} error={errors.accommodation_unit_id?.message}>
@@ -1103,17 +1135,17 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                 ))}
             </Select>
           </Field>
-          {watch("property_id") && selectedPropertyUnits.length === 0 && (
+          {watch("property_id") && units.data && selectedPropertyUnits.length === 0 && !units.error && (
             <p className="text-xs text-muted">
-              No rooms are configured for this property. <a href="#properties" className="font-medium text-brand-strong underline">Open Properties setup</a> (create rooms first).
+              No rooms are configured for this property. <a href="#properties?tab=rooms" className="font-medium text-brand-strong underline">Open Properties setup</a> (create rooms first).
             </p>
           )}
         </div>
         <div id="reservation-stay" className="grid scroll-mt-24 gap-3">
           <Field label={t("common.status")} error={errors.status_code?.message}>
             <Select {...register("status_code")}>
-              <option value="tentative">tentative</option>
-              <option value="confirmed">confirmed</option>
+              <option value="tentative">{t("reservations.statusTentative")}</option>
+              <option value="confirmed">{t("reservations.statusConfirmed")}</option>
             </Select>
           </Field>
           <Field label={t("reservations.checkIn")} error={errors.check_in_date?.message}>
@@ -1139,8 +1171,8 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               )}
               {quote.data && !quote.isFetching && (
                 <span className="text-muted">
-                  {quote.data.nights} nights × {quote.data.nightly_amount} ={" "}
-                  <span className="font-medium text-ink">{quote.data.total}</span>
+                  {quote.data.nights} nights × {formatMoney(quote.data.nightly_amount)} ={" "}
+                  <span className="font-medium text-ink">{formatMoney(quote.data.total)}</span>
                 </span>
               )}
               {quote.error && <InlineError error={quote.error} />}

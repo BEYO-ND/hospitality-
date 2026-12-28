@@ -39,8 +39,11 @@ import {
   type PosShiftReport,
 } from "../api";
 import { PageHeader } from "../components/layout/page";
+import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { Checkbox } from "../components/ui/checkbox";
 import { EntitySelect } from "../components/ui/entity-select";
+import { Field } from "../components/ui/field";
 import { InlineError } from "../components/feedback/inline-error";
 import { EmptyState } from "../components/feedback/empty-state";
 import { Input } from "../components/ui/input";
@@ -113,7 +116,7 @@ export function Pos({ token }: Props) {
     lines: CartLine[];
     queued?: boolean;
   } | null>(null);
-  const { printing, print } = usePrint();
+  const { printing, print, close: closePrint } = usePrint();
   const reportPrint = usePrint();
   const [search, setSearch] = useState("");
   const [scan, setScan] = useState("");
@@ -171,9 +174,6 @@ export function Pos({ token }: Props) {
       toast(t("pos.itemCreated"), "success");
       void queryClient.invalidateQueries({ queryKey: ["pos-products"] });
       void queryClient.invalidateQueries({ queryKey: ["menu-items"] });
-    },
-    onError: (error: Error) => {
-      toast(error.message, "error");
     },
   });
   const permissions = useQuery({ queryKey: ["permissions"], queryFn: () => getPermissions(token) });
@@ -582,7 +582,6 @@ export function Pos({ token }: Props) {
       toast(t("pos.refundRequested"), "success");
       void queryClient.invalidateQueries({ queryKey: ["pos-refunds"] });
     },
-    onError: (error: Error) => toast(error.message, "error"),
   });
 
   const decideRefund = useMutation({
@@ -718,7 +717,7 @@ export function Pos({ token }: Props) {
           {queue.length > 0 && (
             <Button
               variant="secondary"
-              className="min-h-9"
+              className="min-h-10"
               disabled={syncing || !online}
               onClick={() => void syncQueue()}
             >
@@ -743,7 +742,7 @@ export function Pos({ token }: Props) {
             ))}
           </Select>
         </label>
-        <span className="pb-2 text-[11px] text-muted">{t("pos.live")}</span>
+        <Badge variant="success" className="mb-2.5">{t("pos.live")}</Badge>
         {terminal && !shiftId && (
           <>
             <label className="grid gap-1 text-sm font-medium">
@@ -770,10 +769,8 @@ export function Pos({ token }: Props) {
             {t("pos.shiftOpen")}
           </span>
         )}
-        <label className="flex min-h-11 items-center gap-2 text-sm text-muted">
-          <input
-            type="checkbox"
-            className="accent-brand"
+        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-muted">
+          <Checkbox
             checked={taxInclusive}
             onChange={(event) => setTaxInclusive(event.target.checked)}
           />
@@ -804,61 +801,66 @@ export function Pos({ token }: Props) {
             </span>
           </div>
           {can("pos.shift.close") && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Select
-                aria-label={t("pos.cashMovementType")}
-                className="min-h-11 w-32"
-                value={cashType}
-                onChange={(event) => setCashType(event.target.value)}
-              >
-                <option value="in">{t("pos.cashIn")}</option>
-                <option value="out">{t("pos.cashOut")}</option>
-                <option value="drop">{t("pos.cashDrop")}</option>
-                <option value="payout">{t("pos.cashPayout")}</option>
-              </Select>
-              <Input
-                aria-label={t("pos.cashAmount")}
-                inputMode="decimal"
-                className="min-h-11 w-28"
-                value={cashAmount}
-                onChange={(event) => setCashAmount(event.target.value)}
-              />
-              <Input
-                aria-label={t("pos.cashReason")}
-                className="min-h-11 max-w-52"
-                value={cashReason}
-                onChange={(event) => setCashReason(event.target.value)}
-              />
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="w-full sm:w-36">
+                <Field label={t("pos.cashMovementType")}>
+                  <Select
+                    value={cashType}
+                    onChange={(event) => setCashType(event.target.value)}
+                  >
+                    <option value="in">{t("pos.cashIn")}</option>
+                    <option value="out">{t("pos.cashOut")}</option>
+                    <option value="drop">{t("pos.cashDrop")}</option>
+                    <option value="payout">{t("pos.cashPayout")}</option>
+                  </Select>
+                </Field>
+              </div>
+              <div className="w-full sm:w-28">
+                <Field label={t("pos.cashAmount")}>
+                  <Input
+                    inputMode="decimal"
+                    value={cashAmount}
+                    onChange={(event) => setCashAmount(event.target.value)}
+                  />
+                </Field>
+              </div>
+              <div className="w-full sm:w-52">
+                <Field label={t("pos.cashReason")}>
+                  <Input
+                    value={cashReason}
+                    onChange={(event) => setCashReason(event.target.value)}
+                  />
+                </Field>
+              </div>
               <Button
                 variant="secondary"
-                className="min-h-11"
                 disabled={!cashAmount || !cashReason || recordCash.isPending}
                 onClick={() => recordCash.mutate()}
               >
                 {t("pos.recordCash")}
               </Button>
-              <span className="mx-1 hidden h-8 border-l border-line sm:block" />
-              <Input
-                aria-label={t("pos.countedCash")}
-                inputMode="decimal"
-                className="min-h-11 w-28"
-                value={countedCash}
-                onChange={(event) => setCountedCash(event.target.value)}
-              />
+              <span className="mx-1 hidden h-11 self-end border-l border-line lg:block" aria-hidden="true" />
+              <div className="w-full sm:w-32">
+                <Field label={t("pos.countedCash")}>
+                  <Input
+                    inputMode="decimal"
+                    value={countedCash}
+                    onChange={(event) => setCountedCash(event.target.value)}
+                  />
+                </Field>
+              </div>
               <Button
                 variant="secondary"
-                className="min-h-11"
                 disabled={countedCash === "" || closeShift.isPending}
                 onClick={() => closeShift.mutate()}
               >
                 {t("pos.closeShift")}
               </Button>
-              <Button variant="secondary" className="min-h-11" onClick={() => void loadReport("x")}>
+              <Button variant="secondary" onClick={() => void loadReport("x")}>
                 {t("pos.xReport")}
               </Button>
               <Button
                 variant="secondary"
-                className="min-h-11"
                 disabled={shift.data?.status !== "closed"}
                 onClick={() => void loadReport("z")}
               >
@@ -866,6 +868,9 @@ export function Pos({ token }: Props) {
               </Button>
             </div>
           )}
+          {recordCash.error && <InlineError error={recordCash.error} />}
+          {closeShift.error && <InlineError error={closeShift.error} />}
+          {shift.error && <InlineError error={shift.error} onRetry={() => void shift.refetch()} />}
         </div>
       )}
 
@@ -874,7 +879,7 @@ export function Pos({ token }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong>{t("pos.reportTitle", { kind: report.kind, terminal: report.terminal_code ?? "" })}</strong>
             <Button variant="secondary" onClick={reportPrint.print}>
-              <Printer size={14} aria-hidden="true" className="mr-1" /> {t("pos.printReport")}
+              <Printer size={14} aria-hidden="true" /> {t("pos.printReport")}
             </Button>
           </div>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
@@ -916,7 +921,7 @@ export function Pos({ token }: Props) {
             <h2 className="type-heading text-ink">{t("pos.products")}</h2>
             <Button
               variant="secondary"
-              className="min-h-8 px-3 text-xs"
+              className="min-h-10 px-4 text-xs"
               aria-expanded={showNewItem}
               onClick={() => {
                 if (!showNewItem) {
@@ -929,55 +934,68 @@ export function Pos({ token }: Props) {
             </Button>
           </div>
           {showNewItem && (
-            <div id="pos-new-item" className="grid max-w-xl gap-2 rounded-card border border-line bg-surface p-3">
-              <Input
-                aria-label={t("common.code")}
-                placeholder={t("common.code")}
-                value={newItem.code}
-                onChange={(event) => setNewItem({ ...newItem, code: event.target.value })}
-              />
-              <Input
-                aria-label={t("common.name")}
-                placeholder={t("common.name")}
-                value={newItem.name}
-                onChange={(event) => setNewItem({ ...newItem, name: event.target.value })}
-              />
-              <Input
-                aria-label={t("common.price")}
-                placeholder={t("common.price")}
-                type="number"
-                min="0"
-                step="0.01"
-                value={newItem.price}
-                onChange={(event) => setNewItem({ ...newItem, price: event.target.value })}
-              />
-              <EntitySelect
-                label={t("common.property")}
-                options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
-                value={newItem.property_id}
-                onChange={(property_id) => setNewItem({ ...newItem, property_id, outlet_id: "" })}
-                disabled={properties.isLoading}
-                emptyMessage="No properties found."
-                emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
-              />
-              <EntitySelect
-                label={t("restaurant.outlet")}
-                options={(outlets.data ?? [])
-                  .filter((o) => !newItem.property_id || o.property_id === newItem.property_id)
-                  .map((o) => ({ value: o.id, label: o.name, description: o.code }))}
-                value={newItem.outlet_id}
-                onChange={(outlet_id) => setNewItem({ ...newItem, outlet_id })}
-                disabled={outlets.isLoading || !newItem.property_id}
-                emptyMessage={newItem.property_id ? "No outlets found for this property." : "Select a property first."}
-                emptyAction={newItem.property_id ? <a href="#restaurant" className="font-medium text-brand-strong underline">Set up outlets</a> : undefined}
-              />
-              <Button
-                className="w-40"
-                disabled={createItemMutation.isPending || !newItem.code.trim() || !newItem.name.trim() || !newItem.property_id || !newItem.outlet_id}
-                onClick={() => createItemMutation.mutate()}
-              >
-                {t("pos.createItem")}
-              </Button>
+            <div id="pos-new-item" className="grid max-w-2xl gap-3 rounded-card border border-line bg-surface p-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label={t("common.code")}>
+                  <Input
+                    value={newItem.code}
+                    onChange={(event) => setNewItem({ ...newItem, code: event.target.value })}
+                  />
+                </Field>
+                <Field label={t("common.name")}>
+                  <Input
+                    value={newItem.name}
+                    onChange={(event) => setNewItem({ ...newItem, name: event.target.value })}
+                  />
+                </Field>
+                <Field label={t("common.price")}>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={newItem.price}
+                    onChange={(event) => setNewItem({ ...newItem, price: event.target.value })}
+                  />
+                </Field>
+              </div>
+              {properties.error && <InlineError error={properties.error} onRetry={() => void properties.refetch()} />}
+              {outlets.error && <InlineError error={outlets.error} onRetry={() => void outlets.refetch()} />}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <EntitySelect
+                  label={t("common.property")}
+                  options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
+                  value={newItem.property_id}
+                  onChange={(property_id) => setNewItem({ ...newItem, property_id, outlet_id: "" })}
+                  disabled={properties.isLoading || Boolean(properties.error)}
+                  emptyMessage={properties.isLoading ? t("common.loading") : "No properties found."}
+                  emptyAction={properties.error ? undefined : <a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
+                />
+                <EntitySelect
+                  label={t("restaurant.outlet")}
+                  options={(outlets.data ?? [])
+                    .filter((o) => !newItem.property_id || o.property_id === newItem.property_id)
+                    .map((o) => ({ value: o.id, label: o.name, description: o.code }))}
+                  value={newItem.outlet_id}
+                  onChange={(outlet_id) => setNewItem({ ...newItem, outlet_id })}
+                  disabled={outlets.isLoading || !newItem.property_id || Boolean(outlets.error)}
+                  emptyMessage={
+                    outlets.isLoading
+                      ? t("common.loading")
+                      : newItem.property_id
+                        ? "No outlets configured for this property yet. Ask an administrator to add an outlet."
+                        : "Select a property first."
+                  }
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  disabled={createItemMutation.isPending || !newItem.code.trim() || !newItem.name.trim() || !newItem.property_id || !newItem.outlet_id}
+                  onClick={() => createItemMutation.mutate()}
+                >
+                  {t("pos.createItem")}
+                </Button>
+              </div>
               {createItemMutation.error && <InlineError error={createItemMutation.error} />}
             </div>
           )}
@@ -1020,7 +1038,7 @@ export function Pos({ token }: Props) {
                       key={product.id}
                       type="button"
                       onClick={() => addToCart(product)}
-                      className="grid min-h-20 content-between gap-2 rounded-card border border-line bg-surface p-3 text-left shadow-card transition-all hover:border-brand/40 hover:bg-brand-soft/30 active:scale-[0.99]"
+                      className="grid min-h-20 content-between gap-2 rounded-card border border-line bg-surface p-3 text-left shadow-card transition-all hover:border-brand/40 hover:bg-brand-soft/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand active:scale-[0.99]"
                     >
                       <span className="font-medium text-ink">{product.name}</span>
                       <span className="text-sm font-semibold tabular-nums text-brand-strong">
@@ -1100,7 +1118,7 @@ export function Pos({ token }: Props) {
                   <span className="tabular-nums">{formatMoney(tender.amount)}</span>
                   <Button
                     variant="ghost"
-                    className="h-9 w-9 p-0 text-danger"
+                    className="h-10 min-h-10 w-10 p-0 text-danger"
                     aria-label={t("pos.removeTender", { method: tender.method })}
                     onClick={() => setTenders((current) => current.filter((item) => item.key !== tender.key))}
                   >
@@ -1133,13 +1151,13 @@ export function Pos({ token }: Props) {
                 onChange={(event) => setTipAmount(event.target.value)}
               />
             </label>
-            <label className="grid gap-1 text-xs text-muted">
+            <label className="col-span-2 grid gap-1 text-xs text-muted">
               {t("pos.serviceCharge")}
-              <span className="flex gap-1">
+              <span className="flex min-w-0 gap-1.5">
                 <Input
                   aria-label={t("pos.serviceCharge")}
                   inputMode="decimal"
-                  className="min-h-11"
+                  className="min-w-0 flex-1"
                   value={serviceCharge}
                   onChange={(event) => setServiceCharge(event.target.value)}
                 />
@@ -1147,7 +1165,7 @@ export function Pos({ token }: Props) {
                   <Button
                     key={percent}
                     variant="secondary"
-                    className="min-h-11 px-2"
+                    className="shrink-0 px-3"
                     onClick={() => setServiceCharge(((subtotal * percent) / 100).toFixed(2))}
                   >
                     {percent}%
@@ -1157,7 +1175,7 @@ export function Pos({ token }: Props) {
             </label>
           </div>
           {posConfig.data && (
-            <p className="text-[11px] text-muted">
+            <p className="text-xs text-muted">
               {t("pos.distributionNote", {
                 tip: posConfig.data.tip_distribution,
                 service: posConfig.data.service_charge_distribution,
@@ -1170,31 +1188,31 @@ export function Pos({ token }: Props) {
             <strong className="font-display text-xl tabular-nums text-ink">{formatMoney(remaining)}</strong>
           </div>
 
-          <div className="grid grid-cols-[1fr_auto] gap-2">
-            <Input
-              aria-label={t("pos.tenderAmount")}
-              inputMode="decimal"
-              placeholder={formatMoney(remaining)}
-              className="min-h-11"
-              value={tenderAmount}
-              onChange={(event) => setTenderAmount(event.target.value)}
-            />
-            <Select
-              aria-label={t("pos.paymentMethod")}
-              className="min-h-11"
-              value={paymentMethod}
-              onChange={(event) => setPaymentMethod(event.target.value)}
-            >
-              <option value="cash">{t("pos.cash")}</option>
-              <option value="card">{t("pos.card")}</option>
-              <option value="room_charge">{t("pos.roomCharge")}</option>
-              <option value="wallet">{t("pos.wallet")}</option>
-            </Select>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Field label={t("pos.tenderAmount")}>
+              <Input
+                inputMode="decimal"
+                placeholder={formatMoney(remaining)}
+                value={tenderAmount}
+                onChange={(event) => setTenderAmount(event.target.value)}
+              />
+            </Field>
+            <Field label={t("pos.paymentMethod")}>
+              <Select
+                value={paymentMethod}
+                onChange={(event) => setPaymentMethod(event.target.value)}
+              >
+                <option value="cash">{t("pos.cash")}</option>
+                <option value="card">{t("pos.card")}</option>
+                <option value="room_charge">{t("pos.roomCharge")}</option>
+                <option value="wallet">{t("pos.wallet")}</option>
+              </Select>
+            </Field>
           </div>
           <div className="grid gap-2">
             <Button
               variant="secondary"
-              className="min-h-9 justify-self-start px-3 text-xs"
+              className="min-h-10 justify-self-start px-3 text-xs"
               aria-expanded={showKeypad}
               onClick={() => setShowKeypad((value) => !value)}
             >
@@ -1239,7 +1257,7 @@ export function Pos({ token }: Props) {
             {canReadFolios ? (
               <>
                 {folios.isLoading && (
-                  <p role="status" className="text-[11px] text-muted">
+                  <p role="status" className="text-xs text-muted">
                     {t("pos.guestFolioLoading")}
                   </p>
                 )}
@@ -1266,7 +1284,7 @@ export function Pos({ token }: Props) {
             ) : (
               <p className="text-xs text-muted">{t("pos.guestFolioNoAccess")}</p>
             )}
-            <p className="text-[11px] text-muted">{t("pos.guestFolioHint")}</p>
+            <p className="text-xs text-muted">{t("pos.guestFolioHint")}</p>
             {roomChargeBlocked && (
               <p role="alert" className="text-xs text-danger">
                 {t("pos.guestFolioRequired")}
@@ -1306,20 +1324,24 @@ export function Pos({ token }: Props) {
           >
             {t("pos.holdSale")}
           </Button>
-          <p className="text-[11px] text-muted">{t("pos.keyboardHint")}</p>
+          <p className="text-xs text-muted">{t("pos.keyboardHint")}</p>
 
           {lastSale && (
             <div className="grid gap-2 rounded-control bg-brand-soft px-3 py-2 text-xs text-brand-strong">
               <p role="status">{t("pos.lastSale", { number: lastSale.number, total: formatMoney(lastSale.total) })}</p>
-              <Button variant="secondary" className="h-10" onClick={print}>
-                <Printer size={14} aria-hidden="true" className="mr-1" /> {t("pos.printReceipt")}
+              <Button variant="secondary" className="min-h-10" onClick={print}>
+                <Printer size={14} aria-hidden="true" /> {t("pos.printReceipt")}
               </Button>
             </div>
           )}
 
           <div className="grid gap-1 border-t border-line pt-2">
             <p className="text-xs font-medium text-muted">{t("pos.recentSales")}</p>
-            {(recentSales.data ?? []).length === 0 ? (
+            {recentSales.error ? (
+              <InlineError error={recentSales.error} onRetry={() => void recentSales.refetch()} />
+            ) : recentSales.isLoading && !recentSales.data ? (
+              <p role="status" className="px-2 py-1 text-xs text-muted">{t("common.loading")}</p>
+            ) : (recentSales.data ?? []).length === 0 ? (
               <p className="px-2 text-xs text-muted">{t("pos.noSales")}</p>
             ) : (
               (recentSales.data ?? []).map((row) => (
@@ -1328,14 +1350,14 @@ export function Pos({ token }: Props) {
                     type="button"
                     disabled={!row.receipt_id}
                     onClick={() => void reprintSale(row)}
-                    className="flex flex-1 items-center justify-between rounded-control px-2 py-1.5 text-left text-xs transition-colors hover:bg-canvas disabled:opacity-50"
+                    className="flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded-control px-2 py-1.5 text-left text-xs transition-colors hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"
                   >
-                    <span className="font-mono">{row.sale_number}</span>
-                    <span className="tabular-nums text-muted">{formatMoney(row.total_amount)}</span>
+                    <span className="truncate font-mono">{row.sale_number}</span>
+                    <span className="shrink-0 tabular-nums text-muted">{formatMoney(row.total_amount)}</span>
                   </button>
                   <Button
                     variant="ghost"
-                    className="h-8 px-2 text-xs"
+                    className="min-h-10 px-2 text-xs"
                     disabled={row.status !== "completed"}
                     onClick={() => void openReturn(row)}
                   >
@@ -1348,7 +1370,11 @@ export function Pos({ token }: Props) {
 
           <div className="grid gap-1 border-t border-line pt-2">
             <p className="text-xs font-medium text-muted">{t("pos.held")}</p>
-            {(heldSales.data ?? []).length === 0 ? (
+            {heldSales.error ? (
+              <InlineError error={heldSales.error} onRetry={() => void heldSales.refetch()} />
+            ) : heldSales.isLoading && !heldSales.data ? (
+              <p role="status" className="px-2 py-1 text-xs text-muted">{t("common.loading")}</p>
+            ) : (heldSales.data ?? []).length === 0 ? (
               <p className="px-2 text-xs text-muted">{t("pos.noHeld")}</p>
             ) : (
               (heldSales.data ?? []).map((row) => (
@@ -1356,13 +1382,13 @@ export function Pos({ token }: Props) {
                   <button
                     type="button"
                     onClick={() => void resumeHeld(row)}
-                    className="flex flex-1 items-center justify-between rounded-control px-2 py-1.5 text-left text-xs transition-colors hover:bg-canvas"
+                    className="flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded-control px-2 py-1.5 text-left text-xs transition-colors hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                   >
-                    <span>{row.label}</span>
-                    <span className="tabular-nums text-muted">{formatMoney(row.total_amount)}</span>
+                    <span className="truncate" title={row.label}>{row.label}</span>
+                    <span className="shrink-0 tabular-nums text-muted">{formatMoney(row.total_amount)}</span>
                   </button>
                   {can("pos.sale.void") && (
-                    <Button variant="ghost" className="h-8 px-2 text-xs text-danger" onClick={() => setSaleToVoid(row)}>
+                    <Button variant="ghost" className="min-h-10 px-2 text-xs text-danger" onClick={() => setSaleToVoid(row)}>
                       {t("pos.void")}
                     </Button>
                   )}
@@ -1371,19 +1397,22 @@ export function Pos({ token }: Props) {
             )}
           </div>
 
-          {(pendingRefunds.data ?? []).length > 0 && (
+          {((pendingRefunds.data ?? []).length > 0 || pendingRefunds.error) && (
             <div className="grid gap-1 border-t border-line pt-2">
               <p className="text-xs font-medium text-muted">{t("pos.pendingRefunds")}</p>
+              {pendingRefunds.error && (
+                <InlineError error={pendingRefunds.error} onRetry={() => void pendingRefunds.refetch()} />
+              )}
               {(pendingRefunds.data ?? []).map((row: PosRefundRow) => (
                 <div key={row.id} className="flex items-center gap-1 text-xs">
-                  <span className="flex-1 truncate">
+                  <span className="min-w-0 flex-1 truncate">
                     {row.sale_number} · {formatMoney(row.amount)}
                   </span>
                   {can("pos.refund.approve") && (
                     <>
                       <Button
                         variant="ghost"
-                        className="h-8 px-2 text-xs"
+                        className="min-h-10 px-2 text-xs"
                         disabled={decideRefund.isPending}
                         onClick={() => decideRefund.mutate({ id: row.id, approve: true })}
                       >
@@ -1391,7 +1420,7 @@ export function Pos({ token }: Props) {
                       </Button>
                       <Button
                         variant="ghost"
-                        className="h-8 px-2 text-xs text-danger"
+                        className="min-h-10 px-2 text-xs text-danger"
                         disabled={decideRefund.isPending}
                         onClick={() => decideRefund.mutate({ id: row.id, approve: false })}
                       >
@@ -1403,11 +1432,13 @@ export function Pos({ token }: Props) {
               ))}
             </div>
           )}
+          {decideRefund.error && <InlineError error={decideRefund.error} />}
         </aside>
       </div>
 
       {printing && lastSale && (
         <PrintSection
+          onClose={closePrint}
           title={t("pos.receiptTitle", { number: lastSale.number })}
           subtitle={terminal?.name ?? t("pos.sale")}
           documentNumber={lastSale.number}
@@ -1421,21 +1452,21 @@ export function Pos({ token }: Props) {
           ]}
           footer={<span>Customer receipt — thank you for your visit.</span>}
         >
-          <div className="mx-auto max-w-2xl overflow-hidden rounded-xl border border-line">
-            <table className="w-full border-collapse text-sm">
+          <div className="mx-auto max-w-2xl overflow-x-auto rounded-xl border border-line">
+            <table className="w-full border-collapse text-xs sm:text-sm">
               <thead className="bg-canvas/60">
                 <tr>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Item</th>
-                  <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Qty</th>
-                  <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Amount</th>
+                  <th className="px-2.5 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-muted sm:px-4">Item</th>
+                  <th className="px-2.5 py-3 text-right text-xs font-semibold uppercase tracking-[0.08em] text-muted sm:px-4">Qty</th>
+                  <th className="px-2.5 py-3 text-right text-xs font-semibold uppercase tracking-[0.08em] text-muted sm:px-4">Amount</th>
                 </tr>
               </thead>
               <tbody>
                 {lastSale.lines.map((line) => (
                   <tr key={line.key} className="border-t border-line">
-                    <td className="px-4 py-3 text-ink">{line.description}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-muted">{line.quantity}</td>
-                    <td className="px-4 py-3 text-right font-medium tabular-nums text-ink">
+                    <td className="px-2.5 py-3 text-ink sm:px-4">{line.description}</td>
+                    <td className="px-2.5 py-3 text-right tabular-nums text-muted sm:px-4">{line.quantity}</td>
+                    <td className="px-2.5 py-3 text-right font-medium tabular-nums text-ink sm:px-4">
                       {formatMoney(Number(line.unitPrice) * line.quantity)}
                     </td>
                   </tr>
@@ -1465,31 +1496,33 @@ export function Pos({ token }: Props) {
           <div className="grid gap-3">
             <ul className="grid gap-2 text-sm">
               {returnSale.lines.map((line) => (
-                <li key={line.id} className="grid grid-cols-[1fr_auto] items-center gap-2">
+                <li key={line.id} className="grid gap-1">
                   <span>
                     {line.description}
                     <span className="block text-xs text-muted">
                       {t("pos.soldQuantity", { quantity: line.quantity })} · {formatMoney(line.unit_price)}
                     </span>
                   </span>
-                  <Input
-                    aria-label={t("pos.returnQuantityFor", { name: line.description })}
-                    inputMode="numeric"
-                    className="w-20 text-right"
-                    value={returnQuantities[line.id] ?? ""}
-                    onChange={(event) =>
-                      setReturnQuantities((current) => ({ ...current, [line.id]: event.target.value }))
-                    }
-                  />
+                  <Field label={t("pos.returnQuantityFor", { name: line.description })}>
+                    <Input
+                      inputMode="numeric"
+                      className="w-20 text-right"
+                      value={returnQuantities[line.id] ?? ""}
+                      onChange={(event) =>
+                        setReturnQuantities((current) => ({ ...current, [line.id]: event.target.value }))
+                      }
+                    />
+                  </Field>
                 </li>
               ))}
             </ul>
-            <Input
-              aria-label={t("pos.returnReason")}
-              placeholder={t("pos.returnReason")}
-              value={returnReason}
-              onChange={(event) => setReturnReason(event.target.value)}
-            />
+            <Field label={t("pos.returnReason")}>
+              <Input
+                value={returnReason}
+                onChange={(event) => setReturnReason(event.target.value)}
+              />
+            </Field>
+            {requestRefund.error && <InlineError error={requestRefund.error} />}
             <Button disabled={requestRefund.isPending || !returnReason.trim()} onClick={() => requestRefund.mutate()}>
               {t("pos.requestRefund")}
             </Button>
@@ -1514,6 +1547,7 @@ export function Pos({ token }: Props) {
 
       {reportPrint.printing && !printing && report && (
         <PrintSection
+          onClose={reportPrint.close}
           title={t("pos.reportTitle", { kind: report.kind, terminal: report.terminal_code ?? "" })}
           subtitle={report.terminal_code ? `Terminal ${report.terminal_code}` : "Shift report"}
           documentNumber={`${report.kind}-${report.terminal_code ?? "shift"}`}
@@ -1528,21 +1562,21 @@ export function Pos({ token }: Props) {
           footer={<span>Point of sale report — internal use.</span>}
         >
           <div className="grid gap-4">
-            <div className="overflow-hidden rounded-xl border border-line">
-              <table className="w-full border-collapse text-sm">
+            <div className="overflow-x-auto rounded-xl border border-line">
+              <table className="w-full border-collapse text-xs sm:text-sm">
                 <thead className="bg-canvas/60">
                   <tr>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Payment method</th>
-                    <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Count</th>
-                    <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Amount</th>
+                    <th className="px-2.5 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-muted sm:px-4">Payment method</th>
+                    <th className="px-2.5 py-3 text-right text-xs font-semibold uppercase tracking-[0.08em] text-muted sm:px-4">Count</th>
+                    <th className="px-2.5 py-3 text-right text-xs font-semibold uppercase tracking-[0.08em] text-muted sm:px-4">Amount</th>
                   </tr>
                 </thead>
                 <tbody>
                   {Object.entries(report.payments).map(([method, entry]) => (
                     <tr key={method} className="border-t border-line">
-                      <td className="px-4 py-3 font-medium capitalize text-ink">{method.replaceAll("_", " ")}</td>
-                      <td className="px-4 py-3 text-right tabular-nums text-muted">{entry.count}</td>
-                      <td className="px-4 py-3 text-right tabular-nums text-ink">{formatMoney(entry.amount)}</td>
+                      <td className="px-2.5 py-3 font-medium capitalize text-ink sm:px-4">{method.replaceAll("_", " ")}</td>
+                      <td className="px-2.5 py-3 text-right tabular-nums text-muted sm:px-4">{entry.count}</td>
+                      <td className="px-2.5 py-3 text-right tabular-nums text-ink sm:px-4">{formatMoney(entry.amount)}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -8,6 +8,7 @@ import {
   type Reservation,
 } from "../api";
 import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
 import { Combobox } from "../components/ui/combobox";
 import { PageHeader, Section } from "../components/layout/page";
@@ -17,6 +18,7 @@ import { todayIso } from "../lib/dates";
 import { t } from "../i18n/messages";
 import { EmptyState } from "../components/feedback/empty-state";
 import { ErrorState } from "../components/feedback/error-state";
+import { InlineError } from "../components/feedback/inline-error";
 import { Skeleton } from "../components/ui/skeleton";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
 
@@ -39,7 +41,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
   });
 
   const reservations = useQuery({
-    queryKey: ["frontdesk-reservations", selectedDate, selectedProperty],
+    queryKey: ["frontdesk-reservations"],
     queryFn: () => listReservations(token),
   });
 
@@ -80,7 +82,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
     const isDeparture = type === "departure";
 
     return (
-      <div className="rounded-card border border-line bg-surface p-4 shadow-card transition-all hover:shadow-lift">
+      <div className="rounded-xl border border-line/80 bg-canvas/40 p-4 transition-colors hover:border-brand/30">
         <div className="mb-3 flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <p className="font-semibold text-ink">{reservation.guest_name}</p>
@@ -129,48 +131,22 @@ export function FrontDesk({ token, onNavigate }: Props) {
         {onNavigate ? (
           <Button
             variant="ghost"
-            className="mt-2 w-full text-xs"
-            onClick={() => onNavigate("reservations")}
+            className="mt-2 w-full"
+            onClick={() => {
+              onNavigate("reservations");
+              window.location.hash = `reservations?reservation=${reservation.id}`;
+            }}
           >
             {t("frontdesk.viewDetails")}
           </Button>
         ) : (
           <a
-            href="#reservations"
-            className="mt-2 inline-flex min-h-8 w-full items-center justify-center rounded-control px-3 text-xs font-medium text-muted transition-colors hover:bg-canvas hover:text-ink"
+            href={`#reservations?reservation=${reservation.id}`}
+            className="mt-2 inline-flex min-h-10 w-full items-center justify-center rounded-control px-3 text-xs font-medium text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             {t("frontdesk.viewDetails")}
           </a>
         )}
-      </div>
-    );
-  }
-
-  if (reservations.isLoading) {
-    return (
-      <div className="grid gap-6">
-        <PageHeader title="Front Desk" subtitle="Manage arrivals, departures, and in-house guests" />
-        <div className="grid gap-4 lg:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="space-y-3">
-              <Skeleton className="h-8 w-32" />
-              <div className="space-y-2">
-                {[1, 2, 3].map((j) => (
-                  <Skeleton key={j} className="h-40 rounded-card" />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (reservations.error) {
-    return (
-      <div className="grid gap-6">
-        <PageHeader title="Front Desk" subtitle="Manage arrivals, departures, and in-house guests" />
-        <ErrorState message={reservations.error.message} onRetry={() => void reservations.refetch()} />
       </div>
     );
   }
@@ -180,40 +156,60 @@ export function FrontDesk({ token, onNavigate }: Props) {
       <PageHeader
         title={t("frontdesk.title")}
         subtitle={t("frontdesk.subtitle")}
-        actions={<a href="#reservations" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/50">Open Bookings</a>}
+        actions={
+          <Button variant="secondary" onClick={() => onNavigate?.("reservations")}>
+            {t("frontdesk.openBookings")}
+          </Button>
+        }
       />
 
       {/* Filters */}
       <Section title={t("frontdesk.filters")} actions={null}>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <label htmlFor="frontdesk-date" className="type-caption">
+        <div className="flex flex-wrap items-end gap-4">
+          <label htmlFor="frontdesk-date" className="grid gap-1 text-sm font-medium text-ink">
+            <span className="flex items-center gap-1.5 text-xs text-muted">
+              <Calendar size={14} aria-hidden="true" />
               {t("frontdesk.date")}
-            </label>
-            <Calendar size={16} aria-hidden="true" className="text-muted" />
-            <input
+            </span>
+            <Input
               id="frontdesk-date"
               type="date"
+              className="w-full sm:w-44"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="min-h-11 rounded-control border border-line bg-surface px-3 text-sm text-ink"
             />
-          </div>
-          <div className="flex items-center gap-2">
-            <Building2 size={16} aria-hidden="true" className="text-muted" />
+          </label>
+          <div className="grid min-w-56 flex-1 gap-1 text-sm font-medium text-ink sm:max-w-xs">
+            <label htmlFor="frontdesk-property" className="flex items-center gap-1.5 text-xs font-normal text-muted">
+              <Building2 size={14} aria-hidden="true" />
+              {t("common.property")}
+            </label>
             <Combobox
+              id="frontdesk-property"
               options={propertyOptions}
               value={selectedProperty}
               onChange={setSelectedProperty}
               placeholder={t("frontdesk.allProperties")}
               emptyMessage={t("frontdesk.noProperties")}
-              emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">{t("frontdesk.createProperty")}</a>}
+              emptyAction={
+                properties.error ? undefined : (
+                  <a href="#properties" className="font-medium text-brand-strong underline">
+                    {t("frontdesk.createProperty")}
+                  </a>
+                )
+              }
             />
           </div>
         </div>
+        {properties.error && (
+          <InlineError error={properties.error} onRetry={() => void properties.refetch()} className="mt-3" />
+        )}
       </Section>
 
-      {/* Stats */}
+      {reservations.error && (
+        <ErrorState message={reservations.error.message} onRetry={() => void reservations.refetch()} />
+      )}
+
       <ConfirmDialog
         open={pendingAction !== null}
         title={
@@ -250,6 +246,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
         }}
       />
 
+      {!reservations.error && (
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2 rounded-full bg-brand-soft px-4 py-2">
           <LogIn size={16} aria-hidden="true" className="text-brand-strong" />
@@ -264,8 +261,9 @@ export function FrontDesk({ token, onNavigate }: Props) {
           <span className="text-sm font-semibold text-accent-strong">{departures.length} {t("frontdesk.departures")}</span>
         </div>
       </div>
+      )}
 
-      {/* Board */}
+      {!reservations.error && (
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Arrivals */}
         <Section
@@ -333,6 +331,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
           )}
         </Section>
       </div>
+      )}
     </div>
   );
 }

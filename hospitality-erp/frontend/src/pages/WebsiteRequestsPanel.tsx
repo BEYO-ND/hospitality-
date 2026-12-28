@@ -16,9 +16,11 @@ import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { Select } from "../components/ui/select";
 import { StatusBadge } from "../components/ui/badge";
+import { CopyText } from "../components/ui/copy-text";
 import { toast } from "../components/ui/toast";
 import { EmptyState } from "../components/feedback/empty-state";
 import { ErrorState } from "../components/feedback/error-state";
+import { InlineError } from "../components/feedback/inline-error";
 import { Skeleton } from "../components/ui/skeleton";
 import { formatDate, formatDateTime, formatMoney } from "../lib/format";
 
@@ -31,6 +33,9 @@ const STATUS_OPTIONS = [
   ["received", "Received"],
   ["under_review", "Under review"],
   ["awaiting_deposit", "Awaiting deposit"],
+  ["additional_information_required", "Additional information required"],
+  ["alternative_proposed", "Alternative proposed"],
+  ["awaiting_guest_acceptance", "Awaiting guest acceptance"],
   ["confirmed", "Confirmed"],
   ["declined", "Declined"],
   ["cancelled", "Cancelled"],
@@ -50,6 +55,10 @@ export function WebsiteRequestsPanel({ token }: Props) {
   const requests = useQuery({
     queryKey: ["booking-requests", propertyFilter, statusFilter],
     queryFn: () => listBookingRequests(token, { property_id: propertyFilter || undefined, status: statusFilter || undefined, source: "website" }),
+  });
+  const summaryRequests = useQuery({
+    queryKey: ["booking-requests", "summary"],
+    queryFn: () => listBookingRequests(token, { source: "website" }),
   });
   const events = useQuery({
     queryKey: ["booking-request-events", selectedId],
@@ -83,33 +92,48 @@ export function WebsiteRequestsPanel({ token }: Props) {
 
   const selected = rows.find((r) => r.id === selectedId) ?? (requests.data ?? []).find((r) => r.id === selectedId) ?? null;
   const counts = useMemo(() => {
-    const all = requests.data ?? [];
+    const all = summaryRequests.data ?? [];
     return {
       received: all.filter((r) => r.request_status === "received").length,
-      review: all.filter((r) => ["under_review", "awaiting_guest_acceptance"].includes(r.request_status)).length,
+      review: all.filter((r) => ["under_review", "awaiting_guest_acceptance", "additional_information_required", "alternative_proposed"].includes(r.request_status)).length,
       deposit: all.filter((r) => r.request_status === "awaiting_deposit").length,
       confirmed: all.filter((r) => r.request_status === "confirmed").length,
     };
-  }, [requests.data]);
+  }, [summaryRequests.data]);
+  const hasFilters = Boolean(search.trim() || statusFilter || propertyFilter);
+  const clearFilters = () => {
+    setSearch("");
+    setStatusFilter("");
+    setPropertyFilter("");
+  };
 
   return (
     <div className="grid gap-6">
-      <div className="flex flex-wrap gap-3">
-        <StatCard icon={<Clock3 size={16} />} label="Received" value={counts.received} />
-        <StatCard icon={<AlertCircle size={16} />} label="In review" value={counts.review} />
-        <StatCard icon={<Clock3 size={16} />} label="Awaiting deposit" value={counts.deposit} />
-        <StatCard icon={<CheckCircle2 size={16} />} label="Confirmed" value={counts.confirmed} />
+      {summaryRequests.error && (
+        <InlineError error={summaryRequests.error} onRetry={() => void summaryRequests.refetch()} />
+      )}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard icon={<Clock3 size={16} />} label="Received" value={counts.received} loading={summaryRequests.isLoading} />
+        <StatCard icon={<AlertCircle size={16} />} label="In review" value={counts.review} loading={summaryRequests.isLoading} />
+        <StatCard icon={<Clock3 size={16} />} label="Awaiting deposit" value={counts.deposit} loading={summaryRequests.isLoading} />
+        <StatCard icon={<CheckCircle2 size={16} />} label="Confirmed" value={counts.confirmed} loading={summaryRequests.isLoading} />
       </div>
 
       <div className="grid gap-4 rounded-card border border-line bg-surface p-4 md:grid-cols-4">
-        <div className="md:col-span-4 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 md:col-span-4">
           {[
             ["", "All"],
             ["received", "Needs review"],
             ["awaiting_deposit", "Awaiting deposit"],
             ["confirmed", "Confirmed"],
           ].map(([value, label]) => (
-            <button key={value || "all"} type="button" onClick={() => setStatusFilter(value)} className={`rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition-colors ${statusFilter === value ? "bg-brand-soft text-brand-strong ring-brand/20" : "bg-canvas text-muted ring-line hover:text-ink"}`}>
+            <button
+              key={value || "all"}
+              type="button"
+              aria-pressed={statusFilter === value}
+              onClick={() => setStatusFilter(value)}
+              className={`min-h-10 rounded-full px-4 py-2 text-xs font-medium ring-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${statusFilter === value ? "bg-brand-soft text-brand-strong ring-brand/20" : "bg-canvas text-muted ring-line hover:text-ink"}`}
+            >
               {label}
             </button>
           ))}
@@ -129,22 +153,31 @@ export function WebsiteRequestsPanel({ token }: Props) {
           </Select>
         </Field>
         <div className="flex items-end gap-2">
-          <Button variant="secondary" onClick={() => { setSearch(""); setStatusFilter(""); setPropertyFilter(""); }}>Clear filters</Button>
+          <Button variant="secondary" onClick={clearFilters}>Clear filters</Button>
           <Button variant="ghost" onClick={() => { void requests.refetch(); void events.refetch(); }}>Refresh</Button>
         </div>
       </div>
 
+      {properties.error && <InlineError error={properties.error} onRetry={() => void properties.refetch()} />}
+      {connections.error && <InlineError error={connections.error} onRetry={() => void connections.refetch()} />}
+
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(320px,1fr)]">
-        <div>
+        <div className="min-w-0">
           {requests.isLoading ? (
             <div className="space-y-2">{[1,2,3,4].map((i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
           ) : requests.error ? (
             <ErrorState message={requests.error.message} onRetry={() => void requests.refetch()} />
+          ) : rows.length === 0 && hasFilters ? (
+            <EmptyState
+              title="No matching requests"
+              description="No website booking requests match your current search and filters."
+              action={<Button variant="secondary" onClick={clearFilters}>Clear filters</Button>}
+            />
           ) : rows.length === 0 ? (
             <EmptyState
-              title={(connections.data?.length ?? 0) === 0 ? "No website connection yet" : "No website requests"}
-              description={(connections.data?.length ?? 0) === 0 ? "Connect your property website first. Once connected, booking requests will appear here for review and approval." : "New requests submitted from connected property websites will appear here."}
-              action={<a href="#integrations" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/50">{(connections.data?.length ?? 0) === 0 ? "Set up website connection" : "Open Integrations"}</a>}
+              title={connections.isLoading ? "Loading website requests…" : !connections.error && (connections.data?.length ?? 0) === 0 ? "No website connection yet" : "No website requests"}
+              description={!connections.isLoading && !connections.error && (connections.data?.length ?? 0) === 0 ? "Connect your property website first. Once connected, booking requests will appear here for review and approval." : "New requests submitted from connected property websites will appear here."}
+              action={!connections.isLoading && !connections.error ? <a href="#integrations" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/50">{(connections.data?.length ?? 0) === 0 ? "Set up website connection" : "Open Integrations"}</a> : undefined}
             />
           ) : (
             <DataTable<BookingRequestRow>
@@ -185,7 +218,7 @@ export function WebsiteRequestsPanel({ token }: Props) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 rounded-control border border-line bg-canvas/50 p-3 text-sm">
+              <dl className="grid grid-cols-1 gap-3 rounded-control border border-line bg-canvas/50 p-3 text-sm sm:grid-cols-2">
                 <Detail label="Check-in" value={formatDate(selected.check_in_date)} />
                 <Detail label="Check-out" value={formatDate(selected.check_out_date)} />
                 <Detail label="Guests" value={`${selected.adults} adult${selected.adults === 1 ? "" : "s"}${selected.children ? `, ${selected.children} child${selected.children === 1 ? "" : "ren"}` : ""}`} />
@@ -194,19 +227,17 @@ export function WebsiteRequestsPanel({ token }: Props) {
                 <Detail label="Deposit" value={`${formatMoney(selected.deposit_amount)} ${selected.currency_code}`} />
                 <div className="min-w-0">
                   <dt className="text-xs text-muted">Email</dt>
-                  <dd className="mt-0.5 font-medium text-ink break-all">
-                    {selected.guest_email || "—"}
-                    {selected.guest_email && <button type="button" className="ml-2 text-xs text-muted underline" onClick={async () => { await navigator.clipboard.writeText(selected.guest_email || ""); toast("Email copied", "success"); }}>Copy</button>}
+                  <dd className="mt-0.5 font-medium text-ink">
+                    {selected.guest_email ? <CopyText value={selected.guest_email} mono={false} /> : "—"}
                   </dd>
                 </div>
                 <div className="min-w-0">
                   <dt className="text-xs text-muted">Phone</dt>
                   <dd className="mt-0.5 font-medium text-ink">
-                    {selected.guest_phone || "—"}
-                    {selected.guest_phone && <button type="button" className="ml-2 text-xs text-muted underline" onClick={async () => { await navigator.clipboard.writeText(selected.guest_phone || ""); toast("Phone copied", "success"); }}>Copy</button>}
+                    {selected.guest_phone ? <CopyText value={selected.guest_phone} mono={false} /> : "—"}
                   </dd>
                 </div>
-              </div>
+              </dl>
 
               {selected.special_requests && (
                 <div className="rounded-control border border-line p-3">
@@ -224,11 +255,11 @@ export function WebsiteRequestsPanel({ token }: Props) {
                 <div className="rounded-control bg-brand-soft/40 px-3 py-2 text-sm ring-1 ring-brand/15">
                   <span className="text-muted">Linked reservation: </span>
                   {selected.reservation_id ? (
-                    <a href={`#reservations?reservation=${selected.reservation_id}`} className="font-semibold text-brand-strong underline">{selected.reservation_code}</a>
+                    <a href={`#reservations?reservation=${selected.reservation_id}`} className="font-semibold text-brand-strong underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">{selected.reservation_code}</a>
                   ) : (
                     <span className="font-semibold text-ink">{selected.reservation_code}</span>
                   )}
-                  <button type="button" className="ml-2 text-xs text-muted underline" onClick={async () => { await navigator.clipboard.writeText(selected.reservation_code || ""); toast("Reservation code copied", "success"); }}>Copy</button>
+                  <CopyText value={selected.reservation_code} className="ml-2" />
                 </div>
               )}
 
@@ -245,16 +276,21 @@ export function WebsiteRequestsPanel({ token }: Props) {
                   {!["declined", "cancelled", "expired", "confirmed"].includes(selected.request_status) && <Button variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "decline", reason: note || "Declined by management" })}><XCircle size={14} /> Decline</Button>}
                   {!["cancelled", "declined", "expired"].includes(selected.request_status) && <Button variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "cancel", reason: note || "Cancelled" })}>Cancel</Button>}
                 </div>
+                {act.error && <InlineError error={act.error} className="mt-3" />}
               </div>
 
               <div className="border-t border-line pt-4">
                 <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Activity</p>
-                {events.isLoading ? <Skeleton className="h-20 w-full" /> : (
-                  <div className="space-y-3 max-h-56 overflow-auto pr-1">
+                {events.isLoading ? (
+                  <Skeleton className="h-20 w-full" />
+                ) : events.error ? (
+                  <InlineError error={events.error} onRetry={() => void events.refetch()} />
+                ) : (
+                  <div className="max-h-56 space-y-3 overflow-auto pr-1">
                     {(events.data ?? []).length === 0 ? <p className="text-sm text-muted">No activity yet.</p> : (events.data ?? []).map((ev) => (
                       <div key={ev.id} className="relative border-l-2 border-line pl-3 text-sm">
-                        <p className="font-medium text-ink">{ev.message || ev.event_type.replaceAll("_", " ")}</p>
-                        <p className="mt-0.5 text-xs text-muted">{ev.from_status || "—"} → {ev.to_status || "—"} · {formatDateTime(ev.created_at)}</p>
+                        <p className="font-medium capitalize text-ink">{ev.message || ev.event_type.replaceAll("_", " ")}</p>
+                        <p className="mt-0.5 text-xs text-muted">{ev.from_status ? ev.from_status.replaceAll("_", " ") : "—"} → {ev.to_status ? ev.to_status.replaceAll("_", " ") : "—"} · {formatDateTime(ev.created_at)}</p>
                       </div>
                     ))}
                   </div>
@@ -268,11 +304,14 @@ export function WebsiteRequestsPanel({ token }: Props) {
   );
 }
 
-function StatCard({ icon, label, value }: { icon: ReactNode; label: string; value: number }) {
+function StatCard({ icon, label, value, loading }: { icon: ReactNode; label: string; value: number; loading?: boolean }) {
   return (
-    <div className="flex min-w-[150px] items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-card">
-      <div className="rounded-control bg-canvas p-2 text-muted ring-1 ring-line">{icon}</div>
-      <div><p className="text-xl font-semibold leading-none text-ink">{value}</p><p className="mt-1 text-xs text-muted">{label}</p></div>
+    <div className="flex min-w-0 items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-card">
+      <div className="shrink-0 rounded-control bg-canvas p-2 text-muted ring-1 ring-line">{icon}</div>
+      <div className="min-w-0">
+        {loading ? <Skeleton className="h-5 w-10" /> : <p className="text-xl font-semibold leading-none text-ink">{value}</p>}
+        <p className="mt-1.5 truncate text-xs text-muted">{label}</p>
+      </div>
     </div>
   );
 }

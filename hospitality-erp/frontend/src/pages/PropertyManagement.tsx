@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Plus, Users, MapPin, BedDouble } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   createDepartment,
   createLegalEntity,
@@ -26,19 +26,34 @@ import { toast } from "../components/ui/toast";
 import { PageHeader, Section } from "../components/layout/page";
 import { EmptyState } from "../components/feedback/empty-state";
 import { ErrorState } from "../components/feedback/error-state";
+import { InlineError } from "../components/feedback/inline-error";
 import { Skeleton } from "../components/ui/skeleton";
+import { StatusBadge } from "../components/ui/badge";
+import { useHashParam } from "../lib/use-hash-route";
 
 interface Props {
   token: string;
 }
 
-type Tab = "properties" | "organizations" | "legal-entities" | "departments" | "room-categories" | "rooms" | "finance-setup";
+const TAB_IDS = ["properties", "organizations", "legal-entities", "departments", "room-categories", "rooms", "finance-setup"] as const;
+type Tab = (typeof TAB_IDS)[number];
+
+function initialForm() {
+  return { code: "", name: "", organization_id: "", property_id: "", accommodation_category_id: "", organization_type: "operating", property_type: "hotel", department_type: "operations", timezone: "UTC", legal_name: "", legal_entity_id: "", effective_from: new Date().toISOString().slice(0, 10), book_code: "MAIN", book_name: "Main operational book" };
+}
 
 export function PropertyManagement({ token }: Props) {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<Tab>("properties");
+  const [tabParam, setTabParam] = useHashParam("tab", "properties");
+  const activeTab: Tab = (TAB_IDS as readonly string[]).includes(tabParam) ? (tabParam as Tab) : "properties";
+  const setActiveTab = (next: Tab) => setTabParam(next);
   const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState({ code: "", name: "", organization_id: "", property_id: "", accommodation_category_id: "", organization_type: "operating", property_type: "hotel", department_type: "operations", timezone: "UTC", legal_name: "", legal_entity_id: "", effective_from: new Date().toISOString().slice(0, 10), book_code: "MAIN", book_name: "Main operational book" });
+  const [form, setForm] = useState(initialForm);
+
+  useEffect(() => {
+    setForm(initialForm());
+    setCreateOpen(false);
+  }, [activeTab]);
 
   const properties = useQuery({
     queryKey: ["properties"],
@@ -107,7 +122,7 @@ export function PropertyManagement({ token }: Props) {
       const next = activeTab === "properties" ? " Next: add room categories and rooms." : activeTab === "room-categories" ? " Next: add rooms." : activeTab === "organizations" ? " Next: create legal entities and properties." : "";
       toast(`Record created.${next}`, "success");
       setCreateOpen(false);
-      setForm({ code: "", name: "", organization_id: "", property_id: "", accommodation_category_id: "", organization_type: "operating", property_type: "hotel", department_type: "operations", timezone: "UTC", legal_name: "", legal_entity_id: "", effective_from: new Date().toISOString().slice(0, 10), book_code: "MAIN", book_name: "Main operational book" });
+      setForm(initialForm());
       void queryClient.invalidateQueries();
     },
     onError: (error: Error) => toast(error.message, "error"),
@@ -132,13 +147,24 @@ export function PropertyManagement({ token }: Props) {
       case "legal-entities":
         return <LegalEntitiesTable data={legalEntities.data} isLoading={legalEntities.isLoading} error={legalEntities.error} onRetry={() => void legalEntities.refetch()} onCreate={() => setCreateOpen(true)} />;
       case "departments":
-        return <DepartmentsTable data={departments.data} isLoading={departments.isLoading} error={departments.error} onRetry={() => void departments.refetch()} onCreate={() => setCreateOpen(true)} />;
+        return (
+          <div className="grid gap-3">
+            {properties.error && <InlineError error={properties.error} onRetry={() => void properties.refetch()} />}
+            <DepartmentsTable data={departments.data} properties={properties.data} isLoading={departments.isLoading || properties.isLoading} error={departments.error} onRetry={() => void departments.refetch()} onCreate={() => setCreateOpen(true)} />
+          </div>
+        );
       case "room-categories":
         return <RoomCategoriesTable data={roomCategories.data} isLoading={roomCategories.isLoading} error={roomCategories.error} onRetry={() => void roomCategories.refetch()} onCreate={() => setCreateOpen(true)} />;
       case "rooms":
         return <RoomsTable data={rooms.data} isLoading={rooms.isLoading} error={rooms.error} onRetry={() => void rooms.refetch()} onCreate={() => setCreateOpen(true)} />;
       case "finance-setup":
-        return <EmptyState title="Finance setup" description="Use Create to link a primary legal entity and active operational accounting book to a property." />;
+        return (
+          <div className="grid gap-3">
+            {properties.error && <InlineError error={properties.error} onRetry={() => void properties.refetch()} />}
+            {legalEntities.error && <InlineError error={legalEntities.error} onRetry={() => void legalEntities.refetch()} />}
+            <EmptyState title="Finance setup" description="Use Create to link a primary legal entity and active operational accounting book to a property." action={<Button onClick={() => setCreateOpen(true)}>Set up property finance</Button>} />
+          </div>
+        );
       default:
         return null;
     }
@@ -158,16 +184,18 @@ export function PropertyManagement({ token }: Props) {
       />
 
       {/* Tabs */}
-      <div className="flex gap-2 border-b border-line">
+      <div role="tablist" aria-label="Property management sections" className="-mx-1 flex gap-2 overflow-x-auto border-b border-line px-1">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors ${
+            className={`flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
               activeTab === tab.id
-                ? "border-b-2 border-brand text-brand-strong"
-                : "text-muted hover:text-ink"
+                ? "border-brand text-brand-strong"
+                : "border-transparent text-muted hover:text-ink"
             }`}
           >
             <tab.icon size={14} aria-hidden="true" />
@@ -185,7 +213,7 @@ export function PropertyManagement({ token }: Props) {
             createRecord.mutate();
           }}
         >
-          {activeTab !== "departments" && activeTab !== "organizations" && activeTab !== "room-categories" && activeTab !== "rooms" && (
+          {activeTab !== "departments" && activeTab !== "organizations" && activeTab !== "room-categories" && activeTab !== "rooms" && activeTab !== "finance-setup" && (
             <Field label="Organization">
               <Select value={form.organization_id} onChange={(event) => setForm((value) => ({ ...value, organization_id: event.target.value }))} required disabled={(organizations.data ?? []).length === 0}>
                 <option value="">{(organizations.data ?? []).length === 0 ? "No organizations available" : "Choose organization"}</option>
@@ -277,10 +305,20 @@ export function PropertyManagement({ token }: Props) {
           )}
           {activeTab === "departments" && (
             <Field label="Department type">
-              <Input value={form.department_type} onChange={(event) => setForm((value) => ({ ...value, department_type: event.target.value }))} required />
+              <Select value={form.department_type} onChange={(event) => setForm((value) => ({ ...value, department_type: event.target.value }))} required>
+                <option value="operations">Operations</option>
+                <option value="front_office">Front office</option>
+                <option value="housekeeping">Housekeeping</option>
+                <option value="food_and_beverage">Food &amp; beverage</option>
+                <option value="finance">Finance</option>
+                <option value="sales_and_marketing">Sales &amp; marketing</option>
+                <option value="engineering">Engineering</option>
+                <option value="hr">Human resources</option>
+              </Select>
             </Field>
           )}
-          <div className="flex justify-end gap-2">
+          {createRecord.error && <InlineError error={createRecord.error} />}
+          <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={createRecord.isPending}>{createRecord.isPending ? "Creating..." : "Create"}</Button>
           </div>
@@ -313,8 +351,8 @@ function PropertiesTable<T extends TableRow>({ data, isLoading, error, onRetry, 
       columns={[
         { key: "code", header: "Code" },
         { key: "name", header: "Name" },
-        { key: "property_type", header: "Type" },
-        { key: "status", header: "Status" },
+        { key: "property_type", header: "Type", render: (row) => String((row as { property_type?: string }).property_type ?? "—").replaceAll("_", " ") },
+        { key: "status", header: "Status", render: (row) => <StatusBadge status={String((row as { status?: string }).status ?? "")} /> },
       ]}
       rows={data}
       rowKey={(row) => row.id}
@@ -340,8 +378,8 @@ function OrganizationsTable<T extends TableRow>({ data, isLoading, error, onRetr
       columns={[
         { key: "code", header: "Code" },
         { key: "name", header: "Name" },
-        { key: "organization_type", header: "Type" },
-        { key: "status", header: "Status" },
+        { key: "organization_type", header: "Type", render: (row) => String((row as { organization_type?: string }).organization_type ?? "—").replaceAll("_", " ") },
+        { key: "status", header: "Status", render: (row) => <StatusBadge status={String((row as { status?: string }).status ?? "")} /> },
       ]}
       rows={data}
       rowKey={(row) => row.id}
@@ -367,7 +405,7 @@ function LegalEntitiesTable<T extends TableRow>({ data, isLoading, error, onRetr
       columns={[
         { key: "code", header: "Code" },
         { key: "legal_name", header: "Legal Name" },
-        { key: "status", header: "Status" },
+        { key: "status", header: "Status", render: (row) => <StatusBadge status={String((row as { status?: string }).status ?? "")} /> },
       ]}
       rows={data}
       rowKey={(row) => row.id}
@@ -384,7 +422,7 @@ function RoomCategoriesTable<T extends TableRow>({ data, isLoading, error, onRet
       columns={[
         { key: "code", header: "Code" },
         { key: "name", header: "Category" },
-        { key: "category_type", header: "Type" },
+        { key: "category_type", header: "Type", render: (row) => String((row as { category_type?: string }).category_type ?? "—").replaceAll("_", " ") },
       ]}
       rows={data}
       rowKey={(row) => row.id}
@@ -401,7 +439,7 @@ function RoomsTable<T extends TableRow>({ data, isLoading, error, onRetry, onCre
       columns={[
         { key: "code", header: "Room" },
         { key: "name", header: "Name" },
-        { key: "status", header: "Status" },
+        { key: "status", header: "Status", render: (row) => <StatusBadge status={String((row as { status?: string }).status ?? "")} /> },
       ]}
       rows={data}
       rowKey={(row) => row.id}
@@ -409,7 +447,7 @@ function RoomsTable<T extends TableRow>({ data, isLoading, error, onRetry, onCre
   );
 }
 
-function DepartmentsTable<T extends TableRow>({ data, isLoading, error, onRetry, onCreate }: { data?: T[]; isLoading: boolean; error?: Error | null; onRetry: () => void; onCreate: () => void }) {
+function DepartmentsTable<T extends TableRow & { property_id?: string }>({ data, properties, isLoading, error, onRetry, onCreate }: { data?: T[]; properties?: Array<{ id: string; name: string }>; isLoading: boolean; error?: Error | null; onRetry: () => void; onCreate: () => void }) {
   if (isLoading) {
     return <Skeleton className="h-64" />;
   }
@@ -427,8 +465,11 @@ function DepartmentsTable<T extends TableRow>({ data, isLoading, error, onRetry,
       columns={[
         { key: "code", header: "Code" },
         { key: "name", header: "Name" },
-        { key: "property_name", header: "Property" },
-        { key: "status", header: "Status" },
+        {
+          key: "property_name",
+          header: "Property",
+          render: (row) => properties?.find((property) => property.id === row.property_id)?.name ?? "—",
+        },
       ]}
       rows={data}
       rowKey={(row) => row.id}
