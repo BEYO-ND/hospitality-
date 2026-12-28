@@ -853,6 +853,8 @@ export const messages = {
   "frontdesk.viewDetails": "View details",
   "frontdesk.filters": "Filters",
   "frontdesk.allProperties": "All properties",
+  "frontdesk.noProperties": "No properties found.",
+  "frontdesk.createProperty": "Create a property",
   "inbox.label": "Notifications",
   "inbox.unread": "Notifications, {count} unread",
   "inbox.title": "Notifications",

@@ -71,7 +71,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
   const departures = inHouse.filter((row) => row.check_out_date === selectedDate);
 
   const propertyOptions = [
-    { value: "", label: "All properties" },
+    { value: "", label: t("frontdesk.allProperties") },
     ...(properties.data ?? []).map((p) => ({ value: p.id, label: `${p.code} - ${p.name}` })),
   ];
 
@@ -206,8 +206,8 @@ export function FrontDesk({ token, onNavigate }: Props) {
               value={selectedProperty}
               onChange={setSelectedProperty}
               placeholder={t("frontdesk.allProperties")}
-              emptyMessage="No properties found."
-              emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
+              emptyMessage={t("frontdesk.noProperties")}
+              emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">{t("frontdesk.createProperty")}</a>}
             />
           </div>
         </div>
