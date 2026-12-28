@@ -26,14 +26,14 @@ export function CopyText({ value, label, className, mono = true }: Props) {
   }
 
   return (
-    <span className={cn("inline-flex items-center gap-1.5", className)}>
-      <span className={cn(mono && "font-mono", "truncate")}>{label ?? value}</span>
+    <span className={cn("inline-flex max-w-full items-center gap-1.5 align-middle", className)}>
+      <span className={cn(mono && "font-mono", "truncate")} title={label ?? value}>{label ?? value}</span>
       <button
         type="button"
         onClick={() => void copy()}
         aria-label={t("common.copyValue", { value: label ?? value })}
         title={t("common.copy")}
-        className="inline-grid h-6 w-6 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-brand-soft/60 hover:text-brand-strong focus-visible:bg-brand-soft/60"
+        className="-m-1 inline-grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-brand-soft/60 hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
       </button>

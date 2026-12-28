@@ -2,14 +2,14 @@ import { cn } from "../../lib/utils";
 
 type Variant = "default" | "success" | "warning" | "danger" | "info" | "muted";
 
-/* Light tint background + strong text, using the orange/yellow/black system. */
+/* Distinct semantic tones using the orange/yellow/black/white identity palette. */
 const variants: Record<Variant, string> = {
-  default: "bg-brand-soft text-brand-strong ring-brand/25",
-  success: "bg-brand-soft text-brand-strong ring-brand/25",
-  warning: "bg-accent-soft text-warning ring-accent/30",
+  default: "bg-surface text-ink ring-ink/20",
+  success: "bg-brand-soft text-brand-strong ring-brand/30",
+  warning: "bg-accent-soft text-warning ring-accent/40",
   danger: "bg-danger/10 text-danger ring-danger/25",
-  info: "bg-brand-soft text-brand-strong ring-brand/25",
-  muted: "bg-canvas text-muted ring-line/70",
+  info: "bg-deep text-paper ring-deep dark:ring-white/20",
+  muted: "bg-canvas text-muted ring-line",
 };
 
 interface Props extends React.HTMLAttributes<HTMLSpanElement> {
@@ -66,6 +66,41 @@ const STATUS_VARIANTS: Record<string, Variant> = {
   failed: "danger",
   refunded_payment: "muted",
   disabled: "muted",
+  inactive: "muted",
+  removed: "muted",
+  queued: "info",
+  issued: "success",
+  assigned: "info",
+  in_progress: "info",
+  preparing: "info",
+  served: "success",
+  ready: "success",
+  clean: "success",
+  inspected: "success",
+  dirty: "warning",
+  out_of_order: "danger",
+  maintenance: "warning",
+  suspended: "warning",
+  dead_letter: "danger",
+  void: "muted",
+  overdue: "danger",
+  past_due: "danger",
+  unpaid: "warning",
+  resolved: "success",
+  trial: "muted",
+  cleaning: "info",
+  dispatched: "info",
+  submitted: "info",
+  sent: "info",
+  delivered: "success",
+  bounced: "danger",
+  ordered: "info",
+  partial: "warning",
+  partially_received: "warning",
+  locked: "muted",
+  processing: "info",
+  on_hold: "warning",
+  skipped: "muted",
 };
 
 /** Statuses that represent something happening right now get a live dot. */
@@ -81,7 +116,7 @@ export function StatusBadge({ status }: { status: string }) {
           LIVE_STATUSES.has(status) && "animate-[pulse-dot_2.4s_ease-in-out_infinite] motion-reduce:animate-none",
         )}
       />
-      {status.replaceAll("_", " ")}
+      <span className="first-letter:uppercase">{status.replaceAll("_", " ")}</span>
     </Badge>
   );
 }

@@ -3,8 +3,10 @@ import { Bell } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { listNotifications, markNotificationRead } from "../../api";
 import { ICON } from "../../lib/icons";
+import { formatDateTime } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import { t } from "../../i18n/messages";
+import { InlineError } from "../feedback/inline-error";
 import { StatusBadge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
@@ -63,7 +65,7 @@ export function NotificationInbox({ token, onViewAll }: Props) {
         {unread.length > 0 && (
           <span
             aria-hidden="true"
-            className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-bold text-ink"
+            className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold leading-none text-deep ring-2 ring-surface"
           >
             {unread.length}
           </span>
@@ -71,27 +73,30 @@ export function NotificationInbox({ token, onViewAll }: Props) {
       </Button>
       {open && (
         <div
-          role="menu"
-          className="absolute right-0 z-20 mt-2 w-80 origin-top-right animate-scale-in rounded-card motion-reduce:animate-none border border-line bg-surface p-2 text-sm shadow-overlay"
+          role="region"
+          aria-label={t("inbox.title")}
+          className="absolute right-0 z-20 mt-2 w-[min(20rem,calc(100vw-1.5rem))] origin-top-right animate-scale-in rounded-card motion-reduce:animate-none border border-line bg-surface p-2 text-sm shadow-overlay"
         >
-          <p className="flex items-center justify-between px-2 py-1">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">{t("inbox.title")}</span>
+          <div className="flex items-center justify-between gap-2 px-2 py-1">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">{t("inbox.title")}</p>
             {unread.length > 0 && (
               <button
                 type="button"
-                className="text-xs font-medium text-brand-strong hover:underline"
+                className="min-h-10 rounded-control px-2 text-xs font-medium text-brand-strong hover:bg-brand-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 disabled={markRead.isPending}
                 onClick={() => markRead.mutate(unread.map((row) => row.id))}
               >
                 {t("inbox.markAllRead")}
               </button>
             )}
-          </p>
+          </div>
           {inbox.isLoading ? (
             <div className="grid gap-1.5 p-2">
               <Skeleton className="h-9" />
               <Skeleton className="h-9" />
             </div>
+          ) : inbox.error ? (
+            <InlineError error={inbox.error} onRetry={() => void inbox.refetch()} className="p-3" />
           ) : rows.length === 0 ? (
             <div className="grid justify-items-center gap-1 px-3 py-6 text-center">
               <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-soft text-brand-strong">
@@ -102,28 +107,39 @@ export function NotificationInbox({ token, onViewAll }: Props) {
             </div>
           ) : (
             <ul className="max-h-72 overflow-y-auto">
-              {rows.slice(0, 6).map((row) => (
-                <li
-                  key={row.id}
-                  className={cn(
-                    "flex items-center justify-between gap-2 rounded-control px-2 py-1.5 transition-colors hover:bg-brand-soft/40",
-                    !row.read_at && "bg-brand-soft/35",
-                  )}
-                >
-                  <span className="min-w-0">
-                    <span className={cn("block truncate text-xs text-ink", !row.read_at ? "font-semibold" : "font-medium")}>
-                      {row.recipient_code}
+              {rows.slice(0, 6).map((row) => {
+                const content = (
+                  <>
+                    <span className="min-w-0">
+                      <span className={cn("block truncate text-xs text-ink", !row.read_at ? "font-semibold" : "font-medium")}>
+                        {row.recipient_code}
+                      </span>
+                      <span className="block text-xs text-muted">{formatDateTime(row.created_at)}</span>
                     </span>
-                    <span className="block text-[10px] text-muted">
-                      {row.created_at.replace("T", " ").slice(0, 16)}
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      {!row.read_at && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />}
+                      <StatusBadge status={row.status} />
                     </span>
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    {!row.read_at && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />}
-                    <StatusBadge status={row.status} />
-                  </span>
-                </li>
-              ))}
+                  </>
+                );
+                return (
+                  <li key={row.id} className={cn("rounded-control", !row.read_at && "bg-brand-soft/35")}>
+                    {row.read_at ? (
+                      <div className="flex items-center justify-between gap-2 px-2 py-2">{content}</div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={markRead.isPending}
+                        onClick={() => markRead.mutate([row.id])}
+                        aria-label={`${t("inbox.markRead")}: ${row.recipient_code}`}
+                        className="flex w-full items-center justify-between gap-2 rounded-control px-2 py-2 text-left transition-colors hover:bg-brand-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60"
+                      >
+                        {content}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
           <Button

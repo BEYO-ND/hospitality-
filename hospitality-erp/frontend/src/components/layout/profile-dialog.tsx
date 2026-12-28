@@ -8,6 +8,7 @@ import { Field } from "../ui/field";
 import { Modal } from "../ui/modal";
 import { toast } from "../ui/toast";
 import { ConfirmDialog } from "../ui/confirm-dialog";
+import { InlineError } from "../feedback/inline-error";
 import { t } from "../../i18n/messages";
 
 interface Props {
@@ -21,7 +22,7 @@ export function ProfileDialog({ open, onClose, token, membershipId }: Props) {
   const [view, setView] = useState<"profile" | "password">("profile");
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
 
-  const { data: user, isLoading } = useQuery({
+  const { data: user, isLoading, error, refetch } = useQuery({
     queryKey: ["user", membershipId],
     queryFn: () => getTenantUser(token, membershipId),
     enabled: open,
@@ -98,6 +99,8 @@ export function ProfileDialog({ open, onClose, token, membershipId }: Props) {
       <Modal open={open} onClose={onClose} title={t("profile.title")}>
         {isLoading ? (
           <div className="py-8 text-center text-muted">{t("common.loading")}</div>
+        ) : error ? (
+          <InlineError error={error} onRetry={() => void refetch()} />
         ) : (
           <div className="space-y-6">
             {/* User summary */}
@@ -106,8 +109,8 @@ export function ProfileDialog({ open, onClose, token, membershipId }: Props) {
                 <User size={20} aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-semibold text-ink">{user?.display_name || "User"}</p>
-                <p className="text-sm text-muted">{user?.email || ""}</p>
+                <p className="truncate font-semibold text-ink">{user?.display_name || user?.email || "—"}</p>
+                <p className="truncate text-sm text-muted">{user?.email || ""}</p>
               </div>
             </div>
 
@@ -116,10 +119,10 @@ export function ProfileDialog({ open, onClose, token, membershipId }: Props) {
               <button
                 type="button"
                 onClick={() => setView("profile")}
-                className={`px-4 py-2 text-sm font-medium transition-colors ${
+                className={`min-h-11 border-b-2 px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                   view === "profile"
-                    ? "border-b-2 border-brand text-brand-strong"
-                    : "text-muted hover:text-ink"
+                    ? "border-brand text-brand-strong"
+                    : "border-transparent text-muted hover:text-ink"
                 }`}
               >
                 {t("profile.profileTab")}
@@ -127,10 +130,10 @@ export function ProfileDialog({ open, onClose, token, membershipId }: Props) {
               <button
                 type="button"
                 onClick={() => setView("password")}
-                className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors ${
+                className={`flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                   view === "password"
-                    ? "border-b-2 border-brand text-brand-strong"
-                    : "text-muted hover:text-ink"
+                    ? "border-brand text-brand-strong"
+                    : "border-transparent text-muted hover:text-ink"
                 }`}
               >
                 <KeyRound size={14} aria-hidden="true" />
@@ -171,7 +174,7 @@ export function ProfileDialog({ open, onClose, token, membershipId }: Props) {
                     {t("common.cancel")}
                   </Button>
                   <Button type="submit" disabled={updateProfile.isPending}>
-                    <Save size={14} className="mr-2" aria-hidden="true" />
+                    <Save size={14} aria-hidden="true" />
                     {t("common.save")}
                   </Button>
                 </div>
@@ -223,7 +226,7 @@ export function ProfileDialog({ open, onClose, token, membershipId }: Props) {
                     variant="danger"
                     disabled={changePasswordMutation.isPending || !currentPassword || !newPassword}
                   >
-                    <KeyRound size={14} className="mr-2" aria-hidden="true" />
+                    <KeyRound size={14} aria-hidden="true" />
                     {t("profile.changePassword")}
                   </Button>
                 </div>

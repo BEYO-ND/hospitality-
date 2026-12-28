@@ -13,12 +13,22 @@ interface ModalProps {
   footer?: React.ReactNode;
   /** On small screens "bottom" renders a sheet anchored to the bottom edge. */
   placement?: "center" | "bottom";
+  /** When false, hides close/backdrop dismissal and Escape so a choice is required. */
+  dismissible?: boolean;
 }
 
-export function Modal({ open, onClose, title, children, footer, placement = "center" }: ModalProps) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  footer,
+  placement = "center",
+  dismissible = true,
+}: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  useFocusTrap(open, panelRef, onClose);
+  useFocusTrap(open, panelRef, onClose, dismissible);
 
   if (!open) {
     return null;
@@ -27,17 +37,21 @@ export function Modal({ open, onClose, title, children, footer, placement = "cen
   return createPortal(
     <div
       className={cn(
-        "fixed inset-0 z-40 flex animate-fade-in motion-reduce:animate-none bg-ink/45 backdrop-blur-sm",
+        "fixed inset-0 z-40 flex animate-fade-in motion-reduce:animate-none bg-deep/50 backdrop-blur-sm",
         placement === "bottom" ? "items-end justify-center sm:items-center sm:p-4" : "items-center justify-center p-4",
       )}
     >
-      <button
-        type="button"
-        aria-label="Dismiss dialog"
-        tabIndex={-1}
-        className="absolute inset-0 h-full w-full cursor-default"
-        onClick={onClose}
-      />
+      {dismissible ? (
+        <button
+          type="button"
+          aria-label={t("ui.dismissDialog")}
+          tabIndex={-1}
+          className="absolute inset-0 h-full w-full cursor-default"
+          onClick={onClose}
+        />
+      ) : (
+        <div aria-hidden="true" className="absolute inset-0" />
+      )}
       <div
         ref={panelRef}
         role="dialog"
@@ -56,14 +70,16 @@ export function Modal({ open, onClose, title, children, footer, placement = "cen
           <h2 id={titleId} className="type-heading text-ink">
             {title}
           </h2>
-          <button
-            type="button"
-            aria-label={t("ui.closeDialog")}
-            onClick={onClose}
-            className="-mr-2 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink"
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
+          {dismissible && (
+            <button
+              type="button"
+              aria-label={t("ui.closeDialog")}
+              onClick={onClose}
+              className="-mr-2 -mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
         </div>
         {children && <div className="mt-4 min-h-0 overflow-y-auto text-sm text-ink">{children}</div>}
         {footer && (

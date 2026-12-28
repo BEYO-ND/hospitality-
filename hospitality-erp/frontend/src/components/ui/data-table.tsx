@@ -1372,6 +1372,7 @@ export function DataTable<T>({
       {/* Printable view: the global print styles show only #print-section. */}
       {printing && (
         <PrintSection
+          onClose={() => setPrinting(false)}
           title={caption ?? emptyTitle ?? "Report"}
           subtitle={t("ui.printedRows", { count: String(sorted.length) })}
           documentNumber={caption ?? undefined}

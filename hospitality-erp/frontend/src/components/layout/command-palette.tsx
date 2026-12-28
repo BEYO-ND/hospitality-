@@ -238,7 +238,7 @@ export function CommandPalette({ groups, onSelect, actions = [], token }: Props)
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => choose({ entry, match })}
                 className={cn(
-                  "flex w-full items-center justify-between rounded-control px-2 py-1.5 text-left text-sm transition-colors hover:bg-brand-soft/60 focus-visible:bg-brand-soft/60",
+                  "flex min-h-10 w-full items-center justify-between rounded-control px-2.5 py-2 text-left text-sm transition-colors hover:bg-brand-soft/60 focus-visible:bg-brand-soft/60",
                   index === active && "bg-brand-soft/60",
                 )}
               >
@@ -251,11 +251,11 @@ export function CommandPalette({ groups, onSelect, actions = [], token }: Props)
                   <span className="min-w-0 flex-1">
                     <Highlight text={entry.label} indices={match.indices} />
                     {entry.sublabel && (
-                      <span className="block text-[10px] text-muted">{entry.sublabel}</span>
+                      <span className="block text-xs text-muted">{entry.sublabel}</span>
                     )}
                   </span>
                 </span>
-                <span className="text-[10px] font-medium uppercase tracking-wide text-muted">{entry.group}</span>
+                <span className="shrink-0 pl-2 text-xs font-medium text-muted">{entry.group}</span>
               </button>
             </li>
           );
@@ -267,7 +267,7 @@ export function CommandPalette({ groups, onSelect, actions = [], token }: Props)
           </li>
         )}
       </ul>
-      <div className="mt-3 flex items-center gap-3 border-t border-line pt-3 text-[11px] text-muted">
+      <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3 text-xs text-muted">
         <span>
           <kbd className="rounded border border-line bg-canvas px-1 font-mono">Enter</kbd> {t("palette.enterHint")}
         </span>

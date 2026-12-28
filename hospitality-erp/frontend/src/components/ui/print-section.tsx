@@ -1,6 +1,8 @@
-import { Building2, CalendarClock, FileText, Hash } from "lucide-react";
+import { useEffect } from "react";
+import { Building2, CalendarClock, FileText, Hash, X } from "lucide-react";
 import { BrandMark } from "../layout/brand";
 import { formatDateTime } from "../../lib/format";
+import { t } from "../../i18n/messages";
 
 interface PrintMeta {
   label: string;
@@ -18,6 +20,7 @@ interface Props {
   propertyDetail?: string;
   meta?: PrintMeta[];
   footer?: React.ReactNode;
+  onClose?: () => void;
   children: React.ReactNode;
 }
 
@@ -34,15 +37,43 @@ export function PrintSection({
   propertyDetail,
   meta,
   footer,
+  onClose,
   children,
 }: Props) {
   const printedAt = formatDateTime(new Date().toISOString());
+
+  useEffect(() => {
+    if (!onClose) {
+      return;
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose?.();
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   return (
     <div
       id="print-section"
-      className="fixed inset-0 z-[60] overflow-auto bg-ink/20 p-3 backdrop-blur-[1px] print:static print:inset-auto print:z-auto print:overflow-visible print:bg-white print:p-0 print:backdrop-blur-0"
+      role={onClose ? "dialog" : undefined}
+      aria-modal={onClose ? true : undefined}
+      aria-label={onClose ? title : undefined}
+      className="fixed inset-0 z-[60] overflow-auto bg-deep/40 p-3 backdrop-blur-sm print:static print:inset-auto print:z-auto print:overflow-visible print:bg-white print:p-0 print:backdrop-blur-0 [--color-ink:17_17_17] [--color-muted:82_82_82] [--color-line:229_229_229] [--color-canvas:250_250_250] [--color-brand-strong:194_65_12] [--color-brand-soft:255_237_213]"
     >
-      <div className="mx-auto w-full max-w-4xl rounded-card border border-line bg-white p-5 text-ink shadow-overlay print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none sm:p-8">
+      <div className="relative mx-auto w-full max-w-4xl rounded-card border border-line bg-white p-5 text-ink shadow-overlay print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none sm:p-8">
+        {onClose && (
+          <button
+            type="button"
+            aria-label={t("ui.closeDialog")}
+            onClick={onClose}
+            className="no-print absolute right-3 top-3 inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm transition-colors hover:bg-canvas hover:text-ink"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        )}
         {/* Letterhead */}
         <header className="border-b-2 border-brand/20 pb-5 print:pb-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">

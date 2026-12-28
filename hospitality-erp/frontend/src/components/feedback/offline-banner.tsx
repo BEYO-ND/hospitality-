@@ -44,8 +44,8 @@ export function OfflineBanner() {
   return (
     <div
       role="status"
-      className={`fixed inset-x-0 top-0 z-50 flex animate-fade-in items-center motion-reduce:animate-none justify-center gap-2 px-4 py-1.5 text-center text-xs font-medium text-white ${
-        offline ? "bg-warning" : "bg-brand-strong"
+      className={`pointer-events-auto flex w-full animate-fade-in items-center motion-reduce:animate-none justify-center gap-2 px-4 py-2 text-center text-xs font-semibold shadow-sm ${
+        offline ? "bg-accent text-deep" : "bg-brand-strong text-white dark:bg-brand dark:text-deep"
       }`}
     >
       {offline ? (

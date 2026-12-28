@@ -569,12 +569,27 @@
     visibility: visible;
   }
   #print-section {
+    --color-ink: 17 17 17;
+    --color-muted: 82 82 82;
+    --color-line: 229 229 229;
+    --color-canvas: 250 250 250;
+    --color-brand-strong: 194 65 12;
+    --color-brand-soft: 255 237 213;
     position: absolute;
     left: 0;
     top: 0;
     width: 100%;
-    background: white;
-    color: rgb(var(--color-ink));
+    background: white !important;
+    color: rgb(17 17 17) !important;
+  }
+  #print-section * {
+    color: inherit;
+  }
+  #print-section .text-muted {
+    color: rgb(82 82 82) !important;
+  }
+  #print-section .text-brand-strong {
+    color: rgb(194 65 12) !important;
   }
   #print-section table {
     break-inside: auto;

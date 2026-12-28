@@ -4,17 +4,17 @@ exports[`badge variants markup is stable 1`] = `
 <div>
   <div>
     <span
-      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-brand-soft text-brand-strong ring-brand/25"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-surface text-ink ring-ink/20"
     >
       default
     </span>
     <span
-      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-brand-soft text-brand-strong ring-brand/25"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-brand-soft text-brand-strong ring-brand/30"
     >
       success
     </span>
     <span
-      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-accent-soft text-warning ring-accent/30"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-accent-soft text-warning ring-accent/40"
     >
       warning
     </span>
@@ -24,12 +24,12 @@ exports[`badge variants markup is stable 1`] = `
       danger
     </span>
     <span
-      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-brand-soft text-brand-strong ring-brand/25"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-deep text-paper ring-deep dark:ring-white/20"
     >
       info
     </span>
     <span
-      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-canvas text-muted ring-line/70"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-canvas text-muted ring-line"
     >
       muted
     </span>
@@ -150,40 +150,56 @@ exports[`status badge markup is stable 1`] = `
 <div>
   <div>
     <span
-      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-accent-soft text-warning ring-accent/30"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-accent-soft text-warning ring-accent/40"
     >
       <span
         aria-hidden="true"
         class="inline-block h-1.5 w-1.5 rounded-full bg-current"
       />
-      tentative
+      <span
+        class="first-letter:uppercase"
+      >
+        tentative
+      </span>
     </span>
     <span
-      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-brand-soft text-brand-strong ring-brand/25"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-brand-soft text-brand-strong ring-brand/30"
     >
       <span
         aria-hidden="true"
         class="inline-block h-1.5 w-1.5 rounded-full bg-current"
       />
-      confirmed
+      <span
+        class="first-letter:uppercase"
+      >
+        confirmed
+      </span>
     </span>
     <span
-      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-brand-soft text-brand-strong ring-brand/25"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-deep text-paper ring-deep dark:ring-white/20"
     >
       <span
         aria-hidden="true"
         class="inline-block h-1.5 w-1.5 rounded-full bg-current animate-[pulse-dot_2.4s_ease-in-out_infinite] motion-reduce:animate-none"
       />
-      checked in
+      <span
+        class="first-letter:uppercase"
+      >
+        checked in
+      </span>
     </span>
     <span
-      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-canvas text-muted ring-line/70"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-canvas text-muted ring-line"
     >
       <span
         aria-hidden="true"
         class="inline-block h-1.5 w-1.5 rounded-full bg-current"
       />
-      checked out
+      <span
+        class="first-letter:uppercase"
+      >
+        checked out
+      </span>
     </span>
     <span
       class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-danger/10 text-danger ring-danger/25"
@@ -192,25 +208,37 @@ exports[`status badge markup is stable 1`] = `
         aria-hidden="true"
         class="inline-block h-1.5 w-1.5 rounded-full bg-current"
       />
-      cancelled
+      <span
+        class="first-letter:uppercase"
+      >
+        cancelled
+      </span>
     </span>
     <span
-      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-accent-soft text-warning ring-accent/30"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-accent-soft text-warning ring-accent/40"
     >
       <span
         aria-hidden="true"
         class="inline-block h-1.5 w-1.5 rounded-full bg-current"
       />
-      no show
+      <span
+        class="first-letter:uppercase"
+      >
+        no show
+      </span>
     </span>
     <span
-      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-brand-soft text-brand-strong ring-brand/25"
+      class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-brand-soft text-brand-strong ring-brand/30"
     >
       <span
         aria-hidden="true"
         class="inline-block h-1.5 w-1.5 rounded-full bg-current"
       />
-      posted
+      <span
+        class="first-letter:uppercase"
+      >
+        posted
+      </span>
     </span>
   </div>
 </div>

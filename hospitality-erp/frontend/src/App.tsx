@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { OfflineBanner } from "./components/feedback/offline-banner";
+import { RetryStatusBar } from "./components/feedback/retry-status-bar";
 import { toast } from "./components/ui/toast";
 import { setUnauthorizedHandler } from "./api";
 import { Toaster } from "./components/ui/toast";
@@ -45,7 +46,10 @@ export default function App() {
       <Suspense fallback={null}>
         {session ? <DashboardPage session={session} onLogout={clear} /> : <Login onLogin={setSession} />}
       </Suspense>
-      <OfflineBanner />
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-50 flex flex-col">
+        <OfflineBanner />
+        <RetryStatusBar />
+      </div>
       <Toaster />
     </>
   );

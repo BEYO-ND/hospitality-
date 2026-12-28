@@ -5,6 +5,7 @@ import { refreshSession, type LoginResponse } from "../../api";
 import { t } from "../../i18n/messages";
 import { Button } from "../ui/button";
 import { Modal } from "../ui/modal";
+import { InlineError } from "../feedback/inline-error";
 
 interface Props {
   /** Access-token expiry, epoch seconds. */
@@ -44,7 +45,7 @@ export function SessionExpiryDialog({ expiresAt, session, onRefreshed, onSignOut
   const time = `${minutes}:${String(seconds).padStart(2, "0")}`;
 
   return (
-    <Modal open onClose={() => {}} title={expired ? t("session.expiredTitle") : t("session.countdownTitle")}>
+    <Modal open onClose={() => {}} dismissible={false} title={expired ? t("session.expiredTitle") : t("session.countdownTitle")}>
       <div className="grid gap-4">
         <p className="flex items-center gap-2 text-sm text-muted">
           <Clock size={14} aria-hidden="true" />
@@ -56,7 +57,7 @@ export function SessionExpiryDialog({ expiresAt, session, onRefreshed, onSignOut
             style={{ width: `${Math.max(0, Math.min(100, (remaining / WARN_SECONDS) * 100))}%` }}
           />
         </div>
-        {refresh.error && <p className="text-sm text-danger">{refresh.error.message}</p>}
+        {refresh.error && <InlineError error={refresh.error} />}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" onClick={onSignOut}>
             {t("session.signOutNow")}

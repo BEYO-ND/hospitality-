@@ -76,7 +76,7 @@ export function AccountMenu({ tenantId, token, onLogout }: Props) {
         onClick={() => setOpen((value) => !value)}
       >
         <UserRound size={16} aria-hidden="true" />
-        <span className="ml-2 hidden text-xs sm:inline">{activeTenant?.tenant_name ?? t("shell.workspace")}</span>
+        <span className="hidden max-w-40 truncate text-xs sm:inline">{activeTenant?.tenant_name ?? t("shell.workspace")}</span>
       </Button>
       {open && (
         <div
@@ -97,7 +97,7 @@ export function AccountMenu({ tenantId, token, onLogout }: Props) {
                 setOpen(false);
                 setProfileOpen(true);
               }}
-              className="flex items-center gap-2 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-brand-soft/50"
+              className="flex items-center gap-2 rounded-control min-h-10 px-2.5 py-2 text-left transition-colors hover:bg-brand-soft/50 focus-visible:bg-brand-soft/50 focus-visible:outline-none"
             >
               <User size={14} aria-hidden="true" />
               {t("account.profile")}
@@ -109,7 +109,7 @@ export function AccountMenu({ tenantId, token, onLogout }: Props) {
                 setOpen(false);
                 setAboutOpen(true);
               }}
-              className="flex items-center gap-2 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-brand-soft/50"
+              className="flex items-center gap-2 rounded-control min-h-10 px-2.5 py-2 text-left transition-colors hover:bg-brand-soft/50 focus-visible:bg-brand-soft/50 focus-visible:outline-none"
             >
               <Info size={14} aria-hidden="true" />
               {t("account.about")}
@@ -118,7 +118,7 @@ export function AccountMenu({ tenantId, token, onLogout }: Props) {
               type="button"
               role="menuitem"
               onClick={toggleTheme}
-              className="flex items-center justify-between rounded-control px-2 py-1.5 text-left transition-colors hover:bg-brand-soft/50"
+              className="flex min-h-10 w-full items-center justify-between rounded-control px-2.5 py-2 text-left transition-colors hover:bg-brand-soft/50 focus-visible:bg-brand-soft/50 focus-visible:outline-none"
             >
               <span className="flex items-center gap-2">
                 {theme === "dark" ? <Sun size={14} aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />}
@@ -133,7 +133,7 @@ export function AccountMenu({ tenantId, token, onLogout }: Props) {
                 setOpen(false);
                 window.dispatchEvent(new KeyboardEvent("keydown", { key: "?" }));
               }}
-              className="flex items-center gap-2 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-brand-soft/50"
+              className="flex items-center gap-2 rounded-control min-h-10 px-2.5 py-2 text-left transition-colors hover:bg-brand-soft/50 focus-visible:bg-brand-soft/50 focus-visible:outline-none"
             >
               <Keyboard size={14} aria-hidden="true" />
               {t("account.shortcuts")}
@@ -149,7 +149,7 @@ export function AccountMenu({ tenantId, token, onLogout }: Props) {
                   type="button"
                   role="menuitem"
                   onClick={() => void switchTo(row.tenant_id)}
-                  className="flex items-center gap-2 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-brand-soft/50"
+                  className="flex items-center gap-2 rounded-control min-h-10 px-2.5 py-2 text-left transition-colors hover:bg-brand-soft/50 focus-visible:bg-brand-soft/50 focus-visible:outline-none"
                 >
                   <Building2 size={14} aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate">{row.tenant_name}</span>
@@ -159,7 +159,14 @@ export function AccountMenu({ tenantId, token, onLogout }: Props) {
             </div>
           )}
 
-          <Button variant="secondary" className="w-full" onClick={() => setConfirmSignOut(true)}>
+          <Button
+            variant="secondary"
+            className="w-full"
+            onClick={() => {
+              setOpen(false);
+              setConfirmSignOut(true);
+            }}
+          >
             {t("account.signOut")}
           </Button>
         </div>
