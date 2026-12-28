@@ -276,7 +276,9 @@ export function FrontDesk({ token, onNavigate }: Props) {
             </span>
           }
         >
-          {arrivals.length === 0 ? (
+          {reservations.isLoading ? (
+            <div className="grid gap-3">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-card" />)}</div>
+          ) : arrivals.length === 0 ? (
             <EmptyState title={t("frontdesk.noArrivals")} description={t("frontdesk.noArrivalsDesc", { date: formatDate(selectedDate) })} />
           ) : (
             <div className="grid gap-3">
@@ -296,7 +298,9 @@ export function FrontDesk({ token, onNavigate }: Props) {
             </span>
           }
         >
-          {inHouse.length === 0 ? (
+          {reservations.isLoading ? (
+            <div className="grid gap-3">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-card" />)}</div>
+          ) : inHouse.length === 0 ? (
             <EmptyState title={t("frontdesk.noInHouse")} description={t("frontdesk.noInHouseDesc")} />
           ) : (
             <div className="grid gap-3">
@@ -316,7 +320,9 @@ export function FrontDesk({ token, onNavigate }: Props) {
             </span>
           }
         >
-          {departures.length === 0 ? (
+          {reservations.isLoading ? (
+            <div className="grid gap-3">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-card" />)}</div>
+          ) : departures.length === 0 ? (
             <EmptyState title={t("frontdesk.noDepartures")} description={t("frontdesk.noDeparturesDesc", { date: formatDate(selectedDate) })} />
           ) : (
             <div className="grid gap-3">
