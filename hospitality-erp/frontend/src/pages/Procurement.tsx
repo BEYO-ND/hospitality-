@@ -14,15 +14,18 @@ import {
   orderFromRequest,
   submitPurchaseRequest,
 } from "../api";
+import { ErrorState } from "../components/feedback/error-state";
 import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { EntitySelect } from "../components/ui/entity-select";
+import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
 import { StatusLegend } from "../components/ui/status-legend";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
 import { t } from "../i18n/messages";
+import { errorMessage } from "../lib/error-copy";
 import { CopyText } from "../components/ui/copy-text";
 import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 import { scrollToSection } from "../lib/scroll-to-section";
@@ -140,10 +143,22 @@ export function Procurement({ token }: Props) {
         actions={<Button variant="secondary" onClick={() => scrollToSection("new-request")}>New request</Button>}
       />
       {error && <InlineError error={error} />}
+      {(properties.error || items.error || uoms.error || suppliers.error || legalEntities.error) && (
+        <div className="grid gap-2">
+          {properties.error && <InlineError error={properties.error} onRetry={() => void properties.refetch()} />}
+          {items.error && <InlineError error={items.error} onRetry={() => void items.refetch()} />}
+          {uoms.error && <InlineError error={uoms.error} onRetry={() => void uoms.refetch()} />}
+          {suppliers.error && <InlineError error={suppliers.error} onRetry={() => void suppliers.refetch()} />}
+          {legalEntities.error && <InlineError error={legalEntities.error} onRetry={() => void legalEntities.refetch()} />}
+        </div>
+      )}
 
       <Section title={t("procurement.requests")}>
         <StatusLegend statuses={["draft","submitted","approved","rejected"]} className="mb-3" />
         <div id="purchase-requests">
+          {requests.error ? (
+            <ErrorState message={errorMessage(requests.error)} onRetry={() => void requests.refetch()} />
+          ) : (
           <DataTable
             storageKey="procurement-requests"
             caption={t("procurement.requests")}
@@ -177,105 +192,130 @@ export function Procurement({ token }: Props) {
               </Button>
             }
           />
+          )}
         </div>
       </Section>
 
       <Section title={t("procurement.orders")}>
         <StatusLegend statuses={["draft","issued","received","cancelled"]} className="mb-3" />
-        <DataTable
-          storageKey="procurement-orders"
-          caption={t("procurement.orders")}
-          columns={[
-            {
-              key: "order_number",
-              header: t("common.number"),
-              sortable: true,
-              render: (row) => <span className="font-mono">{row.order_number}</span>,
-            },
-            { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
-            {
-              key: "issue",
-              header: t("common.select"),
-              render: (row) => (
-                <Button
-                  variant="ghost"
-                  onClick={() => issue.mutate(row.id)}
-                  disabled={issue.isPending || row.status === "issued"}
-                >
-                  {t("procurement.issue")}
-                </Button>
-              ),
-            },
-          ]}
-          rows={orders.data ?? []}
-          rowKey={(row) => row.id}
-          loading={orders.isLoading}
-          searchable
-          emptyTitle={t("procurement.emptyOrders")}
-          emptyDescription={t("procurement.emptyOrdersDescription")}
-          emptyAction={
-            <Button variant="secondary" onClick={() => scrollToSection("purchase-requests")}>
-              {t("procurement.requests")}
-            </Button>
-          }
-        />
+        {orders.error ? (
+          <ErrorState message={errorMessage(orders.error)} onRetry={() => void orders.refetch()} />
+        ) : (
+          <DataTable
+            storageKey="procurement-orders"
+            caption={t("procurement.orders")}
+            columns={[
+              {
+                key: "order_number",
+                header: t("common.number"),
+                sortable: true,
+                render: (row) => <span className="font-mono">{row.order_number}</span>,
+              },
+              { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+              {
+                key: "issue",
+                header: t("common.select"),
+                render: (row) => (
+                  <Button
+                    variant="ghost"
+                    onClick={() => issue.mutate(row.id)}
+                    disabled={issue.isPending || row.status === "issued"}
+                  >
+                    {t("procurement.issue")}
+                  </Button>
+                ),
+              },
+            ]}
+            rows={orders.data ?? []}
+            rowKey={(row) => row.id}
+            loading={orders.isLoading}
+            searchable
+            emptyTitle={t("procurement.emptyOrders")}
+            emptyDescription={t("procurement.emptyOrdersDescription")}
+            emptyAction={
+              <Button variant="secondary" onClick={() => scrollToSection("purchase-requests")}>
+                {t("procurement.requests")}
+              </Button>
+            }
+          />
+        )}
       </Section>
 
       <Section title={t("procurement.newRequest")}>
-        <div id="new-request" className="grid max-w-xl gap-3">
+        <div id="new-request" className="grid max-w-2xl gap-3">
           <EntitySelect
             label={t("common.property")}
             options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
             value={request.property_id}
             onChange={(property_id) => setRequest({ ...request, property_id })}
             disabled={properties.isLoading}
-            emptyMessage="No properties found."
-            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
+            emptyMessage={properties.isLoading ? t("common.loading") : "No properties found."}
+            emptyAction={
+              properties.error ? undefined : (
+                <a href="#properties?tab=properties" className="font-medium text-brand-strong underline">Create a property</a>
+              )
+            }
           />
-          <Input
-            aria-label={t("procurement.lineDescription")}
-            placeholder={t("procurement.lineDescription")}
-            value={request.description}
-            onChange={(e) => setRequest({ ...request, description: e.target.value })}
-          />
-          <Input
-            aria-label={t("common.quantity")}
-            placeholder={t("common.quantity")}
-            value={request.quantity}
-            onChange={(e) => setRequest({ ...request, quantity: e.target.value })}
-          />
-          <Input
-            aria-label={t("procurement.estimatedUnitCost")}
-            placeholder={t("procurement.estimatedUnitCost")}
-            value={request.estimated_unit_cost}
-            onChange={(e) => setRequest({ ...request, estimated_unit_cost: e.target.value })}
-          />
-          <EntitySelect
-            label={t("procurement.inventoryItem")}
-            options={(items.data ?? [])
-              .filter((i) => i.status !== "inactive")
-              .map((i) => ({ value: i.id, label: i.name, description: i.code }))}
-            value={request.inventory_item_id}
-            onChange={(inventory_item_id) => {
-              const item = (items.data ?? []).find((i) => i.id === inventory_item_id);
-              setRequest({
-                ...request,
-                inventory_item_id,
-                uom_id: item?.base_uom_id ?? request.uom_id,
-              });
-            }}
-            disabled={items.isLoading}
-            emptyMessage="No inventory items found."
-            emptyAction={<a href="#inventory" className="font-medium text-brand-strong underline">Create inventory item</a>}
-          />
-          <EntitySelect
-            label={t("procurement.uom")}
-            options={(uoms.data ?? []).map((u) => ({ value: u.id, label: u.name, description: u.code }))}
-            value={request.uom_id}
-            onChange={(uom_id) => setRequest({ ...request, uom_id })}
-            disabled={uoms.isLoading}
-            emptyMessage="No units of measure found."
-          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <Field label={t("procurement.lineDescription")}>
+                <Input
+                  placeholder={t("procurement.lineDescription")}
+                  value={request.description}
+                  onChange={(e) => setRequest({ ...request, description: e.target.value })}
+                />
+              </Field>
+            </div>
+            <Field label={t("common.quantity")}>
+              <Input
+                inputMode="decimal"
+                placeholder={t("common.quantity")}
+                value={request.quantity}
+                onChange={(e) => setRequest({ ...request, quantity: e.target.value })}
+              />
+            </Field>
+            <Field label={t("procurement.estimatedUnitCost")}>
+              <Input
+                inputMode="decimal"
+                placeholder={t("procurement.estimatedUnitCost")}
+                value={request.estimated_unit_cost}
+                onChange={(e) => setRequest({ ...request, estimated_unit_cost: e.target.value })}
+              />
+            </Field>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <EntitySelect
+              label={t("procurement.inventoryItem")}
+              options={(items.data ?? [])
+                .filter((i) => i.status !== "inactive")
+                .map((i) => ({ value: i.id, label: i.name, description: i.code }))}
+              value={request.inventory_item_id}
+              onChange={(inventory_item_id) => {
+                const item = (items.data ?? []).find((i) => i.id === inventory_item_id);
+                setRequest({
+                  ...request,
+                  inventory_item_id,
+                  uom_id: item?.base_uom_id ?? request.uom_id,
+                });
+              }}
+              disabled={items.isLoading}
+              emptyMessage={items.isLoading ? t("common.loading") : "No inventory items found."}
+              emptyAction={
+                items.error ? undefined : (
+                  <a href="#inventory" className="font-medium text-brand-strong underline">Create inventory item</a>
+                )
+              }
+            />
+            <EntitySelect
+              label={t("procurement.uom")}
+              options={(uoms.data ?? []).map((u) => ({ value: u.id, label: u.name, description: u.code }))}
+              value={request.uom_id}
+              onChange={(uom_id) => setRequest({ ...request, uom_id })}
+              disabled={uoms.isLoading}
+              emptyMessage={uoms.isLoading ? t("common.loading") : "No units of measure found."}
+            />
+          </div>
+          <InlineError error={create.error} />
           <Button className="w-40" disabled={create.isPending || !requestComplete} onClick={() => create.mutate()}>
             {t("procurement.createRequest")}
           </Button>
@@ -286,7 +326,9 @@ export function Procurement({ token }: Props) {
         <Section
           title={
             <span className="flex flex-wrap items-center gap-2">
-              {t("common.selected")} <code>{selected.request_number}</code> · {selected.status}
+              {t("common.selected")}
+              <CopyText value={selected.request_number} />
+              <StatusBadge status={selected.status} />
             </span>
           }
         >
@@ -310,7 +352,7 @@ export function Procurement({ token }: Props) {
               value={order.supplier_id}
               onChange={(supplier_id) => setOrder({ ...order, supplier_id })}
               disabled={suppliers.isLoading}
-              emptyMessage="No suppliers found."
+              emptyMessage={suppliers.isLoading ? t("common.loading") : "No suppliers found."}
             />
             <EntitySelect
               label={t("procurement.legalEntity")}
@@ -322,9 +364,14 @@ export function Procurement({ token }: Props) {
               value={order.legal_entity_id}
               onChange={(legal_entity_id) => setOrder({ ...order, legal_entity_id })}
               disabled={legalEntities.isLoading}
-              emptyMessage="No legal entities found."
-              emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Set up legal entity</a>}
+              emptyMessage={legalEntities.isLoading ? t("common.loading") : "No legal entities found."}
+              emptyAction={
+                legalEntities.error ? undefined : (
+                  <a href="#properties?tab=legal-entities" className="font-medium text-brand-strong underline">Set up legal entity</a>
+                )
+              }
             />
+            <InlineError error={toOrder.error} />
             <Button className="w-52" onClick={() => toOrder.mutate()} disabled={toOrder.isPending || !orderComplete}>
               {t("procurement.createOrder")}
             </Button>

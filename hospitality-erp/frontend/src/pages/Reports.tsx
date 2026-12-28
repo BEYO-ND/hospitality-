@@ -8,7 +8,7 @@ import { DateRangeField } from "../components/ui/date-range-field";
 import { StatCard } from "../components/ui/stat-card";
 import { PageHeader, Section } from "../components/layout/page";
 import { ErrorState } from "../components/feedback/error-state";
-import { formatMoney } from "../lib/format";
+import { formatDate, formatMoney } from "../lib/format";
 import { addDaysIso, todayIso } from "../lib/dates";
 import { t } from "../i18n/messages";
 
@@ -90,7 +90,7 @@ export function Reports({ token }: Props) {
         }
       />
 
-      {!occupancy.isLoading && !revenue.isLoading && !stock.isLoading && (occupancy.data ?? []).length === 0 && (revenue.data ?? []).length === 0 && (stock.data ?? []).length === 0 && (
+      {!occupancy.isLoading && !revenue.isLoading && !stock.isLoading && !occupancy.error && !revenue.error && !stock.error && (occupancy.data ?? []).length === 0 && (revenue.data ?? []).length === 0 && (stock.data ?? []).length === 0 && (
         <div className="rounded-card border border-line bg-canvas/40 px-4 py-3 text-sm text-muted">
           No report data yet. Once properties, rooms, and transactions are set up, reports will appear here. <a href="#properties" className="font-medium text-brand-strong underline">Open Properties setup</a>
         </div>
@@ -149,7 +149,12 @@ export function Reports({ token }: Props) {
                   <span>{namedWithCode(row.property_name, row.property_code, t("reports.unknownProperty"))}</span>
                 ),
               },
-              { key: "stay_date", header: t("reports.date"), sortable: true },
+              {
+                key: "stay_date",
+                header: t("reports.date"),
+                sortable: true,
+                render: (row) => <span className="whitespace-nowrap">{formatDate(row.stay_date)}</span>,
+              },
               { key: "rooms_occupied", header: t("reports.roomsOccupied"), sortable: true },
             ]}
             caption={t("reports.occupancyCaption")}
@@ -181,14 +186,24 @@ export function Reports({ token }: Props) {
                   <span>{namedWithCode(row.property_name, row.property_code, t("reports.unknownProperty"))}</span>
                 ),
               },
-              { key: "business_date", header: t("reports.date"), sortable: true },
+              {
+                key: "business_date",
+                header: t("reports.date"),
+                sortable: true,
+                render: (row) => <span className="whitespace-nowrap">{formatDate(row.business_date)}</span>,
+              },
               {
                 key: "line_type",
                 header: t("reports.lineType"),
                 sortable: true,
                 render: (row) => humanizeLineType(row.line_type),
               },
-              { key: "amount", header: t("reports.amount"), sortable: true },
+              {
+                key: "amount",
+                header: t("reports.amount"),
+                sortable: true,
+                render: (row) => <span className="tabular-nums">{formatMoney(row.amount)}</span>,
+              },
             ]}
             caption={t("reports.revenueCaption")}
             rows={revenue.data ?? []}
@@ -224,8 +239,25 @@ export function Reports({ token }: Props) {
                   <span>{namedWithCode(row.warehouse_name, row.warehouse_code, t("reports.unknownWarehouse"))}</span>
                 ),
               },
-              { key: "quantity", header: t("reports.quantity"), sortable: true },
-              { key: "value_amount", header: t("reports.value"), sortable: true },
+              {
+                key: "quantity",
+                header: t("reports.quantity"),
+                sortable: true,
+                render: (row) => {
+                  const value = Number(row.quantity);
+                  return (
+                    <span className="tabular-nums">
+                      {row.quantity.trim() && !Number.isNaN(value) ? value.toLocaleString() : row.quantity || "—"}
+                    </span>
+                  );
+                },
+              },
+              {
+                key: "value_amount",
+                header: t("reports.value"),
+                sortable: true,
+                render: (row) => <span className="tabular-nums">{formatMoney(row.value_amount)}</span>,
+              },
             ]}
             caption={t("reports.stockCaption")}
             rows={stock.data ?? []}

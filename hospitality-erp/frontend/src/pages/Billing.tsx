@@ -13,15 +13,18 @@ import {
   listSubscriptions,
   lockBillingPeriod,
 } from "../api";
+import { ErrorState } from "../components/feedback/error-state";
 import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { EntitySelect } from "../components/ui/entity-select";
+import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
+import { Select } from "../components/ui/select";
 import { StatusBadge } from "../components/ui/badge";
 import { StatusLegend } from "../components/ui/status-legend";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
-import { formatMoney } from "../lib/format";
+import { formatMoney, humanizeCode } from "../lib/format";
 import { t } from "../i18n/messages";
 import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 import { scrollToSection } from "../lib/scroll-to-section";
@@ -31,6 +34,16 @@ type PeriodRow = Awaited<ReturnType<typeof listBillingPeriods>>[number];
 
 interface Props {
   token: string;
+}
+
+/** Visible label above controls that render their own internal label/action. */
+function LabelledControl({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid min-w-0 gap-1">
+      <span className="text-sm font-medium text-ink">{label}</span>
+      {children}
+    </div>
+  );
 }
 
 const today = new Date().toISOString().slice(0, 10);
@@ -180,119 +193,145 @@ export function Billing({ token }: Props) {
     lockPeriod.error ??
     closePeriod.error ??
     issueInvoice.error;
+  const subscriptionError = createSub.error;
+  const changesError = toggleModule.error ?? addProperty.error;
+  const periodActionError = createPeriod.error ?? lockPeriod.error ?? closePeriod.error ?? issueInvoice.error;
+  const lookupError = plans.error ?? modules.error ?? properties.error;
 
   return (
     <div className="grid gap-6">
       <PageHeader title={t("billing.title")} subtitle={t("billing.subtitle")} />
       {error && <InlineError error={error} />}
+      {lookupError && (
+        <div className="grid gap-2">
+          {plans.error && <InlineError error={plans.error} onRetry={() => void plans.refetch()} />}
+          {modules.error && <InlineError error={modules.error} onRetry={() => void modules.refetch()} />}
+          {properties.error && <InlineError error={properties.error} onRetry={() => void properties.refetch()} />}
+        </div>
+      )}
 
       <Section title={t("billing.subscriptions")}>
-        <StatusLegend statuses={["trial","active","past_due","cancelled"]} className="mb-3" />
-        <DataTable
-          storageKey="billing-subscriptions"
-          caption={t("billing.captionSubscriptions")}
-          columns={[
-            {
-              key: "plan_name",
-              header: t("billing.plan"),
-              render: (row) => (
-                <span>
-                  {row.plan_name || row.plan_code || t("billing.unknownPlan")}
-                  {row.plan_code && <span className="ml-1 text-xs text-muted">({row.plan_code})</span>}
-                </span>
-              ),
-            },
-            {
-              key: "billing_interval",
-              header: t("billing.billingInterval"),
-              render: (row) => <span className="capitalize">{row.billing_interval}</span>,
-            },
-            { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
-            {
-              key: "base_amount",
-              header: t("billing.base"),
-              sortable: true,
-              render: (row) => formatMoney(row.base_amount),
-            },
-            {
-              key: "select",
-              header: t("common.select"),
-              render: (row) => (
-                <Button variant="ghost" onClick={() => setSelectedSubscription(row.id)}>
-                  {selectedSubscription === row.id ? t("common.selected") : t("common.select")}
+        <StatusLegend statuses={["trial", "active", "past_due", "cancelled"]} className="mb-3" />
+        {subscriptions.error ? (
+          <ErrorState message={subscriptions.error.message} onRetry={() => void subscriptions.refetch()} />
+        ) : (
+          <DataTable
+            storageKey="billing-subscriptions"
+            caption={t("billing.captionSubscriptions")}
+            columns={[
+              {
+                key: "plan_name",
+                header: t("billing.plan"),
+                render: (row) => (
+                  <span>
+                    {row.plan_name || row.plan_code || t("billing.unknownPlan")}
+                    {row.plan_code && <span className="ml-1 text-xs text-muted">({row.plan_code})</span>}
+                  </span>
+                ),
+              },
+              {
+                key: "billing_interval",
+                header: t("billing.billingInterval"),
+                render: (row) => <span className="capitalize">{humanizeCode(row.billing_interval)}</span>,
+              },
+              { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+              {
+                key: "base_amount",
+                header: t("billing.base"),
+                sortable: true,
+                render: (row) => formatMoney(row.base_amount),
+              },
+              {
+                key: "select",
+                header: t("common.select"),
+                render: (row) => (
+                  <Button variant="ghost" onClick={() => setSelectedSubscription(row.id)}>
+                    {selectedSubscription === row.id ? t("common.selected") : t("common.select")}
+                  </Button>
+                ),
+              },
+            ]}
+            rows={subscriptions.data ?? []}
+            rowKey={(row) => row.id}
+            loading={subscriptions.isLoading}
+            searchable
+            emptyTitle={t("billing.emptySubscriptions")}
+            emptyDescription={t("billing.emptySubscriptionsDesc")}
+            emptyAction={
+              !subscriptions.error ? (
+                <Button variant="secondary" onClick={() => scrollToSection("new-subscription")}>
+                  {t("billing.newSubscription")}
                 </Button>
-              ),
-            },
-          ]}
-          rows={subscriptions.data ?? []}
-          rowKey={(row) => row.id}
-          loading={subscriptions.isLoading}
-          searchable
-          emptyTitle={t("billing.emptySubscriptions")}
-          emptyDescription={t("billing.emptySubscriptionsDesc")}
-          emptyAction={
-            <Button variant="secondary" onClick={() => scrollToSection("new-subscription")}>
-              {t("billing.newSubscription")}
-            </Button>
-          }
-        />
+              ) : undefined
+            }
+          />
+        )}
       </Section>
 
       <Section title={t("billing.newSubscription")}>
-        <div id="new-subscription" className="grid max-w-xl gap-3">
-          <EntitySelect
-            label={t("billing.plan")}
-            options={(plans.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
-            value={subscriptionForm.plan_id}
-            onChange={(plan_id) => {
-              const plan = (plans.data ?? []).find((p) => p.id === plan_id);
-              setSubscriptionForm({
-                ...subscriptionForm,
-                plan_id,
-                billing_interval: plan?.billing_interval ?? subscriptionForm.billing_interval,
-              });
-            }}
-            disabled={plans.isLoading}
-            emptyMessage="No billing plans found."
-          />
-          <label className="grid gap-1 text-sm font-medium">
-            {t("billing.billingInterval")}
-            <select
+        <div id="new-subscription" className="grid max-w-2xl gap-3 sm:grid-cols-2">
+          <LabelledControl label={t("billing.plan")}>
+            <EntitySelect
+              label={t("billing.plan")}
+              options={(plans.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
+              value={subscriptionForm.plan_id}
+              onChange={(plan_id) => {
+                const plan = (plans.data ?? []).find((p) => p.id === plan_id);
+                setSubscriptionForm({
+                  ...subscriptionForm,
+                  plan_id,
+                  billing_interval: plan?.billing_interval ?? subscriptionForm.billing_interval,
+                });
+              }}
+              disabled={plans.isLoading || !!plans.error}
+              emptyMessage={plans.error || plans.isLoading ? t("common.loading") : "No billing plans found."}
+            />
+          </LabelledControl>
+          <Field label={t("billing.billingInterval")}>
+            <Select
               aria-label={t("billing.billingInterval")}
-              className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm focus:outline-none focus:ring-2 focus:ring-brand"
               value={subscriptionForm.billing_interval}
               onChange={(e) => setSubscriptionForm({ ...subscriptionForm, billing_interval: e.target.value })}
             >
               <option value="monthly">{t("billing.monthly")}</option>
               <option value="annual">{t("billing.annual")}</option>
-            </select>
-          </label>
-          <Input
-            aria-label={t("billing.baseAmount")}
-            placeholder={t("billing.baseAmount")}
-            value={subscriptionForm.base_amount}
-            onChange={(e) => setSubscriptionForm({ ...subscriptionForm, base_amount: e.target.value })}
-          />
-          <Input
-            aria-label={t("billing.currency")}
-            placeholder={t("billing.currency")}
-            maxLength={3}
-            value={subscriptionForm.currency_code}
-            onChange={(e) => setSubscriptionForm({ ...subscriptionForm, currency_code: e.target.value.toUpperCase() })}
-          />
-          <Input
-            type="date"
-            aria-label={t("billing.startDate")}
-            value={subscriptionForm.start_date}
-            onChange={(e) => setSubscriptionForm({ ...subscriptionForm, start_date: e.target.value })}
-          />
-          <Button
-            className="w-44"
-            disabled={createSub.isPending || !subscriptionValid}
-            onClick={() => createSub.mutate()}
-          >
-            {t("billing.createSubscription")}
-          </Button>
+            </Select>
+          </Field>
+          <Field label={t("billing.baseAmount")}>
+            <Input
+              inputMode="decimal"
+              placeholder={t("billing.baseAmount")}
+              value={subscriptionForm.base_amount}
+              onChange={(e) => setSubscriptionForm({ ...subscriptionForm, base_amount: e.target.value })}
+            />
+          </Field>
+          <div className="w-full sm:w-28">
+            <Field label={t("billing.currency")}>
+              <Input
+                maxLength={3}
+                placeholder={t("billing.currency")}
+                value={subscriptionForm.currency_code}
+                onChange={(e) => setSubscriptionForm({ ...subscriptionForm, currency_code: e.target.value.toUpperCase() })}
+              />
+            </Field>
+          </div>
+          <Field label={t("billing.startDate")}>
+            <Input
+              type="date"
+              value={subscriptionForm.start_date}
+              onChange={(e) => setSubscriptionForm({ ...subscriptionForm, start_date: e.target.value })}
+            />
+          </Field>
+          {subscriptionError && <InlineError error={subscriptionError} />}
+          <div className="flex items-end">
+            <Button
+              className="w-44"
+              disabled={createSub.isPending || !subscriptionValid}
+              onClick={() => createSub.mutate()}
+            >
+              {t("billing.createSubscription")}
+            </Button>
+          </div>
         </div>
       </Section>
 
@@ -305,22 +344,26 @@ export function Billing({ token }: Props) {
             </span>
           }
         >
-          <div className="grid max-w-xl gap-3">
-            <div className="flex flex-wrap items-end gap-2">
-              <EntitySelect
-                label={t("billing.module")}
-                options={(modules.data ?? []).map((m) => ({ value: m.id, label: m.name, description: m.code }))}
-                value={moduleForm.module_id}
-                onChange={(module_id) => setModuleForm({ ...moduleForm, module_id })}
-                disabled={modules.isLoading}
-                emptyMessage="No modules found."
-              />
-              <Input
-                aria-label={t("billing.moduleFee")}
-                placeholder={t("billing.moduleFee")}
-                value={moduleForm.fee_amount}
-                onChange={(e) => setModuleForm({ ...moduleForm, fee_amount: e.target.value })}
-              />
+          <div className="grid gap-3">
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:items-end">
+              <LabelledControl label={t("billing.module")}>
+                <EntitySelect
+                  label={t("billing.module")}
+                  options={(modules.data ?? []).map((m) => ({ value: m.id, label: m.name, description: m.code }))}
+                  value={moduleForm.module_id}
+                  onChange={(module_id) => setModuleForm({ ...moduleForm, module_id })}
+                  disabled={modules.isLoading || !!modules.error}
+                  emptyMessage={modules.error || modules.isLoading ? t("common.loading") : "No modules found."}
+                />
+              </LabelledControl>
+              <Field label={t("billing.moduleFee")}>
+                <Input
+                  inputMode="decimal"
+                  placeholder={t("billing.moduleFee")}
+                  value={moduleForm.fee_amount}
+                  onChange={(e) => setModuleForm({ ...moduleForm, fee_amount: e.target.value })}
+                />
+              </Field>
               <Button
                 variant="secondary"
                 onClick={() => toggleModule.mutate()}
@@ -329,22 +372,32 @@ export function Billing({ token }: Props) {
                 {t("billing.enableModule")}
               </Button>
             </div>
-            <div className="flex flex-wrap items-end gap-2">
-              <EntitySelect
-                label={t("billing.property")}
-                options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
-                value={propertyForm.property_id}
-                onChange={(property_id) => setPropertyForm({ ...propertyForm, property_id })}
-                disabled={properties.isLoading}
-                emptyMessage="No properties found."
-                emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
-              />
-              <Input
-                aria-label={t("billing.propertyFee")}
-                placeholder={t("billing.propertyFee")}
-                value={propertyForm.amount}
-                onChange={(e) => setPropertyForm({ ...propertyForm, amount: e.target.value })}
-              />
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:items-end">
+              <LabelledControl label={t("billing.property")}>
+                <EntitySelect
+                  label={t("billing.property")}
+                  options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
+                  value={propertyForm.property_id}
+                  onChange={(property_id) => setPropertyForm({ ...propertyForm, property_id })}
+                  disabled={properties.isLoading || !!properties.error}
+                  emptyMessage={properties.error || properties.isLoading ? t("common.loading") : "No properties found."}
+                  emptyAction={
+                    !properties.error && !properties.isLoading ? (
+                      <a href="#properties" className="font-medium text-brand-strong underline">
+                        Create a property
+                      </a>
+                    ) : undefined
+                  }
+                />
+              </LabelledControl>
+              <Field label={t("billing.propertyFee")}>
+                <Input
+                  inputMode="decimal"
+                  placeholder={t("billing.propertyFee")}
+                  value={propertyForm.amount}
+                  onChange={(e) => setPropertyForm({ ...propertyForm, amount: e.target.value })}
+                />
+              </Field>
               <Button
                 variant="secondary"
                 onClick={() => addProperty.mutate()}
@@ -353,47 +406,54 @@ export function Billing({ token }: Props) {
                 {t("billing.addPropertyFee")}
               </Button>
             </div>
+            {changesError && <InlineError error={changesError} />}
           </div>
         </Section>
       )}
 
       <Section title={t("billing.periods")}>
-        <DataTable
-          storageKey="billing-periods"
-          caption={t("billing.captionPeriods")}
-          columns={[
-            {
-              key: "period",
-              header: t("billing.period"),
-              render: (row) => `${row.year}-${String(row.month).padStart(2, "0")}`,
-            },
-            { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
-            {
-              key: "select",
-              header: t("common.select"),
-              render: (row) => (
-                <Button variant="ghost" onClick={() => setSelectedPeriod(row.id)}>
-                  {selectedPeriod === row.id ? t("common.selected") : t("common.select")}
+        {periods.error ? (
+          <ErrorState message={periods.error.message} onRetry={() => void periods.refetch()} />
+        ) : (
+          <DataTable
+            storageKey="billing-periods"
+            caption={t("billing.captionPeriods")}
+            columns={[
+              {
+                key: "period",
+                header: t("billing.period"),
+                render: (row) => `${row.year}-${String(row.month).padStart(2, "0")}`,
+              },
+              { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+              {
+                key: "select",
+                header: t("common.select"),
+                render: (row) => (
+                  <Button variant="ghost" onClick={() => setSelectedPeriod(row.id)}>
+                    {selectedPeriod === row.id ? t("common.selected") : t("common.select")}
+                  </Button>
+                ),
+              },
+            ]}
+            rows={periods.data ?? []}
+            rowKey={(row) => row.id}
+            loading={periods.isLoading}
+            searchable
+            emptyTitle={t("billing.emptyPeriods")}
+            emptyDescription={t("billing.emptyPeriodsDesc")}
+            emptyAction={
+              !periods.error ? (
+                <Button variant="secondary" onClick={() => scrollToSection("period-actions")}>
+                  {t("billing.periodActions")}
                 </Button>
-              ),
-            },
-          ]}
-          rows={periods.data ?? []}
-          rowKey={(row) => row.id}
-          loading={periods.isLoading}
-          searchable
-          emptyTitle={t("billing.emptyPeriods")}
-          emptyDescription={t("billing.emptyPeriodsDesc")}
-          emptyAction={
-            <Button variant="secondary" onClick={() => scrollToSection("period-actions")}>
-              {t("billing.periodActions")}
-            </Button>
-          }
-        />
+              ) : undefined
+            }
+          />
+        )}
       </Section>
 
       <Section title={t("billing.periodActions")}>
-        <div id="period-actions" className="grid max-w-xl gap-3">
+        <div id="period-actions" className="grid gap-3">
           {(selectedPeriodRow || selectedSubscriptionRow) && (
             <p className="text-sm text-muted">
               {selectedPeriodRow &&
@@ -405,18 +465,19 @@ export function Billing({ token }: Props) {
                 }`}
             </p>
           )}
-          <div className="flex flex-wrap items-end gap-2">
-            <Input
-              aria-label={t("billing.year")}
-              placeholder={t("billing.year")}
-              value={periodForm.year}
-              onChange={(e) => setPeriodForm({ ...periodForm, year: e.target.value })}
-            />
-            <label className="grid gap-1 text-sm font-medium">
-              {t("billing.month")}
-              <select
+          <div className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-end">
+            <Field label={t("billing.year")}>
+              <Input
+                type="number"
+                inputMode="numeric"
+                placeholder={t("billing.year")}
+                value={periodForm.year}
+                onChange={(e) => setPeriodForm({ ...periodForm, year: e.target.value })}
+              />
+            </Field>
+            <Field label={t("billing.month")}>
+              <Select
                 aria-label={t("billing.month")}
-                className="rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm focus:outline-none focus:ring-2 focus:ring-brand"
                 value={periodForm.month}
                 onChange={(e) => setPeriodForm({ ...periodForm, month: e.target.value })}
               >
@@ -425,8 +486,8 @@ export function Billing({ token }: Props) {
                     {name}
                   </option>
                 ))}
-              </select>
-            </label>
+              </Select>
+            </Field>
             <Button
               variant="secondary"
               onClick={() => createPeriod.mutate()}
@@ -435,7 +496,7 @@ export function Billing({ token }: Props) {
               {t("billing.createPeriod")}
             </Button>
           </div>
-          <div className="flex flex-wrap items-end gap-2">
+          <div className="grid gap-3 sm:grid-cols-[auto_auto_8rem_auto] sm:items-end">
             <Button
               variant="secondary"
               onClick={() => lockPeriod.mutate()}
@@ -450,12 +511,14 @@ export function Billing({ token }: Props) {
             >
               {t("billing.close")}
             </Button>
-            <Input
-              aria-label={t("billing.taxRate")}
-              placeholder={t("billing.taxRate")}
-              value={taxRate}
-              onChange={(e) => setTaxRate(e.target.value)}
-            />
+            <Field label={t("billing.taxRate")}>
+              <Input
+                inputMode="decimal"
+                placeholder={t("billing.taxRate")}
+                value={taxRate}
+                onChange={(e) => setTaxRate(e.target.value)}
+              />
+            </Field>
             <Button
               onClick={() => issueInvoice.mutate()}
               disabled={
@@ -469,6 +532,7 @@ export function Billing({ token }: Props) {
               {t("billing.issueInvoice")}
             </Button>
           </div>
+          {periodActionError && <InlineError error={periodActionError} />}
         </div>
       </Section>
     </div>

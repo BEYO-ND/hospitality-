@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import { expectNoA11yViolations } from "../test/axe";
-import { markTicketLinePrepared } from "../api";
+import { listKitchenTickets, markTicketLinePrepared } from "../api";
 import { Kitchen } from "./Kitchen";
 
 vi.mock("../api", () => ({
@@ -26,13 +26,13 @@ vi.mock("../api", () => ({
 
 function renderWithQuery(ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return { client, ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>) };
 }
 
 test("lists tickets and marks a line ready", async () => {
   renderWithQuery(<Kitchen token="t" />);
   expect(await screen.findByText("#ORD-1")).toBeInTheDocument();
-  expect(screen.getByText("2:05")).toBeInTheDocument();
+  expect(screen.getByText("2m 05s")).toBeInTheDocument();
   expect(screen.getByText("Done")).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Ready" }));
@@ -51,4 +51,30 @@ test("has no detectable accessibility violations", async () => {
   const { container } = renderWithQuery(<Kitchen token="t" />);
   await screen.findByText("#ORD-1");
   await expectNoA11yViolations(container);
+});
+
+test("keeps live tickets visible when a background refetch fails", async () => {
+  const { client } = renderWithQuery(<Kitchen token="t" />);
+  expect(await screen.findByText("#ORD-1")).toBeInTheDocument();
+
+  vi.mocked(listKitchenTickets).mockRejectedValueOnce(new Error("Kitchen poll failed"));
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: ["kitchen-tickets"] });
+  });
+
+  expect(screen.getByText("#ORD-1")).toBeInTheDocument();
+  expect(await screen.findByText("Kitchen poll failed")).toBeInTheDocument();
+});
+
+test("debounces station filtering without unmounting loaded tickets", async () => {
+  renderWithQuery(<Kitchen token="t" />);
+  expect(await screen.findByText("#ORD-1")).toBeInTheDocument();
+  vi.mocked(listKitchenTickets).mockClear();
+
+  fireEvent.change(screen.getByRole("textbox", { name: "Station" }), { target: { value: "hot" } });
+  expect(vi.mocked(listKitchenTickets)).not.toHaveBeenCalled();
+  expect(screen.getByText("#ORD-1")).toBeInTheDocument();
+
+  await waitFor(() => expect(vi.mocked(listKitchenTickets)).toHaveBeenCalledWith("t", "hot"));
+  expect(screen.getByText("#ORD-1")).toBeInTheDocument();
 });

@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { acceptInvitation } from "../api";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { acceptInvitation, login } from "../api";
 import { Login } from "./Login";
 
 vi.mock("../api", () => ({
@@ -82,4 +82,57 @@ test("accepts an invitation and returns to sign in", async () => {
     }),
   );
   await waitFor(() => expect(screen.getByRole("button", { name: /sign in/i })).toBeInTheDocument());
+});
+
+test("summarizes and focuses a missing invitation token in invite mode", () => {
+  render(<Login onLogin={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: /have an invitation/i }));
+  fireEvent.change(screen.getByLabelText(/email/i), { target: { value: "invitee@example.com" } });
+  fireEvent.change(screen.getByLabelText(/password/i, { selector: "input" }), {
+    target: { value: "secret-password" },
+  });
+  fireEvent.change(screen.getByLabelText(/tenant code/i), { target: { value: "demo" } });
+  fireEvent.click(screen.getByRole("button", { name: /accept invitation/i }));
+
+  const summary = screen.getByText(/1 field needs attention/i).closest('[role="alert"]')!;
+  expect(summary).toHaveTextContent(/Invitation token: Enter the invitation token\./i);
+  const token = screen.getByLabelText(/invitation token/i);
+  expect(token).toHaveFocus();
+
+  fireEvent.change(token, { target: { value: "abc" } });
+  fireEvent.click(screen.getByRole("button", { name: /accept invitation/i }));
+  expect(vi.mocked(acceptInvitation)).toHaveBeenCalledWith({
+    email: "invitee@example.com",
+    password: "secret-password",
+    tenant_code: "demo",
+    token: "abc",
+  });
+});
+
+test("password eye toggle stays a button without submitting or losing the label", () => {
+  render(<Login onLogin={() => {}} />);
+  const password = screen.getByLabelText(/password/i, { selector: "input" });
+  fireEvent.click(screen.getByRole("button", { name: /show password/i }));
+
+  expect(password).toHaveAttribute("type", "text");
+  expect(vi.mocked(login)).not.toHaveBeenCalled();
+  expect(screen.queryByText(/3 fields need attention/i)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /hide password/i })).toHaveClass("h-10", "w-10");
+});
+
+test("places the server error alert inside the form directly above submit", async () => {
+  vi.mocked(login).mockRejectedValueOnce(new Error("server unavailable"));
+  render(<Login onLogin={() => {}} />);
+  fireEvent.change(screen.getByLabelText(/email/i), { target: { value: "me@example.com" } });
+  fireEvent.change(screen.getByLabelText(/password/i, { selector: "input" }), {
+    target: { value: "secret" },
+  });
+  fireEvent.change(screen.getByLabelText(/tenant code/i), { target: { value: "demo" } });
+  fireEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+  const form = document.querySelector("form")!;
+  const alert = await within(form).findByRole("alert");
+  expect(alert).toHaveTextContent("server unavailable");
+  const submitButton = within(form).getByRole("button", { name: /^sign in$/i });
+  expect(alert.compareDocumentPosition(submitButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });

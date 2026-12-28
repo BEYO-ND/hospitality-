@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
-import { addLaundryLine, createLaundryJob, createLinenType, laundryAction } from "../api";
+import { addLaundryLine, createLaundryJob, createLinenType, laundryAction, listLaundryJobs } from "../api";
+import { useToastStore } from "../components/ui/toast";
 import { Laundry } from "./Laundry";
 
 vi.mock("../api", () => ({
@@ -104,4 +105,68 @@ test("has no detectable accessibility violations", async () => {
   const { container } = renderWithQuery(<Laundry token="t" />);
   await waitFor(() => expect(screen.queryAllByLabelText(/loading/i)).toHaveLength(0));
   await expectNoA11yViolations(container);
+});
+
+test("shows added lines, resets the line form and leaves no unsaved changes", async () => {
+  let activeBeforeUnload = 0;
+  const originalAdd = window.addEventListener.bind(window);
+  const originalRemove = window.removeEventListener.bind(window);
+  const addSpy = vi
+    .spyOn(window, "addEventListener")
+    .mockImplementation(((type: string, listener: EventListenerOrEventListenerObject, options?: unknown) => {
+      if (type === "beforeunload") activeBeforeUnload += 1;
+      return originalAdd(type, listener as EventListener, options as AddEventListenerOptions | boolean | undefined);
+    }) as typeof window.addEventListener);
+  const removeSpy = vi
+    .spyOn(window, "removeEventListener")
+    .mockImplementation(((type: string, listener: EventListenerOrEventListenerObject) => {
+      if (type === "beforeunload") activeBeforeUnload -= 1;
+      return originalRemove(type, listener as EventListener);
+    }) as typeof window.removeEventListener);
+  const beforeUnload = () => activeBeforeUnload;
+  renderWithQuery(<Laundry token="t" />);
+  fireEvent.click(await screen.findByRole("button", { name: /^select$/i }));
+  expect(beforeUnload()).toBe(0);
+
+  fireEvent.change(screen.getByRole("combobox", { name: "Linen type" }), { target: { value: "linen-1" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Condition code" }), { target: { value: "clean" } });
+  fireEvent.change(screen.getByPlaceholderText("Quantity"), { target: { value: "5" } });
+  fireEvent.change(screen.getByPlaceholderText("Unit cost"), { target: { value: "2" } });
+  expect(beforeUnload()).toBe(1);
+
+  fireEvent.click(screen.getByRole("button", { name: /add line/i }));
+  await waitFor(() => expect(vi.mocked(addLaundryLine)).toHaveBeenCalledTimes(1));
+  await waitFor(() =>
+    expect(useToastStore.getState().toasts.some((item) => item.message === "Line added")).toBe(true),
+  );
+  expect(screen.getByText("Queen sheet · SHEET")).toBeInTheDocument();
+  expect(screen.getByPlaceholderText("Quantity")).toHaveValue("1");
+  expect(screen.getByPlaceholderText("Unit cost")).toHaveValue("0");
+  await waitFor(() => expect(beforeUnload()).toBe(0));
+  addSpy.mockRestore();
+  removeSpy.mockRestore();
+});
+
+test("gates final job actions by the job status", async () => {
+  vi.mocked(listLaundryJobs).mockResolvedValueOnce([
+    { id: "job-done", job_number: "LJ-DONE", status: "completed", service_mode: "internal", total_cost: "10.0000" },
+  ]);
+  renderWithQuery(<Laundry token="t" />);
+  fireEvent.click(await screen.findByRole("button", { name: /^select$/i }));
+
+  expect(screen.getByRole("button", { name: "Dispatch" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Receive" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Complete" })).toBeDisabled();
+});
+
+test("only enables receiving for a dispatched job", async () => {
+  vi.mocked(listLaundryJobs).mockResolvedValueOnce([
+    { id: "job-disp", job_number: "LJ-DISP", status: "dispatched", service_mode: "internal", total_cost: "10.0000" },
+  ]);
+  renderWithQuery(<Laundry token="t" />);
+  fireEvent.click(await screen.findByRole("button", { name: /^select$/i }));
+
+  expect(screen.getByRole("button", { name: "Dispatch" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Receive" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Complete" })).toBeDisabled();
 });

@@ -338,7 +338,7 @@ export function FolioDetailPage({ token }: Props) {
         return (
           <Button
             variant="ghost"
-            className="min-h-8 px-3 text-xs"
+            className="min-h-10 px-3 text-xs"
             aria-label={t("folio.voidLineAria", { description: line.description })}
             onClick={() => setLineToVoid(line)}
           >
@@ -382,7 +382,7 @@ export function FolioDetailPage({ token }: Props) {
         return (
           <Button
             variant="secondary"
-            className="min-h-8 px-3 text-xs"
+            className="min-h-10 px-3 text-xs"
             aria-label={t("folio.depositApplyAria", { amount: formatMoney(deposit.amount) })}
             onClick={() => setDepositToApply(deposit)}
           >
@@ -429,7 +429,7 @@ export function FolioDetailPage({ token }: Props) {
             <div className="flex flex-wrap gap-1">
               <Button
                 variant="secondary"
-                className="min-h-8 px-3 text-xs"
+                className="min-h-10 px-3 text-xs"
                 aria-label={t("folio.approveRefundAria", { amount: formatMoney(refund.amount) })}
                 onClick={() => setRefundDecision({ refund, approve: true })}
               >
@@ -437,7 +437,7 @@ export function FolioDetailPage({ token }: Props) {
               </Button>
               <Button
                 variant="ghost"
-                className="min-h-8 px-3 text-xs text-danger"
+                className="min-h-10 px-3 text-xs text-danger"
                 aria-label={t("folio.rejectRefundAria", { amount: formatMoney(refund.amount) })}
                 onClick={() => setRefundDecision({ refund, approve: false })}
               >
@@ -450,7 +450,7 @@ export function FolioDetailPage({ token }: Props) {
           return (
             <Button
               variant="secondary"
-              className="min-h-8 px-3 text-xs"
+              className="min-h-10 px-3 text-xs"
               aria-label={t("folio.processRefundAria", { amount: formatMoney(refund.amount) })}
               onClick={() => {
                 processRefundMutation.reset();
@@ -526,7 +526,7 @@ export function FolioDetailPage({ token }: Props) {
             title={t("folio.details")}
             actions={
               <Button variant="secondary" className="no-print" onClick={() => window.print()}>
-                <Printer size={14} className="mr-1" aria-hidden="true" /> {t("folio.print")}
+                <Printer size={14} aria-hidden="true" /> {t("folio.print")}
               </Button>
             }
           >
@@ -568,7 +568,7 @@ export function FolioDetailPage({ token }: Props) {
                 </div>
                 <div className="mt-4 grid grid-cols-4 gap-3 rounded-xl border border-line bg-canvas/40 p-4">
                   {[
-                    ["Guest", detail.guest_name],
+                    [t("guests.name"), detail.guest_name],
                     [t("common.status"), humanizeCode(detail.folio.status)],
                     [t("folio.openedAt"), formatDateTime(detail.folio.opened_at)],
                     [t("folio.balance"), formatMoney(detail.balance)],
@@ -629,7 +629,7 @@ export function FolioDetailPage({ token }: Props) {
               )}
 
               <div>
-                <h3 className="mb-1.5">{t("folio.lines")}</h3>
+                <h3 className="mb-1.5 text-sm font-semibold text-ink">{t("folio.lines")}</h3>
                 <DataTable
                   storageKey="folio-lines"
                   minimal
@@ -644,7 +644,7 @@ export function FolioDetailPage({ token }: Props) {
               </div>
 
               <div>
-                <h3 className="mb-1.5">{t("folio.payments")}</h3>
+                <h3 className="mb-1.5 text-sm font-semibold text-ink">{t("folio.payments")}</h3>
                 <DataTable
                   storageKey="folio-payments"
                   minimal
@@ -687,7 +687,7 @@ export function FolioDetailPage({ token }: Props) {
               </div>
 
               <div>
-                <h3 className="mb-1.5">{t("folio.deposits")}</h3>
+                <h3 className="mb-1.5 text-sm font-semibold text-ink">{t("folio.deposits")}</h3>
                 <DataTable
                   storageKey="folio-deposits"
                   minimal
@@ -702,7 +702,7 @@ export function FolioDetailPage({ token }: Props) {
               </div>
 
               <div>
-                <h3 className="mb-1.5">{t("folio.refunds")}</h3>
+                <h3 className="mb-1.5 text-sm font-semibold text-ink">{t("folio.refunds")}</h3>
                 <DataTable
                   storageKey="folio-refunds"
                   minimal
@@ -729,7 +729,7 @@ export function FolioDetailPage({ token }: Props) {
                   </div>
                   <div className="space-y-1 text-right">
                     <div className="inline-flex items-center gap-2 justify-end">
-                      <span className="grid h-7 w-7 place-items-center rounded-lg bg-ink text-[10px] font-bold tracking-tight text-white" aria-hidden="true">B</span>
+                      <span className="grid h-7 w-7 place-items-center rounded-lg bg-deep text-[10px] font-bold tracking-tight text-white" aria-hidden="true">B</span>
                       <span>
                         <span className="block text-[10px] uppercase tracking-[0.14em] text-muted">Powered by</span>
                         <span className="font-semibold text-ink">Beyond Software</span>

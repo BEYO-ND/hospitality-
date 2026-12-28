@@ -54,6 +54,8 @@ export function Login({ onLogin }: Props) {
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const tenantRef = useRef<HTMLInputElement>(null);
+  const tokenRef = useRef<HTMLInputElement>(null);
+  const passwordId = "login-password";
 
   function validate(): Record<string, string> {
     const next: Record<string, string> = {};
@@ -80,6 +82,7 @@ export function Login({ onLogin }: Props) {
       email: emailRef,
       password: passwordRef,
       tenantCode: tenantRef,
+      token: tokenRef,
     };
     refs[name]?.current?.focus();
   }
@@ -102,7 +105,7 @@ export function Login({ onLogin }: Props) {
     }
     setError(null);
     const next = validate();
-    const firstInvalid = ["email", "password", "tenantCode"].find((name) => next[name]);
+    const firstInvalid = ["email", "password", "tenantCode", "token"].find((name) => next[name]);
     if (firstInvalid) {
       focusField(firstInvalid);
       return;
@@ -147,14 +150,14 @@ export function Login({ onLogin }: Props) {
 
         <div className="relative flex items-center justify-between gap-4">
           <BrandWordmark className="max-w-[260px]" />
-          <div className="hidden items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-medium tracking-wide text-paper/80 backdrop-blur lg:inline-flex">
+          <div className="hidden items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium tracking-wide text-paper/80 backdrop-blur lg:inline-flex">
             <span className="h-1.5 w-1.5 animate-[pulse-dot_2.4s_ease-in-out_infinite] rounded-full bg-accent text-accent" />
             Hospitality operations, unified
           </div>
         </div>
 
         <div className="relative max-w-xl">
-          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.28em] text-brand-soft/90 backdrop-blur">
+          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold uppercase tracking-[0.28em] text-brand-soft/90 backdrop-blur">
             <Star size={12} className="text-accent" aria-hidden="true" />
             {t("login.eyebrow")}
           </p>
@@ -187,13 +190,13 @@ export function Login({ onLogin }: Props) {
                 className="rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-3 backdrop-blur-sm transition-transform duration-300 hover:-translate-y-0.5"
               >
                 <p className="font-display text-lg font-semibold leading-none text-white">{stat.value}</p>
-                <p className="mt-1.5 text-[11px] leading-snug text-paper/65">{stat.label}</p>
+                <p className="mt-1.5 text-xs leading-snug text-paper/65">{stat.label}</p>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="relative flex items-center justify-between gap-4 text-[10px] uppercase tracking-[0.22em] text-paper/50">
+        <div className="relative flex items-center justify-between gap-4 text-xs uppercase tracking-[0.22em] text-paper/50">
           <p>{t("login.footer", { year: new Date().getFullYear() })}</p>
           <p className="hidden items-center gap-2 sm:inline-flex">
             <Building2 size={12} aria-hidden="true" className="text-accent/80" />
@@ -224,15 +227,15 @@ export function Login({ onLogin }: Props) {
                   <BrandMark size="md" className="rounded-xl bg-white p-1.5 shadow-sm" />
                   <div>
                     <BrandWordmark className="max-h-9 max-w-[170px]" />
-                    <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-paper/55">ERP Suite</p>
+                    <p className="mt-1 text-xs uppercase tracking-[0.18em] text-paper/55">ERP Suite</p>
                   </div>
                 </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-medium text-paper/75">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-paper/75">
                   <span className="h-1.5 w-1.5 rounded-full bg-accent" />
                   Live
                 </span>
               </div>
-              <p className="mb-2 mt-5 text-[10px] font-semibold uppercase tracking-[0.24em] text-brand-soft/90">
+              <p className="mb-2 mt-5 text-xs font-semibold uppercase tracking-[0.24em] text-brand-soft/90">
                 {t("login.eyebrow")}
               </p>
               <h1 className="font-display text-[2rem] font-medium leading-[1.05] tracking-tight text-white">
@@ -243,7 +246,7 @@ export function Login({ onLogin }: Props) {
               <p className="mt-3 max-w-sm text-[13px] leading-relaxed text-paper/75">{t("login.hero.subtitle")}</p>
               <div className="mt-4 flex flex-wrap gap-2">
                 {HIGHLIGHTS.slice(0, 2).map((item) => (
-                  <span key={item} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[10px] text-paper/85">
+                  <span key={item} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs leading-snug text-paper/85">
                     <Sparkles size={11} className="text-accent" aria-hidden="true" />
                     {item}
                   </span>
@@ -254,7 +257,7 @@ export function Login({ onLogin }: Props) {
 
           <div className="rounded-[1.5rem] border border-line/70 bg-surface/95 p-5 shadow-card backdrop-blur-sm sm:p-7 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none md:backdrop-blur-0">
             <div className="mb-5 md:mb-7">
-              <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-brand-soft/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-strong">
+              <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-brand-soft/70 px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-brand-strong">
                 <ShieldCheck size={ICON.xs} className="text-brand" aria-hidden="true" />
                 {t("login.secure")}
               </p>
@@ -269,6 +272,7 @@ export function Login({ onLogin }: Props) {
                   email: t("login.email"),
                   password: t("login.password"),
                   tenantCode: t("login.tenantCode"),
+                  token: t("login.invitationToken"),
                 }}
                 onJump={focusField}
               />
@@ -287,9 +291,13 @@ export function Login({ onLogin }: Props) {
                   className="h-12 bg-white/80"
                 />
               </Field>
-              <Field label={t("login.password")} error={fieldErrors.password}>
+              <div className="grid gap-1 text-sm font-medium">
+                <label htmlFor={passwordId} className="flex items-center gap-1.5">
+                  {t("login.password")}
+                </label>
                 <div className="relative">
                   <Input
+                    id={passwordId}
                     ref={passwordRef}
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
@@ -305,12 +313,17 @@ export function Login({ onLogin }: Props) {
                     type="button"
                     aria-label={showPassword ? t("login.hidePassword") : t("login.showPassword")}
                     onClick={() => setShowPassword((value) => !value)}
-                    className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-control text-muted transition-all hover:bg-brand-soft/70 hover:text-brand-strong active:scale-95"
+                    className="absolute right-1 top-1/2 inline-flex h-10 w-10 min-h-10 min-w-10 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-all hover:bg-brand-soft/70 hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand active:scale-95"
                   >
                     {showPassword ? <EyeOff size={ICON.md} /> : <Eye size={ICON.md} />}
                   </button>
                 </div>
-              </Field>
+                {fieldErrors.password && (
+                  <span role="alert" className="flex items-center gap-1 text-xs font-normal text-danger">
+                    {fieldErrors.password}
+                  </span>
+                )}
+              </div>
               <Field label={t("login.tenantCode")} help={t("login.tenantHint")} error={fieldErrors.tenantCode}>
                 <Input
                   ref={tenantRef}
@@ -328,6 +341,7 @@ export function Login({ onLogin }: Props) {
               {mode === "invite" && (
                 <Field label={t("login.invitationToken")} error={fieldErrors.token}>
                   <Input
+                    ref={tokenRef}
                     aria-label={t("login.invitationToken")}
                     aria-invalid={fieldErrors.token ? true : undefined}
                     value={inviteToken}
@@ -338,6 +352,14 @@ export function Login({ onLogin }: Props) {
                     className="h-12 bg-surface/80"
                   />
                 </Field>
+              )}
+              {error && (
+                <p
+                  role="alert"
+                  className="animate-fade-up rounded-control border border-danger/25 bg-danger/10 px-3 py-2.5 text-sm text-danger motion-reduce:animate-none"
+                >
+                  {error}
+                </p>
               )}
               <Button
                 type="submit"
@@ -354,7 +376,7 @@ export function Login({ onLogin }: Props) {
             <div className="mt-5 flex items-center justify-between gap-3 border-t border-line/70 pt-4">
               <button
                 type="button"
-                className="text-sm font-medium text-brand-strong underline-offset-4 transition-colors hover:text-brand hover:underline"
+                className="min-h-10 rounded-control px-3 py-1.5 text-sm font-medium text-brand-strong underline-offset-4 transition-colors hover:text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 onClick={() => {
                   setMode((current) => (current === "login" ? "invite" : "login"));
                   setError(null);
@@ -363,17 +385,8 @@ export function Login({ onLogin }: Props) {
               >
                 {mode === "login" ? t("login.acceptInvitation") : t("login.backToSignIn")}
               </button>
-              <span className="hidden text-[11px] text-muted sm:inline">Protected workspace</span>
+              <span className="hidden text-xs text-muted sm:inline">Protected workspace</span>
             </div>
-
-            {error && (
-              <p
-                role="alert"
-                className="mt-4 animate-fade-up rounded-control border border-danger/25 bg-danger/10 px-3 py-2.5 text-sm text-danger motion-reduce:animate-none"
-              >
-                {error}
-              </p>
-            )}
           </div>
         </div>
       </section>

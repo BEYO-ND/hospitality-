@@ -15,15 +15,17 @@ import {
   postJournalEntry,
   recordFinancePayment,
 } from "../api";
+import { ErrorState } from "../components/feedback/error-state";
 import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { EntitySelect } from "../components/ui/entity-select";
+import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
 import { StatusLegend } from "../components/ui/status-legend";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
-import { formatMoney } from "../lib/format";
+import { formatMoney, humanizeCode } from "../lib/format";
 import { scrollToSection } from "../lib/scroll-to-section";
 import { toast } from "../components/ui/toast";
 import { t } from "../i18n/messages";
@@ -36,6 +38,16 @@ type PaymentRow = Awaited<ReturnType<typeof listFinancePayments>>[number];
 
 interface Props {
   token: string;
+}
+
+/** Visible label above an EntitySelect (which owns its own accessible name). */
+function LabelledControl({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid min-w-0 gap-1">
+      <span className="text-sm font-medium text-ink">{label}</span>
+      {children}
+    </div>
+  );
 }
 
 const emptyJournal = {
@@ -106,7 +118,7 @@ export function Finance({ token }: Props) {
     .map((s) => ({ value: s.id, label: s.name || s.code || "", description: s.code }));
   const apOptions = (aps.data ?? [])
     .filter((row) => row.status !== "paid")
-    .map((row) => ({ value: row.id, label: row.invoice_number, description: row.balance }));
+    .map((row) => ({ value: row.id, label: row.invoice_number, description: formatMoney(row.balance) }));
 
   const debit = Number(journalForm.debit_amount);
   const credit = Number(journalForm.credit_amount);
@@ -252,131 +264,157 @@ export function Finance({ token }: Props) {
   });
 
   const error = createJournal.error ?? postJournal.error ?? createAp.error ?? createPayment.error;
+  const journalError = createJournal.error ?? postJournal.error;
+  const lookupError =
+    books.error ?? periods.error ?? accounts.error ?? legalEntities.error ?? suppliers.error ?? properties.error;
 
   return (
     <div className="grid gap-6">
       <PageHeader
         title={t("finance.title")}
         subtitle={t("finance.subtitle")}
-        actions={<Button variant="secondary" onClick={() => scrollToSection("new-journal")}>New journal entry</Button>}
+        actions={<Button variant="secondary" onClick={() => scrollToSection("new-journal")}>{t("finance.newJournal")}</Button>}
       />
       {error && <InlineError error={error} />}
+      {lookupError && (
+        <div className="grid gap-2">
+          {books.error && <InlineError error={books.error} onRetry={() => void books.refetch()} />}
+          {periods.error && <InlineError error={periods.error} onRetry={() => void periods.refetch()} />}
+          {accounts.error && <InlineError error={accounts.error} onRetry={() => void accounts.refetch()} />}
+          {legalEntities.error && <InlineError error={legalEntities.error} onRetry={() => void legalEntities.refetch()} />}
+          {suppliers.error && <InlineError error={suppliers.error} onRetry={() => void suppliers.refetch()} />}
+          {properties.error && <InlineError error={properties.error} onRetry={() => void properties.refetch()} />}
+        </div>
+      )}
 
       <Section title={t("finance.journals")}>
-        <StatusLegend statuses={["draft","posted"]} className="mb-3" />
-        <DataTable
-          storageKey="finance-journals"
-          caption={t("finance.captionJournals")}
-          columns={[
-            {
-              key: "journal_number",
-              header: t("finance.number"),
-              sortable: true,
-              render: (row) => <CopyText value={row.journal_number} />,
-            },
-            { key: "posting_date", header: t("finance.date"), sortable: true },
-            { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
-            {
-              key: "actions",
-              header: t("finance.action"),
-              render: (row) =>
-                row.status === "draft" ? (
-                  <Button variant="ghost" disabled={postJournal.isPending} onClick={() => postJournal.mutate(row.id)}>
-                    {t("finance.post")}
-                  </Button>
-                ) : null,
-            },
-          ]}
-          rows={journals.data ?? []}
-          rowKey={(row) => row.id}
-          loading={journals.isLoading}
-          searchable
-          emptyTitle={t("finance.emptyJournals")}
-          emptyDescription={t("finance.emptyJournalsDesc")}
-          emptyAction={
-            <Button variant="secondary" onClick={() => scrollToSection("new-journal")}>
-              {t("finance.createJournal")}
-            </Button>
-          }
-        />
+        <StatusLegend statuses={["draft", "posted"]} className="mb-3" />
+        {journals.error ? (
+          <ErrorState message={journals.error.message} onRetry={() => void journals.refetch()} />
+        ) : (
+          <DataTable
+            storageKey="finance-journals"
+            caption={t("finance.captionJournals")}
+            columns={[
+              {
+                key: "journal_number",
+                header: t("finance.number"),
+                sortable: true,
+                render: (row) => <CopyText value={row.journal_number} />,
+              },
+              { key: "posting_date", header: t("finance.date"), sortable: true },
+              { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+              {
+                key: "actions",
+                header: t("finance.action"),
+                render: (row) =>
+                  row.status === "draft" ? (
+                    <Button variant="ghost" disabled={postJournal.isPending} onClick={() => postJournal.mutate(row.id)}>
+                      {t("finance.post")}
+                    </Button>
+                  ) : null,
+              },
+            ]}
+            rows={journals.data ?? []}
+            rowKey={(row) => row.id}
+            loading={journals.isLoading}
+            searchable
+            emptyTitle={t("finance.emptyJournals")}
+            emptyDescription={t("finance.emptyJournalsDesc")}
+            emptyAction={
+              !journals.error ? (
+                <Button variant="secondary" onClick={() => scrollToSection("new-journal")}>
+                  {t("finance.createJournal")}
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
       </Section>
 
       <Section title={t("finance.newJournal")}>
-        {books.error && (
-          <InlineError
-            error={books.error}
-            onRetry={() => void books.refetch()}
-          />
-        )}
-        {!books.isLoading && !books.error && bookOptions.length === 0 && (
-          <p className="text-sm text-muted">
-            No active accounting books are configured. Open Property Management → Finance Setup to add one.
-          </p>
-        )}
-
-        <div id="new-journal" className="grid max-w-xl gap-3">
-          <EntitySelect
-            label={t("finance.accountingBook")}
-            options={bookOptions}
-            value={journalForm.accounting_book_id}
-            onChange={(accounting_book_id) =>
-              setJournalForm({ ...journalForm, accounting_book_id, financial_period_id: "" })
-            }
-            disabled={books.isLoading}
-            emptyMessage="No active accounting books configured."
-            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Open Property Management</a>}
-          />
-          <EntitySelect
-            label={t("finance.financialPeriod")}
-            options={periodOptions}
-            value={journalForm.financial_period_id}
-            onChange={(financial_period_id) => setJournalForm({ ...journalForm, financial_period_id })}
-            disabled={periods.isLoading || !journalForm.accounting_book_id}
-            emptyMessage={journalForm.accounting_book_id ? "No financial periods found for this accounting book." : "Select an accounting book first."}
-          />
-          <Input
-            type="date"
-            aria-label={t("finance.postingDate")}
-            value={journalForm.posting_date}
-            onChange={(e) => setJournalForm({ ...journalForm, posting_date: e.target.value })}
-          />
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="min-w-[14rem] flex-1">
+        <div id="new-journal" className="grid max-w-2xl gap-3">
+          <LabelledControl label={t("finance.accountingBook")}>
+            <EntitySelect
+              label={t("finance.accountingBook")}
+              options={bookOptions}
+              value={journalForm.accounting_book_id}
+              onChange={(accounting_book_id) =>
+                setJournalForm({ ...journalForm, accounting_book_id, financial_period_id: "" })
+              }
+              disabled={books.isLoading || !!books.error}
+              emptyMessage={books.error || books.isLoading ? t("common.loading") : "No active accounting books configured."}
+              emptyAction={
+                !books.error && !books.isLoading ? (
+                  <a href="#properties" className="font-medium text-brand-strong underline">
+                    Open Property Management
+                  </a>
+                ) : undefined
+              }
+            />
+          </LabelledControl>
+          <LabelledControl label={t("finance.financialPeriod")}>
+            <EntitySelect
+              label={t("finance.financialPeriod")}
+              options={periodOptions}
+              value={journalForm.financial_period_id}
+              onChange={(financial_period_id) => setJournalForm({ ...journalForm, financial_period_id })}
+              disabled={periods.isLoading || !!periods.error || !journalForm.accounting_book_id}
+              emptyMessage={
+                periods.error || periods.isLoading
+                  ? t("common.loading")
+                  : journalForm.accounting_book_id
+                    ? "No financial periods found for this accounting book."
+                    : "Select an accounting book first."
+              }
+            />
+          </LabelledControl>
+          <Field label={t("finance.postingDate")}>
+            <Input
+              type="date"
+              value={journalForm.posting_date}
+              onChange={(e) => setJournalForm({ ...journalForm, posting_date: e.target.value })}
+            />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem] sm:items-end">
+            <LabelledControl label={t("finance.debitAccount")}>
               <EntitySelect
                 label={t("finance.debitAccount")}
                 options={accountOptions}
                 value={journalForm.debit_account_id}
                 onChange={(debit_account_id) => setJournalForm({ ...journalForm, debit_account_id })}
-                disabled={accounts.isLoading}
-                emptyMessage="No accounts found."
+                disabled={accounts.isLoading || !!accounts.error}
+                emptyMessage={accounts.error || accounts.isLoading ? t("common.loading") : "No accounts found."}
               />
-            </div>
-            <Input
-              className="w-40"
-              aria-label={t("finance.debitAmount")}
-              placeholder={t("finance.debitAmount")}
-              value={journalForm.debit_amount}
-              onChange={(e) => setJournalForm({ ...journalForm, debit_amount: e.target.value })}
-            />
+            </LabelledControl>
+            <Field label={t("finance.debitAmount")}>
+              <Input
+                inputMode="decimal"
+                placeholder={t("finance.debitAmount")}
+                value={journalForm.debit_amount}
+                onChange={(e) => setJournalForm({ ...journalForm, debit_amount: e.target.value })}
+              />
+            </Field>
           </div>
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="min-w-[14rem] flex-1">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem] sm:items-end">
+            <LabelledControl label={t("finance.creditAccount")}>
               <EntitySelect
                 label={t("finance.creditAccount")}
                 options={accountOptions}
                 value={journalForm.credit_account_id}
                 onChange={(credit_account_id) => setJournalForm({ ...journalForm, credit_account_id })}
-                disabled={accounts.isLoading}
-                emptyMessage="No accounts found."
+                disabled={accounts.isLoading || !!accounts.error}
+                emptyMessage={accounts.error || accounts.isLoading ? t("common.loading") : "No accounts found."}
               />
-            </div>
-            <Input
-              className="w-40"
-              aria-label={t("finance.creditAmount")}
-              placeholder={t("finance.creditAmount")}
-              value={journalForm.credit_amount}
-              onChange={(e) => setJournalForm({ ...journalForm, credit_amount: e.target.value })}
-            />
+            </LabelledControl>
+            <Field label={t("finance.creditAmount")}>
+              <Input
+                inputMode="decimal"
+                placeholder={t("finance.creditAmount")}
+                value={journalForm.credit_amount}
+                onChange={(e) => setJournalForm({ ...journalForm, credit_amount: e.target.value })}
+              />
+            </Field>
           </div>
           <p className={amountsValid ? "text-xs text-muted" : "text-xs text-danger"} role="status">
             {t("finance.balancePreview", {
@@ -385,6 +423,7 @@ export function Finance({ token }: Props) {
             })}
             {!amountsValid ? ` — ${t("finance.balanceMismatch")}` : ` — ${t("finance.balanced")}`}
           </p>
+          {journalError && <InlineError error={journalError} />}
           <Button
             className="w-44"
             disabled={createJournal.isPending || !journalComplete}
@@ -396,99 +435,126 @@ export function Finance({ token }: Props) {
       </Section>
 
       <Section title={t("finance.apInvoices")}>
-        <DataTable
-          storageKey="finance-ap-invoices"
-          caption={t("finance.captionAp")}
-          columns={[
-            {
-              key: "invoice_number",
-              header: "Number",
-              sortable: true,
-              render: (row) => <CopyText value={row.invoice_number} />,
-            },
-            { key: "total", header: t("common.total"), sortable: true, render: (row) => formatMoney(row.total) },
-            { key: "balance", header: t("finance.balance"), sortable: true, render: (row) => formatMoney(row.balance) },
-            { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
-          ]}
-          rows={aps.data ?? []}
-          rowKey={(row) => row.id}
-          loading={aps.isLoading}
-          searchable
-          emptyTitle={t("finance.emptyAp")}
-          emptyDescription={t("finance.emptyApDesc")}
-          emptyAction={
-            <Button variant="secondary" onClick={() => scrollToSection("new-ap-invoice")}>
-              {t("finance.createAp")}
-            </Button>
-          }
-        />
+        {aps.error ? (
+          <ErrorState message={aps.error.message} onRetry={() => void aps.refetch()} />
+        ) : (
+          <DataTable
+            storageKey="finance-ap-invoices"
+            caption={t("finance.captionAp")}
+            columns={[
+              {
+                key: "invoice_number",
+                header: t("finance.number"),
+                sortable: true,
+                render: (row) => <CopyText value={row.invoice_number} />,
+              },
+              { key: "total", header: t("common.total"), sortable: true, render: (row) => formatMoney(row.total) },
+              { key: "balance", header: t("finance.balance"), sortable: true, render: (row) => formatMoney(row.balance) },
+              { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+            ]}
+            rows={aps.data ?? []}
+            rowKey={(row) => row.id}
+            loading={aps.isLoading}
+            searchable
+            emptyTitle={t("finance.emptyAp")}
+            emptyDescription={t("finance.emptyApDesc")}
+            emptyAction={
+              !aps.error ? (
+                <Button variant="secondary" onClick={() => scrollToSection("new-ap-invoice")}>
+                  {t("finance.createAp")}
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
       </Section>
 
       <Section title={t("finance.newAp")}>
-        {books.error && (
-          <InlineError
-            error={books.error}
-            onRetry={() => void books.refetch()}
-          />
-        )}
-        {!books.isLoading && !books.error && bookOptions.length === 0 && (
-          <p className="text-sm text-muted">
-            No active accounting books are configured. Open Property Management → Finance Setup to add one.
-          </p>
-        )}
-
-        <div id="new-ap-invoice" className="grid max-w-xl gap-3">
-          <EntitySelect
-            label={t("common.property")}
-            options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
-            value={apForm.property_id}
-            onChange={(property_id) => setApForm({ ...apForm, property_id })}
-            disabled={properties.isLoading}
-            emptyMessage="No properties available."
-            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
-          />
-          <EntitySelect
-            label={t("finance.legalEntity")}
-            options={entityOptions}
-            value={apForm.legal_entity_id}
-            onChange={(legal_entity_id) => setApForm({ ...apForm, legal_entity_id })}
-            disabled={legalEntities.isLoading}
-            emptyMessage="No legal entities found."
-            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Set up legal entity</a>}
-          />
-          <EntitySelect
-            label={t("finance.accountingBook")}
-            options={bookOptions}
-            value={apForm.accounting_book_id}
-            onChange={(accounting_book_id) => setApForm({ ...apForm, accounting_book_id })}
-            disabled={books.isLoading}
-            emptyMessage="No active accounting books configured."
-            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Open Property Management</a>}
-          />
-          <EntitySelect
-            label={t("finance.supplier")}
-            options={supplierOptions}
-            value={apForm.supplier_id}
-            onChange={(supplier_id) => setApForm({ ...apForm, supplier_id })}
-            disabled={suppliers.isLoading}
-            emptyMessage="No suppliers available."
-          />
-          <Input
-            placeholder={t("finance.invoiceNumber")}
-            value={apForm.invoice_number}
-            onChange={(e) => setApForm({ ...apForm, invoice_number: e.target.value })}
-          />
-          <Input
-            type="date"
-            aria-label={t("finance.invoiceDate")}
-            value={apForm.invoice_date}
-            onChange={(e) => setApForm({ ...apForm, invoice_date: e.target.value })}
-          />
-          <Input
-            placeholder={t("finance.totalAmount")}
-            value={apForm.total_amount}
-            onChange={(e) => setApForm({ ...apForm, total_amount: e.target.value })}
-          />
+        <div id="new-ap-invoice" className="grid max-w-2xl gap-3">
+          <LabelledControl label={t("common.property")}>
+            <EntitySelect
+              label={t("common.property")}
+              options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
+              value={apForm.property_id}
+              onChange={(property_id) => setApForm({ ...apForm, property_id })}
+              disabled={properties.isLoading || !!properties.error}
+              emptyMessage={properties.error || properties.isLoading ? t("common.loading") : "No properties available."}
+              emptyAction={
+                !properties.error && !properties.isLoading ? (
+                  <a href="#properties" className="font-medium text-brand-strong underline">
+                    Create a property
+                  </a>
+                ) : undefined
+              }
+            />
+          </LabelledControl>
+          <LabelledControl label={t("finance.legalEntity")}>
+            <EntitySelect
+              label={t("finance.legalEntity")}
+              options={entityOptions}
+              value={apForm.legal_entity_id}
+              onChange={(legal_entity_id) => setApForm({ ...apForm, legal_entity_id })}
+              disabled={legalEntities.isLoading || !!legalEntities.error}
+              emptyMessage={legalEntities.error || legalEntities.isLoading ? t("common.loading") : "No legal entities found."}
+              emptyAction={
+                !legalEntities.error && !legalEntities.isLoading ? (
+                  <a href="#properties" className="font-medium text-brand-strong underline">
+                    Set up legal entity
+                  </a>
+                ) : undefined
+              }
+            />
+          </LabelledControl>
+          <LabelledControl label={t("finance.accountingBook")}>
+            <EntitySelect
+              label={t("finance.accountingBook")}
+              options={bookOptions}
+              value={apForm.accounting_book_id}
+              onChange={(accounting_book_id) => setApForm({ ...apForm, accounting_book_id })}
+              disabled={books.isLoading || !!books.error}
+              emptyMessage={books.error || books.isLoading ? t("common.loading") : "No active accounting books configured."}
+              emptyAction={
+                !books.error && !books.isLoading ? (
+                  <a href="#properties" className="font-medium text-brand-strong underline">
+                    Open Property Management
+                  </a>
+                ) : undefined
+              }
+            />
+          </LabelledControl>
+          <LabelledControl label={t("finance.supplier")}>
+            <EntitySelect
+              label={t("finance.supplier")}
+              options={supplierOptions}
+              value={apForm.supplier_id}
+              onChange={(supplier_id) => setApForm({ ...apForm, supplier_id })}
+              disabled={suppliers.isLoading || !!suppliers.error}
+              emptyMessage={suppliers.error || suppliers.isLoading ? t("common.loading") : "No suppliers available."}
+            />
+          </LabelledControl>
+          <Field label={t("finance.invoiceNumber")}>
+            <Input
+              placeholder={t("finance.invoiceNumber")}
+              value={apForm.invoice_number}
+              onChange={(e) => setApForm({ ...apForm, invoice_number: e.target.value })}
+            />
+          </Field>
+          <Field label={t("finance.invoiceDate")}>
+            <Input
+              type="date"
+              value={apForm.invoice_date}
+              onChange={(e) => setApForm({ ...apForm, invoice_date: e.target.value })}
+            />
+          </Field>
+          <Field label={t("finance.totalAmount")}>
+            <Input
+              inputMode="decimal"
+              placeholder={t("finance.totalAmount")}
+              value={apForm.total_amount}
+              onChange={(e) => setApForm({ ...apForm, total_amount: e.target.value })}
+            />
+          </Field>
+          {createAp.error && <InlineError error={createAp.error} />}
           <Button className="w-44" disabled={createAp.isPending} onClick={() => createAp.mutate()}>
             {t("finance.createAp")}
           </Button>
@@ -496,50 +562,76 @@ export function Finance({ token }: Props) {
       </Section>
 
       <Section title={t("finance.payments")}>
-        <DataTable
-          storageKey="finance-payments"
-          caption={t("finance.captionPayments")}
-          columns={[
-            { key: "payment_type", header: t("finance.type"), sortable: true },
-            { key: "direction", header: t("finance.direction"), sortable: true },
-            { key: "amount", header: t("finance.amount"), sortable: true, render: (row) => formatMoney(row.amount) },
-            { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
-          ]}
-          rows={payments.data ?? []}
-          rowKey={(row) => row.id}
-          loading={payments.isLoading}
-          searchable
-          emptyTitle={t("finance.emptyPayments")}
-          emptyDescription={t("finance.emptyPaymentsDesc")}
-          emptyAction={
-            <Button variant="secondary" onClick={() => scrollToSection("new-payment")}>
-              {t("finance.recordPaymentButton")}
-            </Button>
-          }
-        />
+        {payments.error ? (
+          <ErrorState message={payments.error.message} onRetry={() => void payments.refetch()} />
+        ) : (
+          <DataTable
+            storageKey="finance-payments"
+            caption={t("finance.captionPayments")}
+            columns={[
+              {
+                key: "payment_type",
+                header: t("finance.type"),
+                sortable: true,
+                render: (row) => humanizeCode(row.payment_type),
+              },
+              {
+                key: "direction",
+                header: t("finance.direction"),
+                sortable: true,
+                render: (row) => humanizeCode(row.direction),
+              },
+              { key: "amount", header: t("finance.amount"), sortable: true, render: (row) => formatMoney(row.amount) },
+              { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+            ]}
+            rows={payments.data ?? []}
+            rowKey={(row) => row.id}
+            loading={payments.isLoading}
+            searchable
+            emptyTitle={t("finance.emptyPayments")}
+            emptyDescription={t("finance.emptyPaymentsDesc")}
+            emptyAction={
+              !payments.error ? (
+                <Button variant="secondary" onClick={() => scrollToSection("new-payment")}>
+                  {t("finance.recordPaymentButton")}
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
       </Section>
 
       <Section title={t("finance.recordPayment")}>
         <div id="new-payment" className="grid max-w-xl gap-3">
-          <EntitySelect
-            label={t("finance.legalEntity")}
-            options={entityOptions}
-            value={paymentForm.legal_entity_id}
-            onChange={(legal_entity_id) => setPaymentForm({ ...paymentForm, legal_entity_id })}
-            disabled={legalEntities.isLoading}
-          />
-          <EntitySelect
-            label={t("finance.apInvoice")}
-            options={apOptions}
-            value={paymentForm.invoice_id}
-            onChange={(invoice_id) => setPaymentForm({ ...paymentForm, invoice_id })}
-            disabled={aps.isLoading}
-          />
-          <Input
-            placeholder={t("finance.amount")}
-            value={paymentForm.amount}
-            onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
-          />
+          <LabelledControl label={t("finance.legalEntity")}>
+            <EntitySelect
+              label={t("finance.legalEntity")}
+              options={entityOptions}
+              value={paymentForm.legal_entity_id}
+              onChange={(legal_entity_id) => setPaymentForm({ ...paymentForm, legal_entity_id })}
+              disabled={legalEntities.isLoading || !!legalEntities.error}
+              emptyMessage={legalEntities.error || legalEntities.isLoading ? t("common.loading") : "No legal entities found."}
+            />
+          </LabelledControl>
+          <LabelledControl label={t("finance.apInvoice")}>
+            <EntitySelect
+              label={t("finance.apInvoice")}
+              options={apOptions}
+              value={paymentForm.invoice_id}
+              onChange={(invoice_id) => setPaymentForm({ ...paymentForm, invoice_id })}
+              disabled={aps.isLoading || !!aps.error}
+              emptyMessage={aps.error || aps.isLoading ? t("common.loading") : "No AP invoices available."}
+            />
+          </LabelledControl>
+          <Field label={t("finance.amount")}>
+            <Input
+              inputMode="decimal"
+              placeholder={t("finance.amount")}
+              value={paymentForm.amount}
+              onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
+            />
+          </Field>
+          {createPayment.error && <InlineError error={createPayment.error} />}
           <Button className="w-44" disabled={createPayment.isPending} onClick={() => createPayment.mutate()}>
             {t("finance.recordPaymentButton")}
           </Button>

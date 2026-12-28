@@ -242,9 +242,9 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
 function SummaryTile({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
   return (
     <div className="rounded-control border border-line bg-canvas/40 p-2.5">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">{label}</p>
+      <p className="type-caption font-semibold uppercase tracking-[0.12em]">{label}</p>
       <p className="mt-1 font-display text-xl font-semibold tabular-nums text-ink">{value}</p>
-      {hint && <p className="mt-0.5 text-[11px] text-muted">{hint}</p>}
+      {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
     </div>
   );
 }
@@ -654,7 +654,7 @@ export function Guests({ token }: Props) {
       render: (row) => (
         <Button
           variant="ghost"
-          className="min-h-8 px-3 text-xs"
+          className="min-h-10 px-3 text-xs"
           aria-label={t("guests.viewAria", { name: row.name })}
           onClick={(event) => {
             event.stopPropagation();
@@ -750,7 +750,14 @@ export function Guests({ token }: Props) {
         footer={
           detail.data ? (
             <div className="flex flex-wrap gap-2">
-              <a href="#reservations" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/50">New booking</a>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  window.location.hash = `reservations?new=1&guest=${detail.data.profile.id}`;
+                }}
+              >
+                {t("reservations.newReservation")}
+              </Button>
               {canUpdate && (
                 <Button variant="secondary" onClick={() => openEdit(detail.data.profile)}>
                   {t("guests.edit")}
@@ -850,7 +857,7 @@ export function Guests({ token }: Props) {
                     <Button
                       type="button"
                       variant="secondary"
-                      className="min-h-8 px-3 text-xs"
+                      className="min-h-10 px-3 text-xs"
                       onClick={() => requestOpenExisting(match)}
                     >
                       {t("guests.openExisting")}
@@ -860,6 +867,9 @@ export function Guests({ token }: Props) {
               </ul>
               <p className="text-xs text-muted">{t("guests.duplicateNonBlocking")}</p>
             </div>
+          )}
+          {duplicates.error && (
+            <InlineError error={duplicates.error} onRetry={() => void duplicates.refetch()} />
           )}
 
           <div className="grid gap-2">

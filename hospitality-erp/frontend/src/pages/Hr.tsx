@@ -11,14 +11,16 @@ import {
   listPayrollRuns,
   postPayrollRun,
 } from "../api";
+import { ErrorState } from "../components/feedback/error-state";
 import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { EntitySelect } from "../components/ui/entity-select";
+import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
-import { formatMoney } from "../lib/format";
+import { formatDate, formatMoney } from "../lib/format";
 import { t } from "../i18n/messages";
 import { scrollToSection } from "../lib/scroll-to-section";
 
@@ -94,52 +96,67 @@ export function Hr({ token }: Props) {
   const post = useMutation({ mutationFn: () => postPayrollRun(token, selected!, journalId), onSuccess: invalidate });
 
   const selectedRun = (runs.data ?? []).find((row) => row.id === selected);
-  const error = create.error ?? calculate.error ?? approve.error ?? post.error;
+  const actionError = calculate.error ?? approve.error ?? post.error;
+  const lookupError = legalEntities.error ?? accountingBooks.error ?? periods.error;
 
   return (
     <div className="grid gap-6">
       <PageHeader title={t("hr.title")} subtitle={t("hr.subtitle")} />
-      {error && <InlineError error={error} />}
+      {lookupError && (
+        <div className="grid gap-2">
+          {legalEntities.error && (
+            <InlineError error={legalEntities.error} onRetry={() => void legalEntities.refetch()} />
+          )}
+          {accountingBooks.error && (
+            <InlineError error={accountingBooks.error} onRetry={() => void accountingBooks.refetch()} />
+          )}
+          {periods.error && <InlineError error={periods.error} onRetry={() => void periods.refetch()} />}
+        </div>
+      )}
 
       <Section title={t("hr.runs")}>
-        <DataTable
-          storageKey="hr-runs"
-          caption={t("hr.captionRuns")}
-          columns={[
-            {
-              key: "run_number",
-              header: t("hr.run"),
-              sortable: true,
-              render: (row) => <span className="font-mono">{row.run_number}</span>,
-            },
-            { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
-            { key: "total_net", header: t("hr.net"), sortable: true, render: (row) => formatMoney(row.total_net) },
-            {
-              key: "select",
-              header: t("common.select"),
-              render: (row) => (
-                <Button variant="ghost" onClick={() => setSelected(row.id)}>
-                  {selected === row.id ? t("common.selected") : t("common.select")}
-                </Button>
-              ),
-            },
-          ]}
-          rows={runs.data ?? []}
-          rowKey={(row) => row.id}
-          loading={runs.isLoading}
-          searchable
-          emptyTitle={t("hr.emptyRuns")}
-          emptyDescription={t("hr.emptyRunsDesc")}
-          emptyAction={
-            <Button variant="secondary" onClick={() => scrollToSection("new-run")}>
-              {t("hr.createRun")}
-            </Button>
-          }
-        />
+        {runs.error ? (
+          <ErrorState message={runs.error.message} onRetry={() => void runs.refetch()} />
+        ) : (
+          <DataTable
+            storageKey="hr-runs"
+            caption={t("hr.captionRuns")}
+            columns={[
+              {
+                key: "run_number",
+                header: t("hr.run"),
+                sortable: true,
+                render: (row) => <span className="font-mono">{row.run_number}</span>,
+              },
+              { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+              { key: "total_net", header: t("hr.net"), sortable: true, render: (row) => formatMoney(row.total_net) },
+              {
+                key: "select",
+                header: t("common.select"),
+                render: (row) => (
+                  <Button variant="ghost" onClick={() => setSelected(row.id)}>
+                    {selected === row.id ? t("common.selected") : t("common.select")}
+                  </Button>
+                ),
+              },
+            ]}
+            rows={runs.data ?? []}
+            rowKey={(row) => row.id}
+            loading={runs.isLoading}
+            searchable
+            emptyTitle={t("hr.emptyRuns")}
+            emptyDescription={t("hr.emptyRunsDesc")}
+            emptyAction={
+              <Button variant="secondary" onClick={() => scrollToSection("new-run")}>
+                {t("hr.createRun")}
+              </Button>
+            }
+          />
+        )}
       </Section>
 
       <Section title={t("hr.newRun")}>
-        <div id="new-run" className="grid max-w-xl gap-3">
+        <div id="new-run" className="grid max-w-2xl gap-3">
           <EntitySelect
             label={t("hr.legalEntity")}
             options={(legalEntities.data ?? []).map((e) => ({
@@ -149,7 +166,8 @@ export function Hr({ token }: Props) {
             }))}
             value={run.legal_entity_id}
             onChange={(legal_entity_id) => setRun({ ...run, legal_entity_id })}
-            disabled={legalEntities.isLoading}
+            disabled={legalEntities.isLoading || !!legalEntities.error}
+            emptyMessage={legalEntities.error ? t("common.loading") : undefined}
           />
           <EntitySelect
             label={t("hr.accountingBook")}
@@ -162,13 +180,14 @@ export function Hr({ token }: Props) {
             onChange={(accounting_book_id) =>
               setRun({ ...run, accounting_book_id, financial_period_id: "", period_start: "", period_end: "" })
             }
-            disabled={accountingBooks.isLoading}
+            disabled={accountingBooks.isLoading || !!accountingBooks.error}
+            emptyMessage={accountingBooks.error ? t("common.loading") : undefined}
           />
           <EntitySelect
             label={t("hr.financialPeriod")}
             options={bookPeriods.map((p) => ({
               value: p.id,
-              label: `${p.year}-${String(p.month).padStart(2, "0")} (${p.start_date} → ${p.end_date})`,
+              label: `${p.year}-${String(p.month).padStart(2, "0")} (${formatDate(p.start_date)} → ${formatDate(p.end_date)})`,
             }))}
             value={run.financial_period_id}
             onChange={(financial_period_id) => {
@@ -180,26 +199,32 @@ export function Hr({ token }: Props) {
                 period_end: period?.end_date ?? run.period_end,
               });
             }}
-            disabled={periods.isLoading || !run.accounting_book_id}
+            disabled={periods.isLoading || !!periods.error || !run.accounting_book_id}
             placeholder={run.accounting_book_id ? t("hr.choosePeriod") : t("hr.chooseBookFirst")}
+            emptyMessage={periods.error ? t("common.loading") : undefined}
           />
-          <Input
-            type="date"
-            aria-label={t("hr.periodStart")}
-            value={run.period_start}
-            onChange={(e) => setRun({ ...run, period_start: e.target.value })}
-          />
-          <Input
-            type="date"
-            aria-label={t("hr.periodEnd")}
-            value={run.period_end}
-            onChange={(e) => setRun({ ...run, period_end: e.target.value })}
-          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={t("hr.periodStart")}>
+              <Input
+                type="date"
+                value={run.period_start}
+                onChange={(e) => setRun({ ...run, period_start: e.target.value })}
+              />
+            </Field>
+            <Field label={t("hr.periodEnd")}>
+              <Input
+                type="date"
+                value={run.period_end}
+                onChange={(e) => setRun({ ...run, period_end: e.target.value })}
+              />
+            </Field>
+          </div>
           {run.period_start && run.period_end && run.period_end < run.period_start && (
             <p className="text-sm text-danger" role="alert">
               {t("hr.periodOrderError")}
             </p>
           )}
+          {create.error && <InlineError error={create.error} onRetry={() => create.mutate()} />}
           <Button className="w-40" disabled={create.isPending || !runComplete} onClick={() => create.mutate()}>
             {t("hr.createRun")}
           </Button>
@@ -216,13 +241,23 @@ export function Hr({ token }: Props) {
         >
           <div className="grid max-w-xl gap-3">
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={() => calculate.mutate()} disabled={calculate.isPending}>
+              <Button
+                variant="secondary"
+                onClick={() => calculate.mutate()}
+                disabled={calculate.isPending || (selectedRun.status !== "draft" && selectedRun.status !== "calculated")}
+              >
                 {t("hr.calculate")}
               </Button>
-              <Button variant="secondary" onClick={() => approve.mutate()} disabled={approve.isPending}>
+              <Button
+                variant="secondary"
+                onClick={() => approve.mutate()}
+                disabled={approve.isPending || selectedRun.status !== "calculated"}
+              >
                 {t("hr.approve")}
               </Button>
             </div>
+            {journals.error && <InlineError error={journals.error} onRetry={() => void journals.refetch()} />}
+            {actionError && <InlineError error={actionError} />}
             <EntitySelect
               label={t("hr.journalEntry")}
               options={postedJournals.map((j) => ({
@@ -231,10 +266,16 @@ export function Hr({ token }: Props) {
               }))}
               value={journalId}
               onChange={setJournalId}
-              disabled={journals.isLoading}
+              disabled={journals.isLoading || !!journals.error}
               placeholder={postedJournals.length ? t("hr.chooseJournal") : t("hr.noPostedJournals")}
-              emptyMessage="No posted journal entries found."
-              emptyAction={<a href="#finance" className="font-medium text-brand-strong underline">Open Finance</a>}
+              emptyMessage={journals.isLoading || journals.error ? t("common.loading") : "No posted journal entries found."}
+              emptyAction={
+                journals.isLoading || journals.error ? undefined : (
+                  <a href="#finance" className="font-medium text-brand-strong underline">
+                    Open Finance
+                  </a>
+                )
+              }
             />
             <Button
               className="w-40"

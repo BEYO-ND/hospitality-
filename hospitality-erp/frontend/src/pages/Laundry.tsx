@@ -12,21 +12,36 @@ import {
   listLinenTypes,
   listProperties,
 } from "../api";
+import { ErrorState } from "../components/feedback/error-state";
 import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
+import { CopyText } from "../components/ui/copy-text";
 import { EntitySelect } from "../components/ui/entity-select";
+import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
+import { Select } from "../components/ui/select";
+import { Skeleton } from "../components/ui/skeleton";
 import { StatusBadge } from "../components/ui/badge";
 import { StatusLegend } from "../components/ui/status-legend";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
-import { formatMoney } from "../lib/format";
+import { formatMoney, humanizeCode } from "../lib/format";
 import { t } from "../i18n/messages";
 import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 import { scrollToSection } from "../lib/scroll-to-section";
 import { toast } from "../components/ui/toast";
 
 type LaundryJob = Awaited<ReturnType<typeof listLaundryJobs>>[number];
+type LineForm = typeof emptyLine;
+
+interface AddedLine {
+  id: string;
+  name: string;
+  condition: string;
+  quantity: string;
+  unit_cost: string;
+  total_cost: string;
+}
 
 interface Props {
   token: string;
@@ -34,13 +49,18 @@ interface Props {
 
 const emptyJob = { property_id: "", service_mode: "internal", job_type: "wash", provider_id: "" };
 const emptyLine = { linen_type_id: "", condition_code: "used", quantity: "1", unit_cost: "0" };
+const emptyNewLinen = { code: "", name: "", size: "", inventory_item_id: "" };
+
+/** Allowed source statuses from backend/app/services/laundry.py. */
+const DISPATCH_STATUSES = new Set(["draft", "collected"]);
 
 export function Laundry({ token }: Props) {
   const queryClient = useQueryClient();
   const [jobForm, setJobForm] = useState(emptyJob);
-  const [lineForm, setLineForm] = useState(emptyLine);
+  const [lineForm, setLineForm] = useState<LineForm>(emptyLine);
   const [selected, setSelected] = useState<string | null>(null);
-  const [newLinen, setNewLinen] = useState({ code: "", name: "", size: "", inventory_item_id: "" });
+  const [newLinen, setNewLinen] = useState(emptyNewLinen);
+  const [addedLines, setAddedLines] = useState<Record<string, AddedLine[]>>({});
 
   const jobs = useQuery({ queryKey: ["laundry-jobs"], queryFn: () => listLaundryJobs(token) });
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
@@ -51,9 +71,18 @@ export function Laundry({ token }: Props) {
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["laundry-jobs"] });
 
   useUnsavedChanges(
-    !!jobForm.property_id || !!jobForm.provider_id || jobForm.service_mode !== "internal" ||
-    !!lineForm.linen_type_id || (lineForm.quantity && lineForm.quantity !== "1") || (lineForm.unit_cost && lineForm.unit_cost !== "0") || lineForm.condition_code !== "clean" ||
-    !!newLinen.code || !!newLinen.name || !!newLinen.size || !!newLinen.inventory_item_id,
+    !!jobForm.property_id ||
+      !!jobForm.provider_id ||
+      jobForm.service_mode !== emptyJob.service_mode ||
+      jobForm.job_type !== emptyJob.job_type ||
+      lineForm.linen_type_id !== emptyLine.linen_type_id ||
+      lineForm.condition_code !== emptyLine.condition_code ||
+      lineForm.quantity !== emptyLine.quantity ||
+      lineForm.unit_cost !== emptyLine.unit_cost ||
+      !!newLinen.code ||
+      !!newLinen.name ||
+      !!newLinen.size ||
+      !!newLinen.inventory_item_id,
   );
 
   const create = useMutation({
@@ -103,21 +132,48 @@ export function Laundry({ token }: Props) {
         inventory_item_id: newLinen.inventory_item_id,
       }),
     onSuccess: () => {
-      setNewLinen({ code: "", name: "", size: "", inventory_item_id: "" });
+      setNewLinen(emptyNewLinen);
       void queryClient.invalidateQueries({ queryKey: ["linen-types"] });
     },
     onError: (error: Error) => {
       toast(error.message, "error");
     },
   });
-  const addLine = useMutation({ mutationFn: () => addLaundryLine(token, selected!, lineForm), onSuccess: invalidate });
+  const addLine = useMutation({
+    mutationFn: ({ jobId, form }: { jobId: string; form: LineForm }) => addLaundryLine(token, jobId, form),
+    onSuccess: (row, variables) => {
+      const linen = (linenTypes.data ?? []).find((lt) => lt.id === variables.form.linen_type_id);
+      const condition = (conditions.data ?? []).find((c) => c.code === variables.form.condition_code);
+      setAddedLines((current) => ({
+        ...current,
+        [variables.jobId]: [
+          ...(current[variables.jobId] ?? []),
+          {
+            id: row.id,
+            name: linen ? `${linen.name} · ${linen.code}` : t("laundry.linenType"),
+            condition: condition?.name ?? humanizeCode(variables.form.condition_code),
+            quantity: variables.form.quantity,
+            unit_cost: variables.form.unit_cost,
+            total_cost: row.total_cost,
+          },
+        ],
+      }));
+      setLineForm(emptyLine);
+      toast("Line added", "success");
+      invalidate();
+    },
+  });
   const action = useMutation({
     mutationFn: (name: "dispatch" | "receive" | "complete") => laundryAction(token, selected!, name),
     onSuccess: invalidate,
   });
 
   const selectedJob = (jobs.data ?? []).find((row) => row.id === selected);
-  const error = create.error ?? addLine.error ?? action.error;
+  const referenceErrors = [
+    { query: properties, label: t("common.property") },
+    { query: providers, label: t("laundry.provider") },
+    { query: inventoryItems, label: t("laundry.inventoryItem") },
+  ].filter((item) => item.query.error);
 
   return (
     <div className="grid gap-6">
@@ -126,90 +182,115 @@ export function Laundry({ token }: Props) {
         subtitle={t("laundry.subtitle")}
         actions={<Button onClick={() => scrollToSection("new-job")}>{t("laundry.createJob")}</Button>}
       />
-      {error && <InlineError error={error} />}
+      {referenceErrors.length > 0 && (
+        <div className="grid gap-2">
+          {referenceErrors.map(({ query, label }) => (
+            <div key={label} className="grid gap-1">
+              <span className="text-xs font-medium text-muted">{label}</span>
+              <InlineError error={query.error} onRetry={() => void query.refetch()} />
+            </div>
+          ))}
+        </div>
+      )}
 
       <Section title={t("laundry.jobs")}>
-        <StatusLegend statuses={["pending","dispatched","received","completed","cancelled"]} className="mb-3" />
-        <DataTable
-          storageKey="laundry-jobs"
-          caption={t("laundry.jobs")}
-          columns={[
-            {
-              key: "job_number",
-              header: t("laundry.job"),
-              sortable: true,
-              render: (row) => <span className="font-mono">{row.job_number}</span>,
-            },
-            { key: "service_mode", header: t("laundry.mode"), sortable: true },
-            { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
-            {
-              key: "total_cost",
-              header: t("laundry.cost"),
-              sortable: true,
-              render: (row) => formatMoney(row.total_cost),
-            },
-            {
-              key: "select",
-              header: t("common.select"),
-              render: (row) => (
-                <Button variant="ghost" onClick={() => setSelected(row.id)}>
-                  {selected === row.id ? t("common.selected") : t("common.select")}
-                </Button>
-              ),
-            },
-          ]}
-          rows={jobs.data ?? []}
-          rowKey={(row) => row.id}
-          loading={jobs.isLoading}
-          searchable
-          emptyTitle={t("laundry.emptyTitle")}
-          emptyDescription={t("laundry.emptyDescription")}
-          emptyAction={
-            <Button variant="secondary" onClick={() => scrollToSection("new-job")}>
-              {t("laundry.createJob")}
-            </Button>
-          }
-        />
+        <StatusLegend statuses={["draft", "collected", "dispatched", "received", "completed"]} className="mb-3" />
+        {jobs.error ? (
+          <ErrorState message={jobs.error.message} onRetry={() => void jobs.refetch()} />
+        ) : (
+          <DataTable
+            storageKey="laundry-jobs"
+            caption={t("laundry.jobs")}
+            columns={[
+              {
+                key: "job_number",
+                header: t("laundry.job"),
+                sortable: true,
+                render: (row) => <span className="font-mono">{row.job_number}</span>,
+              },
+              { key: "service_mode", header: t("laundry.mode"), sortable: true },
+              { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+              {
+                key: "total_cost",
+                header: t("laundry.cost"),
+                sortable: true,
+                render: (row) => formatMoney(row.total_cost),
+              },
+              {
+                key: "select",
+                header: t("common.select"),
+                render: (row) => (
+                  <Button variant="ghost" onClick={() => setSelected(row.id)}>
+                    {selected === row.id ? t("common.selected") : t("common.select")}
+                  </Button>
+                ),
+              },
+            ]}
+            rows={jobs.data ?? []}
+            rowKey={(row) => row.id}
+            loading={jobs.isLoading}
+            searchable
+            emptyTitle={t("laundry.emptyTitle")}
+            emptyDescription={t("laundry.emptyDescription")}
+            emptyAction={
+              <Button variant="secondary" onClick={() => scrollToSection("new-job")}>
+                {t("laundry.createJob")}
+              </Button>
+            }
+          />
+        )}
       </Section>
 
       <Section title={t("laundry.linenItems")}>
         <div className="grid gap-4">
-          <div className="flex flex-wrap gap-2">
-            {(linenTypes.data ?? []).length === 0 ? (
+          <div className="grid gap-2">
+            {linenTypes.error ? (
+              <InlineError error={linenTypes.error} onRetry={() => void linenTypes.refetch()} />
+            ) : linenTypes.isLoading ? (
+              <div className="flex flex-wrap gap-2" role="status" aria-label={t("common.loading")}>
+                <Skeleton className="h-8 w-36 rounded-full" />
+                <Skeleton className="h-8 w-40 rounded-full" />
+              </div>
+            ) : (linenTypes.data ?? []).length === 0 ? (
               <p className="text-sm text-muted">{t("laundry.noLinenItems")}</p>
             ) : (
-              (linenTypes.data ?? []).map((lt) => (
-                <span
-                  key={lt.id}
-                  className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs"
-                >
-                  <span className="font-medium text-ink">{lt.name}</span>
-                  <code className="text-muted">{lt.code}</code>
-                </span>
-              ))
+              <div className="flex flex-wrap gap-2">
+                {(linenTypes.data ?? []).map((lt) => (
+                  <span
+                    key={lt.id}
+                    className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs"
+                  >
+                    <span className="font-medium text-ink">{lt.name}</span>
+                    <code className="text-muted">{lt.code}</code>
+                  </span>
+                ))}
+              </div>
             )}
           </div>
-          <div id="new-linen-item" className="grid max-w-xl gap-2 rounded-card border border-line bg-surface p-3">
-            <h3 className="text-sm font-semibold">{t("laundry.newLinenItem")}</h3>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <Input
-                aria-label={t("common.code")}
-                placeholder={t("common.code")}
-                value={newLinen.code}
-                onChange={(event) => setNewLinen({ ...newLinen, code: event.target.value })}
-              />
-              <Input
-                aria-label={t("common.name")}
-                placeholder={t("common.name")}
-                value={newLinen.name}
-                onChange={(event) => setNewLinen({ ...newLinen, name: event.target.value })}
-              />
-              <Input
-                aria-label={t("common.size")}
-                placeholder={t("common.size")}
-                value={newLinen.size}
-                onChange={(event) => setNewLinen({ ...newLinen, size: event.target.value })}
-              />
+          <div id="new-linen-item" className="grid max-w-xl gap-3 rounded-card border border-line bg-surface p-3">
+            <h3 className="text-sm font-semibold text-ink">{t("laundry.newLinenItem")}</h3>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label={t("common.code")}>
+                <Input
+                  placeholder={t("common.code")}
+                  value={newLinen.code}
+                  onChange={(event) => setNewLinen({ ...newLinen, code: event.target.value })}
+                />
+              </Field>
+              <Field label={t("common.name")}>
+                <Input
+                  placeholder={t("common.name")}
+                  value={newLinen.name}
+                  onChange={(event) => setNewLinen({ ...newLinen, name: event.target.value })}
+                />
+              </Field>
+              <Field label={t("common.size")}>
+                <Input
+                  placeholder={t("common.size")}
+                  value={newLinen.size}
+                  onChange={(event) => setNewLinen({ ...newLinen, size: event.target.value })}
+                />
+              </Field>
             </div>
             <EntitySelect
               label={t("laundry.inventoryItem")}
@@ -222,7 +303,7 @@ export function Laundry({ token }: Props) {
               onChange={(inventory_item_id) => setNewLinen({ ...newLinen, inventory_item_id })}
               disabled={inventoryItems.isLoading}
               emptyMessage="No inventory items found."
-              emptyAction={<a href="#inventory" className="font-medium text-brand-strong underline">Create inventory item</a>}
+              emptyAction={!inventoryItems.error ? <a href="#inventory" className="font-medium text-brand-strong underline">Create inventory item</a> : undefined}
             />
             <Button
               className="w-40"
@@ -251,19 +332,20 @@ export function Laundry({ token }: Props) {
             onChange={(property_id) => setJobForm({ ...jobForm, property_id })}
             disabled={properties.isLoading}
             emptyMessage="No properties found."
-            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
+            emptyAction={!properties.error ? <a href="#properties" className="font-medium text-brand-strong underline">Create a property</a> : undefined}
           />
-          <label className="grid gap-1 text-sm font-medium">
-            {t("laundry.serviceMode")}
-            <select
-              className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
+          <Field label={t("laundry.serviceMode")}>
+            <Select
               value={jobForm.service_mode}
-              onChange={(e) => setJobForm({ ...jobForm, service_mode: e.target.value })}
+              onChange={(e) => setJobForm({ ...jobForm, service_mode: e.target.value, provider_id: "" })}
             >
-              <option value="internal">internal</option>
-              <option value="outsourced">outsourced</option>
-            </select>
-          </label>
+              {["internal", "outsourced"].map((mode) => (
+                <option key={mode} value={mode}>
+                  {humanizeCode(mode)}
+                </option>
+              ))}
+            </Select>
+          </Field>
           {jobForm.service_mode === "outsourced" && (
             <EntitySelect
               label={t("laundry.provider")}
@@ -285,6 +367,7 @@ export function Laundry({ token }: Props) {
           >
             {t("laundry.createJob")}
           </Button>
+          {create.error && <InlineError error={create.error} />}
         </div>
       </Section>
 
@@ -292,65 +375,117 @@ export function Laundry({ token }: Props) {
         <Section
           title={
             <span className="flex flex-wrap items-center gap-2">
-              {t("common.selected")} <code>{selectedJob.job_number}</code> · {selectedJob.status}
+              {t("common.selected")} <CopyText value={selectedJob.job_number} />{" "}
+              <StatusBadge status={selectedJob.status} />
             </span>
           }
         >
-          <div className="grid max-w-xl gap-3">
+          <div className="grid max-w-3xl gap-3">
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={() => action.mutate("dispatch")} disabled={action.isPending}>
+              <Button
+                variant="secondary"
+                onClick={() => action.mutate("dispatch")}
+                disabled={action.isPending || !DISPATCH_STATUSES.has(selectedJob.status)}
+              >
                 {t("laundry.dispatch")}
               </Button>
-              <Button variant="secondary" onClick={() => action.mutate("receive")} disabled={action.isPending}>
+              <Button
+                variant="secondary"
+                onClick={() => action.mutate("receive")}
+                disabled={action.isPending || selectedJob.status !== "dispatched"}
+              >
                 {t("laundry.receive")}
               </Button>
-              <Button variant="secondary" onClick={() => action.mutate("complete")} disabled={action.isPending}>
+              <Button
+                variant="secondary"
+                onClick={() => action.mutate("complete")}
+                disabled={action.isPending || selectedJob.status !== "received"}
+              >
                 {t("common.complete")}
               </Button>
             </div>
-            <h3 className="mt-2">{t("laundry.addLine")}</h3>
+            {action.error && <InlineError error={action.error} />}
+
+            <p className="text-xs text-muted">
+              Newly added lines appear below; the job total in the table above reflects the server total after refresh.
+            </p>
+            {(addedLines[selectedJob.id] ?? []).length > 0 && (
+              <div className="overflow-x-auto rounded-card border border-line">
+                <table className="w-full text-left text-sm">
+                  <caption className="sr-only">{`${t("laundry.addLine")} · ${selectedJob.job_number}`}</caption>
+                  <thead>
+                    <tr className="border-b border-line bg-canvas/40 text-xs text-muted">
+                      <th scope="col" className="px-3 py-2 font-medium">{t("laundry.linenType")}</th>
+                      <th scope="col" className="px-3 py-2 font-medium">{t("laundry.conditionCode")}</th>
+                      <th scope="col" className="px-3 py-2 font-medium">{t("common.quantity")}</th>
+                      <th scope="col" className="px-3 py-2 font-medium">{t("common.unitCost")}</th>
+                      <th scope="col" className="px-3 py-2 font-medium">{t("common.total")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(addedLines[selectedJob.id] ?? []).map((line) => (
+                      <tr key={line.id} className="border-b border-line/60 last:border-0">
+                        <td className="px-3 py-2 text-ink">{line.name}</td>
+                        <td className="px-3 py-2"><StatusBadge status={line.condition} /></td>
+                        <td className="px-3 py-2 tabular-nums text-ink">{line.quantity}</td>
+                        <td className="px-3 py-2 tabular-nums text-muted">{formatMoney(line.unit_cost)}</td>
+                        <td className="px-3 py-2 tabular-nums text-ink">{formatMoney(line.total_cost)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <h3 className="mt-2 text-sm font-semibold text-ink">{t("laundry.addLine")}</h3>
             <EntitySelect
               label={t("laundry.linenType")}
               options={(linenTypes.data ?? []).map((lt) => ({ value: lt.id, label: lt.name, description: lt.code }))}
               value={lineForm.linen_type_id}
               onChange={(linen_type_id) => setLineForm({ ...lineForm, linen_type_id })}
-              disabled={linenTypes.isLoading}
+              disabled={linenTypes.isLoading || Boolean(linenTypes.error)}
             />
-            <label className="grid gap-1 text-sm font-medium">
-              {t("laundry.conditionCode")}
-              <select
-                aria-label={t("laundry.conditionCode")}
-                className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
+            <Field label={t("laundry.conditionCode")}>
+              <Select
                 value={lineForm.condition_code}
                 onChange={(e) => setLineForm({ ...lineForm, condition_code: e.target.value })}
+                disabled={conditions.isLoading || Boolean(conditions.error)}
               >
                 {(conditions.data ?? []).map((c) => (
                   <option key={c.code} value={c.code}>
-                    {c.name}
+                    {c.name || humanizeCode(c.code)}
                   </option>
                 ))}
-              </select>
-            </label>
-            <Input
-              aria-label={t("common.quantity")}
-              placeholder={t("common.quantity")}
-              value={lineForm.quantity}
-              onChange={(e) => setLineForm({ ...lineForm, quantity: e.target.value })}
-            />
-            <Input
-              aria-label={t("common.unitCost")}
-              placeholder={t("common.unitCost")}
-              value={lineForm.unit_cost}
-              onChange={(e) => setLineForm({ ...lineForm, unit_cost: e.target.value })}
-            />
+              </Select>
+            </Field>
+            {conditions.error && <InlineError error={conditions.error} onRetry={() => void conditions.refetch()} />}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={t("common.quantity")}>
+                <Input
+                  inputMode="decimal"
+                  placeholder={t("common.quantity")}
+                  value={lineForm.quantity}
+                  onChange={(e) => setLineForm({ ...lineForm, quantity: e.target.value })}
+                />
+              </Field>
+              <Field label={t("common.unitCost")}>
+                <Input
+                  inputMode="decimal"
+                  placeholder={t("common.unitCost")}
+                  value={lineForm.unit_cost}
+                  onChange={(e) => setLineForm({ ...lineForm, unit_cost: e.target.value })}
+                />
+              </Field>
+            </div>
             <Button
               className="w-32"
               variant="secondary"
               disabled={addLine.isPending || !lineForm.linen_type_id || Number(lineForm.quantity) <= 0}
-              onClick={() => addLine.mutate()}
+              onClick={() => addLine.mutate({ jobId: selectedJob.id, form: lineForm })}
             >
               {t("laundry.addLine")}
             </Button>
+            {addLine.error && <InlineError error={addLine.error} />}
           </div>
         </Section>
       )}

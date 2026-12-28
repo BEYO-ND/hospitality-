@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
-import { reservationAction } from "../api";
+import { listProperties, listReservations, reservationAction } from "../api";
 import { Home } from "./Home";
 
 vi.mock("../api", () => {
@@ -39,6 +39,7 @@ vi.mock("../api", () => {
       .fn()
       .mockResolvedValue([{ property_id: "p1", business_date: today, line_type: "room_charge", amount: "100.0000" }]),
     reservationAction: vi.fn().mockResolvedValue({}),
+    requestIdOf: vi.fn().mockReturnValue(undefined),
   };
 });
 
@@ -82,4 +83,15 @@ test("has no detectable accessibility violations", async () => {
   const { container } = renderWithQuery(<Home token="t" />);
   await waitFor(() => expect(screen.queryAllByLabelText(/loading/i)).toHaveLength(0));
   await expectNoA11yViolations(container);
+});
+
+test("shows query errors instead of setup banners and a zeroed board", async () => {
+  vi.mocked(listProperties).mockRejectedValueOnce(new Error("Properties offline"));
+  vi.mocked(listReservations).mockRejectedValueOnce(new Error("Reservations offline"));
+  renderWithQuery(<Home token="t" />);
+
+  expect(await screen.findByText("Properties offline")).toBeInTheDocument();
+  expect(await screen.findByText("Reservations offline")).toBeInTheDocument();
+  expect(screen.queryByText("Set up your property to get started")).not.toBeInTheDocument();
+  expect(screen.queryByText("Nothing today.")).not.toBeInTheDocument();
 });

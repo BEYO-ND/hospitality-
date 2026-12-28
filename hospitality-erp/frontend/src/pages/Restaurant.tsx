@@ -12,8 +12,11 @@ import {
   listProperties,
   submitOrder,
 } from "../api";
+import { ErrorState } from "../components/feedback/error-state";
+import { InlineError } from "../components/feedback/inline-error";
 import { EntitySelect } from "../components/ui/entity-select";
 import { Button } from "../components/ui/button";
+import { Field } from "../components/ui/field";
 import { PageHeader } from "../components/layout/page";
 import { Input } from "../components/ui/input";
 import { DataTable } from "../components/ui/data-table";
@@ -23,7 +26,6 @@ import { formatMoney } from "../lib/format";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { toast } from "../components/ui/toast";
 import { useUnsavedChanges } from "../lib/use-unsaved-changes";
-import { InlineError } from "../components/feedback/inline-error";
 import { t } from "../i18n/messages";
 import { CopyText } from "../components/ui/copy-text";
 import { scrollToSection } from "../lib/scroll-to-section";
@@ -170,7 +172,14 @@ export function Restaurant({ token }: Props) {
       newItem.outlet_id !== "",
   );
   const selectedOrder = (orders.data ?? []).find((row) => row.id === selected);
-  const mutationError = create.error ?? addLine.error ?? submit.error ?? complete.error ?? cancel.error;
+  const orderStatus = selectedOrder?.status_code;
+  const canSubmit = orderStatus === "open";
+  const canComplete = orderStatus === "submitted" || orderStatus === "in_kitchen" || orderStatus === "ready";
+  const canCancel =
+    orderStatus !== undefined && !["completed", "cancelled", "voided"].includes(orderStatus);
+  const orderActionPending =
+    addLine.isPending || submit.isPending || complete.isPending || cancel.isPending;
+  const mutationError = create.error ?? submit.error ?? complete.error ?? cancel.error;
 
   return (
     <section className="grid gap-6">
@@ -180,70 +189,100 @@ export function Restaurant({ token }: Props) {
         actions={<Button onClick={() => scrollToSection("new-order")}>{t("restaurant.createOrder")}</Button>}
       />
       {mutationError && <InlineError error={mutationError} />}
+      {properties.error && <InlineError error={properties.error} onRetry={() => void properties.refetch()} />}
+      {outlets.error && <InlineError error={outlets.error} onRetry={() => void outlets.refetch()} />}
 
-      <StatusLegend statuses={["draft","submitted","completed","cancelled"]} className="mb-1" />
-      <DataTable
-        storageKey="restaurant-orders"
-        columns={[
-          {
-            key: "order_number",
-            header: t("common.number"),
-            sortable: true,
-            render: (row) => <CopyText value={row.order_number} />,
-          },
-          {
-            key: "status_code",
-            header: t("common.status"),
-            sortable: true,
-            render: (row) => <StatusBadge status={row.status_code} />,
-          },
-          {
-            key: "total_amount",
-            header: t("common.total"),
-            sortable: true,
-            render: (row) => formatMoney(row.total_amount),
-          },
-        ]}
-        caption={t("restaurant.orders")}
-        rows={orders.data ?? []}
-        rowKey={(row) => row.id}
-        loading={orders.isLoading}
-        searchable
-        onRowClick={(row) => setSelected(row.id)}
-        rowError={(row) =>
-          failedOrder === row.id ? ((complete.error ?? cancel.error ?? submit.error)?.message ?? null) : null
-        }
-        emptyTitle={t("restaurant.emptyTitle")}
-        emptyDescription={t("restaurant.emptyDescription")}
-        emptyAction={
-          <Button variant="secondary" onClick={() => scrollToSection("new-order")}>
-            {t("restaurant.createOrder")}
-          </Button>
-        }
-      />
+      <StatusLegend statuses={["open", "submitted", "in_kitchen", "ready", "completed", "cancelled"]} className="mb-1" />
+      {orders.error ? (
+        <ErrorState message={orders.error.message} onRetry={() => void orders.refetch()} />
+      ) : (
+        <DataTable
+          storageKey="restaurant-orders"
+          columns={[
+            {
+              key: "order_number",
+              header: t("common.number"),
+              sortable: true,
+              render: (row) => <CopyText value={row.order_number} />,
+            },
+            {
+              key: "status_code",
+              header: t("common.status"),
+              sortable: true,
+              render: (row) => <StatusBadge status={row.status_code} />,
+            },
+            {
+              key: "total_amount",
+              header: t("common.total"),
+              sortable: true,
+              render: (row) => formatMoney(row.total_amount),
+            },
+          ]}
+          caption={t("restaurant.orders")}
+          rows={orders.data ?? []}
+          rowKey={(row) => row.id}
+          loading={orders.isLoading}
+          searchable
+          onRowClick={(row) => setSelected(row.id)}
+          rowError={(row) =>
+            failedOrder === row.id ? ((complete.error ?? cancel.error ?? submit.error)?.message ?? null) : null
+          }
+          emptyTitle={t("restaurant.emptyTitle")}
+          emptyDescription={t("restaurant.emptyDescription")}
+          emptyAction={
+            <Button variant="secondary" onClick={() => scrollToSection("new-order")}>
+              {t("restaurant.createOrder")}
+            </Button>
+          }
+        />
+      )}
 
       <div id="new-order" className="grid max-w-xl gap-3">
         <h2 className="text-base font-semibold">{t("restaurant.newOrder")}</h2>
-        <EntitySelect
-          label={t("common.property")}
-          options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
-          value={order.property_id}
-          onChange={(property_id) => setOrder({ ...order, property_id, outlet_id: "" })}
-          disabled={properties.isLoading}
-          emptyMessage="No properties found."
-          emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
-        />
-        <EntitySelect
-          label={t("restaurant.outlet")}
-          options={(outlets.data ?? [])
-            .filter((o) => !order.property_id || o.property_id === order.property_id)
-            .map((o) => ({ value: o.id, label: o.name, description: o.code }))}
-          value={order.outlet_id}
-          onChange={(outlet_id) => setOrder({ ...order, outlet_id })}
-          disabled={outlets.isLoading || !order.property_id}
-          emptyMessage={order.property_id ? "No outlets found for this property." : "Select a property first."}
-          emptyAction={order.property_id ? <span className="text-muted">Create an outlet first in Restaurant setup.</span> : undefined}
-        />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-1">
+            <span className="text-sm font-medium">{t("common.property")}</span>
+            <EntitySelect
+              label={t("common.property")}
+              options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
+              value={order.property_id}
+              onChange={(property_id) => setOrder({ ...order, property_id, outlet_id: "" })}
+              disabled={properties.isLoading}
+              emptyMessage={properties.error ? "Properties could not be loaded." : "No properties found."}
+              emptyAction={
+                properties.error ? undefined : (
+                  <a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>
+                )
+              }
+            />
+          </div>
+          <div className="grid gap-1">
+            <span className="text-sm font-medium">{t("restaurant.outlet")}</span>
+            <EntitySelect
+              label={t("restaurant.outlet")}
+              options={(outlets.data ?? [])
+                .filter((o) => !order.property_id || o.property_id === order.property_id)
+                .map((o) => ({ value: o.id, label: o.name, description: o.code }))}
+              value={order.outlet_id}
+              onChange={(outlet_id) => setOrder({ ...order, outlet_id })}
+              disabled={outlets.isLoading || !order.property_id}
+              emptyMessage={
+                outlets.error
+                  ? "Outlets could not be loaded."
+                  : order.property_id
+                    ? "No outlets found for this property."
+                    : "Select a property first."
+              }
+              emptyAction={
+                outlets.error || !order.property_id ? undefined : (
+                  <span className="text-muted">
+                    No outlets are configured for this property yet. Contact an administrator to configure outlets.
+                  </span>
+                )
+              }
+            />
+          </div>
+        </div>
         <Button
           className="w-40"
           disabled={create.isPending || !order.property_id || !order.outlet_id}
@@ -255,46 +294,77 @@ export function Restaurant({ token }: Props) {
 
       <div id="new-item" className="grid max-w-xl gap-3">
         <h2 className="text-base font-semibold">{t("restaurant.newItem")}</h2>
-        <Input
-          aria-label={t("common.code")}
-          placeholder={t("common.code")}
-          value={newItem.code}
-          onChange={(event) => setNewItem({ ...newItem, code: event.target.value })}
-        />
-        <Input
-          aria-label={t("common.name")}
-          placeholder={t("common.name")}
-          value={newItem.name}
-          onChange={(event) => setNewItem({ ...newItem, name: event.target.value })}
-        />
-        <Input
-          aria-label={t("common.price")}
-          placeholder={t("common.price")}
-          type="number"
-          min="0"
-          step="0.01"
-          value={newItem.price}
-          onChange={(event) => setNewItem({ ...newItem, price: event.target.value })}
-        />
-        <EntitySelect
-          label={t("common.property")}
-          options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
-          value={newItem.property_id}
-          onChange={(property_id) => setNewItem({ ...newItem, property_id, outlet_id: "" })}
-          disabled={properties.isLoading}
-          emptyMessage="No properties found."
-          emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
-        />
-        <EntitySelect
-          label={t("restaurant.outlet")}
-          options={(outlets.data ?? [])
-            .filter((o) => !newItem.property_id || o.property_id === newItem.property_id)
-            .map((o) => ({ value: o.id, label: o.name, description: o.code }))}
-          value={newItem.outlet_id}
-          onChange={(outlet_id) => setNewItem({ ...newItem, outlet_id })}
-          disabled={outlets.isLoading || !newItem.property_id}
-          emptyMessage={newItem.property_id ? "No outlets found for this property." : "Select a property first."}
-        />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label={t("common.code")}>
+            <Input
+              placeholder={t("common.code")}
+              value={newItem.code}
+              onChange={(event) => setNewItem({ ...newItem, code: event.target.value })}
+            />
+          </Field>
+          <Field label={t("common.name")}>
+            <Input
+              placeholder={t("common.name")}
+              value={newItem.name}
+              onChange={(event) => setNewItem({ ...newItem, name: event.target.value })}
+            />
+          </Field>
+          <Field label={t("common.price")}>
+            <Input
+              placeholder={t("common.price")}
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
+              value={newItem.price}
+              onChange={(event) => setNewItem({ ...newItem, price: event.target.value })}
+            />
+          </Field>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-1">
+            <span className="text-sm font-medium">{t("common.property")}</span>
+            <EntitySelect
+              label={t("common.property")}
+              options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
+              value={newItem.property_id}
+              onChange={(property_id) => setNewItem({ ...newItem, property_id, outlet_id: "" })}
+              disabled={properties.isLoading}
+              emptyMessage={properties.error ? "Properties could not be loaded." : "No properties found."}
+              emptyAction={
+                properties.error ? undefined : (
+                  <a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>
+                )
+              }
+            />
+          </div>
+          <div className="grid gap-1">
+            <span className="text-sm font-medium">{t("restaurant.outlet")}</span>
+            <EntitySelect
+              label={t("restaurant.outlet")}
+              options={(outlets.data ?? [])
+                .filter((o) => !newItem.property_id || o.property_id === newItem.property_id)
+                .map((o) => ({ value: o.id, label: o.name, description: o.code }))}
+              value={newItem.outlet_id}
+              onChange={(outlet_id) => setNewItem({ ...newItem, outlet_id })}
+              disabled={outlets.isLoading || !newItem.property_id}
+              emptyMessage={
+                outlets.error
+                  ? "Outlets could not be loaded."
+                  : newItem.property_id
+                    ? "No outlets found for this property."
+                    : "Select a property first."
+              }
+              emptyAction={
+                outlets.error || !newItem.property_id ? undefined : (
+                  <span className="text-muted">
+                    No outlets are configured for this property yet. Contact an administrator to configure outlets.
+                  </span>
+                )
+              }
+            />
+          </div>
+        </div>
         <Button
           className="w-40"
           disabled={createItem.isPending || !newItem.code.trim() || !newItem.name.trim() || !newItem.property_id || !newItem.outlet_id}
@@ -307,40 +377,52 @@ export function Restaurant({ token }: Props) {
 
       {selectedOrder && (
         <div className="grid max-w-xl gap-3">
-          <h2 className="text-base font-semibold">
-            Selected <code className="rounded bg-canvas px-1">{selectedOrder.order_number}</code> ·{" "}
-            {selectedOrder.status_code}
+          <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
+            <span>{t("common.selected")}</span>
+            <CopyText value={selectedOrder.order_number} />
+            <StatusBadge status={selectedOrder.status_code} />
           </h2>
-          <div className="flex flex-wrap items-end gap-2">
-            <EntitySelect
-              label={t("restaurant.menuItem")}
-              options={(menuItems.data ?? []).map((m) => ({
-                value: m.id,
-                label: m.name,
-                description: m.code,
-              }))}
-              value={line.menu_item_id}
-              onChange={(menu_item_id) => setLine({ ...line, menu_item_id })}
-              disabled={menuItems.isLoading}
-              emptyMessage="No menu items found."
-            />
-            <Input
-              placeholder={t("common.quantity")}
-              className="w-28"
-              value={line.quantity}
-              onChange={(e) => setLine({ ...line, quantity: e.target.value })}
-            />
-            <Button
-              variant="secondary"
-              disabled={!line.menu_item_id}
-              onClick={() => {
-                setDraftLines([...draftLines, line]);
-                setLine({ menu_item_id: "", quantity: "1" });
-              }}
-            >
-              {t("restaurant.addToDraft")}
-            </Button>
+          {menuItems.error && <InlineError error={menuItems.error} onRetry={() => void menuItems.refetch()} />}
+          <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
+            <div className="grid gap-1">
+              <span className="text-sm font-medium">{t("restaurant.menuItem")}</span>
+              <EntitySelect
+                label={t("restaurant.menuItem")}
+                options={(menuItems.data ?? []).map((m) => ({
+                  value: m.id,
+                  label: m.name,
+                  description: m.code,
+                }))}
+                value={line.menu_item_id}
+                onChange={(menu_item_id) => setLine({ ...line, menu_item_id })}
+                disabled={menuItems.isLoading || !canSubmit}
+                emptyMessage={menuItems.error ? "Menu items could not be loaded." : "No menu items found."}
+              />
+            </div>
+            <Field label={t("common.quantity")}>
+              <Input
+                type="number"
+                inputMode="decimal"
+                min="0.01"
+                step="0.01"
+                placeholder={t("common.quantity")}
+                value={line.quantity}
+                disabled={!canSubmit}
+                onChange={(e) => setLine({ ...line, quantity: e.target.value })}
+              />
+            </Field>
           </div>
+          <Button
+            variant="secondary"
+            className="w-40"
+            disabled={!line.menu_item_id || !canSubmit}
+            onClick={() => {
+              setDraftLines([...draftLines, line]);
+              setLine({ menu_item_id: "", quantity: "1" });
+            }}
+          >
+            {t("restaurant.addToDraft")}
+          </Button>
           {draftLines.length > 0 && (
             <ul className="grid gap-1 rounded-control border border-line p-2 text-sm">
               {draftLines.map((item, index) => (
@@ -350,6 +432,7 @@ export function Restaurant({ token }: Props) {
                   </span>
                   <Button
                     variant="ghost"
+                    className="min-h-10"
                     aria-label={t("restaurant.removeLine", { line: index + 1 })}
                     onClick={() => setDraftLines(draftLines.filter((_, position) => position !== index))}
                   >
@@ -362,21 +445,22 @@ export function Restaurant({ token }: Props) {
           <div className="flex flex-wrap gap-2">
             <Button
               variant="secondary"
-              disabled={addLine.isPending || draftLines.length === 0}
+              disabled={orderActionPending || !canSubmit || draftLines.length === 0}
               onClick={() => addLine.mutate()}
             >
               {addLine.isPending ? t("restaurant.posting") : t("restaurant.submitLines", { count: draftLines.length })}
             </Button>
-            <Button variant="secondary" disabled={submit.isPending} onClick={() => submit.mutate()}>
+            <Button variant="secondary" disabled={orderActionPending || !canSubmit} onClick={() => submit.mutate()}>
               {t("restaurant.submitToKitchen")}
             </Button>
-            <Button variant="secondary" disabled={complete.isPending} onClick={() => complete.mutate()}>
+            <Button variant="secondary" disabled={orderActionPending || !canComplete} onClick={() => complete.mutate()}>
               {t("common.complete")}
             </Button>
-            <Button variant="secondary" disabled={cancel.isPending} onClick={() => setConfirmCancel(true)}>
+            <Button variant="secondary" disabled={orderActionPending || !canCancel} onClick={() => setConfirmCancel(true)}>
               {t("common.cancel")}
             </Button>
           </div>
+          {addLine.error && <InlineError error={addLine.error} />}
         </div>
       )}
       <ConfirmDialog

@@ -1,8 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
-import { completeHousekeepingTask, createHousekeepingTask, getRoomStatus, recordRoomInspection } from "../api";
+import {
+  completeHousekeepingTask,
+  createHousekeepingTask,
+  getRoomStatus,
+  listHousekeepingTasks,
+  listWorkOrders,
+  recordRoomInspection,
+} from "../api";
 import { Housekeeping } from "./Housekeeping";
 
 vi.mock("../api", () => ({
@@ -105,4 +112,25 @@ test("switches to the board view and selects a task card", async () => {
   const card = screen.getByRole("button", { name: /HK-1/ });
   fireEvent.click(card);
   expect(screen.getByText("Selected task actions")).toBeInTheDocument();
+});
+
+test("shows a task query error with retry instead of an empty board", async () => {
+  vi.mocked(listHousekeepingTasks).mockRejectedValueOnce(new Error("Tasks unavailable"));
+  renderWithQuery(<Housekeeping token="t" />);
+
+  expect(await screen.findByText("Tasks unavailable")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  expect(screen.queryByText("No cleaning tasks yet")).not.toBeInTheDocument();
+});
+
+test("always renders the work orders table with formatted costs", async () => {
+  vi.mocked(listWorkOrders).mockResolvedValueOnce([
+    { id: "wo-1", work_order_number: "WO-1", status: "open", total_cost: "12.50" },
+  ]);
+  renderWithQuery(<Housekeeping token="t" />);
+
+  expect(await screen.findByText("WO-1")).toBeInTheDocument();
+  const table = within(screen.getByRole("table", { name: "Work orders" }));
+  expect(table.getByText(/12\.50/)).toBeInTheDocument();
+  expect(table.getByRole("columnheader", { name: "Status" })).toBeInTheDocument();
 });

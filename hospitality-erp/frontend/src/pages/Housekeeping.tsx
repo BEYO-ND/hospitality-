@@ -19,13 +19,18 @@ import {
   recordRoomInspection,
 } from "../api";
 import { EntitySelect } from "../components/ui/entity-select";
+import { ErrorState } from "../components/feedback/error-state";
 import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
+import { Checkbox } from "../components/ui/checkbox";
+import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
+import { Select } from "../components/ui/select";
 import { StatusBadge } from "../components/ui/badge";
 import { StatusLegend } from "../components/ui/status-legend";
 import { DataTable } from "../components/ui/data-table";
 import { PageHeader, Section } from "../components/layout/page";
+import { formatMoney, humanizeCode } from "../lib/format";
 import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 import { t } from "../i18n/messages";
 import { scrollToSection } from "../lib/scroll-to-section";
@@ -96,13 +101,15 @@ export function Housekeeping({ token }: Props) {
 
   const unitLabel = (id: string | null | undefined) => {
     if (!id) return "—";
+    if (units.isLoading || units.error) return units.isLoading ? "…" : "—";
     const row = (units.data ?? []).find((u) => u.id === id);
-    return row ? row.name || row.code : id;
+    return row ? row.name || row.code : "—";
   };
   const employeeLabel = (id: string | null | undefined) => {
     if (!id) return t("housekeeping.unassigned");
+    if (employees.isLoading || employees.error) return employees.isLoading ? "…" : "—";
     const row = (employees.data ?? []).find((e) => e.id === id);
-    return row ? row.display_name || row.employee_number : id;
+    return row ? row.display_name || row.employee_number : "—";
   };
   const unitOptions = (units.data ?? [])
     .filter((u) => !taskForm.property_id || u.property_id === taskForm.property_id)
@@ -191,20 +198,27 @@ export function Housekeeping({ token }: Props) {
     onSuccess: invalidate,
   });
 
-  const error =
-    create.error ??
-    assign.error ??
-    complete.error ??
-    inspect.error ??
-    createMaintenance.error ??
-    createOrder.error ??
-    addLine.error ??
-    completeOrder.error;
+  const referenceErrors = [
+    { query: properties, label: t("common.property") },
+    { query: units, label: t("housekeeping.room") },
+    { query: taskTypes, label: t("housekeeping.taskType") },
+    { query: employees, label: t("housekeeping.assigneeColumn") },
+    { query: maintenanceRequests, label: t("housekeeping.maintenanceRequest") },
+  ].filter((item) => item.query.error);
 
   return (
     <div className="grid gap-6">
       <PageHeader title={t("housekeeping.title")} subtitle={t("housekeeping.subtitle")} />
-      {error && <InlineError error={error} />}
+      {referenceErrors.length > 0 && (
+        <div className="grid gap-2">
+          {referenceErrors.map(({ query, label }) => (
+            <div key={label} className="grid gap-1">
+              <span className="text-xs font-medium text-muted">{label}</span>
+              <InlineError error={query.error} onRetry={() => void query.refetch()} />
+            </div>
+          ))}
+        </div>
+      )}
 
       <Section title={t("housekeeping.roomLookup")}>
         <div className="flex flex-wrap items-end gap-2">
@@ -222,14 +236,14 @@ export function Housekeeping({ token }: Props) {
             }}
             disabled={units.isLoading}
             emptyMessage="No rooms/units found."
-            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Set up rooms</a>}
+            emptyAction={!units.error ? <a href="#properties" className="font-medium text-brand-strong underline">Set up rooms</a> : undefined}
           />
           <Button variant="secondary" onClick={() => setLookedUpUnit(unitId)} disabled={!unitId}>
             {t("housekeeping.lookUp")}
           </Button>
           {roomStatus.data && (
-            <span className="text-sm">
-              {t("housekeeping.statusLabel")} <strong>{roomStatus.data.status_code}</strong>
+            <span className="flex items-center gap-2 text-sm">
+              {t("housekeeping.statusLabel")} <StatusBadge status={roomStatus.data.status_code} />
             </span>
           )}
           {roomStatus.error && <InlineError error={roomStatus.error} onRetry={() => void roomStatus.refetch()} />}
@@ -242,14 +256,14 @@ export function Housekeeping({ token }: Props) {
           <div role="group" aria-label="Task view" className="flex gap-1">
             <Button
               variant={taskView === "table" ? "default" : "secondary"}
-              className="min-h-11 px-3 text-xs sm:min-h-8"
+              className="min-h-11 px-3 text-xs sm:min-h-10"
               onClick={() => setTaskView("table")}
             >
               {t("housekeeping.viewTable")}
             </Button>
             <Button
               variant={taskView === "board" ? "default" : "secondary"}
-              className="min-h-11 px-3 text-xs sm:min-h-8"
+              className="min-h-11 px-3 text-xs sm:min-h-10"
               onClick={() => setTaskView("board")}
             >
               {t("housekeeping.viewBoard")}
@@ -257,17 +271,22 @@ export function Housekeeping({ token }: Props) {
           </div>
         }
       >
-        <StatusLegend statuses={["dirty","cleaning","inspected","clean"]} className="mb-3" />
-        {taskView === "board" ? (
+        <StatusLegend statuses={["pending", "assigned", "in_progress", "completed"]} className="mb-3" />
+        {tasks.error ? (
+          <ErrorState
+            message={tasks.error.message}
+            onRetry={() => void tasks.refetch()}
+          />
+        ) : taskView === "board" ? (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             {BOARD_COLUMNS.map((column) => {
               const columnTasks = (tasks.data ?? []).filter((task) => task.status === column.status);
               return (
                 <div key={column.status} className="rounded-card border border-line bg-canvas/40 p-2.5">
-                  <p className="mb-2 flex items-center gap-2 px-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
+                  <p className="mb-2 flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-[0.1em] text-muted">
                     <span className={cn("h-1.5 w-1.5 rounded-full", column.dot)} aria-hidden="true" />
                     {column.label}
-                    <span className="ml-auto rounded-full bg-surface px-1.5 py-0.5 text-[10px] tabular-nums text-muted ring-1 ring-inset ring-line">
+                    <span className="ml-auto rounded-full bg-surface px-1.5 py-0.5 text-xs tabular-nums text-muted ring-1 ring-inset ring-line">
                       {columnTasks.length}
                     </span>
                   </p>
@@ -283,7 +302,7 @@ export function Housekeeping({ token }: Props) {
                           type="button"
                           onClick={() => setSelected(task.id)}
                           className={cn(
-                            "w-full rounded-control border bg-surface p-2.5 text-left shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card",
+                            "w-full rounded-control border bg-surface p-2.5 text-left shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
                             selected === task.id ? "border-brand/60 ring-1 ring-brand/30" : "border-line",
                           )}
                         >
@@ -361,7 +380,7 @@ export function Housekeeping({ token }: Props) {
             onChange={(property_id) => setTaskForm({ property_id, accommodation_unit_id: "", task_type_id: "" })}
             disabled={properties.isLoading}
             emptyMessage="No properties found."
-            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
+            emptyAction={!properties.error ? <a href="#properties" className="font-medium text-brand-strong underline">Create a property</a> : undefined}
           />
           <EntitySelect
             label={t("housekeeping.room")}
@@ -370,7 +389,7 @@ export function Housekeeping({ token }: Props) {
             onChange={(accommodation_unit_id) => setTaskForm({ ...taskForm, accommodation_unit_id })}
             disabled={units.isLoading || !taskForm.property_id}
             emptyMessage={taskForm.property_id ? "No rooms found for this property." : "Select a property first."}
-            emptyAction={taskForm.property_id ? <a href="#properties" className="font-medium text-brand-strong underline">Set up rooms</a> : undefined}
+            emptyAction={taskForm.property_id && !units.error ? <a href="#properties" className="font-medium text-brand-strong underline">Set up rooms</a> : undefined}
           />
           <EntitySelect
             label={t("housekeeping.taskType")}
@@ -389,13 +408,14 @@ export function Housekeeping({ token }: Props) {
           >
             {t("housekeeping.createTask")}
           </Button>
+          {create.error && <InlineError error={create.error} />}
         </div>
       </Section>
 
       <Section title={t("housekeeping.maintenance")}>
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="grid max-w-xl gap-3">
-            <h3 className="font-semibold text-ink">{t("housekeeping.maintenanceRequest")}</h3>
+            <h3 className="text-sm font-semibold text-ink">{t("housekeeping.maintenanceRequest")}</h3>
             <EntitySelect
               label={t("common.property")}
               options={(properties.data ?? []).map((property) => ({
@@ -407,7 +427,7 @@ export function Housekeeping({ token }: Props) {
               onChange={(propertyId) => setMaintenance((value) => ({ ...value, propertyId, unitId: "" }))}
               disabled={properties.isLoading}
               emptyMessage="No properties found."
-              emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
+              emptyAction={!properties.error ? <a href="#properties" className="font-medium text-brand-strong underline">Create a property</a> : undefined}
             />
             <EntitySelect
               label={t("housekeeping.room")}
@@ -418,41 +438,45 @@ export function Housekeeping({ token }: Props) {
               onChange={(unitId) => setMaintenance((value) => ({ ...value, unitId }))}
               disabled={units.isLoading || !maintenance.propertyId}
               emptyMessage={maintenance.propertyId ? "No rooms found for this property." : "Select a property first."}
-              emptyAction={maintenance.propertyId ? <a href="#properties" className="font-medium text-brand-strong underline">Set up rooms</a> : undefined}
+              emptyAction={maintenance.propertyId && !units.error ? <a href="#properties" className="font-medium text-brand-strong underline">Set up rooms</a> : undefined}
             />
-            <Input
-              aria-label={t("housekeeping.requestTitle")}
-              placeholder={t("housekeeping.requestTitle")}
-              value={maintenance.title}
-              onChange={(event) => setMaintenance((value) => ({ ...value, title: event.target.value }))}
-            />
-            <Input
-              aria-label={t("housekeeping.requestDescription")}
-              placeholder={t("housekeeping.requestDescription")}
-              value={maintenance.description}
-              onChange={(event) => setMaintenance((value) => ({ ...value, description: event.target.value }))}
-            />
-            <select
-              aria-label={t("housekeeping.priority")}
-              className="rounded-control border border-line bg-surface px-3 py-2 text-sm"
-              value={maintenance.priority}
-              onChange={(event) => setMaintenance((value) => ({ ...value, priority: event.target.value }))}
-            >
-              <option value="low">low</option>
-              <option value="normal">normal</option>
-              <option value="high">high</option>
-              <option value="urgent">urgent</option>
-            </select>
+            <Field label={t("housekeeping.requestTitle")}>
+              <Input
+                placeholder={t("housekeeping.requestTitle")}
+                value={maintenance.title}
+                onChange={(event) => setMaintenance((value) => ({ ...value, title: event.target.value }))}
+              />
+            </Field>
+            <Field label={t("housekeeping.requestDescription")}>
+              <Input
+                placeholder={t("housekeeping.requestDescription")}
+                value={maintenance.description}
+                onChange={(event) => setMaintenance((value) => ({ ...value, description: event.target.value }))}
+              />
+            </Field>
+            <Field label={t("housekeeping.priority")}>
+              <Select
+                value={maintenance.priority}
+                onChange={(event) => setMaintenance((value) => ({ ...value, priority: event.target.value }))}
+              >
+                {["low", "normal", "high", "urgent"].map((priority) => (
+                  <option key={priority} value={priority}>
+                    {humanizeCode(priority)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
             <Button
               disabled={createMaintenance.isPending || !maintenance.propertyId || !maintenance.title}
               onClick={() => createMaintenance.mutate()}
             >
               {t("housekeeping.createRequest")}
             </Button>
+            {createMaintenance.error && <InlineError error={createMaintenance.error} />}
           </div>
 
           <div className="grid max-w-xl gap-3">
-            <h3 className="font-semibold text-ink">{t("housekeeping.workOrders")}</h3>
+            <h3 className="text-sm font-semibold text-ink">{t("housekeeping.workOrders")}</h3>
             <EntitySelect
               label={t("common.property")}
               options={(properties.data ?? []).map((property) => ({
@@ -463,6 +487,8 @@ export function Housekeeping({ token }: Props) {
               value={workOrder.propertyId}
               onChange={(propertyId) => setWorkOrder((value) => ({ ...value, propertyId, requestId: "", unitId: "" }))}
               disabled={properties.isLoading}
+              emptyMessage="No properties found."
+              emptyAction={!properties.error ? <a href="#properties" className="font-medium text-brand-strong underline">Create a property</a> : undefined}
             />
             <EntitySelect
               label={t("housekeeping.maintenanceRequest")}
@@ -474,6 +500,7 @@ export function Housekeeping({ token }: Props) {
               value={workOrder.requestId}
               onChange={(requestId) => setWorkOrder((value) => ({ ...value, requestId }))}
               disabled={maintenanceRequests.isLoading}
+              emptyMessage="No maintenance requests found."
             />
             <Button
               variant="secondary"
@@ -482,29 +509,35 @@ export function Housekeeping({ token }: Props) {
             >
               {t("housekeeping.createWorkOrder")}
             </Button>
+            {createOrder.error && <InlineError error={createOrder.error} />}
 
             {selectedWorkOrderId && (
-              <div className="grid gap-2 rounded-card border border-line p-3">
-                <h4 className="text-sm font-semibold">{t("housekeeping.workOrderLine")}</h4>
-                <Input
-                  aria-label={t("housekeeping.lineDescription")}
-                  placeholder={t("housekeeping.lineDescription")}
-                  value={workOrder.description}
-                  onChange={(event) => setWorkOrder((value) => ({ ...value, description: event.target.value }))}
-                />
-                <div className="grid grid-cols-2 gap-2">
+              <div className="grid gap-3 rounded-card border border-line p-3">
+                <h4 className="text-sm font-semibold text-ink">{t("housekeeping.workOrderLine")}</h4>
+                <Field label={t("housekeeping.lineDescription")}>
                   <Input
-                    aria-label={t("housekeeping.quantity")}
-                    placeholder={t("housekeeping.quantity")}
-                    value={workOrder.quantity}
-                    onChange={(event) => setWorkOrder((value) => ({ ...value, quantity: event.target.value }))}
+                    placeholder={t("housekeeping.lineDescription")}
+                    value={workOrder.description}
+                    onChange={(event) => setWorkOrder((value) => ({ ...value, description: event.target.value }))}
                   />
-                  <Input
-                    aria-label={t("housekeeping.unitCost")}
-                    placeholder={t("housekeeping.unitCost")}
-                    value={workOrder.unitCost}
-                    onChange={(event) => setWorkOrder((value) => ({ ...value, unitCost: event.target.value }))}
-                  />
+                </Field>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label={t("housekeeping.quantity")}>
+                    <Input
+                      inputMode="decimal"
+                      placeholder={t("housekeeping.quantity")}
+                      value={workOrder.quantity}
+                      onChange={(event) => setWorkOrder((value) => ({ ...value, quantity: event.target.value }))}
+                    />
+                  </Field>
+                  <Field label={t("housekeeping.unitCost")}>
+                    <Input
+                      inputMode="decimal"
+                      placeholder={t("housekeeping.unitCost")}
+                      value={workOrder.unitCost}
+                      onChange={(event) => setWorkOrder((value) => ({ ...value, unitCost: event.target.value }))}
+                    />
+                  </Field>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -518,37 +551,46 @@ export function Housekeeping({ token }: Props) {
                     {t("housekeeping.completeWorkOrder")}
                   </Button>
                 </div>
+                {addLine.error && <InlineError error={addLine.error} />}
+                {completeOrder.error && <InlineError error={completeOrder.error} />}
               </div>
             )}
-
-            {(workOrders.data ?? []).length > 0 && (
-              <DataTable
-                storageKey="housekeeping-work-orders"
-                caption={t("housekeeping.workOrders")}
-                columns={[
-                  {
-                    key: "work_order_number",
-                    header: "Work order",
-                    render: (row) => <span className="font-mono">{row.work_order_number}</span>,
-                  },
-                  { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
-                  { key: "total_cost", header: "Total", render: (row) => <span>{row.total_cost}</span> },
-                  {
-                    key: "select",
-                    header: "Select",
-                    render: (row) => (
-                      <Button variant="ghost" onClick={() => setSelectedWorkOrderId(row.id)}>
-                        Select
-                      </Button>
-                    ),
-                  },
-                ]}
-                rows={workOrders.data ?? []}
-                rowKey={(row) => row.id}
-                searchable
-              />
-            )}
           </div>
+        </div>
+
+        <div className="mt-4">
+          {workOrders.error ? (
+            <ErrorState message={workOrders.error.message} onRetry={() => void workOrders.refetch()} />
+          ) : (
+            <DataTable
+              storageKey="housekeeping-work-orders"
+              caption={t("housekeeping.workOrders")}
+              columns={[
+                {
+                  key: "work_order_number",
+                  header: "Work order",
+                  render: (row) => <span className="font-mono">{row.work_order_number}</span>,
+                },
+                { key: "status", header: t("common.status"), render: (row) => <StatusBadge status={row.status} /> },
+                { key: "total_cost", header: t("common.total"), render: (row) => formatMoney(row.total_cost) },
+                {
+                  key: "select",
+                  header: t("common.select"),
+                  render: (row) => (
+                    <Button variant="ghost" onClick={() => setSelectedWorkOrderId(row.id)}>
+                      {selectedWorkOrderId === row.id ? t("common.selected") : t("common.select")}
+                    </Button>
+                  ),
+                },
+              ]}
+              rows={workOrders.data ?? []}
+              rowKey={(row) => row.id}
+              loading={workOrders.isLoading}
+              searchable
+              emptyTitle={t("housekeeping.workOrders")}
+              emptyDescription="No work orders yet."
+            />
+          )}
         </div>
       </Section>
 
@@ -573,10 +615,9 @@ export function Housekeeping({ token }: Props) {
                 {t("housekeeping.assign")}
               </Button>
             </div>
+            {assign.error && <InlineError error={assign.error} />}
             <label className="flex items-center gap-2 text-sm font-medium">
-              <input
-                type="checkbox"
-                className="accent-brand"
+              <Checkbox
                 checked={inspectionRequired}
                 onChange={(e) => setInspectionRequired(e.target.checked)}
               />
@@ -590,38 +631,48 @@ export function Housekeeping({ token }: Props) {
             >
               {t("common.complete")}
             </Button>
+            {complete.error && <InlineError error={complete.error} />}
 
-            <h3 className="mt-2">{t("housekeeping.inspection")}</h3>
-            <div className="flex flex-wrap items-end gap-2">
-              <select
-                aria-label="Inspection result"
-                className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
-                value={inspection.result}
-                onChange={(e) => setInspection({ ...inspection, result: e.target.value })}
-              >
-                <option value="pass">pass</option>
-                <option value="fail">fail</option>
-                <option value="conditional">conditional</option>
-              </select>
-              <Input
-                placeholder={t("housekeeping.itemName")}
-                value={inspection.itemName}
-                onChange={(e) => setInspection({ ...inspection, itemName: e.target.value })}
-              />
-              <select
-                aria-label="Item result"
-                className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
-                value={inspection.itemResult}
-                onChange={(e) => setInspection({ ...inspection, itemResult: e.target.value })}
-              >
-                <option value="pass">pass</option>
-                <option value="fail">fail</option>
-                <option value="not_applicable">not_applicable</option>
-              </select>
-              <Button variant="secondary" onClick={() => inspect.mutate()} disabled={inspect.isPending}>
-                {t("housekeeping.recordInspection")}
-              </Button>
+            <h3 className="mt-2 text-sm font-semibold text-ink">{t("housekeeping.inspection")}</h3>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Inspection result">
+                <Select
+                  value={inspection.result}
+                  onChange={(e) => setInspection({ ...inspection, result: e.target.value })}
+                >
+                  {["pass", "fail", "conditional"].map((result) => (
+                    <option key={result} value={result}>
+                      {humanizeCode(result)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label={t("housekeeping.itemName")}>
+                <Input
+                  placeholder={t("housekeeping.itemName")}
+                  value={inspection.itemName}
+                  onChange={(e) => setInspection({ ...inspection, itemName: e.target.value })}
+                />
+              </Field>
+              <Field label="Item result">
+                <Select
+                  value={inspection.itemResult}
+                  onChange={(e) => setInspection({ ...inspection, itemResult: e.target.value })}
+                >
+                  {["pass", "fail", "not_applicable"].map((result) => (
+                    <option key={result} value={result}>
+                      {humanizeCode(result)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <div className="flex items-end">
+                <Button variant="secondary" onClick={() => inspect.mutate()} disabled={inspect.isPending}>
+                  {t("housekeeping.recordInspection")}
+                </Button>
+              </div>
             </div>
+            {inspect.error && <InlineError error={inspect.error} />}
           </div>
         </Section>
       )}

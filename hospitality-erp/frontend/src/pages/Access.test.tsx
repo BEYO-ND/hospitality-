@@ -263,6 +263,10 @@ test("suspends a membership and can undo it", async () => {
   useToastStore.setState({ toasts: [] });
   renderWithQuery(<Access token="t" />);
   fireEvent.click(await screen.findByRole("button", { name: /^suspend$/i }));
+  const dialog = await screen.findByRole("dialog", { name: "Suspend membership?" });
+  expect(dialog).toHaveTextContent("u1@example.com");
+  await waitFor(() => expect(vi.mocked(setMembershipStatus)).not.toHaveBeenCalled());
+  fireEvent.click(within(dialog).getByRole("button", { name: /^suspend$/i }));
   await waitFor(() => expect(vi.mocked(setMembershipStatus)).toHaveBeenCalledWith("t", "m1", "suspended"));
 
   const undo = useToastStore.getState().toasts.at(-1)?.action;

@@ -384,6 +384,19 @@ test("opens a folio from a deep link parameter", async () => {
   expect(vi.mocked(getFolio)).toHaveBeenCalledWith("t", "f2");
 });
 
+test("renders subheadings as styled headings and row actions at touch-friendly size", async () => {
+  renderWithQuery(<FolioDetailPage token="t" />);
+  await screen.findByText("Room charge RES-100");
+
+  const headings = screen.getAllByRole("heading", { level: 3 });
+  expect(headings.map((heading) => heading.textContent)).toEqual(["Lines", "Payments", "Deposits", "Refunds"]);
+  for (const heading of headings) {
+    expect(heading).toHaveClass("text-sm", "font-semibold", "text-ink");
+  }
+  expect(screen.getByRole("button", { name: /void room charge/i })).toHaveClass("min-h-10");
+  expect(screen.getByRole("button", { name: /apply deposit of/i })).toHaveClass("min-h-10");
+});
+
 test("has no detectable accessibility violations", async () => {
   const { container } = renderWithQuery(<FolioDetailPage token="t" />);
   await screen.findByText("Room charge RES-100");

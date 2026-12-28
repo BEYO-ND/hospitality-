@@ -13,9 +13,11 @@ import {
 } from "../api";
 import { EmptyState } from "../components/feedback/empty-state";
 import { ErrorState } from "../components/feedback/error-state";
+import { InlineError } from "../components/feedback/inline-error";
 import { PageHeader, Section } from "../components/layout/page";
 import { StatusBadge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { Checkbox } from "../components/ui/checkbox";
 import { CountUp } from "../components/ui/count-up";
 import { Skeleton } from "../components/ui/skeleton";
 import { StatCard } from "../components/ui/stat-card";
@@ -115,11 +117,14 @@ export function Home({ token, onNavigate, canCheckIn = false, canCheckOut = fals
     !properties.isLoading &&
     !units.isLoading &&
     !reservations.isLoading &&
+    !properties.error &&
+    !units.error &&
+    !reservations.error &&
     (properties.data ?? []).length === 0 &&
     (units.data ?? []).length === 0 &&
     allReservations.length === 0;
 
-  const kpiLoading = occupancy.isLoading || revenue.isLoading || units.isLoading;
+  const kpiLoading = occupancy.isLoading || revenue.isLoading || units.isLoading || reservations.isLoading;
 
   /* -------------------------- Revenue mix --------------------------- */
 
@@ -152,11 +157,13 @@ export function Home({ token, onNavigate, canCheckIn = false, canCheckOut = fals
   /* ---------------------------- Heatmap ----------------------------- */
 
   const heatDates = lastNDays(14);
+  const heatMonth = new Intl.DateTimeFormat(undefined, { month: "short" });
   const heatCells = new Map<string, number>();
   for (const row of occupancyRows) {
     const key = `${row.property_id}:${row.stay_date}`;
     heatCells.set(key, (heatCells.get(key) ?? 0) + row.rooms_occupied);
   }
+  const totalHeatRooms = sum([...heatCells.values()]);
   const heatMax = Math.max(1, ...heatCells.values());
   const propertyNames = new Map(
     (properties.data ?? []).map((property) => [
@@ -221,8 +228,8 @@ export function Home({ token, onNavigate, canCheckIn = false, canCheckOut = fals
               {
                 title: t("home.stepProperty"),
                 description: t("home.stepPropertyDesc"),
-                action: t("home.stepPropertyAction"),
-                target: "platform",
+                action: "Open properties",
+                target: "properties",
               },
               {
                 title: t("home.stepReservation"),
@@ -269,7 +276,15 @@ export function Home({ token, onNavigate, canCheckIn = false, canCheckOut = fals
         actions={<WidgetToggles visible={widgetVisible} onToggle={toggleWidget} />}
       />
 
-      {!properties.isLoading && (properties.data ?? []).length === 0 && (
+      {(properties.error || units.error) && (
+        <div className="grid gap-2">
+          {properties.error && (
+            <InlineError error={properties.error} onRetry={() => void properties.refetch()} />
+          )}
+          {units.error && <InlineError error={units.error} onRetry={() => void units.refetch()} />}
+        </div>
+      )}
+      {!properties.error && !properties.isLoading && (properties.data ?? []).length === 0 && (
         <div className="rounded-card border border-brand/20 bg-brand-soft/30 p-5">
           <p className="type-heading text-ink">Set up your property to get started</p>
           <p className="mt-1 text-sm text-muted">Create a property, rooms, and rates before taking bookings and managing operations.</p>
@@ -279,7 +294,7 @@ export function Home({ token, onNavigate, canCheckIn = false, canCheckOut = fals
           </div>
         </div>
       )}
-      {!properties.isLoading && (properties.data ?? []).length > 0 && !units.isLoading && (units.data ?? []).length === 0 && (
+      {!units.error && !properties.error && !properties.isLoading && (properties.data ?? []).length > 0 && !units.isLoading && (units.data ?? []).length === 0 && (
         <div className="rounded-card border border-warning/25 bg-warning/5 p-5">
           <p className="type-heading text-ink">Add rooms to start managing bookings</p>
           <p className="mt-1 text-sm text-muted">Your property is set up, but there are no rooms/units yet. Add room categories and units in Properties.</p>
@@ -289,9 +304,9 @@ export function Home({ token, onNavigate, canCheckIn = false, canCheckOut = fals
 
       {/* Today at a glance */}
       <div className={cn("flex flex-wrap items-center gap-2", !widgetVisible.glance && "hidden")}>
-        <GlanceItem icon={LogIn} label={t("home.glanceArrivals")} value={arrivals.length} />
-        <GlanceItem icon={BedDouble} label={t("home.glanceInHouse")} value={inHouse.length} />
-        <GlanceItem icon={LogOut} label={t("home.glanceDepartures")} value={departures.length} />
+        <GlanceItem icon={LogIn} label={t("home.glanceArrivals")} value={reservations.error ? "—" : arrivals.length} />
+        <GlanceItem icon={BedDouble} label={t("home.glanceInHouse")} value={reservations.error ? "—" : inHouse.length} />
+        <GlanceItem icon={LogOut} label={t("home.glanceDepartures")} value={reservations.error ? "—" : departures.length} />
         <GlanceItem
           icon={Percent}
           label={t("home.glanceOccupied")}
@@ -349,7 +364,9 @@ export function Home({ token, onNavigate, canCheckIn = false, canCheckOut = fals
         />
         <StatCard
           label={t("home.inHouse")}
-          value={kpiLoading ? <Skeleton className="h-7 w-12" /> : <CountUp value={inHouse.length} />}
+          value={
+            reservations.error ? "—" : kpiLoading ? <Skeleton className="h-7 w-12" /> : <CountUp value={inHouse.length} />
+          }
           hint={t("home.hintInHouse")}
           icon={Users}
           onClick={onNavigate ? () => onNavigate("frontdesk") : undefined}
@@ -362,71 +379,81 @@ export function Home({ token, onNavigate, canCheckIn = false, canCheckOut = fals
         className={!widgetVisible.board ? "hidden" : undefined}
         actions={
           <div className="flex items-center gap-2">
-            <span className="type-caption">
-              {arrivals.length + inHouse.length + departures.length === 1
-                ? t("home.movementOne")
-                : t("home.movements", { count: arrivals.length + inHouse.length + departures.length })}
-            </span>
-            {onNavigate && <Button variant="ghost" className="min-h-8 px-2 text-xs" onClick={() => onNavigate("reservations")}>{t("home.viewReservations")}</Button>}
+            {!reservations.error && (
+              <span className="type-caption">
+                {arrivals.length + inHouse.length + departures.length === 1
+                  ? t("home.movementOne")
+                  : t("home.movements", { count: arrivals.length + inHouse.length + departures.length })}
+              </span>
+            )}
+            {onNavigate && <Button variant="ghost" className="min-h-10 px-3 text-xs" onClick={() => onNavigate("reservations")}>{t("home.viewReservations")}</Button>}
           </div>
         }
       >
-        <div className="stagger-in grid gap-3 lg:grid-cols-3">
-          <BoardColumn
-            title={t("home.glanceArrivals")}
-            icon={LogIn}
-            iconClass="text-brand-strong"
-            count={arrivals.length}
-            loading={reservations.isLoading}
-            rows={arrivals}
-            action={
-              canCheckIn
-                ? (row) => (
-                    <Button
-                      variant="secondary"
-                      className="min-h-8 px-3 text-xs"
-                      aria-label={t("home.checkInRow", { code: row.code })}
-                      disabled={transition.isPending}
-                      onClick={() => transition.mutate({ id: row.id, action: "check-in" })}
-                    >
-                      {t("home.checkIn")}
-                    </Button>
-                  )
-                : undefined
-            }
+        {reservations.error ? (
+          <ErrorState
+            message={reservations.error.message}
+            onRetry={() => void reservations.refetch()}
+            requestId={requestIdOf(reservations.error)}
           />
-          <BoardColumn
-            title={t("home.glanceInHouse")}
-            icon={BedDouble}
-            iconClass="text-warning"
-            count={inHouse.length}
-            loading={reservations.isLoading}
-            rows={inHouse}
-          />
-          <BoardColumn
-            title={t("home.glanceDepartures")}
-            icon={LogOut}
-            iconClass="text-danger"
-            count={departures.length}
-            loading={reservations.isLoading}
-            rows={departures}
-            action={
-              canCheckOut
-                ? (row) => (
-                    <Button
-                      variant="secondary"
-                      className="min-h-8 px-3 text-xs"
-                      aria-label={t("home.checkOutRow", { code: row.code })}
-                      disabled={transition.isPending}
-                      onClick={() => transition.mutate({ id: row.id, action: "check-out" })}
-                    >
-                      {t("home.checkOut")}
-                    </Button>
-                  )
-                : undefined
-            }
-          />
-        </div>
+        ) : (
+          <div className="stagger-in grid gap-3 lg:grid-cols-3">
+            <BoardColumn
+              title={t("home.glanceArrivals")}
+              icon={LogIn}
+              iconClass="text-brand-strong"
+              count={arrivals.length}
+              loading={reservations.isLoading}
+              rows={arrivals}
+              action={
+                canCheckIn
+                  ? (row) => (
+                      <Button
+                        variant="secondary"
+                        className="min-h-10 px-3 text-xs"
+                        aria-label={t("home.checkInRow", { code: row.code })}
+                        disabled={transition.isPending}
+                        onClick={() => transition.mutate({ id: row.id, action: "check-in" })}
+                      >
+                        {t("home.checkIn")}
+                      </Button>
+                    )
+                  : undefined
+              }
+            />
+            <BoardColumn
+              title={t("home.glanceInHouse")}
+              icon={BedDouble}
+              iconClass="text-warning"
+              count={inHouse.length}
+              loading={reservations.isLoading}
+              rows={inHouse}
+            />
+            <BoardColumn
+              title={t("home.glanceDepartures")}
+              icon={LogOut}
+              iconClass="text-danger"
+              count={departures.length}
+              loading={reservations.isLoading}
+              rows={departures}
+              action={
+                canCheckOut
+                  ? (row) => (
+                      <Button
+                        variant="secondary"
+                        className="min-h-10 px-3 text-xs"
+                        aria-label={t("home.checkOutRow", { code: row.code })}
+                        disabled={transition.isPending}
+                        onClick={() => transition.mutate({ id: row.id, action: "check-out" })}
+                      >
+                        {t("home.checkOut")}
+                      </Button>
+                    )
+                  : undefined
+              }
+            />
+          </div>
+        )}
       </Section>
 
       <div className={cn("grid gap-4 lg:grid-cols-[1.4fr_1fr]", !widgetVisible.charts && "hidden")}>
@@ -448,7 +475,11 @@ export function Home({ token, onNavigate, canCheckIn = false, canCheckOut = fals
             <EmptyState title={t("home.noOccupancy")} description={t("home.noOccupancyDesc")} />
           ) : (
             <>
-              <div className="overflow-x-auto">
+              <div
+                className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                role="region"
+                aria-label={`${t("home.heatmapCaption")} · ${totalHeatRooms} rooms`}
+              >
                 <table className="w-full border-separate border-spacing-1">
                   <caption className="sr-only">{t("home.heatmapCaption")}</caption>
                   <thead>
@@ -456,16 +487,22 @@ export function Home({ token, onNavigate, canCheckIn = false, canCheckOut = fals
                       <th scope="col" className="sr-only">
                         Property
                       </th>
-                      {heatDates.map((date) => (
-                        <th
-                          key={date}
-                          scope="col"
-                          className="px-0 py-0 text-center text-[10px] font-medium text-muted"
-                          title={date}
-                        >
-                          {date.slice(8)}
-                        </th>
-                      ))}
+                      {heatDates.map((date, index) => {
+                        const showMonth = index === 0 || date.slice(0, 7) !== heatDates[index - 1].slice(0, 7);
+                        return (
+                          <th
+                            key={date}
+                            scope="col"
+                            className="whitespace-nowrap px-0 py-0 text-center text-xs font-medium text-muted"
+                            title={date}
+                          >
+                            <span className="block leading-tight">{date.slice(8)}</span>
+                            <span className="block text-xs font-normal leading-tight" aria-hidden="true">
+                              {showMonth ? heatMonth.format(new Date(`${date}T00:00:00`)) : "\u00A0"}
+                            </span>
+                          </th>
+                        );
+                      })}
                     </tr>
                   </thead>
                   <tbody>
@@ -484,12 +521,9 @@ export function Home({ token, onNavigate, canCheckIn = false, canCheckOut = fals
                               title={t("home.cellTitle", { property: row.label, date, rooms: value })}
                             >
                               <div
-                                tabIndex={value > 0 ? 0 : undefined}
-                                className="h-6 w-full rounded-[4px] border border-line/50 outline-none transition-transform duration-150 hover:scale-110 focus-visible:scale-110 focus-visible:ring-2 focus-visible:ring-brand"
+                                className="h-6 w-full rounded-[4px] border border-line/50 transition-transform duration-150 hover:scale-110"
                                 style={{ backgroundColor: `rgb(var(--color-brand) / ${alpha})` }}
-                              >
-                                <span className="sr-only">{t("home.cellSr", { date, rooms: value })}</span>
-                              </div>
+                              />
                             </td>
                           );
                         })}
@@ -498,7 +532,7 @@ export function Home({ token, onNavigate, canCheckIn = false, canCheckOut = fals
                   </tbody>
                 </table>
               </div>
-              <div className="mt-2 flex items-center justify-end gap-2 text-[10px] text-muted">
+              <div className="mt-2 flex items-center justify-end gap-2 text-xs text-muted">
                 {t("home.fewer")}
                 <span className="flex gap-0.5">
                   {[0.15, 0.35, 0.55, 0.75, 0.9].map((alpha) => (
@@ -621,7 +655,7 @@ function WidgetToggles({
 }) {
   return (
     <details className="relative">
-      <summary className="flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-medium text-ink shadow-card transition-colors hover:bg-brand-soft/50 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-xs font-medium text-ink shadow-card transition-colors hover:bg-brand-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand [&::-webkit-details-marker]:hidden">
         <Settings2 size={14} aria-hidden="true" />
         {t("home.customizeWidgets")}
       </summary>
@@ -631,12 +665,7 @@ function WidgetToggles({
           {HOME_WIDGETS.map((widget) => (
             <li key={widget.id}>
               <label className="flex cursor-pointer items-center gap-2 rounded-control px-1 py-1.5 text-sm">
-                <input
-                  type="checkbox"
-                  className="accent-brand"
-                  checked={visible[widget.id]}
-                  onChange={() => onToggle(widget.id)}
-                />
+                <Checkbox checked={visible[widget.id]} onChange={() => onToggle(widget.id)} />
                 <span>{widget.label}</span>
               </label>
             </li>

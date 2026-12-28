@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expectNoA11yViolations } from "../test/axe";
 import { vi } from "vitest";
-import { createInventoryItem, postStockMovement } from "../api";
+import { createInventoryItem, listProperties, postStockMovement } from "../api";
 import { Inventory } from "./Inventory";
 
 vi.mock("../api", () => ({
@@ -103,4 +103,50 @@ test("has no detectable accessibility violations", async () => {
   const { container } = renderWithQuery(<Inventory token="t" />);
   await waitFor(() => expect(screen.queryAllByLabelText(/loading/i)).toHaveLength(0));
   await expectNoA11yViolations(container);
+});
+
+test("is not dirty on initial load or after posting a movement", async () => {
+  let activeBeforeUnload = 0;
+  const originalAdd = window.addEventListener.bind(window);
+  const originalRemove = window.removeEventListener.bind(window);
+  const addSpy = vi
+    .spyOn(window, "addEventListener")
+    .mockImplementation(((type: string, listener: EventListenerOrEventListenerObject, options?: unknown) => {
+      if (type === "beforeunload") activeBeforeUnload += 1;
+      return originalAdd(type, listener as EventListener, options as AddEventListenerOptions | boolean | undefined);
+    }) as typeof window.addEventListener);
+  const removeSpy = vi
+    .spyOn(window, "removeEventListener")
+    .mockImplementation(((type: string, listener: EventListenerOrEventListenerObject) => {
+      if (type === "beforeunload") activeBeforeUnload -= 1;
+      return originalRemove(type, listener as EventListener);
+    }) as typeof window.removeEventListener);
+  const beforeUnload = () => activeBeforeUnload;
+  try {
+    renderWithQuery(<Inventory token="t" />);
+    await screen.findAllByText("House Beer");
+    expect(beforeUnload()).toBe(0);
+
+    const form = within(document.getElementById("post-movement")!);
+    fireEvent.change(form.getByRole("combobox", { name: "Property" }), { target: { value: "prop-1" } });
+    fireEvent.change(form.getByRole("combobox", { name: "Item" }), { target: { value: "item-1" } });
+    fireEvent.change(form.getByRole("combobox", { name: "Warehouse" }), { target: { value: "wh-1" } });
+    expect(beforeUnload()).toBe(1);
+
+    fireEvent.click(form.getByRole("button", { name: /^post$/i }));
+    await waitFor(() => expect(vi.mocked(postStockMovement)).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(beforeUnload()).toBe(0));
+    expect(form.getByLabelText("Quantity")).toHaveValue("1");
+  } finally {
+    addSpy.mockRestore();
+    removeSpy.mockRestore();
+  }
+});
+
+test("shows reference query errors without false create-property links", async () => {
+  vi.mocked(listProperties).mockRejectedValueOnce(new Error("Properties offline"));
+  renderWithQuery(<Inventory token="t" />);
+
+  expect(await screen.findByText("Properties offline")).toBeInTheDocument();
+  expect(screen.queryByText("Create a property")).not.toBeInTheDocument();
 });

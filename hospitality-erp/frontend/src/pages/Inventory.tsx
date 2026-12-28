@@ -15,11 +15,13 @@ import { InlineError } from "../components/feedback/inline-error";
 import { Button } from "../components/ui/button";
 import { EntitySelect } from "../components/ui/entity-select";
 import { Checkbox } from "../components/ui/checkbox";
+import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
+import { Select } from "../components/ui/select";
 import { DataTable } from "../components/ui/data-table";
 import { ErrorState } from "../components/feedback/error-state";
 import { PageHeader, Section } from "../components/layout/page";
-import { formatMoney } from "../lib/format";
+import { formatMoney, humanizeCode } from "../lib/format";
 import { t } from "../i18n/messages";
 import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 import { scrollToSection } from "../lib/scroll-to-section";
@@ -79,12 +81,13 @@ export function Inventory({ token }: Props) {
   );
   useUnsavedChanges(
     !!(
-      movement.property_id ||
-      movement.item_id ||
-      movement.warehouse_id ||
-      movement.uom_id ||
-      (movement.quantity && movement.quantity !== "0") ||
-      (movement.unit_cost && movement.unit_cost !== "0") ||
+      movement.property_id !== emptyMovement.property_id ||
+      movement.item_id !== emptyMovement.item_id ||
+      movement.warehouse_id !== emptyMovement.warehouse_id ||
+      movement.uom_id !== emptyMovement.uom_id ||
+      movement.movement_type !== emptyMovement.movement_type ||
+      movement.quantity !== emptyMovement.quantity ||
+      movement.unit_cost !== emptyMovement.unit_cost ||
       item.code ||
       item.name ||
       item.category_id ||
@@ -121,7 +124,6 @@ export function Inventory({ token }: Props) {
       if (context?.previous) {
         queryClient.setQueryData(["stock-movements"], context.previous);
       }
-      toast(_error.message, "error");
     },
     onSuccess: () => {
       setMovement(emptyMovement);
@@ -149,10 +151,15 @@ export function Inventory({ token }: Props) {
       toast(t("inventory.itemCreated"), "success");
       void queryClient.invalidateQueries({ queryKey: ["inventory-items"] });
     },
-    onError: (error: Error) => {
-      toast(error.message, "error");
-    },
   });
+
+  const referenceErrors = [
+    { query: properties, label: t("common.property") },
+    { query: items, label: t("inventory.item") },
+    { query: warehouses, label: t("inventory.warehouse") },
+    { query: uoms, label: t("inventory.uom") },
+    { query: categories, label: t("inventory.category") },
+  ].filter((entry) => entry.query.error);
 
   return (
     <div className="grid gap-6">
@@ -161,6 +168,17 @@ export function Inventory({ token }: Props) {
         subtitle={t("inventory.subtitle")}
         actions={<Button onClick={() => scrollToSection("post-movement")}>{t("inventory.post")}</Button>}
       />
+
+      {referenceErrors.length > 0 && (
+        <div className="grid gap-2">
+          {referenceErrors.map(({ query, label }) => (
+            <div key={label} className="grid gap-1">
+              <span className="text-xs font-medium text-muted">{label}</span>
+              <InlineError error={query.error} onRetry={() => void query.refetch()} />
+            </div>
+          ))}
+        </div>
+      )}
 
       {lowStock.length > 0 && (
         <div className="rounded-card border border-warning/30 bg-warning/5 p-3 text-sm">
@@ -182,7 +200,7 @@ export function Inventory({ token }: Props) {
                 sortable: true,
                 render: (row) => (
                   <span>
-                    {row.item_name || row.item_id}
+                    {row.item_name || "—"}
                     {row.item_code && <span className="ml-1 text-xs text-muted">({row.item_code})</span>}
                   </span>
                 ),
@@ -191,10 +209,15 @@ export function Inventory({ token }: Props) {
                 key: "warehouse_name",
                 header: t("inventory.warehouse"),
                 sortable: true,
-                render: (row) => <span>{row.warehouse_name || row.warehouse_id}</span>,
+                render: (row) => <span>{row.warehouse_name || "—"}</span>,
               },
               { key: "quantity", header: t("inventory.quantity"), sortable: true },
-              { key: "average_cost", header: t("inventory.averageCost"), sortable: true },
+              {
+                key: "average_cost",
+                header: t("inventory.averageCost"),
+                sortable: true,
+                render: (row) => formatMoney(row.average_cost),
+              },
             ]}
             rows={balances.data ?? []}
             rowKey={(row) => `${row.item_id}-${row.warehouse_id}`}
@@ -214,19 +237,24 @@ export function Inventory({ token }: Props) {
             storageKey="inventory-movements"
             caption={t("inventory.movementsCaption")}
             columns={[
-              { key: "movement_type", header: t("inventory.type"), sortable: true },
+              {
+                key: "movement_type",
+                header: t("inventory.type"),
+                sortable: true,
+                render: (row) => humanizeCode(row.movement_type),
+              },
               {
                 key: "item_name",
                 header: t("inventory.item"),
                 sortable: true,
-                render: (row) => <span>{row.item_name || row.item_id}</span>,
+                render: (row) => <span>{row.item_name || "—"}</span>,
               },
               {
                 key: "warehouse_name",
                 header: t("inventory.warehouse"),
                 render: (row) => <span>{row.warehouse_name || "—"}</span>,
               },
-              { key: "quantity", header: "Quantity", sortable: true },
+              { key: "quantity", header: t("inventory.quantity"), sortable: true },
               {
                 key: "unit_cost",
                 header: t("inventory.unitCost"),
@@ -251,30 +279,26 @@ export function Inventory({ token }: Props) {
 
       <Section title={t("inventory.newItem")}>
         <div id="new-item" className="grid max-w-xl gap-3">
-          <label className="grid gap-1 text-sm font-medium">
-            {t("common.code")}
+          <Field label={t("common.code")}>
             <Input
-              aria-label={t("common.code")}
               placeholder={t("common.code")}
               value={item.code}
               onChange={(event) => setItem({ ...item, code: event.target.value })}
             />
-          </label>
-          <label className="grid gap-1 text-sm font-medium">
-            {t("common.name")}
+          </Field>
+          <Field label={t("common.name")}>
             <Input
-              aria-label={t("common.name")}
               placeholder={t("common.name")}
               value={item.name}
               onChange={(event) => setItem({ ...item, name: event.target.value })}
             />
-          </label>
+          </Field>
           <EntitySelect
             label={t("inventory.category")}
             options={(categories.data ?? []).map((row) => ({ value: row.id, label: row.name, description: row.code }))}
             value={item.category_id}
             onChange={(category_id) => setItem({ ...item, category_id })}
-            disabled={categories.isLoading}
+            disabled={categories.isLoading || Boolean(categories.error)}
             emptyMessage="No inventory categories found."
           />
           <EntitySelect
@@ -282,7 +306,7 @@ export function Inventory({ token }: Props) {
             options={(uoms.data ?? []).map((row) => ({ value: row.id, label: row.name, description: row.code }))}
             value={item.base_uom_id}
             onChange={(base_uom_id) => setItem({ ...item, base_uom_id })}
-            disabled={uoms.isLoading}
+            disabled={uoms.isLoading || Boolean(uoms.error)}
             emptyMessage="No units of measure found."
           />
           <EntitySelect
@@ -290,9 +314,9 @@ export function Inventory({ token }: Props) {
             options={(properties.data ?? []).map((row) => ({ value: row.id, label: row.name, description: row.code }))}
             value={item.property_id}
             onChange={(property_id) => setItem({ ...item, property_id })}
-            disabled={properties.isLoading}
+            disabled={properties.isLoading || Boolean(properties.error)}
             emptyMessage="No properties found."
-            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
+            emptyAction={!properties.error ? <a href="#properties" className="font-medium text-brand-strong underline">Create a property</a> : undefined}
           />
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={item.is_batch_tracked} onChange={(event) => setItem({ ...item, is_batch_tracked: event.target.checked })} />
@@ -315,27 +339,26 @@ export function Inventory({ token }: Props) {
 
       <Section title={t("inventory.postMovement")}>
         <div id="post-movement" className="grid max-w-xl gap-3">
-          <label className="grid gap-1 text-sm font-medium">
-            {t("inventory.type")}
-            <select
-              className="rounded-control border border-line bg-surface px-3 py-2 text-sm shadow-sm"
+          <Field label={t("inventory.type")}>
+            <Select
               value={movement.movement_type}
               onChange={(e) => setMovement({ ...movement, movement_type: e.target.value })}
             >
-              <option value="receipt">receipt</option>
-              <option value="issue">issue</option>
-              <option value="consumption">consumption</option>
-              <option value="adjustment">adjustment</option>
-            </select>
-          </label>
+              {["receipt", "issue", "consumption", "adjustment"].map((type) => (
+                <option key={type} value={type}>
+                  {humanizeCode(type)}
+                </option>
+              ))}
+            </Select>
+          </Field>
           <EntitySelect
             label={t("common.property")}
             options={(properties.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.code }))}
             value={movement.property_id}
             onChange={(property_id) => setMovement({ ...movement, property_id, warehouse_id: "" })}
-            disabled={properties.isLoading}
+            disabled={properties.isLoading || Boolean(properties.error)}
             emptyMessage="No properties found."
-            emptyAction={<a href="#properties" className="font-medium text-brand-strong underline">Create a property</a>}
+            emptyAction={!properties.error ? <a href="#properties" className="font-medium text-brand-strong underline">Create a property</a> : undefined}
           />
           <EntitySelect
             label={t("inventory.item")}
@@ -352,15 +375,15 @@ export function Inventory({ token }: Props) {
                 property_id: movement.property_id || item?.property_id || "",
               });
             }}
-            disabled={items.isLoading}
-            emptyMessage="No inventory items found. Create an item first."
+            disabled={items.isLoading || Boolean(items.error)}
+            emptyMessage={items.error ? "Inventory items could not be loaded." : "No inventory items found. Create an item first."}
           />
           <EntitySelect
             label={t("inventory.warehouse")}
             options={(warehouses.data ?? []).map((w) => ({ value: w.id, label: w.name, description: w.code }))}
             value={movement.warehouse_id}
             onChange={(warehouse_id) => setMovement({ ...movement, warehouse_id })}
-            disabled={warehouses.isLoading}
+            disabled={warehouses.isLoading || Boolean(warehouses.error)}
             emptyMessage="No warehouses found."
           />
           <EntitySelect
@@ -368,23 +391,29 @@ export function Inventory({ token }: Props) {
             options={(uoms.data ?? []).map((u) => ({ value: u.id, label: u.name, description: u.code }))}
             value={movement.uom_id}
             onChange={(uom_id) => setMovement({ ...movement, uom_id })}
-            disabled={uoms.isLoading}
+            disabled={uoms.isLoading || Boolean(uoms.error)}
             emptyMessage="No units of measure found."
           />
-          <Input
-            aria-label={t("common.quantity")}
-            placeholder={t("common.quantity")}
-            value={movement.quantity}
-            onChange={(e) => setMovement({ ...movement, quantity: e.target.value })}
-          />
-          {movement.movement_type === "receipt" && (
-            <Input
-              aria-label={t("common.unitCost")}
-              placeholder={t("common.unitCost")}
-              value={movement.unit_cost}
-              onChange={(e) => setMovement({ ...movement, unit_cost: e.target.value })}
-            />
-          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={t("inventory.quantity")}>
+              <Input
+                inputMode="decimal"
+                placeholder={t("common.quantity")}
+                value={movement.quantity}
+                onChange={(e) => setMovement({ ...movement, quantity: e.target.value })}
+              />
+            </Field>
+            {movement.movement_type === "receipt" && (
+              <Field label={t("inventory.unitCost")}>
+                <Input
+                  inputMode="decimal"
+                  placeholder={t("common.unitCost")}
+                  value={movement.unit_cost}
+                  onChange={(e) => setMovement({ ...movement, unit_cost: e.target.value })}
+                />
+              </Field>
+            )}
+          </div>
           <Button className="w-40" disabled={post.isPending || !canPost} onClick={() => post.mutate()}>
             {post.isPending ? t("inventory.posting") : t("inventory.post")}
           </Button>

@@ -488,6 +488,39 @@ test("shows empty state and recovers from directory errors", async () => {
   expect(await screen.findByRole("row", { name: /Ada Guest/ })).toBeInTheDocument();
 });
 
+test("navigates to the new reservation form prefilled with the selected guest", async () => {
+  renderWithQuery(<Guests token="t" />);
+  await screen.findByRole("row", { name: /Ada Guest/ });
+  fireEvent.click(screen.getByRole("button", { name: "View Ada Guest" }));
+
+  const drawer = await screen.findByRole("dialog", { name: "Guest profile" });
+  await within(drawer).findByText("High floor");
+  fireEvent.click(within(drawer).getByRole("button", { name: "New reservation" }));
+
+  expect(window.location.hash).toBe("#reservations?new=1&guest=guest-ada");
+  expect(screen.getByRole("button", { name: "View Ada Guest" })).toHaveClass("min-h-10");
+});
+
+test("surfaces duplicate check errors with a retry instead of silently skipping warnings", async () => {
+  vi.mocked(findDuplicateGuests)
+    .mockRejectedValueOnce(new Error("503: duplicate service unavailable"))
+    .mockResolvedValueOnce([]);
+  renderWithQuery(<Guests token="t" />);
+  await screen.findByRole("row", { name: /Ada Guest/ });
+  fireEvent.click(screen.getByRole("button", { name: /new guest/i }));
+  const dialog = await screen.findByRole("dialog", { name: "New guest" });
+
+  fireEvent.change(within(dialog).getByLabelText(/^email/i), { target: { value: "ada@example.com" } });
+  expect(await within(dialog).findByRole("alert", {}, { timeout: 3000 })).toHaveTextContent(
+    "duplicate service unavailable",
+  );
+  fireEvent.click(within(dialog).getByRole("button", { name: /try again/i }));
+  await waitFor(() => expect(vi.mocked(findDuplicateGuests)).toHaveBeenCalledTimes(2));
+  await waitFor(() =>
+    expect(within(dialog).queryByText(/duplicate service unavailable/)).not.toBeInTheDocument(),
+  );
+});
+
 test("has no detectable accessibility violations", async () => {
   const { container } = renderWithQuery(<Guests token="t" />);
   await screen.findByRole("row", { name: /Ada Guest/ });
