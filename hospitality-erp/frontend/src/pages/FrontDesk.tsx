@@ -8,6 +8,7 @@ import {
   type Reservation,
 } from "../api";
 import { Button } from "../components/ui/button";
+import { Field } from "../components/ui/field";
 import { Input } from "../components/ui/input";
 import { StatusBadge } from "../components/ui/badge";
 import { Combobox } from "../components/ui/combobox";
@@ -82,7 +83,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
     const isDeparture = type === "departure";
 
     return (
-      <div className="rounded-xl border border-line/80 bg-canvas/40 p-4 transition-colors hover:border-brand/30">
+      <div className="rounded-card border border-line bg-surface p-4 shadow-card transition-all hover:border-brand/40 hover:shadow-glow">
         <div className="mb-3 flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <p className="font-semibold text-ink">{reservation.guest_name}</p>
@@ -166,11 +167,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
       {/* Filters */}
       <Section title={t("frontdesk.filters")} actions={null}>
         <div className="flex flex-wrap items-end gap-4">
-          <label htmlFor="frontdesk-date" className="grid gap-1 text-sm font-medium text-ink">
-            <span className="flex items-center gap-1.5 text-xs text-muted">
-              <Calendar size={14} aria-hidden="true" />
-              {t("frontdesk.date")}
-            </span>
+          <Field label={t("frontdesk.date")}>
             <Input
               id="frontdesk-date"
               type="date"
@@ -178,27 +175,25 @@ export function FrontDesk({ token, onNavigate }: Props) {
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
             />
-          </label>
-          <div className="grid min-w-56 flex-1 gap-1 text-sm font-medium text-ink sm:max-w-xs">
-            <label htmlFor="frontdesk-property" className="flex items-center gap-1.5 text-xs font-normal text-muted">
-              <Building2 size={14} aria-hidden="true" />
-              {t("common.property")}
-            </label>
-            <Combobox
-              id="frontdesk-property"
-              options={propertyOptions}
-              value={selectedProperty}
-              onChange={setSelectedProperty}
-              placeholder={t("frontdesk.allProperties")}
-              emptyMessage={t("frontdesk.noProperties")}
-              emptyAction={
-                properties.error ? undefined : (
-                  <a href="#properties" className="font-medium text-brand-strong underline">
-                    {t("frontdesk.createProperty")}
-                  </a>
-                )
-              }
-            />
+          </Field>
+          <div className="grid min-w-56 flex-1 gap-1 sm:max-w-xs">
+            <Field label={t("common.property")}>
+              <Combobox
+                id="frontdesk-property"
+                options={propertyOptions}
+                value={selectedProperty}
+                onChange={setSelectedProperty}
+                placeholder={t("frontdesk.allProperties")}
+                emptyMessage={t("frontdesk.noProperties")}
+                emptyAction={
+                  properties.error ? undefined : (
+                    <a href="#properties" className="font-medium text-brand-strong underline">
+                      {t("frontdesk.createProperty")}
+                    </a>
+                  )
+                }
+              />
+            </Field>
           </div>
         </div>
         {properties.error && (
@@ -247,18 +242,18 @@ export function FrontDesk({ token, onNavigate }: Props) {
       />
 
       {!reservations.error && (
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="flex items-center gap-2 rounded-full bg-brand-soft px-4 py-2">
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("frontdesk.filters")}>
+        <div className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm transition-colors hover:border-brand/40">
           <LogIn size={16} aria-hidden="true" className="text-brand-strong" />
-          <span className="text-sm font-semibold text-brand-strong">{arrivals.length} {t("frontdesk.arrivals")}</span>
+          <span className="font-semibold text-ink">{arrivals.length} {t("frontdesk.arrivals")}</span>
         </div>
-        <div className="flex items-center gap-2 rounded-full bg-canvas px-4 py-2">
+        <div className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm transition-colors hover:border-brand/40">
           <BedDouble size={16} aria-hidden="true" className="text-muted" />
-          <span className="text-sm font-semibold text-ink">{inHouse.length} {t("frontdesk.inHouse")}</span>
+          <span className="font-semibold text-ink">{inHouse.length} {t("frontdesk.inHouse")}</span>
         </div>
-        <div className="flex items-center gap-2 rounded-full bg-accent-soft px-4 py-2">
+        <div className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm transition-colors hover:border-brand/40">
           <LogOut size={16} aria-hidden="true" className="text-accent-strong" />
-          <span className="text-sm font-semibold text-accent-strong">{departures.length} {t("frontdesk.departures")}</span>
+          <span className="font-semibold text-ink">{departures.length} {t("frontdesk.departures")}</span>
         </div>
       </div>
       )}
@@ -275,7 +270,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
           }
         >
           {reservations.isLoading ? (
-            <div className="grid gap-3">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-card" />)}</div>
+            <div className="grid gap-3">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-40 rounded-card" />)}</div>
           ) : arrivals.length === 0 ? (
             <EmptyState title={t("frontdesk.noArrivals")} description={t("frontdesk.noArrivalsDesc", { date: formatDate(selectedDate) })} />
           ) : (
@@ -297,7 +292,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
           }
         >
           {reservations.isLoading ? (
-            <div className="grid gap-3">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-card" />)}</div>
+            <div className="grid gap-3">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-40 rounded-card" />)}</div>
           ) : inHouse.length === 0 ? (
             <EmptyState title={t("frontdesk.noInHouse")} description={t("frontdesk.noInHouseDesc")} />
           ) : (
@@ -319,7 +314,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
           }
         >
           {reservations.isLoading ? (
-            <div className="grid gap-3">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-card" />)}</div>
+            <div className="grid gap-3">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-40 rounded-card" />)}</div>
           ) : departures.length === 0 ? (
             <EmptyState title={t("frontdesk.noDepartures")} description={t("frontdesk.noDeparturesDesc", { date: formatDate(selectedDate) })} />
           ) : (
