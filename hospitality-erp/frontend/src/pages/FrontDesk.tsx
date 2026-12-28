@@ -93,25 +93,25 @@ export function FrontDesk({ token, onNavigate }: Props) {
         </div>
 
         <div className="mb-3 space-y-1 text-sm">
-          <div className="flex items-center gap-2 text-muted">
+          <div className="flex items-start gap-2 text-muted">
             <Calendar size={14} aria-hidden="true" />
             <span>
               {formatDate(reservation.check_in_date)} → {formatDate(reservation.check_out_date)}
             </span>
           </div>
           {reservation.accommodation_unit_name && (
-            <div className="flex items-center gap-2 text-muted">
+            <div className="flex items-start gap-2 text-muted">
               <BedDouble size={14} aria-hidden="true" />
               <span>{reservation.accommodation_unit_name}</span>
             </div>
           )}
-          <div className="flex items-center gap-2 text-muted">
+          <div className="flex items-start gap-2 text-muted">
             <Building2 size={14} aria-hidden="true" />
             <span>{reservation.property_name || reservation.property_code}</span>
           </div>
         </div>
 
-        <div className="mb-3 flex items-baseline justify-between">
+        <div className="mb-3 flex items-start justify-between">
           <span className="text-sm text-muted">{t("frontdesk.balance")}</span>
           <span className="font-semibold text-ink">{formatMoney(reservation.total_amount)}</span>
         </div>
@@ -153,7 +153,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
   }
 
   return (
-    <div className="grid gap-6">
+    <div className="grid items-start gap-6">
       <PageHeader
         title={t("frontdesk.title")}
         subtitle={t("frontdesk.subtitle")}
@@ -166,7 +166,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
 
       {/* Filters */}
       <Section title={t("frontdesk.filters")} actions={null}>
-        <div className="flex flex-wrap items-end gap-4">
+        <div className="flex flex-wrap items-start gap-4">
           <Field label={t("frontdesk.date")}>
             <Input
               id="frontdesk-date"
@@ -259,7 +259,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
       )}
 
       {!reservations.error && (
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
         {/* Arrivals */}
         <Section
           title={t("frontdesk.arrivals")}
@@ -270,11 +270,11 @@ export function FrontDesk({ token, onNavigate }: Props) {
           }
         >
           {reservations.isLoading ? (
-            <div className="grid gap-3">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-40 rounded-card" />)}</div>
+            <div className="grid items-start gap-3">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-40 rounded-card" />)}</div>
           ) : arrivals.length === 0 ? (
             <EmptyState title={t("frontdesk.noArrivals")} description={t("frontdesk.noArrivalsDesc", { date: formatDate(selectedDate) })} />
           ) : (
-            <div className="grid gap-3">
+            <div className="grid items-start gap-3">
               {arrivals.map((reservation) => (
                 <ReservationCard key={reservation.id} reservation={reservation} type="arrival" />
               ))}
@@ -292,11 +292,11 @@ export function FrontDesk({ token, onNavigate }: Props) {
           }
         >
           {reservations.isLoading ? (
-            <div className="grid gap-3">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-40 rounded-card" />)}</div>
+            <div className="grid items-start gap-3">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-40 rounded-card" />)}</div>
           ) : inHouse.length === 0 ? (
             <EmptyState title={t("frontdesk.noInHouse")} description={t("frontdesk.noInHouseDesc")} />
           ) : (
-            <div className="grid gap-3">
+            <div className="grid items-start gap-3">
               {inHouse.map((reservation) => (
                 <ReservationCard key={reservation.id} reservation={reservation} type="in-house" />
               ))}
@@ -314,11 +314,11 @@ export function FrontDesk({ token, onNavigate }: Props) {
           }
         >
           {reservations.isLoading ? (
-            <div className="grid gap-3">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-40 rounded-card" />)}</div>
+            <div className="grid items-start gap-3">{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-40 rounded-card" />)}</div>
           ) : departures.length === 0 ? (
             <EmptyState title={t("frontdesk.noDepartures")} description={t("frontdesk.noDeparturesDesc", { date: formatDate(selectedDate) })} />
           ) : (
-            <div className="grid gap-3">
+            <div className="grid items-start gap-3">
               {departures.map((reservation) => (
                 <ReservationCard key={reservation.id} reservation={reservation} type="departure" />
               ))}
