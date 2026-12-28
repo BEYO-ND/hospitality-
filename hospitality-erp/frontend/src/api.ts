@@ -17,7 +17,10 @@ export interface Reservation {
   property_id?: string;
   property_code?: string;
   property_name?: string;
+  guest_profile_id?: string;
   guest_name?: string;
+  guest_email?: string | null;
+  guest_phone?: string | null;
   accommodation_unit_name?: string;
   check_in_date: string;
   check_out_date: string;

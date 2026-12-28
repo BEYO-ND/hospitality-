@@ -32,6 +32,13 @@ class ReservationOut(ApiModel):
     id: uuid.UUID
     code: str
     status_code: str
+    property_id: uuid.UUID | None = None
+    property_code: str | None = None
+    property_name: str | None = None
+    guest_profile_id: uuid.UUID | None = None
+    guest_name: str | None = None
+    guest_email: str | None = None
+    guest_phone: str | None = None
     check_in_date: date
     check_out_date: date
     accommodation_unit_id: uuid.UUID | None

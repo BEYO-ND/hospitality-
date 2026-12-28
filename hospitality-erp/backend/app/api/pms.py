@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.concurrency import ensure_version
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
+from app.models.guests import GuestProfile
+from app.models.organization import Property
 from app.models.pms import Rate, RatePlan
 from app.models.pms_reservation import Reservation
 from app.schemas.pms import (
@@ -30,17 +32,49 @@ from app.services.guests import FolioError, OutstandingBalance
 router = APIRouter(prefix="/api/v1", tags=["pms"])
 
 
-def _out(row: Reservation) -> ReservationOut:
+def _guest_name(guest: GuestProfile | None) -> str | None:
+    if guest is None:
+        return None
+    if guest.guest_type == "company":
+        return guest.company_name or guest.email or guest.phone
+    parts = [part for part in [guest.first_name, guest.last_name] if part]
+    return " ".join(parts) or guest.company_name or guest.email or guest.phone
+
+
+def _out(row: Reservation, *, guest: GuestProfile | None = None, prop: Property | None = None) -> ReservationOut:
     return ReservationOut(
         id=row.id,
         code=row.code,
         status_code=row.status_code,
+        property_id=row.property_id,
+        property_code=prop.code if prop else None,
+        property_name=prop.name if prop else None,
+        guest_profile_id=row.guest_profile_id,
+        guest_name=_guest_name(guest),
+        guest_email=guest.email if guest else None,
+        guest_phone=guest.phone if guest else None,
         check_in_date=row.check_in_date,
         check_out_date=row.check_out_date,
         accommodation_unit_id=row.accommodation_unit_id,
         total_amount=row.total_amount,
         version=row.version,
     )
+
+
+async def _load_reservation_context(
+    session: AsyncSession, rows: list[Reservation]
+) -> tuple[dict[uuid.UUID, GuestProfile], dict[uuid.UUID, Property]]:
+    if not rows:
+        return {}, {}
+    guest_ids = {row.guest_profile_id for row in rows}
+    property_ids = {row.property_id for row in rows}
+    guests = (
+        await session.execute(select(GuestProfile).where(GuestProfile.id.in_(guest_ids)))
+    ).scalars().all()
+    props = (
+        await session.execute(select(Property).where(Property.id.in_(property_ids)))
+    ).scalars().all()
+    return {g.id: g for g in guests}, {p.id: p for p in props}
 
 
 def _conflict(exc: Exception) -> HTTPException:
@@ -58,7 +92,8 @@ async def list_reservations(
     rows = (
         await session.execute(select(Reservation).order_by(Reservation.check_in_date.desc()).limit(100))
     ).scalars().all()
-    return [_out(row) for row in rows]
+    guests, props = await _load_reservation_context(session, rows)
+    return [_out(row, guest=guests.get(row.guest_profile_id), prop=props.get(row.property_id)) for row in rows]
 
 
 @router.get("/reservations/{reservation_id}", response_model=ReservationOut)
@@ -70,7 +105,8 @@ async def get_reservation(
     row = await session.get(Reservation, reservation_id)
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reservation not found")
-    return _out(row)
+    guests, props = await _load_reservation_context(session, [row])
+    return _out(row, guest=guests.get(row.guest_profile_id), prop=props.get(row.property_id))
 
 
 @router.get("/reservations/{reservation_id}/history")
@@ -125,7 +161,8 @@ async def create_reservation(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     except IntegrityError:
         raise _conflict(IntegrityError)
-    return _out(row)
+    guests, props = await _load_reservation_context(session, [row])
+    return _out(row, guest=guests.get(row.guest_profile_id), prop=props.get(row.property_id))
 
 
 async def _transition(
@@ -149,7 +186,8 @@ async def _transition(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
     except IntegrityError:
         raise _conflict(IntegrityError)
-    return _out(row)
+    guests, props = await _load_reservation_context(session, [row])
+    return _out(row, guest=guests.get(row.guest_profile_id), prop=props.get(row.property_id))
 
 
 @router.put("/reservations/{reservation_id}", response_model=ReservationOut)
@@ -176,7 +214,8 @@ async def update_reservation(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     except IntegrityError:
         raise _conflict(IntegrityError)
-    return _out(row)
+    guests, props = await _load_reservation_context(session, [row])
+    return _out(row, guest=guests.get(row.guest_profile_id), prop=props.get(row.property_id))
 
 
 @router.post("/reservations/{reservation_id}/confirm", response_model=ReservationOut)

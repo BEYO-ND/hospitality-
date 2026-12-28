@@ -854,11 +854,18 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">Guest</dt>
-                <dd className="font-medium text-ink">{detail.data.guest_name || "—"}</dd>
+                <dd className="text-right font-medium text-ink">
+                  <div>{detail.data.guest_name || "—"}</div>
+                  {(detail.data.guest_email || detail.data.guest_phone) && (
+                    <div className="mt-0.5 text-xs font-normal text-muted">
+                      {[detail.data.guest_email, detail.data.guest_phone].filter(Boolean).join(" · ")}
+                    </div>
+                  )}
+                </dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">Property</dt>
-                <dd>{detail.data.property_name || "—"}</dd>
+                <dd className="text-right">{detail.data.property_name || detail.data.property_code || "—"}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">{t("common.status")}</dt>
@@ -961,10 +968,10 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           subtitle="Reservation confirmation"
           meta={[
             { label: "Reservation", value: detail.data.code },
+            { label: "Guest", value: detail.data.guest_name || "—" },
+            { label: "Property", value: detail.data.property_name || detail.data.property_code || "—" },
             { label: t("reservations.detailUnit"), value: unitLabel(detail.data.accommodation_unit_id) },
             { label: t("common.status"), value: detail.data.status_code.replaceAll("_", " ") },
-            { label: t("reservations.checkIn"), value: formatDate(detail.data.check_in_date) },
-            { label: t("reservations.checkOut"), value: formatDate(detail.data.check_out_date) },
             { label: t("common.total"), value: formatMoney(detail.data.total_amount) },
           ]}
           footer={<span>Reservation record</span>}
@@ -975,6 +982,10 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                 {(
                   [
                     ["Reservation", detail.data.code],
+                    ["Guest", detail.data.guest_name || "—"],
+                    ["Email", detail.data.guest_email || "—"],
+                    ["Phone", detail.data.guest_phone || "—"],
+                    ["Property", detail.data.property_name || detail.data.property_code || "—"],
                     [t("reservations.detailUnit"), unitLabel(detail.data.accommodation_unit_id)],
                     [t("common.status"), detail.data.status_code.replaceAll("_", " ")],
                     [t("reservations.checkIn"), formatDate(detail.data.check_in_date)],
