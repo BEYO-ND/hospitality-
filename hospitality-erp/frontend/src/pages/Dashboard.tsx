@@ -560,7 +560,7 @@ export function Dashboard({ session, onLogout }: Props) {
           {!collapsed && (
             <span className="min-w-0 flex-1">
               <span className="block truncate font-display text-base font-semibold text-white">Hospitality Plus</span>
-              <span className="mt-0.5 block text-[11px] uppercase tracking-[0.2em] text-white/65">ERP Suite</span>
+              <span className="mt-0.5 block text-xs uppercase tracking-[0.2em] text-white/65">ERP Suite</span>
             </span>
           )}
           <button
@@ -568,7 +568,7 @@ export function Dashboard({ session, onLogout }: Props) {
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
             onClick={() => setCollapsed((value) => !value)}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/15 bg-white/5 text-white/80 transition-all hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/15 bg-white/5 text-white/80 transition-all hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             {collapsed ? (
               <PanelLeftOpen size={ICON.sm} aria-hidden="true" />
@@ -592,7 +592,7 @@ export function Dashboard({ session, onLogout }: Props) {
           />
         </div>
         {!collapsed && (
-          <div className="relative mt-4 shrink-0 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-3 text-[11px] leading-relaxed text-white/70">
+          <div className="relative mt-4 shrink-0 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-3 text-xs leading-relaxed text-white/70">
             <p className="flex items-center gap-2">
               <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent shadow-[0_0_0_4px_rgb(var(--color-accent)/0.12)]" />
               <span className="truncate font-medium text-white/85">{activeTenant?.tenant_name ?? t("shell.workspace")}</span>
@@ -885,7 +885,7 @@ export function Dashboard({ session, onLogout }: Props) {
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => visit(tab.id)}
                   className={cn(
-                    "relative flex min-h-14 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl px-1 py-2 text-[11px] font-medium leading-tight transition-all duration-200",
+                    "relative flex min-h-14 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl px-1 py-2 text-xs font-medium leading-tight transition-all duration-200",
                     isActive
                       ? "text-brand-strong"
                       : "text-muted hover:bg-surface/70 hover:text-ink active:scale-[0.98]",

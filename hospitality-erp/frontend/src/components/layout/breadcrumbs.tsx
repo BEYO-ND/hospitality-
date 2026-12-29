@@ -13,7 +13,7 @@ export function Breadcrumbs({ group, label, onHome }: Props) {
         <li>
           <button
             type="button"
-            className="inline-flex min-h-11 items-center hover:text-ink lg:min-h-0"
+            className="inline-flex min-h-11 items-center hover:text-ink"
             onClick={onHome}
           >
             {t("shell.dashboard")}

@@ -207,7 +207,7 @@ function NavGroupList({
               title={collapsed ? item.label : undefined}
               className={cn(
                 "relative flex flex-1 items-center gap-2.5 overflow-hidden rounded-full text-left text-sm transition-all duration-200 ease-out",
-                collapsed ? "justify-center px-0 py-2.5" : "px-3.5 py-2",
+                collapsed ? "justify-center px-0 py-2.5 min-h-11" : "px-3.5 py-2 min-h-11",
                 isActive
                   ? "font-semibold text-brand-strong"
                   : "text-white/90 hover:translate-x-0.5 hover:bg-white/10 hover:text-white",
@@ -235,10 +235,10 @@ function NavGroupList({
                 aria-pressed={pinned}
                 onClick={() => onTogglePin(item.id)}
                 className={cn(
-                  "rounded p-1.5 transition-all duration-200 hover:scale-110 hover:bg-white/10 active:scale-75",
+                  "grid h-11 w-11 shrink-0 place-items-center rounded-full transition-all duration-200 hover:scale-110 hover:bg-white/10 active:scale-75",
                   pinned
                     ? "animate-[pin-pop_300ms_ease-out] text-accent motion-reduce:animate-none"
-                    : "text-white/50 opacity-0 focus-visible:opacity-100 group-hover:opacity-100",
+                    : "text-white/50",
                 )}
               >
                 <Star size={ICON.sm} fill={pinned ? "currentColor" : "none"} aria-hidden="true" />

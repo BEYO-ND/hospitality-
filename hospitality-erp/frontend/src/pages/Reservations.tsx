@@ -449,7 +449,9 @@ export function Reservations({ token, defaultPropertyId }: Props) {
         setReservationParam(row.id);
       });
     });
-    void transition.finished.finally(() => setTransitioningId(null));
+    transition.finished
+      .catch(() => undefined)
+      .finally(() => setTransitioningId(null));
   }
 
   const quickSteps = [

@@ -742,7 +742,7 @@ export function DataTable<T>({
             >
               <input
                 type="checkbox"
-                className="accent-brand"
+                className="h-5 w-5 accent-brand"
                 aria-label={t("ui.selectRow", { key })}
                 checked={selected.has(key)}
                 onChange={() => toggleRow(key)}
@@ -915,7 +915,7 @@ export function DataTable<T>({
                       <label className="flex flex-1 cursor-pointer items-center gap-2 text-sm">
                         <input
                           type="checkbox"
-                          className="h-4 w-4 accent-brand"
+                          className="h-5 w-5 accent-brand"
                           checked={!hidden.has(column.key)}
                           onChange={() => toggleColumn(column.key)}
                         />
@@ -926,7 +926,7 @@ export function DataTable<T>({
                         aria-label={t("ui.moveLeft", { header: column.header })}
                         disabled={order.indexOf(column.key) === 0}
                         onClick={() => moveColumn(column.key, -1)}
-                        className="grid h-7 w-7 place-items-center rounded text-muted transition-colors hover:bg-canvas hover:text-ink disabled:opacity-30"
+                        className="grid h-11 w-11 place-items-center rounded text-muted transition-colors hover:bg-canvas hover:text-ink disabled:opacity-30"
                       >
                         <ChevronLeft size={ICON.xs} aria-hidden="true" />
                       </button>
@@ -935,7 +935,7 @@ export function DataTable<T>({
                         aria-label={t("ui.moveRight", { header: column.header })}
                         disabled={order.indexOf(column.key) === order.length - 1}
                         onClick={() => moveColumn(column.key, 1)}
-                        className="grid h-7 w-7 place-items-center rounded text-muted transition-colors hover:bg-canvas hover:text-ink disabled:opacity-30"
+                        className="grid h-11 w-11 place-items-center rounded text-muted transition-colors hover:bg-canvas hover:text-ink disabled:opacity-30"
                       >
                         <ChevronRight size={ICON.xs} aria-hidden="true" />
                       </button>
@@ -956,7 +956,6 @@ export function DataTable<T>({
                     <Input
                       aria-label={t("ui.viewName")}
                       placeholder={t("ui.saveViewPlaceholder")}
-                      className="h-8 min-h-8 text-xs"
                       value={viewName}
                       onChange={(event) => setViewName(event.target.value)}
                     />
@@ -964,7 +963,7 @@ export function DataTable<T>({
                       type="submit"
                       variant="secondary"
                       aria-label={t("ui.saveView")}
-                      className="h-8 min-h-8 px-2"
+                      className="px-2"
                       disabled={!viewName.trim()}
                     >
                       <Plus size={ICON.sm} aria-hidden="true" />
@@ -985,7 +984,7 @@ export function DataTable<T>({
                             type="button"
                             aria-label={t("ui.deleteView", { name })}
                             onClick={() => setViewToDelete(name)}
-                            className="rounded p-1 text-muted transition-colors hover:bg-danger/10 hover:text-danger"
+                            className="grid h-11 w-11 place-items-center rounded-full text-muted transition-colors hover:bg-danger/10 hover:text-danger"
                           >
                             <Trash2 size={ICON.xs} aria-hidden="true" />
                           </button>
@@ -1166,7 +1165,7 @@ export function DataTable<T>({
                         <label className="mt-2 flex items-center gap-2 text-xs text-muted">
                           <input
                             type="checkbox"
-                            className="accent-brand"
+                            className="h-5 w-5 accent-brand"
                             aria-label={`Select row ${key}`}
                             checked={selected.has(key)}
                             onChange={() => toggleRow(key)}
@@ -1200,7 +1199,7 @@ export function DataTable<T>({
                       >
                         <input
                           type="checkbox"
-                          className="accent-brand"
+                          className="h-5 w-5 accent-brand"
                           aria-label={t("ui.selectAll")}
                           checked={allOnPageSelected}
                           onChange={togglePage}
@@ -1343,7 +1342,7 @@ export function DataTable<T>({
                     max={pageCount}
                     defaultValue={currentPage + 1}
                     aria-label={t("ui.goToPage")}
-                    className="h-8 w-14 rounded-control border border-line bg-surface px-1.5 text-center text-xs text-ink"
+                    className="h-11 w-14 rounded-control border border-line bg-surface px-1.5 text-center text-xs text-ink"
                     onKeyDown={(event) => {
                       if (event.key === "Enter") {
                         event.preventDefault();
@@ -1387,7 +1386,7 @@ export function DataTable<T>({
               <thead className="bg-canvas/60">
                 <tr className="border-b border-line text-left">
                   {columns.map((column) => (
-                    <th key={column.key} scope="col" className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                    <th key={column.key} scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.08em] text-muted">
                       {column.header}
                     </th>
                   ))}
