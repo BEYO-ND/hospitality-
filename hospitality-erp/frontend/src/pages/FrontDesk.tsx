@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BedDouble, Calendar, Building2, LogIn, LogOut } from "lucide-react";
-import { useState } from "react";
+import { BedDouble, Calendar, Building2, LogIn, LogOut, Search, UserPlus, Users } from "lucide-react";
+import { useMemo, useState } from "react";
 import {
   listReservations,
   listProperties,
@@ -34,6 +34,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
   const queryClient = useQueryClient();
   const [selectedDate, setSelectedDate] = useState(today);
   const [selectedProperty, setSelectedProperty] = useState<string>("");
+  const [query, setQuery] = useState("");
   const [pendingAction, setPendingAction] = useState<{ reservation: Reservation; action: "check-in" | "check-out" } | null>(null);
 
   const properties = useQuery({
@@ -62,16 +63,23 @@ export function FrontDesk({ token, onNavigate }: Props) {
     },
   });
 
-  const allReservations = reservations.data ?? [];
-  const filteredReservations = selectedProperty
-    ? allReservations.filter((r) => r.property_id === selectedProperty)
-    : allReservations;
+  const filteredReservations = useMemo(() => {
+    const allReservations = reservations.data ?? [];
+    const q = query.trim().toLowerCase();
+    return allReservations.filter((r) => {
+      if (selectedProperty && r.property_id !== selectedProperty) return false;
+      if (!q) return true;
+      const hay = `${r.code} ${r.guest_name ?? ""} ${r.accommodation_unit_name ?? ""} ${r.guest_email ?? ""} ${r.guest_phone ?? ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [reservations.data, selectedProperty, query]);
 
   const arrivals = filteredReservations.filter(
     (row) => row.check_in_date === selectedDate && ["tentative", "confirmed"].includes(row.status_code),
   );
   const inHouse = filteredReservations.filter((row) => row.status_code === "checked_in");
   const departures = inHouse.filter((row) => row.check_out_date === selectedDate);
+  const stayOvers = inHouse.filter((row) => row.check_out_date !== selectedDate);
 
   const propertyOptions = [
     { value: "", label: t("frontdesk.allProperties") },
@@ -105,6 +113,10 @@ export function FrontDesk({ token, onNavigate }: Props) {
               <span>{reservation.accommodation_unit_name}</span>
             </div>
           )}
+          <div className="flex items-start gap-2 text-muted">
+            <Users size={14} aria-hidden="true" />
+            <span>{reservation.adults ?? 1} adult{(reservation.adults ?? 1) === 1 ? "" : "s"}{(reservation.children ?? 0) > 0 ? `, ${reservation.children} child${reservation.children === 1 ? "" : "ren"}` : ""}</span>
+          </div>
           <div className="flex items-start gap-2 text-muted">
             <Building2 size={14} aria-hidden="true" />
             <span>{reservation.property_name || reservation.property_code}</span>
@@ -158,9 +170,14 @@ export function FrontDesk({ token, onNavigate }: Props) {
         title={t("frontdesk.title")}
         subtitle={t("frontdesk.subtitle")}
         actions={
-          <Button variant="secondary" onClick={() => onNavigate?.("reservations")}>
-            {t("frontdesk.openBookings")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => { const d = new Date(selectedDate + "T00:00:00"); d.setDate(d.getDate() + 1); const out = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; window.location.hash = `reservations?new=1&check_in=${selectedDate}&check_out=${out}`; }}>
+              <UserPlus size={14} aria-hidden="true" /> Walk-in / New
+            </Button>
+            <Button variant="secondary" onClick={() => onNavigate?.("reservations")}>
+              {t("frontdesk.openBookings")}
+            </Button>
+          </div>
         }
       />
 
@@ -195,18 +212,20 @@ export function FrontDesk({ token, onNavigate }: Props) {
               />
             </Field>
           </div>
+          <Field label="Search guest / booking / room">
+            <div className="relative">
+              <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+              <Input id="frontdesk-search" className="w-full pl-9 sm:w-72" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, code, room..." />
+            </div>
+          </Field>
         </div>
         {properties.error && (
           <InlineError error={properties.error} onRetry={() => void properties.refetch()} className="mt-3" />
         )}
       </Section>
 
-      {reservations.error && (
-        <ErrorState message={reservations.error.message} onRetry={() => void reservations.refetch()} />
-      )}
-
       {reservations.error ? (
-        <InlineError error={reservations.error} onRetry={() => void reservations.refetch()} />
+        <ErrorState message={reservations.error.message} onRetry={() => void reservations.refetch()} />
       ) : null}
 
       <ConfirmDialog
@@ -246,7 +265,7 @@ export function FrontDesk({ token, onNavigate }: Props) {
       />
 
       {!reservations.error && (
-      <div className="flex flex-wrap gap-2" role="group" aria-label={t("frontdesk.filters")}>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Front desk summary">
         <div className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm transition-colors hover:border-brand/40">
           <LogIn size={16} aria-hidden="true" className="text-brand-strong" />
           <span className="font-semibold text-ink">{arrivals.length} {t("frontdesk.arrivals")}</span>
@@ -258,6 +277,10 @@ export function FrontDesk({ token, onNavigate }: Props) {
         <div className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm transition-colors hover:border-brand/40">
           <LogOut size={16} aria-hidden="true" className="text-accent-strong" />
           <span className="font-semibold text-ink">{departures.length} {t("frontdesk.departures")}</span>
+        </div>
+        <div className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm transition-colors hover:border-brand/40">
+          <Calendar size={16} aria-hidden="true" className="text-muted" />
+          <span className="font-semibold text-ink">{stayOvers.length} Stay-overs</span>
         </div>
       </div>
       )}
