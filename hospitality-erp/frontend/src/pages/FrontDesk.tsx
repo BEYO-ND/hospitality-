@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BedDouble, Calendar, Building2, LogIn, LogOut, Search, UserPlus, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
+  listAccommodationUnits,
   listReservations,
   listProperties,
   reservationAction,
@@ -46,6 +47,10 @@ export function FrontDesk({ token, onNavigate }: Props) {
     queryKey: ["frontdesk-reservations"],
     queryFn: () => listReservations(token),
   });
+  const units = useQuery({
+    queryKey: ["accommodation-units"],
+    queryFn: () => listAccommodationUnits(token),
+  });
 
   const transition = useMutation({
     mutationFn: ({ id, action }: { id: string; action: "check-in" | "check-out" }) =>
@@ -80,6 +85,9 @@ export function FrontDesk({ token, onNavigate }: Props) {
   const inHouse = filteredReservations.filter((row) => row.status_code === "checked_in");
   const departures = inHouse.filter((row) => row.check_out_date === selectedDate);
   const stayOvers = inHouse.filter((row) => row.check_out_date !== selectedDate);
+  const totalUnits = (units.data ?? []).filter((u) => !selectedProperty || u.property_id === selectedProperty).length;
+  const occupiedUnits = new Set(inHouse.map((r) => r.accommodation_unit_id).filter(Boolean)).size;
+  const availableUnits = Math.max(0, totalUnits - occupiedUnits);
 
   const propertyOptions = [
     { value: "", label: t("frontdesk.allProperties") },
@@ -291,6 +299,10 @@ export function FrontDesk({ token, onNavigate }: Props) {
         <div className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm transition-colors hover:border-brand/40">
           <Calendar size={16} aria-hidden="true" className="text-muted" />
           <span className="font-semibold text-ink">{stayOvers.length} Stay-overs</span>
+        </div>
+        <div className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm transition-colors hover:border-brand/40">
+          <Building2 size={16} aria-hidden="true" className="text-muted" />
+          <span className="font-semibold text-ink">{occupiedUnits}/{totalUnits || "—"} Occupied · {availableUnits} Available</span>
         </div>
       </div>
       )}
