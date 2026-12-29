@@ -20,7 +20,6 @@ interface Props {
   /** ISO date (YYYY-MM-DD) of the day being viewed. */
   date: string;
   token: string;
-  onNavigate?: (id: string) => void;
 }
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -87,7 +86,7 @@ function statusTone(status: string): string {
   }
 }
 
-export function DayView({ open, onClose, date, token, onNavigate }: Props) {
+export function DayView({ open, onClose, date, token }: Props) {
   const [dayIso, setDayIso] = useState(date);
   const [statusFilter, setStatusFilter] = useState<(typeof STATUS_OPTIONS)[number]>("all");
   const [roomFilter, setRoomFilter] = useState("all");
@@ -327,8 +326,10 @@ export function DayView({ open, onClose, date, token, onNavigate }: Props) {
                             title={`Create reservation at ${String(h).padStart(2, "0")}:00`}
                             className="relative border-l border-line/50 hover:bg-brand-soft/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40"
                             onClick={() => {
-                              if (onNavigate) onNavigate("reservations");
-                              else window.location.hash = "reservations";
+                              const checkOut = addDaysIsoLocal(dayIso, 1);
+                              const params = new URLSearchParams({ new: "1", check_in: dayIso, check_out: checkOut });
+                              if (room.id !== "__unassigned__") params.set("unit", room.id);
+                              window.location.hash = `reservations?${params.toString()}`;
                             }}
                           >
                             <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 border-l border-dashed border-line/30" />

@@ -149,6 +149,9 @@ export function Reservations({ token, defaultPropertyId }: Props) {
   }, [reservationParam]);
   const [newParam, setNewParam] = useHashParam("new", "");
   const [guestParam, setGuestParam] = useHashParam("guest", "");
+  const [checkInParam, setCheckInParam] = useHashParam("check_in", "");
+  const [checkOutParam, setCheckOutParam] = useHashParam("check_out", "");
+  const [unitParam, setUnitParam] = useHashParam("unit", "");
   const [confirmAction, setConfirmAction] = useState<ReservationActionName | null>(null);
   const [roomChangeUnit, setRoomChangeUnit] = useState("");
   const { printing, print, close: closePrint } = usePrint();
@@ -303,17 +306,21 @@ export function Reservations({ token, defaultPropertyId }: Props) {
   useEffect(() => {
     if (newParam !== "1") return;
     setTab("reservations");
-    if (guestParam) {
-      setValue("guest_profile_id", guestParam, { shouldValidate: true });
-    }
+    if (guestParam) setValue("guest_profile_id", guestParam, { shouldValidate: true });
+    if (checkInParam) setValue("check_in_date", checkInParam, { shouldValidate: true });
+    if (checkOutParam) setValue("check_out_date", checkOutParam, { shouldValidate: true });
+    if (unitParam) setValue("accommodation_unit_id", unitParam, { shouldValidate: true });
     setNewParam("");
     setGuestParam("");
+    setCheckInParam("");
+    setCheckOutParam("");
+    setUnitParam("");
     requestAnimationFrame(() => {
       const target = document.getElementById("new-reservation");
       target?.scrollIntoView?.({ behavior: "smooth", block: "start" });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [newParam, guestParam]);
+  }, [newParam, guestParam, checkInParam, checkOutParam, unitParam]);
   const createGuest = useMutation({
     mutationFn: () =>
       createGuestProfile(token, {

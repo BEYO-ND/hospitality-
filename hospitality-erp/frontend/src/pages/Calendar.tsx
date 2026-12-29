@@ -11,7 +11,6 @@ import { t } from "../i18n/messages";
 
 interface Props {
   token: string;
-  onNavigate?: (id: string) => void;
 }
 
 const WEEKDAYS = t("calendar.weekdays").split(", ");
@@ -68,7 +67,7 @@ function guestLabel(row: Reservation): string {
   return row.guest_name || row.code;
 }
 
-export function Calendar({ token, onNavigate }: Props) {
+export function Calendar({ token }: Props) {
   const [cursor, setCursor] = useState(() => new Date());
   const [selectedIso, setSelectedIso] = useState(() => todayIso());
   const [dayViewOpen, setDayViewOpen] = useState(false);
@@ -289,7 +288,6 @@ export function Calendar({ token, onNavigate }: Props) {
         onClose={() => setDayViewOpen(false)}
         date={selectedIso}
         token={token}
-        onNavigate={onNavigate}
       />
     </div>
   );

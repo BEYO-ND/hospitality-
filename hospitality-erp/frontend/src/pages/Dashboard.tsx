@@ -790,7 +790,7 @@ export function Dashboard({ session, onLogout }: Props) {
                         />
                       )}
                       {view === "frontdesk" && <FrontDesk token={session.access_token} onNavigate={select} />}
-                      {view === "calendar" && <Calendar token={session.access_token} onNavigate={select} />}
+                      {view === "calendar" && <Calendar token={session.access_token} />}
                       {view === "notifications" && <Notifications token={session.access_token} />}
                       {view === "integrations" && <Integrations token={session.access_token} />}
                       {view === "reservations" && (
