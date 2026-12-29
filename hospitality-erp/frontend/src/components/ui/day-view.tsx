@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, ChevronLeft, ChevronRight, Clock, Search, X } from "lucide-react";
-import { getReservationHistory, listAccommodationUnits, listFolios, listReservations, reservationAction, type Reservation } from "../../api";
+import { getReservationHistory, listAccommodationCategories, listAccommodationUnits, listFolios, listReservations, reservationAction, type Reservation } from "../../api";
 import { toast } from "./toast";
 import { ConfirmDialog } from "./confirm-dialog";
 import { StatusBadge } from "./badge";
@@ -127,6 +127,11 @@ export function DayView({ open, onClose, date, token }: Props) {
     queryFn: () => listAccommodationUnits(token),
     enabled: open,
   });
+  const categoriesQuery = useQuery({
+    queryKey: ["day-view-categories"],
+    queryFn: () => listAccommodationCategories(token),
+    enabled: open,
+  });
   const foliosQuery = useQuery({
     queryKey: ["day-view-folios"],
     queryFn: () => listFolios(token),
@@ -140,6 +145,7 @@ export function DayView({ open, onClose, date, token }: Props) {
 
   const reservations = useMemo(() => reservationsQuery.data ?? [], [reservationsQuery.data]);
   const units = useMemo(() => unitsQuery.data ?? [], [unitsQuery.data]);
+  const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
   const folios = useMemo(() => foliosQuery.data ?? [], [foliosQuery.data]);
 
   const coveringDay = useMemo(
@@ -164,21 +170,25 @@ export function DayView({ open, onClose, date, token }: Props) {
   const availableRooms = Math.max(0, units.length - occupiedUnitIds.size);
 
   const unitRows = useMemo(() => {
+    const categoryNameById = new Map(categories.map((c) => [c.id, c.name]));
     const knownIds = new Set(units.map((u) => u.id));
-    const rows: { id: string; label: string }[] = units.map((u) => ({ id: u.id, label: `${u.name} (${u.code})` }));
-    // Include any reservation's unit not in the units list, and an Unassigned row if needed.
+    const rows: { id: string; label: string; group: string }[] = units.map((u) => ({
+      id: u.id,
+      label: u.name ? `${u.name} (${u.code})` : u.code,
+      group: categoryNameById.get(u.accommodation_category_id) ?? "Rooms",
+    }));
     const seenExtra = new Set<string>();
     for (const row of coveringDay) {
       if (row.accommodation_unit_id && !knownIds.has(row.accommodation_unit_id) && !seenExtra.has(row.accommodation_unit_id)) {
         seenExtra.add(row.accommodation_unit_id);
-        rows.push({ id: row.accommodation_unit_id, label: row.accommodation_unit_name ?? "Room" });
+        rows.push({ id: row.accommodation_unit_id, label: row.accommodation_unit_name ?? "Room", group: "Other" });
       }
     }
     if (coveringDay.some((r) => !r.accommodation_unit_id)) {
-      rows.push({ id: "__unassigned__", label: "Unassigned" });
+      rows.push({ id: "__unassigned__", label: "Unassigned", group: "Other" });
     }
     return rows;
-  }, [units, coveringDay]);
+  }, [units, coveringDay, categories]);
 
   const rowsToShow = useMemo(() => {
     const base = roomFilter === "all" ? unitRows : unitRows.filter((r) => r.id === roomFilter);
@@ -303,7 +313,19 @@ export function DayView({ open, onClose, date, token }: Props) {
             {rowsToShow.length === 0 ? (
               <div className="p-6 text-sm text-muted">{t("dayview.noRooms")}</div>
             ) : (
-              rowsToShow.map((room) => {
+              (() => {
+                const groups: { name: string; rows: typeof rowsToShow }[] = [];
+                for (const row of rowsToShow) {
+                  const g = groups[groups.length - 1];
+                  if (!g || g.name !== row.group) groups.push({ name: row.group, rows: [row] });
+                  else g.rows.push(row);
+                }
+                return groups.flatMap((group) => [
+                  <div key={`group-${group.name}`} className="grid border-b border-line/70 bg-canvas/50" style={{ gridTemplateColumns: "180px 1fr" }}>
+                    <div className="sticky left-0 z-10 border-r border-line bg-canvas/70 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">{group.name}</div>
+                    <div className="px-3 py-1.5 text-[11px] text-muted">{group.rows.length} room{group.rows.length === 1 ? "" : "s"}</div>
+                  </div>,
+                  ...group.rows.map((room) => {
                 const roomRes = filtered.filter((r) => (r.accommodation_unit_id ?? "__unassigned__") === room.id);
                 // simple lane packing for overlaps
                 const lanes: Reservation[][] = [];
@@ -391,7 +413,9 @@ export function DayView({ open, onClose, date, token }: Props) {
                     </div>
                   </div>
                 );
-              })
+              }),
+                ]);
+              })()
             )}
           </div>
         </div>
