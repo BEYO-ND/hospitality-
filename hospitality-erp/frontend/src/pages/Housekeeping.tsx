@@ -256,6 +256,7 @@ export function Housekeeping({ token }: Props) {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted">{(tasks.data ?? []).length} task{(tasks.data ?? []).length === 1 ? "" : "s"}</span>
+            <span className="text-xs text-muted">· {(units.data ?? []).filter((u) => u.status === "dirty").length} dirty rooms</span>
             <div role="group" aria-label="Task view" className="flex gap-1">
               <Button
                 variant={taskView === "table" ? "default" : "secondary"}
