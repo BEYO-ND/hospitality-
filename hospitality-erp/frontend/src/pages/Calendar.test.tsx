@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import { listReservations } from "../api";
 import { Calendar } from "./Calendar";
@@ -12,7 +12,7 @@ function iso(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-test("renders the weekday headers and booked day counts", async () => {
+test("renders the weekday headers, reservation chips and the selected day detail", async () => {
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth(), 1);
   const end = new Date(now.getFullYear(), now.getMonth() + 1, 1);
@@ -25,6 +25,7 @@ test("renders the weekday headers and booked day counts", async () => {
       check_out_date: iso(end),
       total_amount: "0.0000",
       accommodation_unit_id: null,
+      guest_name: "Amina Perera",
     },
   ]);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -37,7 +38,10 @@ test("renders the weekday headers and booked day counts", async () => {
   for (const weekday of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) {
     expect(await screen.findByText(weekday)).toBeInTheDocument();
   }
-  await waitFor(() => {
-    expect(screen.getAllByText("1").length).toBeGreaterThan(0);
-  });
+  expect((await screen.findAllByText("RSV-1")).length).toBeGreaterThan(0);
+  expect(screen.getByText("Occupied")).toBeInTheDocument();
+  expect(screen.getByText("Available")).toBeInTheDocument();
+  expect(await screen.findByText("Selected day")).toBeInTheDocument();
+  const chips = await screen.findAllByText("RSV-1");
+  expect(chips.length).toBeGreaterThan(0);
 });
