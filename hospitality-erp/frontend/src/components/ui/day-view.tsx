@@ -506,6 +506,7 @@ export function DayView({ open, onClose, date, token }: Props) {
               );
             })()}
             <div className="flex flex-wrap gap-2 border-t border-line/70 pt-3">
+              <Button variant="secondary" onClick={() => { window.location.hash = `reservations?reservation=${selected.id}`; }}>Open in Bookings</Button>
               {selected.status_code === "confirmed" && (
                 <Button onClick={() => actionMutation.mutate({ id: selected.id, action: "check-in" })} disabled={actionMutation.isPending}>Check in</Button>
               )}
