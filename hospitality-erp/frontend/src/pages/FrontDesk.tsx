@@ -85,9 +85,12 @@ export function FrontDesk({ token, onNavigate }: Props) {
   const inHouse = filteredReservations.filter((row) => row.status_code === "checked_in");
   const departures = inHouse.filter((row) => row.check_out_date === selectedDate);
   const stayOvers = inHouse.filter((row) => row.check_out_date !== selectedDate);
-  const totalUnits = (units.data ?? []).filter((u) => !selectedProperty || u.property_id === selectedProperty).length;
+  const scopedUnits = (units.data ?? []).filter((u) => !selectedProperty || u.property_id === selectedProperty);
+  const totalUnits = scopedUnits.length;
   const occupiedUnits = new Set(inHouse.map((r) => r.accommodation_unit_id).filter(Boolean)).size;
   const availableUnits = Math.max(0, totalUnits - occupiedUnits);
+  const dirtyUnits = scopedUnits.filter((u) => u.status === "dirty").length;
+  const cleanUnits = scopedUnits.filter((u) => u.status === "clean" || u.status === "inspected").length;
 
   const propertyOptions = [
     { value: "", label: t("frontdesk.allProperties") },
@@ -303,6 +306,10 @@ export function FrontDesk({ token, onNavigate }: Props) {
         <div className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm transition-colors hover:border-brand/40">
           <Building2 size={16} aria-hidden="true" className="text-muted" />
           <span className="font-semibold text-ink">{occupiedUnits}/{totalUnits || "—"} Occupied · {availableUnits} Available</span>
+        </div>
+        <div className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-sm transition-colors hover:border-brand/40">
+          <BedDouble size={16} aria-hidden="true" className="text-muted" />
+          <span className="font-semibold text-ink">{cleanUnits} Clean/Inspected · {dirtyUnits} Dirty</span>
         </div>
       </div>
       )}
