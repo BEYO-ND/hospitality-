@@ -525,6 +525,21 @@ export function Reservations({ token, defaultPropertyId }: Props) {
         </button>
       </div>
 
+      {tab === "reservations" && !reservations.error && (() => {
+        const today = todayIso();
+        const rows = reservations.data ?? [];
+        const arrivals = rows.filter((r) => r.check_in_date === today && ["tentative", "confirmed"].includes(r.status_code)).length;
+        const departures = rows.filter((r) => r.check_out_date === today && r.status_code === "checked_in").length;
+        const inHouse = rows.filter((r) => r.status_code === "checked_in").length;
+        return (
+          <div className="mb-4 flex flex-wrap gap-2">
+            <span className="inline-flex items-center rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted">Today: <span className="ml-1 font-semibold text-ink">{arrivals} arrivals</span></span>
+            <span className="inline-flex items-center rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted"><span className="font-semibold text-ink">{departures} departures</span></span>
+            <span className="inline-flex items-center rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted"><span className="font-semibold text-ink">{inHouse} in-house</span></span>
+          </div>
+        );
+      })()}
+
       {tab === "website-requests" ? (
         <WebsiteRequestsPanel token={token} />
       ) : null}
