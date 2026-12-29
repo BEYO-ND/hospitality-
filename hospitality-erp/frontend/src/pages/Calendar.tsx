@@ -89,6 +89,11 @@ export function Calendar({ token }: Props) {
 
   const monthLabel = cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" });
   const selectedDate = new Date(selectedIso + "T00:00:00");
+  const monthStart = isoDate(new Date(cursor.getFullYear(), cursor.getMonth(), 1));
+  const monthEnd = isoDate(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1));
+  const monthReservations = reservations.filter((row) => row.check_in_date < monthEnd && row.check_out_date > monthStart);
+  const monthArrivals = reservations.filter((row) => row.check_in_date >= monthStart && row.check_in_date < monthEnd).length;
+  const monthDepartures = reservations.filter((row) => row.check_out_date >= monthStart && row.check_out_date < monthEnd).length;
 
   return (
     <div className="grid gap-4">
@@ -110,6 +115,13 @@ export function Calendar({ token }: Props) {
           </div>
         }
       />
+
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-card border border-line bg-surface px-4 py-3 shadow-card"><p className="text-xs font-medium uppercase tracking-wide text-muted">Stays this month</p><p className="mt-1 text-2xl font-semibold text-ink">{monthReservations.length}</p></div>
+        <div className="rounded-card border border-line bg-surface px-4 py-3 shadow-card"><p className="text-xs font-medium uppercase tracking-wide text-muted">Arrivals</p><p className="mt-1 text-2xl font-semibold text-ink">{monthArrivals}</p></div>
+        <div className="rounded-card border border-line bg-surface px-4 py-3 shadow-card"><p className="text-xs font-medium uppercase tracking-wide text-muted">Departures</p><p className="mt-1 text-2xl font-semibold text-ink">{monthDepartures}</p></div>
+        <div className="rounded-card border border-line bg-surface px-4 py-3 shadow-card"><p className="text-xs font-medium uppercase tracking-wide text-muted">Selected day stays</p><p className="mt-1 text-2xl font-semibold text-ink">{selectedReservations.length}</p></div>
+      </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
