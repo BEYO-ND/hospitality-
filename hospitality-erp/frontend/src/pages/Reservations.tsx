@@ -1170,6 +1170,24 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               No rooms are configured for this property. <a href="#properties?tab=rooms" className="font-medium text-brand-strong underline">Open Properties setup</a> (create rooms first).
             </p>
           )}
+          {(() => {
+            const unitId = watch("accommodation_unit_id");
+            const checkIn = watch("check_in_date");
+            const checkOut = watch("check_out_date");
+            if (!unitId || !checkIn || !checkOut || checkOut <= checkIn) return null;
+            const conflict = (reservations.data ?? []).find((r) =>
+              r.accommodation_unit_id === unitId &&
+              !["cancelled", "no_show", "checked_out"].includes(r.status_code) &&
+              r.check_in_date < checkOut &&
+              r.check_out_date > checkIn,
+            );
+            if (!conflict) return null;
+            return (
+              <p className="rounded-control border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
+                This room already has a reservation ({conflict.code}{conflict.guest_name ? ` · ${conflict.guest_name}` : ""}, {conflict.check_in_date} → {conflict.check_out_date}). Choose another room or adjust dates.
+              </p>
+            );
+          })()}
         </div>
         <div id="reservation-stay" className="grid scroll-mt-24 gap-3">
           <Field label={t("common.status")} error={errors.status_code?.message}>
