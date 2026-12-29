@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, ChevronLeft, ChevronRight, Clock, Search, X } from "lucide-react";
-import { getReservationHistory, listAccommodationCategories, listAccommodationUnits, listFolios, listReservations, reservationAction, type Reservation } from "../../api";
+import { getReservationHistory, listAccommodationCategories, listAccommodationUnits, listFolios, listReservations, reservationAction, updateReservation, type Reservation } from "../../api";
 import { toast } from "./toast";
 import { ConfirmDialog } from "./confirm-dialog";
 import { StatusBadge } from "./badge";
@@ -94,6 +94,7 @@ export function DayView({ open, onClose, date, token }: Props) {
   const [selected, setSelected] = useState<Reservation | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [confirmAction, setConfirmAction] = useState<{ row: Reservation; action: "cancel" | "no-show" } | null>(null);
+  const [pendingMove, setPendingMove] = useState<{ row: Reservation; unitId: string | null; unitLabel: string } | null>(null);
   const qc = useQueryClient();
   const actionMutation = useMutation({
     mutationFn: (payload: { id: string; action: "check-in" | "check-out" | "confirm" | "cancel" | "no-show" }) =>
@@ -105,6 +106,20 @@ export function DayView({ open, onClose, date, token }: Props) {
       setSelected(null);
     },
     onError: (e: Error) => toast(e.message, "error"),
+  });
+  const moveMutation = useMutation({
+    mutationFn: (payload: { row: Reservation; unitId: string | null }) =>
+      updateReservation(token, payload.row.id, { accommodation_unit_id: payload.unitId, version: payload.row.version }),
+    onSuccess: () => {
+      toast("Room updated", "success");
+      void qc.invalidateQueries({ queryKey: ["day-view-reservations"] });
+      void qc.invalidateQueries({ queryKey: ["reservations"] });
+      setPendingMove(null);
+    },
+    onError: (e: Error) => {
+      toast(e.message, "error");
+      setPendingMove(null);
+    },
   });
 
   useEffect(() => {
@@ -350,7 +365,20 @@ export function DayView({ open, onClose, date, token }: Props) {
                     <div className="sticky left-0 z-10 flex items-start border-r border-line bg-surface px-3 py-2 text-sm font-medium text-ink">
                       <span className="truncate" title={room.label}>{room.label}</span>
                     </div>
-                    <div className="relative" style={{ minHeight: rowHeight }}>
+                    <div
+                      className="relative"
+                      style={{ minHeight: rowHeight }}
+                      onDragOver={(e) => { if (e.dataTransfer.types.includes("text/reservation-id")) e.preventDefault(); }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const id = e.dataTransfer.getData("text/reservation-id");
+                        const row = reservations.find((r) => r.id === id);
+                        if (!row) return;
+                        const targetUnitId = room.id === "__unassigned__" ? null : room.id;
+                        if ((row.accommodation_unit_id ?? null) === targetUnitId) return;
+                        setPendingMove({ row, unitId: targetUnitId, unitLabel: room.label });
+                      }}
+                    >
                       <div className="absolute inset-0 grid" style={{ gridTemplateColumns: "repeat(24, minmax(0, 1fr))" }}>
                         {HOURS.map((h) => (
                           <button
@@ -386,9 +414,11 @@ export function DayView({ open, onClose, date, token }: Props) {
                             <button
                               key={row.id}
                               type="button"
+                              draggable
+                              onDragStart={(e) => { e.dataTransfer.setData("text/reservation-id", row.id); e.dataTransfer.effectAllowed = "move"; }}
                               onClick={() => setSelected(row)}
                               className={cn(
-                                "absolute z-10 overflow-hidden rounded-md border px-2 py-1 text-left text-[11px] leading-tight shadow-sm transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                                "absolute z-10 cursor-grab overflow-hidden rounded-md border px-2 py-1 text-left text-[11px] leading-tight shadow-sm transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand active:cursor-grabbing",
                                 statusTone(row.status_code),
                               )}
                               style={{
@@ -420,7 +450,7 @@ export function DayView({ open, onClose, date, token }: Props) {
           </div>
         </div>
 
-        <p className="text-xs text-muted">{t("dayview.timelineNote")}</p>
+        <p className="text-xs text-muted">{t("dayview.timelineNote")} Drag a reservation block to another room row to move it (confirmation required).</p>
       </div>
 
       <Modal
@@ -506,6 +536,16 @@ export function DayView({ open, onClose, date, token }: Props) {
           setConfirmAction(null);
         }}
         onCancel={() => setConfirmAction(null)}
+      />
+      <ConfirmDialog
+        open={pendingMove !== null}
+        title="Move reservation to another room?"
+        description={pendingMove ? `Move ${pendingMove.row.code} (${pendingMove.row.guest_name || "Guest"}) to ${pendingMove.unitLabel}?` : undefined}
+        confirmLabel="Move room"
+        onConfirm={() => {
+          if (pendingMove) moveMutation.mutate({ row: pendingMove.row, unitId: pendingMove.unitId });
+        }}
+        onCancel={() => setPendingMove(null)}
       />
     </Modal>
   );
