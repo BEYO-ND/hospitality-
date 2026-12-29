@@ -898,7 +898,11 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">{t("reservations.detailUnit")}</dt>
-                <dd>{unitLabel(detail.data.accommodation_unit_id)}</dd>
+                <dd>{detail.data.accommodation_unit_name || unitLabel(detail.data.accommodation_unit_id)}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted">Guests</dt>
+                <dd>{detail.data.adults ?? 1} adult{(detail.data.adults ?? 1) === 1 ? "" : "s"}{(detail.data.children ?? 0) > 0 ? `, ${detail.data.children} child${detail.data.children === 1 ? "" : "ren"}` : ""}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">{t("common.total")}</dt>
