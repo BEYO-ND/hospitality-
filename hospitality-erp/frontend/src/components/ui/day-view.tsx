@@ -221,6 +221,7 @@ export function DayView({ open, onClose, date, token }: Props) {
 
   const shiftDay = (delta: number) => setDayIso((cur) => addDaysIsoLocal(cur, delta));
 
+  const occupancyPct = units.length > 0 ? Math.round((occupiedUnitIds.size / units.length) * 100) : 0;
   const summary = [
     { label: t("dayview.totalReservations"), value: String(coveringDay.length) },
     { label: t("dayview.totalGuests"), value: String(coveringDay.reduce((s, r) => s + guestCount(r), 0)) },
@@ -231,6 +232,7 @@ export function DayView({ open, onClose, date, token }: Props) {
     { label: t("dayview.inHouseGuests"), value: String(inHouse.reduce((s, r) => s + guestCount(r), 0)) },
     { label: t("dayview.occupiedRooms"), value: String(occupiedUnitIds.size) },
     { label: t("dayview.availableRooms"), value: String(availableRooms) },
+    { label: "Occupancy", value: `${occupancyPct}%` },
   ];
 
   return (
