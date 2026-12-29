@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, ChevronLeft, ChevronRight, Clock, Search, X } from "lucide-react";
-import { listAccommodationUnits, listReservations, reservationAction, type Reservation } from "../../api";
+import { getReservationHistory, listAccommodationUnits, listFolios, listReservations, reservationAction, type Reservation } from "../../api";
 import { toast } from "./toast";
 import { ConfirmDialog } from "./confirm-dialog";
 import { StatusBadge } from "./badge";
@@ -127,9 +127,20 @@ export function DayView({ open, onClose, date, token }: Props) {
     queryFn: () => listAccommodationUnits(token),
     enabled: open,
   });
+  const foliosQuery = useQuery({
+    queryKey: ["day-view-folios"],
+    queryFn: () => listFolios(token),
+    enabled: open,
+  });
+  const historyQuery = useQuery({
+    queryKey: ["reservation-history", selected?.id],
+    queryFn: () => getReservationHistory(token, selected!.id),
+    enabled: !!selected?.id,
+  });
 
   const reservations = useMemo(() => reservationsQuery.data ?? [], [reservationsQuery.data]);
   const units = useMemo(() => unitsQuery.data ?? [], [unitsQuery.data]);
+  const folios = useMemo(() => foliosQuery.data ?? [], [foliosQuery.data]);
 
   const coveringDay = useMemo(
     () => reservations.filter((row) => row.check_in_date <= dayIso && dayIso < row.check_out_date),
@@ -346,6 +357,9 @@ export function DayView({ open, onClose, date, token }: Props) {
                           const width = ((range.endMin - range.startMin) / (24 * 60)) * 100;
                           const guest = row.guest_name || "Guest";
                           const continuing = range.continuesBefore || range.continuesAfter;
+                          const isArrival = row.check_in_date === dayIso;
+                          const isDeparture = row.check_out_date === addDaysIsoLocal(dayIso, 1);
+                          const stayTag = isArrival && isDeparture ? "IN/OUT" : isArrival ? "ARRIVAL" : isDeparture ? "DEPARTURE" : continuing ? "IN HOUSE" : "STAY";
                           return (
                             <button
                               key={row.id}
@@ -365,7 +379,7 @@ export function DayView({ open, onClose, date, token }: Props) {
                             >
                               <div className="flex items-center justify-between gap-1">
                                 <span className="truncate font-semibold">{guest}</span>
-                                <span className="shrink-0 text-[10px] opacity-80">{continuing ? "↔" : ""}</span>
+                                <span className="shrink-0 rounded bg-surface/70 px-1 text-[9px] font-semibold uppercase tracking-wide opacity-90">{stayTag}</span>
                               </div>
                               <div className="truncate opacity-80">
                                 {row.code} · {row.adults ?? 1}A {(row.children ?? 0) > 0 ? `${row.children}C` : ""} · {fmtHour(range.startMin)}-{fmtHour(range.endMin)}
@@ -409,7 +423,34 @@ export function DayView({ open, onClose, date, token }: Props) {
               <div><dt className="text-xs font-medium uppercase tracking-wide text-muted">{t("dayview.detail.total")}</dt><dd className="text-ink">{selected.total_amount}</dd></div>
               <div><dt className="text-xs font-medium uppercase tracking-wide text-muted">{t("dayview.detail.source")}</dt><dd className="text-ink">{selected.source || "direct"}</dd></div>
             </dl>
-            <p className="text-xs text-muted">Payment breakdown, notes, and reservation history are shown in the reservation/folio records when available.</p>
+            {(() => {
+              const folio = folios.find((f) => f.reservation_code === selected.code);
+              return (
+                <div className="grid gap-3 border-t border-line/70 pt-3">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <div><p className="text-xs font-medium uppercase tracking-wide text-muted">Folio</p><p className="text-ink">{folio ? `${folio.code} · ${folio.status}` : "—"}</p></div>
+                    <div><p className="text-xs font-medium uppercase tracking-wide text-muted">Balance</p><p className="text-ink">{folio?.balance ?? "—"}</p></div>
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted">Reservation history</p>
+                    {historyQuery.isLoading ? (
+                      <p className="mt-1 text-sm text-muted">Loading…</p>
+                    ) : (historyQuery.data ?? []).length === 0 ? (
+                      <p className="mt-1 text-sm text-muted">No history recorded.</p>
+                    ) : (
+                      <ul className="mt-2 grid gap-1.5">
+                        {(historyQuery.data ?? []).slice(0, 6).map((h) => (
+                          <li key={h.id} className="flex items-center justify-between gap-3 rounded-control bg-canvas/40 px-2 py-1.5 text-xs">
+                            <span className="font-medium text-ink">{h.change_type.replaceAll("_", " ")}</span>
+                            <span className="text-muted">{new Date(h.changed_at).toLocaleString()}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
             <div className="flex flex-wrap gap-2 border-t border-line/70 pt-3">
               {selected.status_code === "confirmed" && (
                 <Button onClick={() => actionMutation.mutate({ id: selected.id, action: "check-in" })} disabled={actionMutation.isPending}>Check in</Button>
