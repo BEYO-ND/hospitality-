@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, ChevronLeft, ChevronRight, Clock, Search, X } from "lucide-react";
-import { listAccommodationUnits, listReservations, type Reservation } from "../../api";
+import { listAccommodationUnits, listReservations, reservationAction, type Reservation } from "../../api";
+import { toast } from "./toast";
+import { ConfirmDialog } from "./confirm-dialog";
 import { StatusBadge } from "./badge";
 import { Button } from "./button";
 import { Input } from "./input";
@@ -92,6 +94,19 @@ export function DayView({ open, onClose, date, token, onNavigate }: Props) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Reservation | null>(null);
   const [now, setNow] = useState(() => new Date());
+  const [confirmAction, setConfirmAction] = useState<{ row: Reservation; action: "cancel" | "no-show" } | null>(null);
+  const qc = useQueryClient();
+  const actionMutation = useMutation({
+    mutationFn: (payload: { id: string; action: "check-in" | "check-out" | "confirm" | "cancel" | "no-show" }) =>
+      reservationAction(token, payload.id, payload.action),
+    onSuccess: () => {
+      toast("Reservation updated", "success");
+      void qc.invalidateQueries({ queryKey: ["day-view-reservations"] });
+      void qc.invalidateQueries({ queryKey: ["reservations"] });
+      setSelected(null);
+    },
+    onError: (e: Error) => toast(e.message, "error"),
+  });
 
   useEffect(() => {
     if (open) setDayIso(date);
@@ -394,9 +409,38 @@ export function DayView({ open, onClose, date, token, onNavigate }: Props) {
               <div><dt className="text-xs font-medium uppercase tracking-wide text-muted">{t("dayview.detail.source")}</dt><dd className="text-ink">{selected.source || "direct"}</dd></div>
             </dl>
             <p className="text-xs text-muted">Payment breakdown, notes, and reservation history are shown in the reservation/folio records when available.</p>
+            <div className="flex flex-wrap gap-2 border-t border-line/70 pt-3">
+              {selected.status_code === "confirmed" && (
+                <Button onClick={() => actionMutation.mutate({ id: selected.id, action: "check-in" })} disabled={actionMutation.isPending}>Check in</Button>
+              )}
+              {selected.status_code === "checked_in" && (
+                <Button onClick={() => actionMutation.mutate({ id: selected.id, action: "check-out" })} disabled={actionMutation.isPending}>Check out</Button>
+              )}
+              {selected.status_code === "tentative" && (
+                <Button onClick={() => actionMutation.mutate({ id: selected.id, action: "confirm" })} disabled={actionMutation.isPending}>Confirm</Button>
+              )}
+              {(selected.status_code === "tentative" || selected.status_code === "confirmed") && (
+                <Button variant="danger" onClick={() => setConfirmAction({ row: selected, action: "cancel" })} disabled={actionMutation.isPending}>Cancel</Button>
+              )}
+              {selected.status_code === "confirmed" && (
+                <Button variant="secondary" onClick={() => setConfirmAction({ row: selected, action: "no-show" })} disabled={actionMutation.isPending}>No show</Button>
+              )}
+            </div>
           </div>
         )}
       </Modal>
+      <ConfirmDialog
+        open={confirmAction !== null}
+        title={confirmAction?.action === "cancel" ? "Cancel reservation?" : "Mark as no-show?"}
+        description="This action updates the reservation status."
+        confirmLabel={confirmAction?.action === "cancel" ? "Cancel reservation" : "Mark no-show"}
+        confirmVariant="danger"
+        onConfirm={() => {
+          if (confirmAction) actionMutation.mutate({ id: confirmAction.row.id, action: confirmAction.action });
+          setConfirmAction(null);
+        }}
+        onCancel={() => setConfirmAction(null)}
+      />
     </Modal>
   );
 }
