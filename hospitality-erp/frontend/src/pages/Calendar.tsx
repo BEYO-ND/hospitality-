@@ -95,6 +95,7 @@ export function Calendar({ token }: Props) {
         </span>
       </div>
       <div className="overflow-x-auto rounded-card border border-line bg-surface shadow-card">
+        <div className="px-3 pt-3 text-sm font-medium text-ink">{cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</div>
         <table className="w-full border-collapse text-sm">
           <caption className="sr-only">{cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</caption>
           <thead>
@@ -165,9 +166,15 @@ export function Calendar({ token }: Props) {
               <li key={row.id} className="rounded-card border border-line bg-canvas/40 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium text-ink">{row.code}</span>
-                  <span className="text-xs text-muted">{row.check_in_date} → {row.check_out_date}</span>
+                  <span className="text-xs text-muted">
+                    {row.check_in_date} → {row.check_out_date}
+                  </span>
                 </div>
-                <p className="mt-1 text-sm text-muted">{row.guest_name || "—"}</p>
+                <p className="mt-1 text-sm text-muted">
+                  {row.guest_name || "—"} · {row.adults ?? 1} adult{(row.adults ?? 1) === 1 ? "" : "s"}
+                  {(row.children ?? 0) > 0 ? `, ${row.children} child${row.children === 1 ? "" : "ren"}` : ""}
+                </p>
+                <p className="text-xs text-muted">{row.total_amount ? `Total ${row.total_amount}` : ""}</p>
               </li>
             ))}
           </ul>

@@ -44,6 +44,8 @@ class ReservationOut(ApiModel):
     accommodation_unit_id: uuid.UUID | None
     total_amount: Decimal
     version: int
+    adults: int = 1
+    children: int = 0
 
 
 class ReservationAction(ApiModel):

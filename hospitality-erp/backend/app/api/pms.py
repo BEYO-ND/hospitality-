@@ -58,6 +58,8 @@ def _out(row: Reservation, *, guest: GuestProfile | None = None, prop: Property 
         accommodation_unit_id=row.accommodation_unit_id,
         total_amount=row.total_amount,
         version=row.version,
+        adults=row.adults,
+        children=row.children,
     )
 
 

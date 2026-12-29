@@ -26,6 +26,8 @@ test("renders the weekday headers, reservation chips and the selected day detail
       total_amount: "0.0000",
       accommodation_unit_id: null,
       guest_name: "Amina Perera",
+      adults: 2,
+      children: 1,
     },
   ]);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -42,6 +44,7 @@ test("renders the weekday headers, reservation chips and the selected day detail
   expect(screen.getByText("Occupied")).toBeInTheDocument();
   expect(screen.getByText("Available")).toBeInTheDocument();
   expect(await screen.findByText("Selected day")).toBeInTheDocument();
+  expect(await screen.findByText(/2 adults, 1 child/)).toBeInTheDocument();
   const chips = await screen.findAllByText("RSV-1");
   expect(chips.length).toBeGreaterThan(0);
 });

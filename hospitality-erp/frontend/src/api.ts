@@ -27,6 +27,8 @@ export interface Reservation {
   accommodation_unit_id: string | null;
   total_amount: string;
   version?: number;
+  adults?: number;
+  children?: number;
 }
 
 export interface FolioLineDetail {
