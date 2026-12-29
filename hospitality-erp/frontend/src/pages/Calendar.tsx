@@ -84,6 +84,8 @@ export function Calendar({ token }: Props) {
     () => reservations.filter((row) => row.check_in_date <= selectedIso && selectedIso < row.check_out_date),
     [reservations, selectedIso],
   );
+  const selectedArrivals = useMemo(() => reservations.filter((row) => row.check_in_date === selectedIso), [reservations, selectedIso]);
+  const selectedDepartures = useMemo(() => reservations.filter((row) => row.check_out_date === selectedIso), [reservations, selectedIso]);
 
   const monthLabel = cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" });
   const selectedDate = new Date(selectedIso + "T00:00:00");
@@ -144,6 +146,8 @@ export function Calendar({ token }: Props) {
                       {week.map((day) => {
                         const iso = isoDate(day);
                         const covering = reservations.filter((row) => row.check_in_date <= iso && iso < row.check_out_date);
+                        const arrivalsCount = reservations.filter((row) => row.check_in_date === iso).length;
+                        const departuresCount = reservations.filter((row) => row.check_out_date === iso).length;
                         const shown = covering.slice(0, MAX_CHIPS);
                         const extra = covering.length - shown.length;
                         const isToday = iso === today;
@@ -174,11 +178,15 @@ export function Calendar({ token }: Props) {
                               >
                                 {day.getDate()}
                               </button>
-                              {covering.length > 0 && (
-                                <span className="rounded-full bg-canvas px-2 py-0.5 text-[10px] font-semibold text-muted ring-1 ring-inset ring-line">
-                                  {covering.length}
-                                </span>
-                              )}
+                              <div className="flex items-center gap-1">
+                                {arrivalsCount > 0 && <span className="rounded-full bg-success/10 px-1.5 py-0.5 text-[10px] font-semibold text-success" title="Arrivals">+{arrivalsCount}</span>}
+                                {departuresCount > 0 && <span className="rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold text-warning" title="Departures">-{departuresCount}</span>}
+                                {covering.length > 0 && (
+                                  <span className="rounded-full bg-canvas px-2 py-0.5 text-[10px] font-semibold text-muted ring-1 ring-inset ring-line">
+                                    {covering.length}
+                                  </span>
+                                )}
+                              </div>
                             </div>
 
                             <div className="mt-2 grid gap-1">
@@ -229,7 +237,7 @@ export function Calendar({ token }: Props) {
                   <p className="text-sm font-semibold text-ink">
                     {selectedDate.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
                   </p>
-                  <p className="mt-1 text-xs text-muted">{selectedReservations.length} reservation{selectedReservations.length === 1 ? "" : "s"}</p>
+                  <p className="mt-1 text-xs text-muted">{selectedReservations.length} in-house · {selectedArrivals.length} arrival{selectedArrivals.length === 1 ? "" : "s"} · {selectedDepartures.length} departure{selectedDepartures.length === 1 ? "" : "s"}</p>
                 </div>
                 <Button variant="secondary" onClick={() => setDayViewOpen(true)}>
                   <Clock3 size={14} aria-hidden="true" />
