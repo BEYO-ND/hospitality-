@@ -949,6 +949,19 @@ export function Reservations({ token, defaultPropertyId }: Props) {
                         ))}
                     </Select>
                   </Field>
+                  {(() => {
+                    const unitId = roomChangeUnit || detail.data.accommodation_unit_id || "";
+                    if (!unitId) return null;
+                    const conflict = (reservations.data ?? []).find((r) =>
+                      r.id !== detail.data.id &&
+                      r.accommodation_unit_id === unitId &&
+                      !["cancelled", "no_show", "checked_out"].includes(r.status_code) &&
+                      r.check_in_date < detail.data.check_out_date &&
+                      r.check_out_date > detail.data.check_in_date,
+                    );
+                    if (!conflict) return null;
+                    return <p className="rounded-control border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">Room conflict: {conflict.code}{conflict.guest_name ? ` · ${conflict.guest_name}` : ""} ({conflict.check_in_date} → {conflict.check_out_date}). Choose another room.</p>;
+                  })()}
                   <Button
                     variant="secondary"
                     disabled={roomChange.isPending}
