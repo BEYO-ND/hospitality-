@@ -243,6 +243,7 @@ export function Housekeeping({ token }: Props) {
           </Button>
           {roomStatus.data && (
             <span className="flex items-center gap-2 text-sm">
+              <span className="font-medium text-ink">{(units.data ?? []).find((u) => u.id === lookedUpUnit)?.name || (units.data ?? []).find((u) => u.id === lookedUpUnit)?.code || ""}</span>
               {t("housekeeping.statusLabel")} <StatusBadge status={roomStatus.data.status_code} />
             </span>
           )}
@@ -253,21 +254,24 @@ export function Housekeeping({ token }: Props) {
       <Section
         title={t("housekeeping.tasks")}
         actions={
-          <div role="group" aria-label="Task view" className="flex gap-1">
-            <Button
-              variant={taskView === "table" ? "default" : "secondary"}
-              className="min-h-11 px-3 text-xs sm:min-h-10"
-              onClick={() => setTaskView("table")}
-            >
-              {t("housekeeping.viewTable")}
-            </Button>
-            <Button
-              variant={taskView === "board" ? "default" : "secondary"}
-              className="min-h-11 px-3 text-xs sm:min-h-10"
-              onClick={() => setTaskView("board")}
-            >
-              {t("housekeeping.viewBoard")}
-            </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted">{(tasks.data ?? []).length} task{(tasks.data ?? []).length === 1 ? "" : "s"}</span>
+            <div role="group" aria-label="Task view" className="flex gap-1">
+              <Button
+                variant={taskView === "table" ? "default" : "secondary"}
+                className="min-h-11 px-3 text-xs sm:min-h-10"
+                onClick={() => setTaskView("table")}
+              >
+                {t("housekeeping.viewTable")}
+              </Button>
+              <Button
+                variant={taskView === "board" ? "default" : "secondary"}
+                className="min-h-11 px-3 text-xs sm:min-h-10"
+                onClick={() => setTaskView("board")}
+              >
+                {t("housekeeping.viewBoard")}
+              </Button>
+            </div>
           </div>
         }
       >
