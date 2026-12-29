@@ -29,6 +29,7 @@ import { EmptyState } from "../components/feedback/empty-state";
 import { ErrorState } from "../components/feedback/error-state";
 import { Skeleton } from "../components/ui/skeleton";
 import { formatDateTime } from "../lib/format";
+import { t } from "../i18n/messages";
 
 interface Props {
   token: string;
@@ -79,7 +80,7 @@ export function Integrations({ token }: Props) {
   const createMap = useMutation({
     mutationFn: () => createChannelMapping(token, { ...mapForm }),
     onSuccess: () => {
-      toast("Mapping saved", "success");
+      toast(t("integrations.mappingSaved"), "success");
       setMapForm((m) => ({ ...m, local_entity_id: "", external_entity_id: "", external_entity_name: "" }));
       void queryClient.invalidateQueries({ queryKey: ["channel-mappings"] });
     },
@@ -89,7 +90,7 @@ export function Integrations({ token }: Props) {
   const processJobs = useMutation({
     mutationFn: () => processChannelSyncJobs(token),
     onSuccess: () => {
-      toast("Channel sync jobs processed", "success");
+      toast(t("integrations.jobsProcessed"), "success");
       void queryClient.invalidateQueries({ queryKey: ["channel-sync-jobs"] });
     },
     onError: (err: Error) => toast(err.message, "error"),
@@ -116,7 +117,7 @@ export function Integrations({ token }: Props) {
       });
     },
     onSuccess: (row) => {
-      toast("Website connection created", "success");
+      toast(t("integrations.created"), "success");
       setCreateOpen(false);
       setForm(emptyForm);
       if (row.api_key) setRevealedKey({ name: row.name, key: row.api_key });
@@ -128,7 +129,7 @@ export function Integrations({ token }: Props) {
   const rotate = useMutation({
     mutationFn: (id: string) => rotateWebsiteConnectionKey(token, id),
     onSuccess: (row) => {
-      toast("API key rotated", "success");
+      toast(t("integrations.keyRotated"), "success");
       if (row.api_key) setRevealedKey({ name: row.name, key: row.api_key });
       void queryClient.invalidateQueries({ queryKey: ["website-connections"] });
     },
@@ -138,7 +139,7 @@ export function Integrations({ token }: Props) {
   const toggleStatus = useMutation({
     mutationFn: (row: WebsiteConnectionRow) => updateWebsiteConnection(token, row.id, { status: row.status === "active" ? "disabled" : "active" }),
     onSuccess: () => {
-      toast("Connection updated", "success");
+      toast(t("integrations.updated"), "success");
       void queryClient.invalidateQueries({ queryKey: ["website-connections"] });
     },
     onError: (err: Error) => toast(err.message, "error"),
@@ -149,14 +150,14 @@ export function Integrations({ token }: Props) {
   return (
     <div className="grid gap-6">
       <PageHeader
-        title="Integrations"
-        subtitle="Connect property websites and future channel APIs to Hospitality Plus with secure, tenant-scoped access."
+        title={t("integrations.title")}
+        subtitle={t("integrations.subtitle")}
         actions={
           <div className="flex flex-wrap gap-2">
-            <a href="#reservations?tab=website-requests" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/50">Open Website Requests</a>
+            <a href="#reservations?tab=website-requests" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/50">{t("integrations.openRequests")}</a>
             <Button onClick={() => setCreateOpen(true)}>
               <Plus size={15} aria-hidden="true" />
-              Add website connection
+              {t("integrations.addConnection")}
             </Button>
           </div>
         }
@@ -169,9 +170,9 @@ export function Integrations({ token }: Props) {
               <KeyRound size={16} aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-ink">New API key (shown once)</p>
+              <p className="text-sm font-semibold text-ink">{t("integrations.newKeyTitle")}</p>
               <p className="mt-1 text-sm text-muted">
-                Copy this key now for <span className="font-medium text-ink">{revealedKey.name}</span>. For security, it won’t be shown again.
+                {t("integrations.newKeyBody", { name: revealedKey.name })}
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <code className="max-w-full break-all rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink">{revealedKey.key}</code>
@@ -179,13 +180,13 @@ export function Integrations({ token }: Props) {
                   variant="secondary"
                   onClick={async () => {
                     await navigator.clipboard.writeText(revealedKey.key);
-                    toast("API key copied", "success");
+                    toast(t("integrations.keyCopied"), "success");
                   }}
                 >
                   <Copy size={14} aria-hidden="true" />
-                  Copy key
+                  {t("integrations.copyKey")}
                 </Button>
-                <Button variant="ghost" onClick={() => setRevealedKey(null)}>Dismiss</Button>
+                <Button variant="ghost" onClick={() => setRevealedKey(null)}>{t("integrations.dismiss")}</Button>
               </div>
             </div>
           </div>
@@ -193,63 +194,63 @@ export function Integrations({ token }: Props) {
       )}
 
       <div className="grid gap-4 md:grid-cols-3">
-        <InfoCard icon={<Globe size={16} />} title="Website booking engine" text="Receive direct booking requests from your property website into PMS." />
-        <InfoCard icon={<ShieldCheck size={16} />} title="Secure by design" text="Each connection uses a scoped API key, origin checks, and server-side validation." />
-        <InfoCard icon={<PlugZap size={16} />} title="Channel-ready foundation" text="Mappings and sync jobs are ready for OTA/channel-manager adapters." />
+        <InfoCard icon={<Globe size={16} />} title={t("integrations.info.website.title")} text={t("integrations.info.website.text")} />
+        <InfoCard icon={<ShieldCheck size={16} />} title={t("integrations.info.secure.title")} text={t("integrations.info.secure.text")} />
+        <InfoCard icon={<PlugZap size={16} />} title={t("integrations.info.channel.title")} text={t("integrations.info.channel.text")} />
       </div>
 
-      <Section title="Website booking connections" actions={<span className="type-caption text-muted">{connections.data?.length ?? 0} connection{(connections.data?.length ?? 0) === 1 ? "" : "s"}</span>}>
+      <Section title={t("integrations.connections")} actions={<span className="type-caption text-muted">{(connections.data?.length ?? 0) === 1 ? t("integrations.connectionsCount.one", { count: connections.data?.length ?? 0 }) : t("integrations.connectionsCount.other", { count: connections.data?.length ?? 0 })}</span>}>
         {connections.isLoading ? (
           <div className="space-y-2">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
         ) : connections.error ? (
           <ErrorState message={connections.error.message} onRetry={() => void connections.refetch()} />
         ) : (connections.data?.length ?? 0) === 0 ? (
-          <EmptyState title="No website connections yet" description="Create a connection for a property website to receive reservation requests directly into Hospitality Plus." action={<Button onClick={() => setCreateOpen(true)}><Plus size={14} /> Add connection</Button>} />
+          <EmptyState title={t("integrations.noConnectionsTitle")} description={t("integrations.noConnectionsDescription")} action={<Button onClick={() => setCreateOpen(true)}><Plus size={14} /> {t("integrations.addConnectionCta")}</Button>} />
         ) : (
           <DataTable<WebsiteConnectionRow>
             storageKey="integrations-connections"
             rows={connections.data ?? []}
             rowKey={(r) => r.id}
             columns={[
-              { key: "property", header: "Property", render: (r) => <div className="min-w-0"><p className="font-medium text-ink">{r.property_name || "Property"}</p><p className="text-xs text-muted">{r.name}</p></div> },
-              { key: "domain", header: "Website / Origin", render: (r) => <div className="text-sm text-muted"><p>{r.website_domain || "—"}</p>{r.allowed_origins?.length ? <p className="text-xs">{r.allowed_origins.length} allowed origin{r.allowed_origins.length === 1 ? "" : "s"}</p> : <p className="text-xs">No origin restriction</p>}</div> },
-              { key: "mode", header: "Booking mode", render: (r) => <span className="inline-flex rounded-full bg-canvas px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-line">{labelMode(r.booking_mode)}</span> },
-              { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
-              { key: "key", header: "API key", render: (r) => <span className="font-mono text-xs text-muted">{r.api_key_prefix}••••</span> },
-              { key: "last", header: "Last used", render: (r) => <span className="text-sm text-muted">{r.last_used_at ? formatDateTime(r.last_used_at) : "Never"}</span> },
+              { key: "property", header: t("integrations.col.property"), render: (r) => <div className="min-w-0"><p className="font-medium text-ink">{r.property_name || t("integrations.localProperty")}</p><p className="text-xs text-muted">{r.name}</p></div> },
+              { key: "domain", header: t("integrations.col.origin"), render: (r) => <div className="text-sm text-muted"><p>{r.website_domain || "—"}</p>{r.allowed_origins?.length ? <p className="text-xs">{r.allowed_origins.length === 1 ? t("integrations.allowedOrigins.one", { count: r.allowed_origins.length }) : t("integrations.allowedOrigins.other", { count: r.allowed_origins.length })}</p> : <p className="text-xs">{t("integrations.noOrigin")}</p>}</div> },
+              { key: "mode", header: t("integrations.col.mode"), render: (r) => <span className="inline-flex rounded-full bg-canvas px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-line">{labelMode(r.booking_mode)}</span> },
+              { key: "status", header: t("integrations.col.status"), render: (r) => <StatusBadge status={r.status} /> },
+              { key: "key", header: t("integrations.col.apiKey"), render: (r) => <span className="font-mono text-xs text-muted">{r.api_key_prefix}••••</span> },
+              { key: "last", header: t("integrations.col.lastUsed"), render: (r) => <span className="text-sm text-muted">{r.last_used_at ? formatDateTime(r.last_used_at) : t("integrations.never")}</span> },
               { key: "actions", header: "", render: (r) => (
                 <div className="flex items-center justify-end gap-1">
-                  <Button variant="ghost" className="text-xs" onClick={() => rotate.mutate(r.id)} disabled={rotate.isPending}><RefreshCw size={13} /> Rotate key</Button>
-                  <Button variant="ghost" className="text-xs" onClick={() => toggleStatus.mutate(r)} disabled={toggleStatus.isPending}>{r.status === "active" ? "Disable" : "Enable"}</Button>
+                  <Button variant="ghost" className="text-xs" onClick={() => rotate.mutate(r.id)} disabled={rotate.isPending}><RefreshCw size={13} /> {t("integrations.rotateKey")}</Button>
+                  <Button variant="ghost" className="text-xs" onClick={() => toggleStatus.mutate(r)} disabled={toggleStatus.isPending}>{r.status === "active" ? t("integrations.disable") : t("integrations.enable")}</Button>
                 </div>
               ) },
             ]}
           />
         )}
       </Section>
-      <Section title="Channel mappings" actions={<span className="type-caption text-muted">Provider-agnostic mapping foundation</span>}>
+      <Section title={t("integrations.mappings")} actions={<span className="type-caption text-muted">{t("integrations.mappingsSubtitle")}</span>}>
         <div className="grid gap-4">
           <div className="rounded-control border border-line bg-canvas/60 p-4">
-            <p className="text-sm font-medium text-ink">Add mapping</p>
-            <p className="mt-1 text-xs text-muted">Map local rooms/categories/properties to external OTA or channel-manager IDs when you connect a provider.</p>
+            <p className="text-sm font-medium text-ink">{t("integrations.addMapping")}</p>
+            <p className="mt-1 text-xs text-muted">{t("integrations.addMappingHint")}</p>
             <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              <Field label="Property"><Select value={mapForm.property_id} onChange={(e) => setMapForm({ ...mapForm, property_id: e.target.value })}><option value="">Select property</option>{propertyOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
-              <Field label="Provider"><Select value={mapForm.provider} onChange={(e) => setMapForm({ ...mapForm, provider: e.target.value })}><option value="agoda">Agoda</option><option value="booking_com">Booking.com</option><option value="expedia">Expedia</option><option value="airbnb">Airbnb</option><option value="channex">Channex</option><option value="ical">iCal</option><option value="direct_website">Direct website</option></Select></Field>
-              <Field label="Local entity type"><Select value={mapForm.local_entity_type} onChange={(e) => setMapForm({ ...mapForm, local_entity_type: e.target.value, local_entity_id: "" })}><option value="accommodation_unit">Accommodation unit</option><option value="accommodation_category">Accommodation category</option><option value="property">Property</option></Select></Field>
-              <Field label="Local entity">
+              <Field label={t("integrations.field.property")}><Select value={mapForm.property_id} onChange={(e) => setMapForm({ ...mapForm, property_id: e.target.value })}><option value="">{t("integrations.selectProperty")}</option>{propertyOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
+              <Field label={t("integrations.field.provider")}><Select value={mapForm.provider} onChange={(e) => setMapForm({ ...mapForm, provider: e.target.value })}><option value="agoda">Agoda</option><option value="booking_com">Booking.com</option><option value="expedia">Expedia</option><option value="airbnb">Airbnb</option><option value="channex">Channex</option><option value="ical">iCal</option><option value="direct_website">Direct website</option></Select></Field>
+              <Field label={t("integrations.field.localEntityType")}><Select value={mapForm.local_entity_type} onChange={(e) => setMapForm({ ...mapForm, local_entity_type: e.target.value, local_entity_id: "" })}><option value="accommodation_unit">{t("integrations.localUnit")}</option><option value="accommodation_category">{t("integrations.localCategory")}</option><option value="property">{t("integrations.localProperty")}</option></Select></Field>
+              <Field label={t("integrations.field.localEntity")}>
                 <Select value={mapForm.local_entity_id} onChange={(e) => setMapForm({ ...mapForm, local_entity_id: e.target.value })}>
-                  <option value="">Select local entity</option>
+                  <option value="">{t("integrations.selectLocalEntity")}</option>
                   {mapForm.local_entity_type === "property" && (properties.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   {mapForm.local_entity_type === "accommodation_unit" && (units.data ?? []).filter((u) => !mapForm.property_id || u.property_id === mapForm.property_id).map((u) => <option key={u.id} value={u.id}>{u.name || u.code}</option>)}
                   {mapForm.local_entity_type === "accommodation_category" && (categories.data ?? []).filter((c) => !mapForm.property_id || c.property_id === mapForm.property_id).map((c) => <option key={c.id} value={c.id}>{c.name || c.code}</option>)}
                 </Select>
               </Field>
-              <Field label="External entity type"><Input value={mapForm.external_entity_type} onChange={(e) => setMapForm({ ...mapForm, external_entity_type: e.target.value })} placeholder="room_type / property / rate_plan" /></Field>
-              <Field label="External entity ID"><Input value={mapForm.external_entity_id} onChange={(e) => setMapForm({ ...mapForm, external_entity_id: e.target.value })} placeholder="Provider ID" /></Field>
+              <Field label={t("integrations.field.externalEntityType")}><Input value={mapForm.external_entity_type} onChange={(e) => setMapForm({ ...mapForm, external_entity_type: e.target.value })} placeholder={t("integrations.externalTypePlaceholder")} /></Field>
+              <Field label={t("integrations.field.externalEntityId")}><Input value={mapForm.external_entity_id} onChange={(e) => setMapForm({ ...mapForm, external_entity_id: e.target.value })} placeholder={t("integrations.externalIdPlaceholder")} /></Field>
             </div>
             <div className="mt-4 flex justify-end">
               <Button onClick={() => createMap.mutate()} disabled={createMap.isPending || !mapForm.property_id || !mapForm.local_entity_id || !mapForm.external_entity_id}>
-                {createMap.isPending ? "Saving..." : "Save mapping"}
+                {createMap.isPending ? t("integrations.saving") : t("integrations.saveMapping")}
               </Button>
             </div>
           </div>
@@ -260,8 +261,8 @@ export function Integrations({ token }: Props) {
               rows={mappings.data ?? []}
               rowKey={(r) => r.id}
               columns={[
-                { key: "provider", header: "Provider", render: (r) => <span className="font-medium text-ink capitalize">{String(r.provider).replaceAll("_", " ")}</span> },
-                { key: "local", header: "Local", render: (r) => {
+                { key: "provider", header: t("integrations.col.provider"), render: (r) => <span className="font-medium text-ink capitalize">{String(r.provider).replaceAll("_", " ")}</span> },
+                { key: "local", header: t("integrations.col.local"), render: (r) => {
                   const localId = String(r.local_entity_id);
                   const name =
                     r.local_entity_type === "property" ? (properties.data ?? []).find((p) => p.id === localId)?.name :
@@ -270,97 +271,97 @@ export function Integrations({ token }: Props) {
                     undefined;
                   return <span className="text-sm text-muted">{String(r.local_entity_type).replaceAll("_", " ")} · <span className="font-medium text-ink">{name || `ID ${localId.slice(0, 8)}`}</span></span>;
                 } },
-                { key: "external", header: "External", render: (r) => <span className="text-sm text-muted">{r.external_entity_type} · <span className="font-medium text-ink">{r.external_entity_id}</span></span> },
-                { key: "dir", header: "Direction", render: (r) => <span className="text-sm text-muted">{r.direction}</span> },
+                { key: "external", header: t("integrations.col.external"), render: (r) => <span className="text-sm text-muted">{r.external_entity_type} · <span className="font-medium text-ink">{r.external_entity_id}</span></span> },
+                { key: "dir", header: t("integrations.col.direction"), render: (r) => <span className="text-sm text-muted">{r.direction}</span> },
               ]}
             />
           ) : (
-            <p className="text-sm text-muted">No mappings yet. Add mappings when connecting OTA or channel-manager APIs.</p>
+            <p className="text-sm text-muted">{t("integrations.noMappings")}</p>
           )}
         </div>
       </Section>
 
-      <Section title="Channel sync jobs" actions={<Button variant="secondary" onClick={() => processJobs.mutate()} disabled={processJobs.isPending}><RefreshCw size={14} /> Process pending</Button>}>
+      <Section title={t("integrations.syncJobs")} actions={<Button variant="secondary" onClick={() => processJobs.mutate()} disabled={processJobs.isPending}><RefreshCw size={14} /> {t("integrations.processPending")}</Button>}>
         {syncJobs.isLoading ? (
           <div className="space-y-2">{[1, 2].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
         ) : syncJobs.error ? (
           <ErrorState message={syncJobs.error.message} onRetry={() => void syncJobs.refetch()} />
         ) : (syncJobs.data?.length ?? 0) === 0 ? (
-          <EmptyState title="No sync jobs yet" description="When channel adapters are connected, reservation and availability changes will be queued here for reliable delivery." />
+          <EmptyState title={t("integrations.noJobsTitle")} description={t("integrations.noJobsDescription")} />
         ) : (
           <DataTable
             storageKey="integrations-sync-jobs"
             rows={(syncJobs.data ?? []).slice(0, 20)}
             rowKey={(r) => r.id}
             columns={[
-              { key: "provider", header: "Provider", render: (r) => <span className="text-sm font-medium text-ink capitalize">{r.provider.replaceAll("_", " ")}</span> },
-              { key: "resource", header: "Resource", render: (r) => <span className="text-sm text-muted">{r.resource_type}{r.resource_id ? ` · ${r.resource_id.slice(0, 8)}` : ""}</span> },
-              { key: "dir", header: "Direction", render: (r) => <span className="text-sm text-muted">{r.direction}</span> },
-              { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
-              { key: "attempts", header: "Attempts", render: (r) => <span className="text-sm text-muted">{r.attempts}</span> },
-              { key: "err", header: "Last error", render: (r) => <span className="text-xs text-muted">{r.last_error || "—"}</span> },
+              { key: "provider", header: t("integrations.col.provider"), render: (r) => <span className="text-sm font-medium text-ink capitalize">{r.provider.replaceAll("_", " ")}</span> },
+              { key: "resource", header: t("integrations.col.resource"), render: (r) => <span className="text-sm text-muted">{r.resource_type}{r.resource_id ? ` · ${r.resource_id.slice(0, 8)}` : ""}</span> },
+              { key: "dir", header: t("integrations.col.direction"), render: (r) => <span className="text-sm text-muted">{r.direction}</span> },
+              { key: "status", header: t("integrations.col.status"), render: (r) => <StatusBadge status={r.status} /> },
+              { key: "attempts", header: t("integrations.col.attempts"), render: (r) => <span className="text-sm text-muted">{r.attempts}</span> },
+              { key: "err", header: t("integrations.col.lastError"), render: (r) => <span className="text-xs text-muted">{r.last_error || "—"}</span> },
             ]}
           />
         )}
       </Section>
 
-      <Section title="How it works" actions={null}>
+      <Section title={t("integrations.howItWorks")} actions={null}>
         <div className="grid gap-3 md:grid-cols-3 text-sm">
-          <StepCard icon={<Globe size={16} />} title="1. Connect a website" text="Create a connection for the property, choose the booking mode, and copy the API key." />
-          <StepCard icon={<Link2 size={16} />} title="2. Website sends requests" text="Your website calls the public booking API to check availability and submit requests securely." />
-          <StepCard icon={<PlugZap size={16} />} title="3. Staff review & confirm" text="Requests appear in Reservations → Website Requests for review, deposit handling, and confirmation." />
+          <StepCard icon={<Globe size={16} />} title={t("integrations.step1.title")} text={t("integrations.step1.text")} />
+          <StepCard icon={<Link2 size={16} />} title={t("integrations.step2.title")} text={t("integrations.step2.text")} />
+          <StepCard icon={<PlugZap size={16} />} title={t("integrations.step3.title")} text={t("integrations.step3.text")} />
         </div>
       </Section>
 
-      <Modal open={createOpen} title="Add website booking connection" onClose={() => setCreateOpen(false)}>
+      <Modal open={createOpen} title={t("integrations.modal.title")} onClose={() => setCreateOpen(false)}>
         <div className="grid gap-5">
           <div className="grid gap-4">
-            <Field label="Property">
+            <Field label={t("integrations.field.property")}>
               <Select id="wc-property" value={form.property_id} onChange={(e) => setForm({ ...form, property_id: e.target.value })}>
-                <option value="">Select a property</option>
+                <option value="">{t("integrations.selectProperty")}</option>
                 {propertyOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
             </Field>
-            <Field label="Connection name">
+            <Field label={t("integrations.field.connectionName")}>
               <Input id="wc-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Villa 123 Website" />
             </Field>
-            <Field label="Website domain (optional)">
+            <Field label={t("integrations.field.websiteDomain")}>
               <Input id="wc-domain" value={form.website_domain} onChange={(e) => setForm({ ...form, website_domain: e.target.value })} placeholder="https://villa123.lk" />
             </Field>
-            <Field label="Allowed origins (comma separated)" hint="Leave empty to allow any origin. For production, set your real website domains.">
+            <Field label={t("integrations.field.allowedOrigins")} hint={t("integrations.field.allowedOriginsHint")}>
               <Input id="wc-origins" value={form.allowed_origins} onChange={(e) => setForm({ ...form, allowed_origins: e.target.value })} placeholder="https://villa123.lk, https://www.villa123.lk" />
             </Field>
-            <Field label="Booking mode">
+            <Field label={t("integrations.field.bookingMode")}>
               <Select id="wc-mode" value={form.booking_mode} onChange={(e) => setForm({ ...form, booking_mode: e.target.value as typeof form.booking_mode })}>
-                <option value="request_to_book">Request to book (staff approves)</option>
-                <option value="instant_confirmation">Instant confirmation (auto-confirm when available)</option>
-                <option value="deposit_confirmation">Deposit-based confirmation</option>
+                <option value="request_to_book">{t("integrations.mode.request")}</option>
+                <option value="instant_confirmation">{t("integrations.mode.instant")}</option>
+                <option value="deposit_confirmation">{t("integrations.mode.deposit")}</option>
               </Select>
             </Field>
           </div>
 
           <div className="border-t border-line pt-4">
-            <p className="text-sm font-medium text-ink">Pricing & policy</p>
-            <p className="mt-1 text-xs text-muted">These defaults are used for public quotes and deposit/hold handling.</p>
+            <p className="text-sm font-medium text-ink">{t("integrations.pricingPolicy")}</p>
+            <p className="mt-1 text-xs text-muted">{t("integrations.pricingPolicyHint")}</p>
             <div className="mt-4 grid gap-4 md:grid-cols-2">
-              <Field label="Currency"><Input id="wc-currency" value={form.currency_code} onChange={(e) => setForm({ ...form, currency_code: e.target.value.toUpperCase() })} /></Field>
-              <Field label="Base nightly rate (fallback)" hint="Used when no rate plan is configured."><Input id="wc-rate" value={form.base_nightly_rate} onChange={(e) => setForm({ ...form, base_nightly_rate: e.target.value })} placeholder="25000" /></Field>
-              <Field label="Deposit type"><Select id="wc-deptype" value={form.deposit_type} onChange={(e) => setForm({ ...form, deposit_type: e.target.value })}><option value="percent">Percent</option><option value="fixed">Fixed amount</option></Select></Field>
-              <Field label="Deposit value"><Input id="wc-depval" value={form.deposit_value} onChange={(e) => setForm({ ...form, deposit_value: e.target.value })} /></Field>
-              <Field label="Hold hours"><Input id="wc-hold" type="number" min={1} value={form.hold_hours} onChange={(e) => setForm({ ...form, hold_hours: e.target.value })} /></Field>
-              <Field label="Hold inventory on request">
+              <Field label={t("integrations.field.currency")}><Input id="wc-currency" value={form.currency_code} onChange={(e) => setForm({ ...form, currency_code: e.target.value.toUpperCase() })} /></Field>
+              <Field label={t("integrations.field.baseRate")} hint={t("integrations.field.baseRateHint")}><Input id="wc-rate" value={form.base_nightly_rate} onChange={(e) => setForm({ ...form, base_nightly_rate: e.target.value })} placeholder="25000" /></Field>
+              <Field label={t("integrations.field.depositType")}><Select id="wc-deptype" value={form.deposit_type} onChange={(e) => setForm({ ...form, deposit_type: e.target.value })}><option value="percent">{t("integrations.deposit.percent")}</option><option value="fixed">{t("integrations.deposit.fixed")}</option></Select></Field>
+              <Field label={t("integrations.field.depositValue")}><Input id="wc-depval" value={form.deposit_value} onChange={(e) => setForm({ ...form, deposit_value: e.target.value })} /></Field>
+              <Field label={t("integrations.field.holdHours")}><Input id="wc-hold" type="number" min={1} value={form.hold_hours} onChange={(e) => setForm({ ...form, hold_hours: e.target.value })} /></Field>
+              <Field label={t("integrations.field.holdInventory")}>
                 <Select id="wc-holdinv" value={form.hold_inventory_on_request} onChange={(e) => setForm({ ...form, hold_inventory_on_request: e.target.value })}>
-                  <option value="false">No (review first)</option>
-                  <option value="true">Yes (temporary hold)</option>
+                  <option value="false">{t("integrations.hold.no")}</option>
+                  <option value="true">{t("integrations.hold.yes")}</option>
                 </Select>
               </Field>
             </div>
           </div>
 
           <div className="flex justify-end gap-2 border-t border-line pt-4">
-            <Button variant="secondary" onClick={() => setCreateOpen(false)}>Cancel</Button>
+            <Button variant="secondary" onClick={() => setCreateOpen(false)}>{t("common.cancel")}</Button>
             <Button onClick={() => create.mutate()} disabled={create.isPending || !form.property_id || !form.name.trim()}>
-              {create.isPending ? "Creating..." : "Create connection"}
+              {create.isPending ? t("integrations.creating") : t("integrations.create")}
             </Button>
           </div>
         </div>
@@ -372,11 +373,11 @@ export function Integrations({ token }: Props) {
 function labelMode(mode: WebsiteConnectionRow["booking_mode"]) {
   switch (mode) {
     case "request_to_book":
-      return "Request to book";
+      return t("integrations.modeLabel.request");
     case "instant_confirmation":
-      return "Instant confirmation";
+      return t("integrations.modeLabel.instant");
     case "deposit_confirmation":
-      return "Deposit confirmation";
+      return t("integrations.modeLabel.deposit");
   }
 }
 
