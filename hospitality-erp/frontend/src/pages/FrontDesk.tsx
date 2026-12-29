@@ -94,10 +94,14 @@ export function FrontDesk({ token, onNavigate }: Props) {
       <div className="rounded-card border border-line bg-surface p-4 shadow-card transition-all hover:border-brand/40 hover:shadow-glow">
         <div className="mb-3 flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <p className="font-semibold text-ink">{reservation.guest_name}</p>
+            <p className="font-semibold text-ink">{reservation.guest_name || t("guests.name")}</p>
             <p className="text-sm text-muted">{reservation.code}</p>
           </div>
-          <StatusBadge status={reservation.status_code} />
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isDeparture && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">Due out</span>}
+            {isArrival && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-strong">Due in</span>}
+            <StatusBadge status={reservation.status_code} />
+          </div>
         </div>
 
         <div className="mb-3 space-y-1 text-sm">
@@ -174,6 +178,9 @@ export function FrontDesk({ token, onNavigate }: Props) {
             <Button variant="secondary" onClick={() => { const d = new Date(selectedDate + "T00:00:00"); d.setDate(d.getDate() + 1); const out = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; window.location.hash = `reservations?new=1&check_in=${selectedDate}&check_out=${out}`; }}>
               <UserPlus size={14} aria-hidden="true" /> Walk-in / New
             </Button>
+            <Button variant="secondary" onClick={() => onNavigate?.("calendar")}>
+              <Calendar size={14} aria-hidden="true" /> Calendar
+            </Button>
             <Button variant="secondary" onClick={() => onNavigate?.("reservations")}>
               {t("frontdesk.openBookings")}
             </Button>
@@ -185,13 +192,16 @@ export function FrontDesk({ token, onNavigate }: Props) {
       <Section title={t("frontdesk.filters")} actions={null}>
         <div className="flex flex-wrap items-start gap-4">
           <Field label={t("frontdesk.date")}>
-            <Input
-              id="frontdesk-date"
-              type="date"
-              className="w-full sm:w-44"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-            />
+            <div className="flex items-center gap-2">
+              <Input
+                id="frontdesk-date"
+                type="date"
+                className="w-full sm:w-44"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+              />
+              <Button variant="secondary" onClick={() => setSelectedDate(today)} disabled={selectedDate === today}>Today</Button>
+            </div>
           </Field>
           <div className="grid min-w-56 flex-1 gap-1 sm:max-w-xs">
             <Field label={t("common.property")}>
