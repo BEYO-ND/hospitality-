@@ -205,6 +205,10 @@ export function FrontDesk({ token, onNavigate }: Props) {
         <ErrorState message={reservations.error.message} onRetry={() => void reservations.refetch()} />
       )}
 
+      {reservations.error ? (
+        <InlineError error={reservations.error} onRetry={() => void reservations.refetch()} />
+      ) : null}
+
       <ConfirmDialog
         open={pendingAction !== null}
         title={
