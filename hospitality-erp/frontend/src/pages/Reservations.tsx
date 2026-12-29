@@ -757,6 +757,12 @@ export function Reservations({ token, defaultPropertyId }: Props) {
               render: (row) => row.guest_name || "—",
             },
             {
+              key: "guests",
+              header: "Guests",
+              render: (row) => `${row.adults ?? 1}A${(row.children ?? 0) > 0 ? ` / ${row.children}C` : ""}`,
+              csv: (row) => `${row.adults ?? 1} adults, ${row.children ?? 0} children`,
+            },
+            {
               key: "status_code",
               header: t("common.status"),
               sortable: true,
@@ -776,7 +782,7 @@ export function Reservations({ token, defaultPropertyId }: Props) {
           rowKey={(row) => row.id}
           loading={reservations.isLoading}
           searchable
-          searchText={(row) => `${row.code} ${row.status_code} ${row.guest_name ?? ""} ${row.property_name ?? ""}`}
+          searchText={(row) => `${row.code} ${row.status_code} ${row.guest_name ?? ""} ${row.property_name ?? ""} ${row.adults ?? 1} ${row.children ?? 0}`}
           filters={[
             {
               key: "status_code",
