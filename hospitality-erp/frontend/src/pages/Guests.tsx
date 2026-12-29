@@ -359,7 +359,9 @@ function GuestProfileBody({ data }: { data: GuestProfile360 }) {
                   {property ? `${property} · ` : ""}
                   {formatDate(reservation.check_in_date)} – {formatDate(reservation.check_out_date)}
                 </p>
-                <p className={`mt-0.5 ${MUTED_XS}`}>{formatMoney(reservation.total_amount)}</p>
+                <p className={`mt-0.5 ${MUTED_XS}`}>
+                  {formatMoney(reservation.total_amount)} · {(reservation.adults ?? 1)} adult{(reservation.adults ?? 1) === 1 ? "" : "s"}{(reservation.children ?? 0) > 0 ? `, ${reservation.children} child${reservation.children === 1 ? "" : "ren"}` : ""}
+                </p>
               </>
             );
           }}

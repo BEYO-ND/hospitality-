@@ -134,6 +134,8 @@ async def get_guest_profile(
                 "check_in_date": reservation.check_in_date.isoformat(),
                 "check_out_date": reservation.check_out_date.isoformat(),
                 "total_amount": str(reservation.total_amount),
+                "adults": reservation.adults,
+                "children": reservation.children,
             }
             for reservation, prop in related["reservations"]
         ]

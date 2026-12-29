@@ -1242,6 +1242,8 @@ export interface GuestReservationRow {
   check_in_date: string;
   check_out_date: string;
   total_amount: string;
+  adults?: number;
+  children?: number;
 }
 
 export interface GuestFolioRow {
