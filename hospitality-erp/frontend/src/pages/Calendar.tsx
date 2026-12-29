@@ -239,10 +239,13 @@ export function Calendar({ token }: Props) {
                   </p>
                   <p className="mt-1 text-xs text-muted">{selectedReservations.length} in-house · {selectedArrivals.length} arrival{selectedArrivals.length === 1 ? "" : "s"} · {selectedDepartures.length} departure{selectedDepartures.length === 1 ? "" : "s"}</p>
                 </div>
-                <Button variant="secondary" onClick={() => setDayViewOpen(true)}>
-                  <Clock3 size={14} aria-hidden="true" />
-                  Day timeline
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" onClick={() => { const d = new Date(selectedIso+"T00:00:00"); d.setDate(d.getDate()+1); const out=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; window.location.hash = `reservations?new=1&check_in=${selectedIso}&check_out=${out}`; }}>New booking</Button>
+                  <Button variant="secondary" onClick={() => setDayViewOpen(true)}>
+                    <Clock3 size={14} aria-hidden="true" />
+                    Day timeline
+                  </Button>
+                </div>
               </div>
 
               <div className="mt-4 grid gap-2">
