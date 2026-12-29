@@ -60,6 +60,7 @@ def _out(row: Reservation, *, guest: GuestProfile | None = None, prop: Property 
         version=row.version,
         adults=row.adults,
         children=row.children,
+        source=row.source,
     )
 
 

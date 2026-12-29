@@ -15,6 +15,8 @@ interface ModalProps {
   placement?: "center" | "bottom";
   /** When false, hides close/backdrop dismissal and Escape so a choice is required. */
   dismissible?: boolean;
+  /** Extra classes for the dialog panel (e.g. to widen it). */
+  panelClassName?: string;
 }
 
 export function Modal({
@@ -25,6 +27,7 @@ export function Modal({
   footer,
   placement = "center",
   dismissible = true,
+  panelClassName,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -64,6 +67,7 @@ export function Modal({
           placement === "bottom"
             ? "max-w-none animate-[sheet-up_280ms_cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none rounded-t-[1.25rem] border-b-0 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:max-w-lg sm:animate-scale-in sm:rounded-card sm:border-b sm:pb-6"
             : "max-w-lg animate-scale-in rounded-card motion-reduce:animate-none",
+          panelClassName,
         )}
       >
         <div className="flex items-start justify-between gap-4 border-b border-line/70 pb-4">

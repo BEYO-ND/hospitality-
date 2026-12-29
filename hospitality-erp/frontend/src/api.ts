@@ -29,6 +29,7 @@ export interface Reservation {
   version?: number;
   adults?: number;
   children?: number;
+  source?: string;
 }
 
 export interface FolioLineDetail {

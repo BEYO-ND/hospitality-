@@ -46,6 +46,7 @@ class ReservationOut(ApiModel):
     version: int
     adults: int = 1
     children: int = 0
+    source: str = "direct"
 
 
 class ReservationAction(ApiModel):

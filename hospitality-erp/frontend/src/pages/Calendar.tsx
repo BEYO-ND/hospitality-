@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { listReservations } from "../api";
 import { Button } from "../components/ui/button";
+import { DayView } from "../components/ui/day-view";
 import { PageHeader, Section } from "../components/layout/page";
 import { cn } from "../lib/utils";
 import { isoDate, todayIso } from "../lib/dates";
@@ -10,6 +11,7 @@ import { t } from "../i18n/messages";
 
 interface Props {
   token: string;
+  onNavigate?: (id: string) => void;
 }
 
 const WEEKDAYS = t("calendar.weekdays").split(", ");
@@ -41,9 +43,10 @@ function shiftMonth(month: Date, delta: number): Date {
   return new Date(month.getFullYear(), month.getMonth() + delta, 1);
 }
 
-export function Calendar({ token }: Props) {
+export function Calendar({ token, onNavigate }: Props) {
   const [cursor, setCursor] = useState(() => new Date());
   const [selectedIso, setSelectedIso] = useState(() => todayIso());
+  const [dayViewOpen, setDayViewOpen] = useState(false);
   const reservationsQuery = useQuery({
     queryKey: ["calendar-reservations"],
     queryFn: () => listReservations(token),
@@ -133,7 +136,7 @@ export function Calendar({ token }: Props) {
                       <div className="flex items-center justify-between gap-1">
                         <button
                           type="button"
-                          onClick={() => setSelectedIso(iso)}
+                          onClick={() => { setSelectedIso(iso); setDayViewOpen(true); }}
                           aria-label={`${day.getDate()} ${cursor.toLocaleDateString(undefined, { month: "long" })}`}
                           className="min-h-11 min-w-11 rounded-control text-sm font-medium text-ink transition-colors hover:bg-brand-soft/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                         >
@@ -180,6 +183,14 @@ export function Calendar({ token }: Props) {
           </ul>
         )}
       </Section>
+
+      <DayView
+        open={dayViewOpen}
+        onClose={() => setDayViewOpen(false)}
+        date={selectedIso}
+        token={token}
+        onNavigate={onNavigate}
+      />
     </div>
   );
 }
