@@ -96,6 +96,18 @@ export function Reports({ token }: Props) {
         </div>
       )}
 
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium uppercase tracking-wide text-muted">Quick range:</span>
+        {[
+          { label: "Today", start: today, end: today },
+          { label: "7 days", start: addDaysIso(-7), end: today },
+          { label: "30 days", start: addDaysIso(-30), end: today },
+        ].map((preset) => (
+          <Button key={preset.label} variant="secondary" onClick={() => { const next = { start: preset.start, end: preset.end }; setRange(next); setApplied(next); }}>
+            {preset.label}
+          </Button>
+        ))}
+      </div>
       <DateRangeField
         value={range}
         onChange={setRange}
