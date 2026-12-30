@@ -23,6 +23,7 @@ import { PageHeader, Section } from "../components/layout/page";
 import { formatDate, formatMoney } from "../lib/format";
 import { t } from "../i18n/messages";
 import { scrollToSection } from "../lib/scroll-to-section";
+import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 
 type PayrollRun = Awaited<ReturnType<typeof listPayrollRuns>>[number];
 
@@ -43,6 +44,14 @@ export function Hr({ token }: Props) {
   const [run, setRun] = useState(emptyRun);
   const [selected, setSelected] = useState<string | null>(null);
   const [journalId, setJournalId] = useState("");
+  useUnsavedChanges(
+    !!run.legal_entity_id ||
+      !!run.accounting_book_id ||
+      !!run.financial_period_id ||
+      !!run.period_start ||
+      !!run.period_end ||
+      !!journalId,
+  );
 
   const runs = useQuery({ queryKey: ["payroll-runs"], queryFn: () => listPayrollRuns(token) });
   const legalEntities = useQuery({ queryKey: ["legal-entities"], queryFn: () => listLegalEntities(token) });
