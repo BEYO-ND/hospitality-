@@ -54,6 +54,7 @@ import { toast } from "../components/ui/toast";
 import { t } from "../i18n/messages";
 import { formatMoney } from "../lib/format";
 import { useDebouncedValue } from "../lib/use-debounced-value";
+import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 import { usePrint } from "../lib/use-print";
 import { PrintSection } from "../components/ui/print-section";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
@@ -134,6 +135,14 @@ export function Pos({ token }: Props) {
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
   const [syncing, setSyncing] = useState(false);
   const [taxInclusive, setTaxInclusive] = useState(false);
+  useUnsavedChanges(
+    cart.length > 0 ||
+      tenders.length > 0 ||
+      tenderAmount.trim() !== "" ||
+      cashAmount.trim() !== "" ||
+      cashReason.trim() !== "" ||
+      countedCash.trim() !== "",
+  );
   const [folioId, setFolioId] = useState("");
   const [discountAmount, setDiscountAmount] = useState("");
   const [saleToVoid, setSaleToVoid] = useState<HeldSaleRow | null>(null);
