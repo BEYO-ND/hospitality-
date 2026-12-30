@@ -255,7 +255,11 @@ export function Integrations({ token }: Props) {
             </div>
           </div>
 
-          {(mappings.data?.length ?? 0) > 0 ? (
+          {mappings.isLoading ? (
+            <div className="space-y-2">{[1, 2].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+          ) : mappings.error ? (
+            <ErrorState message={mappings.error.message} onRetry={() => void mappings.refetch()} />
+          ) : (mappings.data?.length ?? 0) > 0 ? (
             <DataTable
               storageKey="integrations-mappings"
               rows={mappings.data ?? []}
