@@ -39,6 +39,7 @@ import { CopyText } from "../components/ui/copy-text";
 import { t } from "../i18n/messages";
 import { formatDateTime, formatMoney, humanizeCode } from "../lib/format";
 import { useHashParam } from "../lib/use-hash-route";
+import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 
 interface Props {
   token: string;
@@ -59,6 +60,19 @@ export function FolioDetailPage({ token }: Props) {
   const [refundDecision, setRefundDecision] = useState<{ refund: FolioRefundDetail; approve: boolean } | null>(null);
   const [refundToProcess, setRefundToProcess] = useState<FolioRefundDetail | null>(null);
   const [financeReference, setFinanceReference] = useState("");
+  useUnsavedChanges(
+    paymentForm.amount !== "" ||
+      depositForm.amount !== "" ||
+      depositForm.reference !== "" ||
+      refundForm.source !== "" ||
+      refundForm.amount !== "" ||
+      refundForm.reason !== "" ||
+      financeReference !== "" ||
+      lineToVoid !== null ||
+      depositToApply !== null ||
+      refundDecision !== null ||
+      refundToProcess !== null,
+  );
 
   const permissions = useQuery({ queryKey: ["permissions"], queryFn: () => getPermissions(token) });
   const can = (code: string) => (permissions.data ?? []).includes(code);
