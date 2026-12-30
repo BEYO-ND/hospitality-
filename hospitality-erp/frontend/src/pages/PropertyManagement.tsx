@@ -30,6 +30,7 @@ import { InlineError } from "../components/feedback/inline-error";
 import { Skeleton } from "../components/ui/skeleton";
 import { StatusBadge } from "../components/ui/badge";
 import { useHashParam } from "../lib/use-hash-route";
+import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 
 interface Props {
   token: string;
@@ -49,6 +50,13 @@ export function PropertyManagement({ token }: Props) {
   const setActiveTab = (next: Tab) => setTabParam(next);
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState(initialForm);
+  useUnsavedChanges(
+    createOpen && (
+      form.code.trim() !== "" ||
+      form.name.trim() !== "" ||
+      form.legal_name.trim() !== ""
+    ),
+  );
 
   useEffect(() => {
     setForm(initialForm());
