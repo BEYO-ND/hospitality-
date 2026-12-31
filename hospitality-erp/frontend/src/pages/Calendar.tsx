@@ -8,6 +8,7 @@ import { PageHeader, Section } from "../components/layout/page";
 import { cn } from "../lib/utils";
 import { isoDate, todayIso } from "../lib/dates";
 import { t } from "../i18n/messages";
+import { InlineError } from "../components/feedback/inline-error";
 
 interface Props {
   token: string;
@@ -116,11 +117,15 @@ export function Calendar({ token }: Props) {
         }
       />
 
+      {reservationsQuery.error ? (
+        <InlineError error={reservationsQuery.error} onRetry={() => void reservationsQuery.refetch()} />
+      ) : null}
+
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-card border border-line bg-surface px-4 py-3 shadow-card"><p className="text-xs font-medium uppercase tracking-wide text-muted">Stays this month</p><p className="mt-1 text-2xl font-semibold text-ink">{monthReservations.length}</p></div>
-        <div className="rounded-card border border-line bg-surface px-4 py-3 shadow-card"><p className="text-xs font-medium uppercase tracking-wide text-muted">Arrivals</p><p className="mt-1 text-2xl font-semibold text-ink">{monthArrivals}</p></div>
-        <div className="rounded-card border border-line bg-surface px-4 py-3 shadow-card"><p className="text-xs font-medium uppercase tracking-wide text-muted">Departures</p><p className="mt-1 text-2xl font-semibold text-ink">{monthDepartures}</p></div>
-        <div className="rounded-card border border-line bg-surface px-4 py-3 shadow-card"><p className="text-xs font-medium uppercase tracking-wide text-muted">Selected day stays</p><p className="mt-1 text-2xl font-semibold text-ink">{selectedReservations.length}</p></div>
+        <div className="rounded-card border border-line bg-surface px-4 py-3 shadow-card"><p className="text-xs font-medium uppercase tracking-wide text-muted">{t("calendar.staysThisMonth")}</p><p className="mt-1 text-2xl font-semibold text-ink">{monthReservations.length}</p></div>
+        <div className="rounded-card border border-line bg-surface px-4 py-3 shadow-card"><p className="text-xs font-medium uppercase tracking-wide text-muted">{t("calendar.arrivals")}</p><p className="mt-1 text-2xl font-semibold text-ink">{monthArrivals}</p></div>
+        <div className="rounded-card border border-line bg-surface px-4 py-3 shadow-card"><p className="text-xs font-medium uppercase tracking-wide text-muted">{t("calendar.departures")}</p><p className="mt-1 text-2xl font-semibold text-ink">{monthDepartures}</p></div>
+        <div className="rounded-card border border-line bg-surface px-4 py-3 shadow-card"><p className="text-xs font-medium uppercase tracking-wide text-muted">{t("calendar.selectedDayStays")}</p><p className="mt-1 text-2xl font-semibold text-ink">{selectedReservations.length}</p></div>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
@@ -128,12 +133,12 @@ export function Calendar({ token }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas/40 px-4 py-3">
             <div>
               <p className="text-lg font-semibold tracking-tight text-ink">{monthLabel}</p>
-              <p className="text-xs text-muted">Click a day to open the full day timeline.</p>
+              <p className="text-xs text-muted">{t("calendar.clickToOpen")}</p>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
               <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-brand-soft ring-1 ring-brand/30" />{t("calendar.legendOccupied")}</span>
-              <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-success" />Confirmed</span>
-              <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-brand" />Checked in</span>
+              <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-success" />{t("calendar.legendConfirmed")}</span>
+              <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-brand" />{t("calendar.legendCheckedIn")}</span>
               <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border border-line bg-surface" />{t("calendar.legendAvailable")}</span>
             </div>
           </div>
