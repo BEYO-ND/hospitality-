@@ -23,6 +23,7 @@ import { ErrorState } from "../components/feedback/error-state";
 import { InlineError } from "../components/feedback/inline-error";
 import { Skeleton } from "../components/ui/skeleton";
 import { formatDate, formatDateTime, formatMoney } from "../lib/format";
+import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 
 interface Props {
   token: string;
@@ -49,6 +50,7 @@ export function WebsiteRequestsPanel({ token }: Props) {
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  useUnsavedChanges(note.trim() !== "");
 
   const properties = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
   const connections = useQuery({ queryKey: ["website-connections"], queryFn: () => listWebsiteConnections(token) });
