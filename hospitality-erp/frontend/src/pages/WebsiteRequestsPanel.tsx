@@ -23,6 +23,7 @@ import { ErrorState } from "../components/feedback/error-state";
 import { InlineError } from "../components/feedback/inline-error";
 import { Skeleton } from "../components/ui/skeleton";
 import { formatDate, formatDateTime, formatMoney } from "../lib/format";
+import { t } from "../i18n/messages";
 import { useUnsavedChanges } from "../lib/use-unsaved-changes";
 
 interface Props {
@@ -30,7 +31,7 @@ interface Props {
 }
 
 const STATUS_OPTIONS = [
-  ["", "All statuses"],
+  ["", t("websiteRequests.allStatuses")],
   ["received", "Received"],
   ["under_review", "Under review"],
   ["awaiting_deposit", "Awaiting deposit"],
@@ -72,7 +73,7 @@ export function WebsiteRequestsPanel({ token }: Props) {
     mutationFn: (args: { id: string; action: "review" | "approve" | "confirm" | "decline" | "deposit-paid" | "cancel"; note?: string; reason?: string }) =>
       bookingRequestAction(token, args.id, args.action, { note: args.note, reason: args.reason }),
     onSuccess: (_row, vars) => {
-      toast(`Request ${vars.action.replace("-", " ")} successful`, "success");
+      toast(t("websiteRequests.success", { action: vars.action.replace("-", " ") }), "success");
       setNote("");
       void queryClient.invalidateQueries({ queryKey: ["booking-requests"] });
       void queryClient.invalidateQueries({ queryKey: ["booking-request-events", selectedId] });
@@ -189,11 +190,11 @@ export function WebsiteRequestsPanel({ token }: Props) {
               columns={[
                 { key: "guest", header: "Guest", render: (r) => <div><p className="font-medium text-ink">{r.guest_first_name} {r.guest_last_name}</p><p className="text-xs text-muted">{r.guest_email || r.guest_phone || "No contact"}</p></div> },
                 { key: "property", header: "Property", render: (r) => <span className="text-sm">{r.property_name || "—"}</span> },
-                { key: "dates", header: "Stay", render: (r) => <span className="text-sm text-muted">{formatDate(r.check_in_date)} → {formatDate(r.check_out_date)}</span> },
-                { key: "amount", header: "Total", render: (r) => <span className="text-sm font-medium">{formatMoney(r.total_amount)} {r.currency_code}</span> },
+                { key: "dates", header: t("websiteRequests.col.stay"), render: (r) => <span className="text-sm text-muted">{formatDate(r.check_in_date)} → {formatDate(r.check_out_date)}</span> },
+                { key: "amount", header: t("websiteRequests.col.total"), render: (r) => <span className="text-sm font-medium">{formatMoney(r.total_amount)} {r.currency_code}</span> },
                 { key: "status", header: "Request", render: (r) => <StatusBadge status={r.request_status} /> },
                 { key: "payment", header: "Payment", render: (r) => <StatusBadge status={r.payment_status} /> },
-                { key: "created", header: "Received", render: (r) => <span className="text-xs text-muted">{formatDateTime(r.created_at)}</span> },
+                { key: "created", header: t("websiteRequests.col.received"), render: (r) => <span className="text-xs text-muted">{formatDateTime(r.created_at)}</span> },
               ]}
             />
           )}
@@ -204,7 +205,7 @@ export function WebsiteRequestsPanel({ token }: Props) {
             <div className="flex min-h-[220px] flex-col items-center justify-center text-center">
               <div className="rounded-full bg-canvas p-3 text-muted ring-1 ring-line"><Clock3 size={18} /></div>
               <p className="mt-3 text-sm font-medium text-ink">No request selected</p>
-              <p className="mt-1 text-sm text-muted">Select a request from the list to review details and take action.</p>
+              <p className="mt-1 text-sm text-muted">{t("websiteRequests.selectPrompt")}</p>
             </div>
           ) : (
             <div className="grid gap-5">
@@ -272,10 +273,10 @@ export function WebsiteRequestsPanel({ token }: Props) {
 
                 <div className="mt-3 flex flex-wrap gap-2">
                   {["received"].includes(selected.request_status) && <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "review", note })}>Mark under review</Button>}
-                  {["received", "under_review", "additional_information_required", "awaiting_guest_acceptance"].includes(selected.request_status) && <Button disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "approve", note })}>Approve / next step</Button>}
-                  {["received", "under_review", "awaiting_deposit", "awaiting_guest_acceptance", "additional_information_required"].includes(selected.request_status) && <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "confirm", note })}>Confirm now</Button>}
-                  {selected.request_status === "awaiting_deposit" && <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "deposit-paid", note })}>Mark deposit paid</Button>}
-                  {!["declined", "cancelled", "expired", "confirmed"].includes(selected.request_status) && <Button variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "decline", reason: note || "Declined by management" })}><XCircle size={14} /> Decline</Button>}
+                  {["received", "under_review", "additional_information_required", "awaiting_guest_acceptance"].includes(selected.request_status) && <Button disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "approve", note })}>{t("websiteRequests.approveNext")}</Button>}
+                  {["received", "under_review", "awaiting_deposit", "awaiting_guest_acceptance", "additional_information_required"].includes(selected.request_status) && <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "confirm", note })}>{t("websiteRequests.confirmNow")}</Button>}
+                  {selected.request_status === "awaiting_deposit" && <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "deposit-paid", note })}>{t("websiteRequests.markDepositPaid")}</Button>}
+                  {!["declined", "cancelled", "expired", "confirmed"].includes(selected.request_status) && <Button variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "decline", reason: note || "Declined by management" })}><XCircle size={14} /> {t("websiteRequests.decline")}</Button>}
                   {!["cancelled", "declined", "expired"].includes(selected.request_status) && <Button variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "cancel", reason: note || "Cancelled" })}>Cancel</Button>}
                 </div>
                 {act.error && <InlineError error={act.error} className="mt-3" />}
