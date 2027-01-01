@@ -13,7 +13,7 @@ import { Select } from "../components/ui/select";
 import { toast } from "../components/ui/toast";
 import {
   createBuilding, createFacility, createFloor, getPlannerBoard, getRoomLayout, listBuildings, listFacilities, listFloors,
-  listProperties, saveRoomLayout, listLayoutVersions, restoreLayoutVersion, updateReservation, getReservation,
+  listProperties, saveRoomLayout, listLayoutVersions, restoreLayoutVersion, updateReservation, getReservation, reservationAction,
   type FacilityRow, type LayoutElementRow, type PlannerReservationRow, type PlannerRoomRow,
 } from "../api";
 
@@ -87,6 +87,9 @@ export function RoomPlanner({ token }: { token: string }) {
   const [drag, setDrag] = useState<{ id: string; ox: number; oy: number; sx: number; sy: number; mode: "move"|"resize" } | null>(null);
   const [pendingMove, setPendingMove] = useState<{ reservation: PlannerReservationRow; toRoomId: string; toRoomCode: string; newCheckIn: string; newCheckOut: string } | null>(null);
   const [versionsOpen, setVersionsOpen] = useState(false);
+  const [editRes, setEditRes] = useState<{id:string; roomId:string; checkIn:string; checkOut:string; version?:number} | null>(null);
+  const [undoStack, setUndoStack] = useState<LayoutElementRow[][]>([]);
+  const [redoStack, setRedoStack] = useState<LayoutElementRow[][]>([]);
   const canvasRef = useRef<SVGSVGElement | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -138,7 +141,6 @@ export function RoomPlanner({ token }: { token: string }) {
 
   const moveReservationMut = useMutation({
     mutationFn: async (move: { reservation: PlannerReservationRow; toRoomId: string; newCheckIn: string; newCheckOut: string }) => {
-      // get latest version for optimistic concurrency
       const current = await getReservation(token, move.reservation.id);
       return updateReservation(token, move.reservation.id, {
         accommodation_unit_id: move.toRoomId,
@@ -147,8 +149,14 @@ export function RoomPlanner({ token }: { token: string }) {
         version: (current as any).version,
       });
     },
-    onSuccess: () => { toast("Reservation updated"); setPendingMove(null); qc.invalidateQueries({ queryKey: ["planner-board"] }); qc.invalidateQueries({ queryKey: ["planner-rack"] }); },
+    onSuccess: () => { toast("Reservation updated"); setPendingMove(null); setEditRes(null); qc.invalidateQueries({ queryKey: ["planner-board"] }); qc.invalidateQueries({ queryKey: ["planner-rack"] }); },
     onError: (e: any) => toast(e.message || "Could not move reservation (conflict or invalid dates)", "error"),
+  });
+
+  const actionMut = useMutation({
+    mutationFn: ({ id, action }: { id: string; action: "confirm"|"check-in"|"check-out"|"cancel"|"no-show" }) => reservationAction(token, id, action),
+    onSuccess: () => { toast("Reservation updated"); qc.invalidateQueries({ queryKey: ["planner-board"] }); qc.invalidateQueries({ queryKey: ["planner-rack"] }); },
+    onError: (e: any) => toast(e.message || "Action failed", "error"),
   });
 
   // Autosave draft when editing layout (debounced).
@@ -200,6 +208,7 @@ export function RoomPlanner({ token }: { token: string }) {
   function onPointerDownEl(e: React.PointerEvent, el: LayoutElementRow, mode: "move"|"resize") {
     if (mode === "move" && el.locked) return;
     e.stopPropagation(); (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    pushUndo();
     const p = canvasPoint(e); setSelectedId(el.id || null); setDrag({ id: el.id!, ox: el.x, oy: el.y, sx: p.x, sy: p.y, mode });
   }
   function onPointerMove(e: React.PointerEvent) {
@@ -215,9 +224,14 @@ export function RoomPlanner({ token }: { token: string }) {
   function onPointerUp() { setDrag(null); }
   function onPointerDownResize(e: React.PointerEvent, el: LayoutElementRow) {
     e.stopPropagation(); (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    pushUndo();
     const p = canvasPoint(e); setSelectedId(el.id!); setDrag({ id: el.id!, ox: el.width, oy: el.height, sx: p.x, sy: p.y, mode: "resize" });
   }
+  function pushUndo() { setUndoStack(s => [...s.slice(-30), elements.map(e=>({...e}))]); setRedoStack([]); }
+  function undo() { setUndoStack(s => { if(!s.length) return s; const prev=s[s.length-1]; setRedoStack(r=>[elements.map(e=>({...e})), ...r].slice(0,30)); setElements(prev); setDirty(true); return s.slice(0,-1); }); }
+  function redo() { setRedoStack(s => { if(!s.length) return s; const next=s[0]; setUndoStack(u=>[...u, elements.map(e=>({...e}))].slice(-30)); setElements(next); setDirty(true); return s.slice(1); }); }
   function addElement(partial: Partial<LayoutElementRow>) {
+    pushUndo();
     const id = `tmp-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
     const el = newElement({ id, z_index: elements.length + 1, ...partial });
     setElements(prev => [...prev, el]); setSelectedId(id); setDirty(true);
@@ -231,9 +245,9 @@ export function RoomPlanner({ token }: { token: string }) {
     addElement({ element_type: 'facility', ref_type: 'facility', ref_id: f.id, label: f.name, width: 140, height: 90, shape: 'rect', style: { fill: '#e0f2fe', stroke: '#0284c7' } });
   }
   function updateSelected(patch: Partial<LayoutElementRow>) {
-    if (!selectedId) return; setElements(els => els.map(el => el.id === selectedId ? { ...el, ...patch } : el)); setDirty(true);
+    if (!selectedId) return; pushUndo(); setElements(els => els.map(el => el.id === selectedId ? { ...el, ...patch } : el)); setDirty(true);
   }
-  function deleteSelected() { if (!selectedId) return; setElements(els => els.filter(el => el.id !== selectedId)); setSelectedId(null); setDirty(true); }
+  function deleteSelected() { if (!selectedId) return; pushUndo(); setElements(els => els.filter(el => el.id !== selectedId)); setSelectedId(null); setDirty(true); }
   function duplicateSelected() { const el = elements.find(e=>e.id===selectedId); if (!el) return; addElement({ ...el, id: undefined, x: el.x+20, y: el.y+20, label: (el.label||'') + ' copy', ref_type:'none', ref_id:null }); }
 
   const selected = elements.find(e => e.id === selectedId);
@@ -394,6 +408,8 @@ export function RoomPlanner({ token }: { token: string }) {
                 <Button variant="ghost" onClick={()=>setZoom(z=>Math.min(2, +(z+0.1).toFixed(2)))}><ZoomIn className="h-4 w-4"/></Button>
                 <Button variant="ghost" onClick={()=>setZoom(1)}><Maximize2 className="h-4 w-4"/></Button>
                 {mode==="layout" && <>
+                  <Button variant="ghost" onClick={undo} disabled={!undoStack.length}>Undo</Button>
+                  <Button variant="ghost" onClick={redo} disabled={!redoStack.length}>Redo</Button>
                   <Button variant="ghost" onClick={()=>saveMut.mutate("draft")} disabled={saveMut.isPending || !propertyId}><Save className="h-4 w-4 mr-1"/>Save draft</Button>
                   <Button variant="ghost" onClick={()=>setVersionsOpen(v=>!v)} disabled={!layoutId}><History className="h-4 w-4 mr-1"/>Versions</Button>
                   <Button onClick={()=>saveMut.mutate("published")} disabled={saveMut.isPending || !propertyId}>Publish</Button>
@@ -730,8 +746,34 @@ export function RoomPlanner({ token }: { token: string }) {
                 )}
               </div>
 
+              {current && (
+                <div className="rounded-xl border border-line p-4 space-y-3">
+                  <div className="font-medium text-ink">Reservation actions</div>
+                  <div className="flex flex-wrap gap-2">
+                    {current.status_code === "tentative" && <Button variant="ghost" onClick={()=>actionMut.mutate({id:current.id, action:"confirm"})} disabled={actionMut.isPending}>Confirm</Button>}
+                    {(current.status_code === "confirmed" || current.status_code === "tentative") && <Button variant="ghost" onClick={()=>actionMut.mutate({id:current.id, action:"check-in"})} disabled={actionMut.isPending}>Check in</Button>}
+                    {current.status_code === "checked_in" && <Button variant="ghost" onClick={()=>actionMut.mutate({id:current.id, action:"check-out"})} disabled={actionMut.isPending}>Check out</Button>}
+                    {(current.status_code === "confirmed" || current.status_code === "tentative") && <Button variant="ghost" onClick={()=>actionMut.mutate({id:current.id, action:"cancel"})} disabled={actionMut.isPending}>Cancel</Button>}
+                    {current.status_code === "confirmed" && <Button variant="ghost" onClick={()=>actionMut.mutate({id:current.id, action:"no-show"})} disabled={actionMut.isPending}>No-show</Button>}
+                    <Button variant="ghost" onClick={()=>setEditRes({id: current.id, roomId: current.accommodation_unit_id || room.id, checkIn: current.check_in_date, checkOut: current.check_out_date, version: current.version})}>Change room / dates</Button>
+                  </div>
+                  {editRes?.id === current.id && (
+                    <div className="grid gap-2 md:grid-cols-4 items-end border-t border-line pt-3">
+                      <label className="text-sm"><div className="text-xs text-muted mb-1">Room</div>
+                        <select className="w-full rounded-lg border border-line bg-surface px-3 py-2" value={editRes.roomId} onChange={e=>setEditRes({...editRes, roomId:e.target.value})}>
+                          {(board?.rooms||[]).map(r => <option key={r.id} value={r.id}>{r.code} {r.name?`- ${r.name}`:""}</option>)}
+                        </select>
+                      </label>
+                      <label className="text-sm"><div className="text-xs text-muted mb-1">Check-in</div><Input type="date" value={editRes.checkIn} onChange={e=>setEditRes({...editRes, checkIn:e.target.value})} /></label>
+                      <label className="text-sm"><div className="text-xs text-muted mb-1">Check-out</div><Input type="date" value={editRes.checkOut} onChange={e=>setEditRes({...editRes, checkOut:e.target.value})} /></label>
+                      <div className="flex gap-2"><Button onClick={()=>moveReservationMut.mutate({ reservation: current, toRoomId: editRes.roomId, newCheckIn: editRes.checkIn, newCheckOut: editRes.checkOut })} disabled={moveReservationMut.isPending}>Save</Button><Button variant="ghost" onClick={()=>setEditRes(null)}>Cancel</Button></div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="flex flex-wrap gap-2">
-                <Button onClick={()=>{ window.location.hash = `#/reservations?property_id=${encodeURIComponent(room.property_id)}&room_id=${encodeURIComponent(room.id)}&check_in=${encodeURIComponent(date)}`; setShowRoomModal(null); }}>Create / manage reservation</Button>
+                <Button onClick={()=>{ window.location.hash = `#/reservations?property_id=${encodeURIComponent(room.property_id)}&room_id=${encodeURIComponent(room.id)}&check_in=${encodeURIComponent(date)}`; setShowRoomModal(null); }}>{current ? "Open full reservation" : "Create reservation"}</Button>
                 <Button variant="ghost" onClick={()=>{ window.location.hash = `#/frontdesk?property_id=${encodeURIComponent(room.property_id)}&date=${encodeURIComponent(date)}`; setShowRoomModal(null); }}>Open front desk</Button>
                 <Button variant="ghost" onClick={()=>{ window.location.hash = `#/housekeeping?property_id=${encodeURIComponent(room.property_id)}`; setShowRoomModal(null); }}>Housekeeping</Button>
                 <Button variant="ghost" onClick={()=>setShowRoomModal(null)}>Close</Button>
