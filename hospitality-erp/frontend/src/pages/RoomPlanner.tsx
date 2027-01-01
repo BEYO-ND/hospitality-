@@ -15,6 +15,7 @@ import {
   createBuilding, createFacility, createFloor, getPlannerBoard, getRoomLayout, listBuildings, listFacilities, listFloors,
   listProperties, saveRoomLayout, listLayoutVersions, restoreLayoutVersion, updateReservation, getReservation, reservationAction, updateAccommodationUnit,
   listGuestProfiles, listAccommodationCategories, quoteRate, createReservation,
+  listHousekeepingTaskTypes, createHousekeepingTask, createMaintenanceRequest,
   type FacilityRow, type LayoutElementRow, type PlannerReservationRow, type PlannerRoomRow,
 } from "../api";
 
@@ -94,6 +95,9 @@ export function RoomPlanner({ token }: { token: string }) {
   const [createOpen, setCreateOpen] = useState<{room: PlannerRoomRow; checkIn:string; checkOut:string} | null>(null);
   const [newRes, setNewRes] = useState({guest_profile_id:"", accommodation_category_id:"", status_code:"confirmed", base_amount:"0", adults:"1", children:"0"});
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [hkTaskTypeId, setHkTaskTypeId] = useState("");
+  const [maintTitle, setMaintTitle] = useState("");
+  const [maintPriority, setMaintPriority] = useState("medium");
   const canvasRef = useRef<SVGSVGElement | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -197,6 +201,27 @@ export function RoomPlanner({ token }: { token: string }) {
     },
     onSuccess: () => { toast("Reservation created"); setCreateOpen(null); qc.invalidateQueries({ queryKey: ["planner-board"] }); qc.invalidateQueries({ queryKey: ["planner-rack"] }); },
     onError: (e: any) => toast(e.message || "Could not create reservation", "error"),
+  });
+
+  const taskTypesQ = useQuery({ queryKey: ["hk-task-types"], queryFn: () => listHousekeepingTaskTypes(token), enabled: !!showRoomModal });
+  useEffect(() => { if (!hkTaskTypeId && taskTypesQ.data?.[0]) setHkTaskTypeId(taskTypesQ.data[0].id); }, [taskTypesQ.data, hkTaskTypeId]);
+  useEffect(() => { if (showRoomModal) { setMaintTitle(""); setMaintPriority("medium"); } }, [showRoomModal?.id]);
+
+  const createHkTaskMut = useMutation({
+    mutationFn: (room: PlannerRoomRow) => {
+      if (!hkTaskTypeId) throw new Error("Select a housekeeping task type");
+      return createHousekeepingTask(token, { property_id: room.property_id, accommodation_unit_id: room.id, task_type_id: hkTaskTypeId });
+    },
+    onSuccess: () => { toast("Housekeeping task created"); qc.invalidateQueries({ queryKey: ["planner-board"] }); qc.invalidateQueries({ queryKey: ["planner-rack"] }); },
+    onError: (e: any) => toast(e.message || "Could not create housekeeping task", "error"),
+  });
+  const createMaintMut = useMutation({
+    mutationFn: (room: PlannerRoomRow) => {
+      if (!maintTitle.trim()) throw new Error("Enter a maintenance issue title");
+      return createMaintenanceRequest(token, { property_id: room.property_id, accommodation_unit_id: room.id, title: maintTitle.trim(), priority: maintPriority });
+    },
+    onSuccess: () => { toast("Maintenance request created"); setMaintTitle(""); qc.invalidateQueries({ queryKey: ["planner-board"] }); qc.invalidateQueries({ queryKey: ["planner-rack"] }); },
+    onError: (e: any) => toast(e.message || "Could not create maintenance request", "error"),
   });
 
   // Autosave draft when editing layout (debounced).
@@ -755,9 +780,12 @@ export function RoomPlanner({ token }: { token: string }) {
               <label className="block"><div className="mb-1 text-xs text-muted">Total/base amount</div><Input value={newRes.base_amount} onChange={e=>setNewRes({...newRes, base_amount:e.target.value})} /></label>
             </div>
             <div className="rounded-lg bg-surface2 p-3 text-xs text-muted">
-              Property: {(propsQ.data||[]).find((p:any)=>p.id===propertyId)?.name || propertyId} · Room: {createOpen.room.code} ({createOpen.room.category_name || "Room"})
+              Property: {(propsQ.data||[]).find((p:any)=>p.id===propertyId)?.name || propertyId} · Room: {createOpen.room.code} ({createOpen.room.category_name || "Room"}) · Capacity: {createOpen.room.capacity_adults} adults, {createOpen.room.capacity_children} children
               {quoteQ.data?.total ? <span> · Rate quote: {quoteQ.data.total}</span> : null}
             </div>
+            {(Number(newRes.adults||0) > (createOpen.room.capacity_adults||0) || Number(newRes.children||0) > (createOpen.room.capacity_children||0)) && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">Guest count exceeds room capacity. The server may reject this reservation.</div>
+            )}
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={()=>setCreateOpen(null)}>Cancel</Button>
               <Button onClick={()=>createResMut.mutate()} disabled={createResMut.isPending || !newRes.guest_profile_id}>{createResMut.isPending?"Creating...":"Create reservation"}</Button>
@@ -786,7 +814,19 @@ export function RoomPlanner({ token }: { token: string }) {
                 <div><span className="text-muted">Check-out:</span> {pendingMove.newCheckOut}</div>
               </div>
             </div>
-            <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-amber-800">The system will validate room availability and conflicts before saving. If there is a conflict, the move will be rejected.</div>
+            {(() => {
+              const allRes = [...(reservations || []), ...(rackReservations || [])];
+              const conflicts = allRes.filter(r => r.id !== pendingMove.reservation.id && r.accommodation_unit_id === pendingMove.toRoomId && !["cancelled","no_show"].includes(r.status_code) && r.check_in_date < pendingMove.newCheckOut && r.check_out_date > pendingMove.newCheckIn);
+              const targetRoom = (board?.rooms||rackRooms||[]).find(r=>r.id===pendingMove.toRoomId);
+              const capWarn = targetRoom ? ((pendingMove.reservation.adults > targetRoom.capacity_adults) || (pendingMove.reservation.children > targetRoom.capacity_children)) : false;
+              return (
+                <div className="space-y-2">
+                  {conflicts.length > 0 && <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-red-800">Possible conflict in loaded range: {conflicts.map(c=>`${c.guest_name || c.code} (${c.check_in_date}→${c.check_out_date}, ${c.status_code})`).join("; ")}. The server will also validate before saving.</div>}
+                  {capWarn && <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-amber-800">Capacity warning: guest count ({pendingMove.reservation.adults} adults, {pendingMove.reservation.children} children) exceeds target room capacity ({targetRoom?.capacity_adults} adults, {targetRoom?.capacity_children} children).</div>}
+                  {conflicts.length === 0 && !capWarn && <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-amber-800">No conflict detected in the loaded date range. The system will still validate availability/conflicts on save.</div>}
+                </div>
+              );
+            })()}
             <div className="flex gap-2 justify-end">
               <Button variant="ghost" onClick={()=>setPendingMove(null)}>Cancel</Button>
               <Button onClick={()=>moveReservationMut.mutate({ reservation: pendingMove.reservation, toRoomId: pendingMove.toRoomId, newCheckIn: pendingMove.newCheckIn, newCheckOut: pendingMove.newCheckOut })} disabled={moveReservationMut.isPending}>{moveReservationMut.isPending ? "Saving..." : "Confirm move"}</Button>
@@ -880,11 +920,40 @@ export function RoomPlanner({ token }: { token: string }) {
                       </label>
                       <label className="text-sm"><div className="text-xs text-muted mb-1">Check-in</div><Input type="date" value={editRes.checkIn} onChange={e=>setEditRes({...editRes, checkIn:e.target.value})} /></label>
                       <label className="text-sm"><div className="text-xs text-muted mb-1">Check-out</div><Input type="date" value={editRes.checkOut} onChange={e=>setEditRes({...editRes, checkOut:e.target.value})} /></label>
-                      <div className="flex gap-2"><Button onClick={()=>moveReservationMut.mutate({ reservation: current, toRoomId: editRes.roomId, newCheckIn: editRes.checkIn, newCheckOut: editRes.checkOut })} disabled={moveReservationMut.isPending}>Save</Button><Button variant="ghost" onClick={()=>setEditRes(null)}>Cancel</Button></div>
+                      <div className="flex gap-2"><Button onClick={()=>{ const toRoom = (board?.rooms||rackRooms||[]).find(r=>r.id===editRes.roomId); setPendingMove({ reservation: current, toRoomId: editRes.roomId, toRoomCode: toRoom?.code || editRes.roomId, newCheckIn: editRes.checkIn, newCheckOut: editRes.checkOut }); setEditRes(null); setShowRoomModal(null); }} disabled={moveReservationMut.isPending}>Review move</Button><Button variant="ghost" onClick={()=>setEditRes(null)}>Cancel</Button></div>
                     </div>
                   )}
                 </div>
               )}
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-xl border border-line p-4 space-y-2">
+                  <div className="font-medium text-ink">Housekeeping</div>
+                  <div className="text-xs text-muted">Create a task for this room (uses existing housekeeping workflow).</div>
+                  <div className="flex gap-2">
+                    <select className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm" value={hkTaskTypeId} onChange={e=>setHkTaskTypeId(e.target.value)}>
+                      <option value="">Select task type...</option>
+                      {(taskTypesQ.data||[]).map(t => <option key={t.id} value={t.id}>{t.name || t.code}</option>)}
+                    </select>
+                    <Button variant="ghost" onClick={()=>createHkTaskMut.mutate(room)} disabled={createHkTaskMut.isPending || !hkTaskTypeId}>Create task</Button>
+                  </div>
+                  {!taskTypesQ.isLoading && (taskTypesQ.data||[]).length===0 && <div className="text-xs text-amber-700">No housekeeping task types configured.</div>}
+                </div>
+                <div className="rounded-xl border border-line p-4 space-y-2">
+                  <div className="font-medium text-ink">Maintenance</div>
+                  <div className="text-xs text-muted">Report an issue for this room.</div>
+                  <div className="flex gap-2">
+                    <Input placeholder="Issue title (e.g. AC not cooling)" value={maintTitle} onChange={e=>setMaintTitle(e.target.value)} />
+                    <select className="rounded-lg border border-line bg-surface px-3 py-2 text-sm" value={maintPriority} onChange={e=>setMaintPriority(e.target.value)}>
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                      <option value="urgent">Urgent</option>
+                    </select>
+                  </div>
+                  <div><Button variant="ghost" onClick={()=>createMaintMut.mutate(room)} disabled={createMaintMut.isPending || !maintTitle.trim()}>Create maintenance request</Button></div>
+                </div>
+              </div>
 
               <div className="flex flex-wrap gap-2">
                 <Button onClick={()=>{ setNewRes(r=>({...r, accommodation_category_id: room.category_id, guest_profile_id:"", status_code:"confirmed", base_amount:"0"})); setCreateOpen({room, checkIn: date, checkOut: addDays(date,1)}); }}>{current ? "New reservation" : "Create reservation"}</Button>
