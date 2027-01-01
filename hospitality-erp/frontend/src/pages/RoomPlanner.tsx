@@ -668,7 +668,7 @@ export function RoomPlanner({ token }: { token: string }) {
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="font-medium text-ink">Room rack planner</div>
-              <div className="text-xs text-muted">Rooms on the left, dates across the top. Drag a reservation block to another room/date, then confirm the move.</div>
+              <div className="text-xs text-muted">Rooms on the left, dates across the top. Drag a reservation block to move it. Drag from the last day of a stay to extend/shorten checkout. Changes are confirmed before saving.</div>
             </div>
             <div className="flex items-center gap-2">
               <Button variant="ghost" onClick={()=>setRackFrom(addDays(rackFrom,-7))}>Prev week</Button>
@@ -708,23 +708,39 @@ export function RoomPlanner({ token }: { token: string }) {
                               const raw = e.dataTransfer.getData("text/reservation"); if(!raw) return;
                               e.preventDefault();
                               try {
-                                const payload = JSON.parse(raw) as {id:string; check_in_date:string; check_out_date:string; room_id:string; pickup_date:string};
-                                const shift = daysBetween(payload.pickup_date, d);
-                                const newCheckIn = addDays(payload.check_in_date, shift);
-                                const newCheckOut = addDays(payload.check_out_date, shift);
+                                const payload = JSON.parse(raw) as {id:string; check_in_date:string; check_out_date:string; room_id:string; pickup_date:string; mode?: "move"|"resize_end"|"resize_start"};
                                 const reservation = rackReservations.find(r=>r.id===payload.id);
                                 if (!reservation) return;
-                                if (reservation.accommodation_unit_id === room.id && newCheckIn === reservation.check_in_date && newCheckOut === reservation.check_out_date) return;
-                                setPendingMove({ reservation, toRoomId: room.id, toRoomCode: room.code, newCheckIn, newCheckOut });
+                                let newCheckIn = payload.check_in_date;
+                                let newCheckOut = payload.check_out_date;
+                                let toRoomId = room.id;
+                                if (payload.mode === "resize_end") {
+                                  // Extend/shorten by dropping the end on a new day (same room).
+                                  toRoomId = reservation.accommodation_unit_id || room.id;
+                                  newCheckOut = addDays(d, 1);
+                                  if (newCheckOut <= newCheckIn) return; // invalid
+                                } else if (payload.mode === "resize_start") {
+                                  toRoomId = reservation.accommodation_unit_id || room.id;
+                                  newCheckIn = d;
+                                  if (newCheckIn >= newCheckOut) return;
+                                } else {
+                                  const shift = daysBetween(payload.pickup_date, d);
+                                  newCheckIn = addDays(payload.check_in_date, shift);
+                                  newCheckOut = addDays(payload.check_out_date, shift);
+                                }
+                                if ((reservation.accommodation_unit_id || toRoomId) === toRoomId && newCheckIn === reservation.check_in_date && newCheckOut === reservation.check_out_date) return;
+                                const toRoom = (board?.rooms||rackRooms||[]).find(r=>r.id===toRoomId) || room;
+                                setPendingMove({ reservation, toRoomId, toRoomCode: toRoom.code, newCheckIn, newCheckOut });
                               } catch {}
                             }}
                             onClick={()=>{ setDate(d); if(dayRes) { setShowRoomModal(room); } }}>
                             {dayRes && (
                               <div className="absolute inset-y-1 left-0 right-0 flex items-center px-1" style={{left: isStart?2:0, right: isEnd?2:0}}>
                                 <div draggable
-                                  onDragStart={(e)=>{ e.dataTransfer.setData("text/reservation", JSON.stringify({id: dayRes.id, check_in_date: dayRes.check_in_date, check_out_date: dayRes.check_out_date, room_id: room.id, pickup_date: d})); e.dataTransfer.effectAllowed = "move"; }}
-                                  className="flex h-full w-full items-center overflow-hidden rounded px-1 text-[10px] font-medium text-white cursor-grab active:cursor-grabbing" style={{background: color?.border || '#3b82f6', borderTopLeftRadius: isStart?6:0, borderBottomLeftRadius: isStart?6:0, borderTopRightRadius: isEnd?6:0, borderBottomRightRadius: isEnd?6:0}} title="Drag to move reservation">
+                                  onDragStart={(e)=>{ const mode = (d === addDays(dayRes.check_out_date, -1)) ? "resize_end" : (d === dayRes.check_in_date ? "move" : "move"); e.dataTransfer.setData("text/reservation", JSON.stringify({id: dayRes.id, check_in_date: dayRes.check_in_date, check_out_date: dayRes.check_out_date, room_id: room.id, pickup_date: d, mode})); e.dataTransfer.effectAllowed = "move"; }}
+                                  className="flex h-full w-full items-center overflow-hidden rounded px-1 text-[10px] font-medium text-white cursor-grab active:cursor-grabbing" style={{background: color?.border || '#3b82f6', borderTopLeftRadius: isStart?6:0, borderBottomLeftRadius: isStart?6:0, borderTopRightRadius: isEnd?6:0, borderBottomRightRadius: isEnd?6:0}} title={d === addDays(dayRes.check_out_date,-1) ? "Drag end to extend/shorten stay" : "Drag to move reservation"}>
                                   {isStart ? (dayRes.guest_name || dayRes.code) : ''}
+                                  {isEnd && <span className="ml-auto pl-1 opacity-80">↔</span>}
                                 </div>
                               </div>
                             )}
