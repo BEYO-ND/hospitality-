@@ -321,6 +321,15 @@ export function RoomPlanner({ token }: { token: string }) {
   }
   function deleteSelected() { if (!selectedId) return; pushUndo(); setElements(els => els.filter(el => el.id !== selectedId)); setSelectedId(null); setDirty(true); }
   function duplicateSelected() { const el = elements.find(e=>e.id===selectedId); if (!el) return; addElement({ ...el, id: undefined, x: el.x+20, y: el.y+20, label: (el.label||'') + ' copy', ref_type:'none', ref_id:null }); }
+  function bringForward() { if(!selectedId) return; pushUndo(); setElements(els=>{ const max=Math.max(...els.map(e=>e.z_index||0),0); return els.map(e=>e.id===selectedId?{...e,z_index:max+1}:e); }); setDirty(true); }
+  function sendBackward() { if(!selectedId) return; pushUndo(); setElements(els=>{ const min=Math.min(...els.map(e=>e.z_index||0),0); return els.map(e=>e.id===selectedId?{...e,z_index:min-1}:e); }); setDirty(true); }
+  function alignSelected(where: 'left'|'center'|'right'|'top'|'middle'|'bottom') {
+    const el = elements.find(e=>e.id===selectedId); if(!el) return; pushUndo();
+    const W=1600,H=900; const patch: Partial<LayoutElementRow> = {};
+    if(where==='left') patch.x=20; if(where==='center') patch.x=Math.round((W-el.width)/2); if(where==='right') patch.x=W-el.width-20;
+    if(where==='top') patch.y=20; if(where==='middle') patch.y=Math.round((H-el.height)/2); if(where==='bottom') patch.y=H-el.height-20;
+    setElements(els=>els.map(e=>e.id===selectedId?{...e,...patch}:e)); setDirty(true);
+  }
 
   const selected = elements.find(e => e.id === selectedId);
 
@@ -459,6 +468,40 @@ export function RoomPlanner({ token }: { token: string }) {
                     <Button variant="ghost" onClick={()=>addElement({element_type:'label', ref_type:'none', label:'Label', width:120, height:36, style:{fill:'transparent',stroke:'transparent'}})}><Shapes className="h-3.5 w-3.5 mr-1"/>Label</Button>
                     <Button variant="ghost" onClick={()=>addElement({element_type:'wall', ref_type:'none', label:'', width:200, height:12, style:{fill:'#64748b',stroke:'#475569'}})}>Wall</Button>
                     <Button variant="ghost" onClick={()=>addElement({element_type:'door', ref_type:'none', label:'Door', width:50, height:12, style:{fill:'#f59e0b',stroke:'#b45309'}})}><DoorOpen className="h-3.5 w-3.5 mr-1"/>Door</Button>
+                  </div>
+                </div>
+                <div>
+                  <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Selected element</div>
+                  {selected ? (
+                    <div className="space-y-2">
+                      <div className="text-xs text-muted truncate">{selected.label || selected.element_type} · z {selected.z_index ?? 0}</div>
+                      <div className="flex flex-wrap gap-1">
+                        <Button variant="ghost" className="px-2 py-1 text-xs" onClick={bringForward}>Bring forward</Button>
+                        <Button variant="ghost" className="px-2 py-1 text-xs" onClick={sendBackward}>Send back</Button>
+                        <Button variant="ghost" className="px-2 py-1 text-xs" onClick={()=>updateSelected({locked: !selected.locked})}>{selected.locked ? "Unlock" : "Lock"}</Button>
+                        <Button variant="ghost" className="px-2 py-1 text-xs" onClick={()=>updateSelected({visible: selected.visible === false ? true : false})}>{selected.visible === false ? "Show" : "Hide"}</Button>
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        <Button variant="ghost" className="px-2 py-1 text-xs" onClick={()=>alignSelected('left')}>Left</Button>
+                        <Button variant="ghost" className="px-2 py-1 text-xs" onClick={()=>alignSelected('center')}>Center</Button>
+                        <Button variant="ghost" className="px-2 py-1 text-xs" onClick={()=>alignSelected('right')}>Right</Button>
+                        <Button variant="ghost" className="px-2 py-1 text-xs" onClick={()=>alignSelected('top')}>Top</Button>
+                        <Button variant="ghost" className="px-2 py-1 text-xs" onClick={()=>alignSelected('middle')}>Middle</Button>
+                        <Button variant="ghost" className="px-2 py-1 text-xs" onClick={()=>alignSelected('bottom')}>Bottom</Button>
+                      </div>
+                    </div>
+                  ) : <div className="text-xs text-muted">Select an element on the canvas to align or reorder.</div>}
+                </div>
+                <div>
+                  <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Layers ({elements.length})</div>
+                  <div className="max-h-40 space-y-1 overflow-auto pr-1">
+                    {[...elements].sort((a,b)=>(b.z_index||0)-(a.z_index||0)).map(el => (
+                      <button key={el.id} onClick={()=>setSelectedId(el.id||null)} className={`flex w-full items-center justify-between rounded border px-2 py-1 text-left text-xs ${selectedId===el.id?"border-accent bg-accent/5":"border-line hover:bg-surface2"}`}>
+                        <span className="truncate">{el.label || el.element_type}{el.ref_type==='room' ? ' (room)' : el.ref_type==='facility' ? ' (facility)' : ''}</span>
+                        <span className="ml-2 shrink-0 text-muted">{el.visible===false ? 'hidden' : ''}{el.locked ? '🔒' : ''}</span>
+                      </button>
+                    ))}
+                    {elements.length===0 && <div className="text-xs text-muted">No elements yet.</div>}
                   </div>
                 </div>
               </div>
