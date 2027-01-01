@@ -172,15 +172,15 @@ export function WebsiteRequestsPanel({ token }: Props) {
             <ErrorState message={requests.error.message} onRetry={() => void requests.refetch()} />
           ) : rows.length === 0 && hasFilters ? (
             <EmptyState
-              title="No matching requests"
-              description="No website booking requests match your current search and filters."
-              action={<Button variant="secondary" onClick={clearFilters}>Clear filters</Button>}
+              title={t("websiteRequests.noMatchTitle")}
+              description={t("websiteRequests.noMatchDescription")}
+              action={<Button variant="secondary" onClick={clearFilters}>{t("ui.clearFilters")}</Button>}
             />
           ) : rows.length === 0 ? (
             <EmptyState
-              title={connections.isLoading ? "Loading website requests…" : !connections.error && (connections.data?.length ?? 0) === 0 ? "No website connection yet" : "No website requests"}
-              description={!connections.isLoading && !connections.error && (connections.data?.length ?? 0) === 0 ? "Connect your property website first. Once connected, booking requests will appear here for review and approval." : "New requests submitted from connected property websites will appear here."}
-              action={!connections.isLoading && !connections.error ? <a href="#integrations" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/50">{(connections.data?.length ?? 0) === 0 ? "Set up website connection" : "Open Integrations"}</a> : undefined}
+              title={connections.isLoading ? t("websiteRequests.loading") : !connections.error && (connections.data?.length ?? 0) === 0 ? t("websiteRequests.noConnectionTitle") : t("websiteRequests.emptyTitle")}
+              description={!connections.isLoading && !connections.error && (connections.data?.length ?? 0) === 0 ? t("websiteRequests.noConnectionDescription") : t("websiteRequests.emptyDescriptionConnected")}
+              action={!connections.isLoading && !connections.error ? <a href="#integrations" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-[13px] font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/50">{(connections.data?.length ?? 0) === 0 ? t("websiteRequests.noConnectionAction") : t("websiteRequests.openIntegrations")}</a> : undefined}
             />
           ) : (
             <DataTable<BookingRequestRow>
@@ -188,12 +188,12 @@ export function WebsiteRequestsPanel({ token }: Props) {
               rowKey={(r) => r.id}
               onRowClick={(r) => setSelectedId(r.id)}
               columns={[
-                { key: "guest", header: "Guest", render: (r) => <div><p className="font-medium text-ink">{r.guest_first_name} {r.guest_last_name}</p><p className="text-xs text-muted">{r.guest_email || r.guest_phone || "No contact"}</p></div> },
-                { key: "property", header: "Property", render: (r) => <span className="text-sm">{r.property_name || "—"}</span> },
+                { key: "guest", header: t("websiteRequests.col.guest"), render: (r) => <div><p className="font-medium text-ink">{r.guest_first_name} {r.guest_last_name}</p><p className="text-xs text-muted">{r.guest_email || r.guest_phone || t("websiteRequests.noContact")}</p></div> },
+                { key: "property", header: t("websiteRequests.col.property"), render: (r) => <span className="text-sm">{r.property_name || "—"}</span> },
                 { key: "dates", header: t("websiteRequests.col.stay"), render: (r) => <span className="text-sm text-muted">{formatDate(r.check_in_date)} → {formatDate(r.check_out_date)}</span> },
                 { key: "amount", header: t("websiteRequests.col.total"), render: (r) => <span className="text-sm font-medium">{formatMoney(r.total_amount)} {r.currency_code}</span> },
-                { key: "status", header: "Request", render: (r) => <StatusBadge status={r.request_status} /> },
-                { key: "payment", header: "Payment", render: (r) => <StatusBadge status={r.payment_status} /> },
+                { key: "status", header: t("websiteRequests.col.request"), render: (r) => <StatusBadge status={r.request_status} /> },
+                { key: "payment", header: t("websiteRequests.col.payment"), render: (r) => <StatusBadge status={r.payment_status} /> },
                 { key: "created", header: t("websiteRequests.col.received"), render: (r) => <span className="text-xs text-muted">{formatDateTime(r.created_at)}</span> },
               ]}
             />
@@ -204,14 +204,14 @@ export function WebsiteRequestsPanel({ token }: Props) {
           {!selected ? (
             <div className="flex min-h-[220px] flex-col items-center justify-center text-center">
               <div className="rounded-full bg-canvas p-3 text-muted ring-1 ring-line"><Clock3 size={18} /></div>
-              <p className="mt-3 text-sm font-medium text-ink">No request selected</p>
+              <p className="mt-3 text-sm font-medium text-ink">{t("websiteRequests.noneSelectedTitle")}</p>
               <p className="mt-1 text-sm text-muted">{t("websiteRequests.selectPrompt")}</p>
             </div>
           ) : (
             <div className="grid gap-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="type-overline text-muted">Website request</p>
+                  <p className="type-overline text-muted">{t("websiteRequests.overline")}</p>
                   <h3 className="mt-1 text-lg font-semibold text-ink">{selected.guest_first_name} {selected.guest_last_name}</h3>
                   <p className="mt-1 text-sm text-muted">{selected.property_name || "Property"} · {labelMode(selected.booking_mode)}</p>
                 </div>
