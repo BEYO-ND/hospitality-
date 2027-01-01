@@ -952,6 +952,12 @@ export function RoomPlanner({ token }: { token: string }) {
                     {current.status_code === "checked_in" && <Button variant="ghost" onClick={()=>actionMut.mutate({id:current.id, action:"check-out"})} disabled={actionMut.isPending}>Check out</Button>}
                     {(current.status_code === "confirmed" || current.status_code === "tentative") && <Button variant="ghost" onClick={()=>actionMut.mutate({id:current.id, action:"cancel"})} disabled={actionMut.isPending}>Cancel</Button>}
                     {current.status_code === "confirmed" && <Button variant="ghost" onClick={()=>actionMut.mutate({id:current.id, action:"no-show"})} disabled={actionMut.isPending}>No-show</Button>}
+                    {!["cancelled","no_show","checked_out"].includes(current.status_code) && (
+                      <>
+                        <Button variant="ghost" onClick={()=>moveReservationMut.mutate({ reservation: current, toRoomId: current.accommodation_unit_id || room.id, newCheckIn: current.check_in_date, newCheckOut: addDays(current.check_out_date, 1) })} disabled={moveReservationMut.isPending}>Extend +1 night</Button>
+                        <Button variant="ghost" onClick={()=>{ const nextOut = addDays(current.check_out_date, -1); if (nextOut <= current.check_in_date) { toast("Cannot shorten: checkout must be after check-in", "error"); return; } moveReservationMut.mutate({ reservation: current, toRoomId: current.accommodation_unit_id || room.id, newCheckIn: current.check_in_date, newCheckOut: nextOut }); }} disabled={moveReservationMut.isPending}>Shorten -1 night</Button>
+                      </>
+                    )}
                     <Button variant="ghost" onClick={()=>setEditRes({id: current.id, roomId: current.accommodation_unit_id || room.id, checkIn: current.check_in_date, checkOut: current.check_out_date, version: current.version})}>Change room / dates</Button>
                   </div>
                   {editRes?.id === current.id && (
