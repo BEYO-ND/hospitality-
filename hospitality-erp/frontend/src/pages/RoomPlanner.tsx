@@ -14,6 +14,7 @@ import { toast } from "../components/ui/toast";
 import {
   createBuilding, createFacility, createFloor, getPlannerBoard, getRoomLayout, listBuildings, listFacilities, listFloors,
   listProperties, saveRoomLayout, listLayoutVersions, restoreLayoutVersion, updateReservation, getReservation, reservationAction, updateAccommodationUnit,
+  listGuestProfiles, listAccommodationCategories, quoteRate, createReservation,
   type FacilityRow, type LayoutElementRow, type PlannerReservationRow, type PlannerRoomRow,
 } from "../api";
 
@@ -90,6 +91,8 @@ export function RoomPlanner({ token }: { token: string }) {
   const [editRes, setEditRes] = useState<{id:string; roomId:string; checkIn:string; checkOut:string; version?:number} | null>(null);
   const [undoStack, setUndoStack] = useState<LayoutElementRow[][]>([]);
   const [redoStack, setRedoStack] = useState<LayoutElementRow[][]>([]);
+  const [createOpen, setCreateOpen] = useState<{room: PlannerRoomRow; checkIn:string; checkOut:string} | null>(null);
+  const [newRes, setNewRes] = useState({guest_profile_id:"", accommodation_category_id:"", status_code:"confirmed", base_amount:"0", adults:"1", children:"0"});
   const canvasRef = useRef<SVGSVGElement | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -164,6 +167,35 @@ export function RoomPlanner({ token }: { token: string }) {
     mutationFn: ({ roomId, building_id, floor_id }: { roomId: string; building_id: string | null; floor_id: string | null }) => updateAccommodationUnit(token, roomId, { building_id, floor_id }),
     onSuccess: () => { toast("Room assignment updated"); qc.invalidateQueries({ queryKey: ["planner-board"] }); qc.invalidateQueries({ queryKey: ["planner-rack"] }); },
     onError: (e: any) => toast(e.message || "Could not update room assignment", "error"),
+  });
+
+  const guestsQ = useQuery({ queryKey: ["guest-profiles", "planner"], queryFn: () => listGuestProfiles(token, { limit: 100 }), enabled: !!createOpen });
+  const catsQ = useQuery({ queryKey: ["accom-cats"], queryFn: () => listAccommodationCategories(token), enabled: !!createOpen });
+  const quoteQ = useQuery({
+    queryKey: ["rate-quote", propertyId, newRes.accommodation_category_id, createOpen?.checkIn, createOpen?.checkOut],
+    queryFn: () => quoteRate(token, { property_id: propertyId, accommodation_category_id: newRes.accommodation_category_id, check_in: createOpen!.checkIn, check_out: createOpen!.checkOut }),
+    enabled: !!createOpen && !!propertyId && !!newRes.accommodation_category_id && !!createOpen?.checkIn && !!createOpen?.checkOut && createOpen.checkOut > createOpen.checkIn,
+  });
+  useEffect(() => { if (quoteQ.data?.total) setNewRes(r => ({...r, base_amount: String(quoteQ.data.total)})); }, [quoteQ.data?.total]);
+
+  const createResMut = useMutation({
+    mutationFn: () => {
+      if (!createOpen) throw new Error("No room selected");
+      if (!newRes.guest_profile_id) throw new Error("Select a guest");
+      const catId = newRes.accommodation_category_id || createOpen.room.category_id;
+      return createReservation(token, {
+        property_id: propertyId,
+        guest_profile_id: newRes.guest_profile_id,
+        accommodation_category_id: catId,
+        accommodation_unit_id: createOpen.room.id,
+        status_code: newRes.status_code,
+        check_in_date: createOpen.checkIn,
+        check_out_date: createOpen.checkOut,
+        base_amount: newRes.base_amount || "0",
+      } as any);
+    },
+    onSuccess: () => { toast("Reservation created"); setCreateOpen(null); qc.invalidateQueries({ queryKey: ["planner-board"] }); qc.invalidateQueries({ queryKey: ["planner-rack"] }); },
+    onError: (e: any) => toast(e.message || "Could not create reservation", "error"),
   });
 
   // Autosave draft when editing layout (debounced).
@@ -686,6 +718,45 @@ export function RoomPlanner({ token }: { token: string }) {
         </div>
       )}
 
+      {createOpen && (
+        <Modal open={true} onClose={()=>setCreateOpen(null)} title={`Create reservation · Room ${createOpen.room.code}`} panelClassName="max-w-3xl">
+          <div className="space-y-4 text-sm">
+            <div className="grid gap-3 md:grid-cols-2">
+              <label className="block"><div className="mb-1 text-xs text-muted">Guest</div>
+                <select className="w-full rounded-lg border border-line bg-surface px-3 py-2" value={newRes.guest_profile_id} onChange={e=>setNewRes({...newRes, guest_profile_id:e.target.value})}>
+                  <option value="">Select guest...</option>
+                  {(guestsQ.data||[]).map((g:any)=> <option key={g.id} value={g.id}>{(g.first_name||"") + " " + (g.last_name||"") || g.email || g.id}</option>)}
+                </select>
+              </label>
+              <label className="block"><div className="mb-1 text-xs text-muted">Room category</div>
+                <select className="w-full rounded-lg border border-line bg-surface px-3 py-2" value={newRes.accommodation_category_id || createOpen.room.category_id} onChange={e=>setNewRes({...newRes, accommodation_category_id:e.target.value})}>
+                  <option value={createOpen.room.category_id}>{createOpen.room.category_name || "Room category"}</option>
+                  {(catsQ.data||[]).filter((c:any)=>c.id!==createOpen.room.category_id).map((c:any)=><option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+              <label className="block"><div className="mb-1 text-xs text-muted">Check-in</div><Input type="date" value={createOpen.checkIn} onChange={e=>setCreateOpen({...createOpen, checkIn:e.target.value})} /></label>
+              <label className="block"><div className="mb-1 text-xs text-muted">Check-out</div><Input type="date" value={createOpen.checkOut} onChange={e=>setCreateOpen({...createOpen, checkOut:e.target.value})} /></label>
+              <label className="block"><div className="mb-1 text-xs text-muted">Status</div>
+                <select className="w-full rounded-lg border border-line bg-surface px-3 py-2" value={newRes.status_code} onChange={e=>setNewRes({...newRes, status_code:e.target.value})}>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="tentative">Tentative</option>
+                  <option value="checked_in">Checked in</option>
+                </select>
+              </label>
+              <label className="block"><div className="mb-1 text-xs text-muted">Total/base amount</div><Input value={newRes.base_amount} onChange={e=>setNewRes({...newRes, base_amount:e.target.value})} /></label>
+            </div>
+            <div className="rounded-lg bg-surface2 p-3 text-xs text-muted">
+              Property: {(propsQ.data||[]).find((p:any)=>p.id===propertyId)?.name || propertyId} · Room: {createOpen.room.code} ({createOpen.room.category_name || "Room"})
+              {quoteQ.data?.total ? <span> · Rate quote: {quoteQ.data.total}</span> : null}
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={()=>setCreateOpen(null)}>Cancel</Button>
+              <Button onClick={()=>createResMut.mutate()} disabled={createResMut.isPending || !newRes.guest_profile_id}>{createResMut.isPending?"Creating...":"Create reservation"}</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
       {pendingMove && (
         <Modal open={true} onClose={()=>setPendingMove(null)} title="Confirm reservation move" panelClassName="max-w-2xl">
           <div className="space-y-4 text-sm">
@@ -807,7 +878,8 @@ export function RoomPlanner({ token }: { token: string }) {
               )}
 
               <div className="flex flex-wrap gap-2">
-                <Button onClick={()=>{ window.location.hash = `#/reservations?property_id=${encodeURIComponent(room.property_id)}&room_id=${encodeURIComponent(room.id)}&check_in=${encodeURIComponent(date)}`; setShowRoomModal(null); }}>{current ? "Open full reservation" : "Create reservation"}</Button>
+                <Button onClick={()=>{ setNewRes(r=>({...r, accommodation_category_id: room.category_id, guest_profile_id:"", status_code:"confirmed", base_amount:"0"})); setCreateOpen({room, checkIn: date, checkOut: addDays(date,1)}); }}>{current ? "New reservation" : "Create reservation"}</Button>
+                <Button variant="ghost" onClick={()=>{ window.location.hash = `#/reservations?property_id=${encodeURIComponent(room.property_id)}&room_id=${encodeURIComponent(room.id)}&check_in=${encodeURIComponent(date)}`; setShowRoomModal(null); }}>Open full reservations page</Button>
                 <Button variant="ghost" onClick={()=>{ window.location.hash = `#/frontdesk?property_id=${encodeURIComponent(room.property_id)}&date=${encodeURIComponent(date)}`; setShowRoomModal(null); }}>Open front desk</Button>
                 <Button variant="ghost" onClick={()=>{ window.location.hash = `#/housekeeping?property_id=${encodeURIComponent(room.property_id)}`; setShowRoomModal(null); }}>Housekeeping</Button>
                 <Button variant="ghost" onClick={()=>setShowRoomModal(null)}>Close</Button>
