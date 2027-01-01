@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Building2, CalendarDays, ChevronLeft, ChevronRight, Clock3, Copy, Eye, GripVertical,
-  LayoutDashboard, Lock, Maximize2, Plus, Save, Shapes,
+  LayoutDashboard, Lock, Maximize2, Minimize2, Plus, Save, Shapes,
   Square, Unlock, ZoomIn, ZoomOut, DoorOpen, Bath, UtensilsCrossed, Waves, Dumbbell, Car, Sofa, History, RotateCcw,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
@@ -93,6 +93,7 @@ export function RoomPlanner({ token }: { token: string }) {
   const [redoStack, setRedoStack] = useState<LayoutElementRow[][]>([]);
   const [createOpen, setCreateOpen] = useState<{room: PlannerRoomRow; checkIn:string; checkOut:string} | null>(null);
   const [newRes, setNewRes] = useState({guest_profile_id:"", accommodation_category_id:"", status_code:"confirmed", base_amount:"0", adults:"1", children:"0"});
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const canvasRef = useRef<SVGSVGElement | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -204,6 +205,13 @@ export function RoomPlanner({ token }: { token: string }) {
     const timer = setTimeout(() => { if (!saveMut.isPending) saveMut.mutate("draft"); }, 1500);
     return () => clearTimeout(timer);
   }, [elements, layoutName, mode, dirty, propertyId]);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setIsFullscreen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isFullscreen]);
 
   const createBuildingMut = useMutation({ mutationFn: () => createBuilding(token, { property_id: propertyId, code: `BLD-${(buildingsQ.data?.length||0)+1}`, name: `Building ${(buildingsQ.data?.length||0)+1}` }), onSuccess: () => { qc.invalidateQueries({queryKey:["buildings"]}); toast("Building created"); } });
   const createFloorMut = useMutation({ mutationFn: () => buildingId ? createFloor(token, { property_id: propertyId, building_id: buildingId, code: `FL-${(floorsQ.data?.length||0)+1}`, name: `Floor ${(floorsQ.data?.length||0)+1}`, level: floorsQ.data?.length||0, sort_order: floorsQ.data?.length||0 }) : Promise.reject(new Error("Select a building first")), onSuccess: () => { qc.invalidateQueries({queryKey:["floors"]}); toast("Floor created"); }, onError: (e:any)=>toast(e.message,"error") });
@@ -440,17 +448,18 @@ export function RoomPlanner({ token }: { token: string }) {
           </div>
 
           {/* canvas */}
-          <div className="rounded-xl border border-line bg-surface p-3">
+          <div className={isFullscreen ? "fixed inset-4 z-50 flex flex-col rounded-xl border border-line bg-surface p-3 shadow-2xl" : "rounded-xl border border-line bg-surface p-3"}>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <div className="font-medium text-ink">{buildingId ? (buildingsQ.data||[]).find(b=>b.id===buildingId)?.name : "All buildings"} {floorId ? ` / ${(floorsQ.data||[]).find(f=>f.id===floorId)?.name}` : ""}</div>
                 <span className="text-xs text-muted">{mode==="layout" ? "Layout editor" : `Operational view · ${shortDate(date)}`}</span>
+                {isFullscreen && <span className="text-xs text-muted">(Esc to exit)</span>}
               </div>
               <div className="flex items-center gap-1">
                 <Button variant="ghost" onClick={()=>setZoom(z=>Math.max(0.4, +(z-0.1).toFixed(2)))}><ZoomOut className="h-4 w-4"/></Button>
                 <span className="w-12 text-center text-xs text-muted">{Math.round(zoom*100)}%</span>
                 <Button variant="ghost" onClick={()=>setZoom(z=>Math.min(2, +(z+0.1).toFixed(2)))}><ZoomIn className="h-4 w-4"/></Button>
-                <Button variant="ghost" onClick={()=>setZoom(1)}><Maximize2 className="h-4 w-4"/></Button>
+                <Button variant="ghost" onClick={()=>setIsFullscreen(v=>!v)} title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}>{isFullscreen ? <Minimize2 className="h-4 w-4"/> : <Maximize2 className="h-4 w-4"/>}</Button>
                 {mode==="layout" && <>
                   <Button variant="ghost" onClick={undo} disabled={!undoStack.length}>Undo</Button>
                   <Button variant="ghost" onClick={redo} disabled={!redoStack.length}>Redo</Button>
@@ -475,7 +484,7 @@ export function RoomPlanner({ token }: { token: string }) {
                 </div>
               </div>
             )}
-            <div className="overflow-auto rounded-xl border border-line bg-[#fbfbfc]">
+            <div className={isFullscreen ? "min-h-0 flex-1 overflow-auto rounded-xl border border-line bg-[#fbfbfc]" : "overflow-auto rounded-xl border border-line bg-[#fbfbfc]"}>
               <svg ref={canvasRef} viewBox={`0 0 ${1600*zoom} ${900*zoom}`} style={{width: 1600*zoom, height: 900*zoom, minWidth: 800}} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={onPointerUp} onPointerDown={()=>setSelectedId(null)}>
                 <defs>
                   <pattern id="gridp" width={20*zoom} height={20*zoom} patternUnits="userSpaceOnUse">
