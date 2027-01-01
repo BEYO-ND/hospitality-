@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Building2, CalendarDays, ChevronLeft, ChevronRight, Clock3, Copy, Eye, GripVertical,
   LayoutDashboard, Lock, Maximize2, Plus, Save, Shapes,
-  Square, Unlock, ZoomIn, ZoomOut, DoorOpen, Bath, UtensilsCrossed, Waves, Dumbbell, Car, Sofa,
+  Square, Unlock, ZoomIn, ZoomOut, DoorOpen, Bath, UtensilsCrossed, Waves, Dumbbell, Car, Sofa, History, RotateCcw,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 
@@ -13,7 +13,7 @@ import { Select } from "../components/ui/select";
 import { toast } from "../components/ui/toast";
 import {
   createBuilding, createFacility, createFloor, getPlannerBoard, getRoomLayout, listBuildings, listFacilities, listFloors,
-  listProperties, saveRoomLayout,
+  listProperties, saveRoomLayout, listLayoutVersions, restoreLayoutVersion, updateReservation, getReservation,
   type FacilityRow, type LayoutElementRow, type PlannerReservationRow, type PlannerRoomRow,
 } from "../api";
 
@@ -40,6 +40,7 @@ const STATUS_COLORS: Record<string, { bg: string; border: string; text: string; 
 function fmtDate(d: Date) { return d.toISOString().slice(0, 10); }
 function addDays(s: string, n: number) { const d = new Date(s + "T00:00:00"); d.setDate(d.getDate() + n); return fmtDate(d); }
 function niceDate(s: string) { return new Date(s + "T00:00:00").toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" }); }
+function daysBetween(a: string, b: string) { return Math.round((+new Date(b+"T00:00:00") - +new Date(a+"T00:00:00")) / 86400000); }
 function shortDate(s: string) { return new Date(s + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }); }
 
 function statusForRoom(room: PlannerRoomRow, date: string, reservations: PlannerReservationRow[]) {
@@ -80,11 +81,12 @@ export function RoomPlanner({ token }: { token: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [elements, setElements] = useState<LayoutElementRow[]>([]);
   const [layoutName, setLayoutName] = useState("Floor layout");
-  const [, setLayoutId] = useState<string | null>(null);
+  const [layoutId, setLayoutId] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [showRoomModal, setShowRoomModal] = useState<PlannerRoomRow | null>(null);
-
   const [drag, setDrag] = useState<{ id: string; ox: number; oy: number; sx: number; sy: number; mode: "move"|"resize" } | null>(null);
+  const [pendingMove, setPendingMove] = useState<{ reservation: PlannerReservationRow; toRoomId: string; toRoomCode: string; newCheckIn: string; newCheckOut: string } | null>(null);
+  const [versionsOpen, setVersionsOpen] = useState(false);
   const canvasRef = useRef<SVGSVGElement | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -123,9 +125,38 @@ export function RoomPlanner({ token }: { token: string }) {
 
   const saveMut = useMutation({
     mutationFn: (status: "draft" | "published") => saveRoomLayout(token, { property_id: propertyId, ...layoutScope, name: layoutName, status, canvas_width: 1600, canvas_height: 900, grid_size: 10, elements }),
-    onSuccess: (_d, status) => { toast(status === "published" ? "Layout published" : "Layout saved"); setDirty(false); qc.invalidateQueries({ queryKey: ["room-layout"] }); },
+    onSuccess: (_d, status) => { toast(status === "published" ? "Layout published" : "Layout saved"); setDirty(false); qc.invalidateQueries({ queryKey: ["room-layout"] }); qc.invalidateQueries({ queryKey: ["layout-versions"] }); },
     onError: (e: any) => toast(e.message || "Could not save layout", "error"),
   });
+
+  const versionsQ = useQuery({ queryKey: ["layout-versions", layoutId], queryFn: () => listLayoutVersions(token, layoutId!), enabled: !!layoutId && versionsOpen });
+  const restoreMut = useMutation({
+    mutationFn: (versionNo: number) => restoreLayoutVersion(token, layoutId!, versionNo),
+    onSuccess: () => { toast("Layout version restored as draft"); setVersionsOpen(false); qc.invalidateQueries({ queryKey: ["room-layout"] }); qc.invalidateQueries({ queryKey: ["layout-versions"] }); },
+    onError: (e: any) => toast(e.message || "Could not restore version", "error"),
+  });
+
+  const moveReservationMut = useMutation({
+    mutationFn: async (move: { reservation: PlannerReservationRow; toRoomId: string; newCheckIn: string; newCheckOut: string }) => {
+      // get latest version for optimistic concurrency
+      const current = await getReservation(token, move.reservation.id);
+      return updateReservation(token, move.reservation.id, {
+        accommodation_unit_id: move.toRoomId,
+        check_in_date: move.newCheckIn,
+        check_out_date: move.newCheckOut,
+        version: (current as any).version,
+      });
+    },
+    onSuccess: () => { toast("Reservation updated"); setPendingMove(null); qc.invalidateQueries({ queryKey: ["planner-board"] }); qc.invalidateQueries({ queryKey: ["planner-rack"] }); },
+    onError: (e: any) => toast(e.message || "Could not move reservation (conflict or invalid dates)", "error"),
+  });
+
+  // Autosave draft when editing layout (debounced).
+  useEffect(() => {
+    if (mode !== "layout" || !dirty || !propertyId) return;
+    const timer = setTimeout(() => { if (!saveMut.isPending) saveMut.mutate("draft"); }, 1500);
+    return () => clearTimeout(timer);
+  }, [elements, layoutName, mode, dirty, propertyId]);
 
   const createBuildingMut = useMutation({ mutationFn: () => createBuilding(token, { property_id: propertyId, code: `BLD-${(buildingsQ.data?.length||0)+1}`, name: `Building ${(buildingsQ.data?.length||0)+1}` }), onSuccess: () => { qc.invalidateQueries({queryKey:["buildings"]}); toast("Building created"); } });
   const createFloorMut = useMutation({ mutationFn: () => buildingId ? createFloor(token, { property_id: propertyId, building_id: buildingId, code: `FL-${(floorsQ.data?.length||0)+1}`, name: `Floor ${(floorsQ.data?.length||0)+1}`, level: floorsQ.data?.length||0, sort_order: floorsQ.data?.length||0 }) : Promise.reject(new Error("Select a building first")), onSuccess: () => { qc.invalidateQueries({queryKey:["floors"]}); toast("Floor created"); }, onError: (e:any)=>toast(e.message,"error") });
@@ -364,10 +395,26 @@ export function RoomPlanner({ token }: { token: string }) {
                 <Button variant="ghost" onClick={()=>setZoom(1)}><Maximize2 className="h-4 w-4"/></Button>
                 {mode==="layout" && <>
                   <Button variant="ghost" onClick={()=>saveMut.mutate("draft")} disabled={saveMut.isPending || !propertyId}><Save className="h-4 w-4 mr-1"/>Save draft</Button>
+                  <Button variant="ghost" onClick={()=>setVersionsOpen(v=>!v)} disabled={!layoutId}><History className="h-4 w-4 mr-1"/>Versions</Button>
                   <Button onClick={()=>saveMut.mutate("published")} disabled={saveMut.isPending || !propertyId}>Publish</Button>
                 </>}
               </div>
             </div>
+            {mode==="layout" && versionsOpen && (
+              <div className="mb-3 rounded-lg border border-line bg-surface2 p-3">
+                <div className="mb-2 flex items-center justify-between"><div className="text-sm font-medium text-ink">Layout versions</div><div className="text-xs text-muted">{layoutId ? "Select a version to restore as draft" : "Save layout first"}</div></div>
+                {versionsQ.isLoading && <div className="text-xs text-muted">Loading versions...</div>}
+                <div className="max-h-40 space-y-1 overflow-auto">
+                  {(versionsQ.data||[]).map(v => (
+                    <div key={v.id} className="flex items-center justify-between rounded border border-line bg-surface px-2 py-1.5 text-sm">
+                      <div><span className="font-medium">v{v.version_no}</span> <span className="text-muted">· {v.status}</span> <span className="text-xs text-muted">{new Date(v.created_at).toLocaleString()}</span>{v.note ? <span className="text-xs text-muted"> · {v.note}</span> : null}</div>
+                      <Button variant="ghost" onClick={()=>restoreMut.mutate(v.version_no)} disabled={restoreMut.isPending}><RotateCcw className="h-3.5 w-3.5 mr-1"/>Restore</Button>
+                    </div>
+                  ))}
+                  {!versionsQ.isLoading && (versionsQ.data||[]).length===0 && <div className="text-xs text-muted">No saved versions yet.</div>}
+                </div>
+              </div>
+            )}
             <div className="overflow-auto rounded-xl border border-line bg-[#fbfbfc]">
               <svg ref={canvasRef} viewBox={`0 0 ${1600*zoom} ${900*zoom}`} style={{width: 1600*zoom, height: 900*zoom, minWidth: 800}} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={onPointerUp} onPointerDown={()=>setSelectedId(null)}>
                 <defs>
@@ -462,7 +509,7 @@ export function RoomPlanner({ token }: { token: string }) {
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="font-medium text-ink">Room rack planner</div>
-              <div className="text-xs text-muted">Rooms on the left, dates across the top. Reservation blocks show the guest stay.</div>
+              <div className="text-xs text-muted">Rooms on the left, dates across the top. Drag a reservation block to another room/date, then confirm the move.</div>
             </div>
             <div className="flex items-center gap-2">
               <Button variant="ghost" onClick={()=>setRackFrom(addDays(rackFrom,-7))}>Prev week</Button>
@@ -496,10 +543,28 @@ export function RoomPlanner({ token }: { token: string }) {
                         const isEnd = dayRes && dayRes.check_out_date === addDays(d,1);
                         const color = dayRes ? (STATUS_COLORS[dayRes.status_code] || STATUS_COLORS.confirmed) : null;
                         return (
-                          <div key={d} className={`relative h-12 border-b border-r border-line ${d===today?"bg-blue-50/30":""}`} onClick={()=>{ setDate(d); if(dayRes) { setShowRoomModal(room); } }}>
+                          <div key={d} className={`relative h-12 border-b border-r border-line ${d===today?"bg-blue-50/30":""}`}
+                            onDragOver={(e)=>{ if (e.dataTransfer.types.includes("text/reservation")) e.preventDefault(); }}
+                            onDrop={(e)=>{
+                              const raw = e.dataTransfer.getData("text/reservation"); if(!raw) return;
+                              e.preventDefault();
+                              try {
+                                const payload = JSON.parse(raw) as {id:string; check_in_date:string; check_out_date:string; room_id:string; pickup_date:string};
+                                const shift = daysBetween(payload.pickup_date, d);
+                                const newCheckIn = addDays(payload.check_in_date, shift);
+                                const newCheckOut = addDays(payload.check_out_date, shift);
+                                const reservation = rackReservations.find(r=>r.id===payload.id);
+                                if (!reservation) return;
+                                if (reservation.accommodation_unit_id === room.id && newCheckIn === reservation.check_in_date && newCheckOut === reservation.check_out_date) return;
+                                setPendingMove({ reservation, toRoomId: room.id, toRoomCode: room.code, newCheckIn, newCheckOut });
+                              } catch {}
+                            }}
+                            onClick={()=>{ setDate(d); if(dayRes) { setShowRoomModal(room); } }}>
                             {dayRes && (
                               <div className="absolute inset-y-1 left-0 right-0 flex items-center px-1" style={{left: isStart?2:0, right: isEnd?2:0}}>
-                                <div className="flex h-full w-full items-center overflow-hidden rounded px-1 text-[10px] font-medium text-white" style={{background: color?.border || '#3b82f6', borderTopLeftRadius: isStart?6:0, borderBottomLeftRadius: isStart?6:0, borderTopRightRadius: isEnd?6:0, borderBottomRightRadius: isEnd?6:0}}>
+                                <div draggable
+                                  onDragStart={(e)=>{ e.dataTransfer.setData("text/reservation", JSON.stringify({id: dayRes.id, check_in_date: dayRes.check_in_date, check_out_date: dayRes.check_out_date, room_id: room.id, pickup_date: d})); e.dataTransfer.effectAllowed = "move"; }}
+                                  className="flex h-full w-full items-center overflow-hidden rounded px-1 text-[10px] font-medium text-white cursor-grab active:cursor-grabbing" style={{background: color?.border || '#3b82f6', borderTopLeftRadius: isStart?6:0, borderBottomLeftRadius: isStart?6:0, borderTopRightRadius: isEnd?6:0, borderBottomRightRadius: isEnd?6:0}} title="Drag to move reservation">
                                   {isStart ? (dayRes.guest_name || dayRes.code) : ''}
                                 </div>
                               </div>
@@ -569,6 +634,35 @@ export function RoomPlanner({ token }: { token: string }) {
           </div>
           <div className="mt-2 text-xs text-muted">Check-in is shown from 14:00 and check-out until 11:00 by default. Reservation bars are positioned by day occupancy; use Room rack for multi-day planning and the room popup for exact details.</div>
         </div>
+      )}
+
+      {pendingMove && (
+        <Modal open={true} onClose={()=>setPendingMove(null)} title="Confirm reservation move" panelClassName="max-w-2xl">
+          <div className="space-y-4 text-sm">
+            <p className="text-muted">Review the change before saving. The reservation will only be updated after confirmation.</p>
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="rounded-lg border border-line p-3">
+                <div className="text-xs uppercase tracking-wide text-muted mb-1">Current</div>
+                <div><span className="text-muted">Guest:</span> <span className="font-medium text-ink">{pendingMove.reservation.guest_name || pendingMove.reservation.code}</span></div>
+                <div><span className="text-muted">Room:</span> { (board?.rooms||rackRooms||[]).find(r=>r.id===pendingMove.reservation.accommodation_unit_id)?.code || 'Unassigned' }</div>
+                <div><span className="text-muted">Check-in:</span> {pendingMove.reservation.check_in_date}</div>
+                <div><span className="text-muted">Check-out:</span> {pendingMove.reservation.check_out_date}</div>
+              </div>
+              <div className="rounded-lg border border-line p-3">
+                <div className="text-xs uppercase tracking-wide text-muted mb-1">New</div>
+                <div><span className="text-muted">Guest:</span> <span className="font-medium text-ink">{pendingMove.reservation.guest_name || pendingMove.reservation.code}</span></div>
+                <div><span className="text-muted">Room:</span> {pendingMove.toRoomCode}</div>
+                <div><span className="text-muted">Check-in:</span> {pendingMove.newCheckIn}</div>
+                <div><span className="text-muted">Check-out:</span> {pendingMove.newCheckOut}</div>
+              </div>
+            </div>
+            <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-amber-800">The system will validate room availability and conflicts before saving. If there is a conflict, the move will be rejected.</div>
+            <div className="flex gap-2 justify-end">
+              <Button variant="ghost" onClick={()=>setPendingMove(null)}>Cancel</Button>
+              <Button onClick={()=>moveReservationMut.mutate({ reservation: pendingMove.reservation, toRoomId: pendingMove.toRoomId, newCheckIn: pendingMove.newCheckIn, newCheckOut: pendingMove.newCheckOut })} disabled={moveReservationMut.isPending}>{moveReservationMut.isPending ? "Saving..." : "Confirm move"}</Button>
+            </div>
+          </div>
+        </Modal>
       )}
 
       {showRoomModal && (() => {

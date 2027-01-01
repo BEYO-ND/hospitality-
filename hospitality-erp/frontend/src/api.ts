@@ -1480,7 +1480,7 @@ export type ReservationActionName = "confirm" | "check-in" | "check-out" | "canc
 export function updateReservation(
   token: string,
   id: string,
-  body: { accommodation_unit_id: string | null; version?: number },
+  body: { accommodation_unit_id?: string | null; check_in_date?: string; check_out_date?: string; adults?: number; children?: number; version?: number },
 ): Promise<Reservation> {
   return request<Reservation>(`/reservations/${id}`, {
     method: "PUT",
