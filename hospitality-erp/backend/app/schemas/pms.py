@@ -110,4 +110,16 @@ class AccommodationUnitCreate(ApiModel):
     code: str = Field(min_length=1, max_length=40)
     name: str | None = None
     floor: str | None = None
+    building_id: uuid.UUID | None = None
+    floor_id: uuid.UUID | None = None
     area_sqm: Decimal | None = Field(default=None, ge=0)
+
+
+class AccommodationUnitUpdate(ApiModel):
+    code: str | None = Field(default=None, min_length=1, max_length=40)
+    name: str | None = None
+    status: str | None = None
+    floor: str | None = None
+    building_id: uuid.UUID | None = None
+    floor_id: uuid.UUID | None = None
+    accommodation_category_id: uuid.UUID | None = None

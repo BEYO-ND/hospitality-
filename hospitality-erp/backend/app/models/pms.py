@@ -59,6 +59,8 @@ class AccommodationUnit(Base):
         Index("ix_unit_property", "tenant_id", "property_id"),
         Index("ix_unit_category", "tenant_id", "accommodation_category_id"),
         Index("ix_unit_code", "tenant_id", "property_id", "code"),
+        Index("ix_unit_building", "tenant_id", "building_id"),
+        Index("ix_unit_floor", "tenant_id", "floor_id"),
         {"schema": "pms"},
     )
 
@@ -70,6 +72,8 @@ class AccommodationUnit(Base):
     name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     status: Mapped[str] = mapped_column(String(20), server_default=text("'active'"))
     floor: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    building_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    floor_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     area_sqm: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("identity.user.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -11,6 +11,7 @@ import {
   Keyboard,
   Landmark,
   LayoutDashboard,
+  MapPinned,
   Menu,
   Moon,
   Package,
@@ -81,6 +82,7 @@ const pageLoaders = {
   access: () => import("./Access"),
   calendar: () => import("./Calendar"),
   frontdesk: () => import("./FrontDesk"),
+  roomplanner: () => import("./RoomPlanner"),
   home: () => import("./Home"),
   notifications: () => import("./Notifications"),
   billing: () => import("./Billing"),
@@ -107,6 +109,7 @@ type LoaderId = keyof typeof pageLoaders;
 const Access = lazy(() => pageLoaders.access().then((module) => ({ default: module.Access })));
 const Calendar = lazy(() => pageLoaders.calendar().then((module) => ({ default: module.Calendar })));
 const FrontDesk = lazy(() => pageLoaders.frontdesk().then((module) => ({ default: module.FrontDesk })));
+const RoomPlanner = lazy(() => pageLoaders.roomplanner().then((module) => ({ default: module.RoomPlanner })));
 const Home = lazy(() => pageLoaders.home().then((module) => ({ default: module.Home })));
 const Notifications = lazy(() => pageLoaders.notifications().then((module) => ({ default: module.Notifications })));
 const Billing = lazy(() => pageLoaders.billing().then((module) => ({ default: module.Billing })));
@@ -155,6 +158,7 @@ const groups: NavGroup[] = [
     label: "Front office",
     items: [
       { id: "frontdesk", label: "Front Desk", icon: Building2, permissions: ["pms.reservation.read"] },
+      { id: "roomplanner", label: "Room Planner", icon: MapPinned, permissions: ["pms.reservation.read"] },
       { id: "calendar", label: "Calendar", icon: CalendarDays, permissions: ["pms.reservation.read"] },
       { id: "reservations", label: "Bookings", icon: CalendarDays, permissions: ["pms.reservation.read"] },
       { id: "guests", label: "Guests", icon: Contact, permissions: ["guests.profile.read"] },
@@ -790,6 +794,7 @@ export function Dashboard({ session, onLogout }: Props) {
                         />
                       )}
                       {view === "frontdesk" && <FrontDesk token={session.access_token} onNavigate={select} />}
+                      {view === "roomplanner" && <RoomPlanner token={session.access_token} />}
                       {view === "calendar" && <Calendar token={session.access_token} />}
                       {view === "notifications" && <Notifications token={session.access_token} />}
                       {view === "integrations" && <Integrations token={session.access_token} />}

@@ -1394,8 +1394,9 @@ export function listAccommodationCategories(token: string): Promise<Accommodatio
   return request<AccommodationCategoryRow[]>("/accommodation-categories", { headers: auth(token) });
 }
 
-export function listAccommodationUnits(token: string): Promise<AccommodationUnitRow[]> {
-  return request<AccommodationUnitRow[]>("/accommodation-units", { headers: auth(token) });
+export function listAccommodationUnits(token: string, propertyId?: string): Promise<AccommodationUnitRow[]> {
+  const qs = propertyId ? `?property_id=${propertyId}` : "";
+  return request<AccommodationUnitRow[]>(`/accommodation-units${qs}`, { headers: auth(token) });
 }
 
 export function quoteRate(
@@ -2464,3 +2465,30 @@ export function listChannelSyncJobs(token: string): Promise<ChannelSyncJobRow[]>
 export function processChannelSyncJobs(token: string): Promise<Record<string, number>> {
   return request("/channel-sync-jobs/process?limit=50", { method: "POST", headers: auth(token) });
 }
+
+// --- Room planner / building layout ---
+export interface BuildingRow { id: string; property_id: string; code: string; name: string; kind: string; description?: string | null; sort_order: number; status: string; version: number; }
+export interface FloorRow { id: string; property_id: string; building_id: string; code: string; name: string; level: number; sort_order: number; status: string; version: number; }
+export interface FacilityRow { id: string; property_id: string; building_id?: string | null; floor_id?: string | null; code: string; name: string; kind: string; status: string; description?: string | null; version: number; }
+export interface LayoutElementRow { id?: string; element_type: 'room'|'facility'|'shape'|'label'|'wall'|'door'|'window'|'corridor'; ref_type: 'room'|'facility'|'none'; ref_id?: string | null; label?: string | null; x: number; y: number; width: number; height: number; rotation: number; z_index: number; shape: string; style?: Record<string, unknown> | null; points?: Record<string, unknown> | null; locked: boolean; visible: boolean; }
+export interface RoomLayoutRow { id: string; property_id: string; building_id?: string | null; floor_id?: string | null; scope_type: string; name: string; status: string; version_no: number; canvas_width: number; canvas_height: number; grid_size: number; background?: Record<string, unknown> | null; published_at?: string | null; elements: LayoutElementRow[]; }
+export interface LayoutVersionRow { id: string; version_no: number; status: string; note?: string | null; created_at: string; }
+export interface PlannerReservationRow { id: string; code: string; status_code: string; guest_name?: string | null; guest_profile_id?: string | null; accommodation_unit_id?: string | null; check_in_date: string; check_out_date: string; adults: number; children: number; total_amount: number; source: string; version: number; }
+export interface PlannerRoomRow { id: string; code: string; name?: string | null; status: string; property_id: string; building_id?: string | null; floor_id?: string | null; floor?: string | null; category_id: string; category_name?: string | null; category_type?: string | null; capacity_adults: number; capacity_children: number; housekeeping_status?: string | null; maintenance_status?: string | null; }
+export interface PlannerBoardRow { date_from: string; date_to: string; rooms: PlannerRoomRow[]; reservations: PlannerReservationRow[]; }
+
+export function listBuildings(token: string, propertyId: string): Promise<BuildingRow[]> { return request(`/buildings?property_id=${propertyId}`, { headers: auth(token) }); }
+export function createBuilding(token: string, body: Partial<BuildingRow> & {property_id:string; code:string; name:string}): Promise<BuildingRow> { return request('/buildings', { method:'POST', headers: auth(token), body: JSON.stringify(body)}); }
+export function updateBuilding(token: string, id: string, body: Partial<BuildingRow>): Promise<BuildingRow> { return request(`/buildings/${id}`, { method:'PATCH', headers: auth(token), body: JSON.stringify(body)}); }
+export function listFloors(token: string, propertyId: string, buildingId?: string): Promise<FloorRow[]> { const qs = new URLSearchParams({property_id: propertyId}); if (buildingId) qs.set('building_id', buildingId); return request(`/floors?${qs}`, { headers: auth(token) }); }
+export function createFloor(token: string, body: Partial<FloorRow> & {property_id:string; building_id:string; code:string; name:string}): Promise<FloorRow> { return request('/floors', { method:'POST', headers: auth(token), body: JSON.stringify(body)}); }
+export function updateFloor(token: string, id: string, body: Partial<FloorRow>): Promise<FloorRow> { return request(`/floors/${id}`, { method:'PATCH', headers: auth(token), body: JSON.stringify(body)}); }
+export function listFacilities(token: string, propertyId: string, buildingId?: string, floorId?: string): Promise<FacilityRow[]> { const qs = new URLSearchParams({property_id: propertyId}); if (buildingId) qs.set('building_id', buildingId); if (floorId) qs.set('floor_id', floorId); return request(`/facilities?${qs}`, { headers: auth(token) }); }
+export function createFacility(token: string, body: Partial<FacilityRow> & {property_id:string; code:string; name:string}): Promise<FacilityRow> { return request('/facilities', { method:'POST', headers: auth(token), body: JSON.stringify(body)}); }
+export function updateFacility(token: string, id: string, body: Partial<FacilityRow>): Promise<FacilityRow> { return request(`/facilities/${id}`, { method:'PATCH', headers: auth(token), body: JSON.stringify(body)}); }
+export function getRoomLayout(token: string, params: {property_id:string; scope_type:string; building_id?:string; floor_id?:string}): Promise<RoomLayoutRow | null> { const qs = new URLSearchParams({property_id: params.property_id, scope_type: params.scope_type}); if (params.building_id) qs.set('building_id', params.building_id); if (params.floor_id) qs.set('floor_id', params.floor_id); return request(`/room-layouts?${qs}`, { headers: auth(token) }); }
+export function saveRoomLayout(token: string, body: any): Promise<RoomLayoutRow> { return request('/room-layouts', { method:'PUT', headers: auth(token), body: JSON.stringify(body)}); }
+export function listLayoutVersions(token: string, layoutId: string): Promise<LayoutVersionRow[]> { return request(`/room-layouts/${layoutId}/versions`, { headers: auth(token) }); }
+export function restoreLayoutVersion(token: string, layoutId: string, versionNo: number): Promise<RoomLayoutRow> { return request(`/room-layouts/${layoutId}/versions/${versionNo}/restore`, { method:'POST', headers: auth(token) }); }
+export function getPlannerBoard(token: string, params: {property_id:string; date_from:string; date_to:string; building_id?:string; floor_id?:string}): Promise<PlannerBoardRow> { const qs = new URLSearchParams(params as any); return request(`/room-planner/board?${qs}`, { headers: auth(token) }); }
+export function updateAccommodationUnit(token: string, id: string, body: any): Promise<any> { return request(`/accommodation-units/${id}`, { method:'PATCH', headers: auth(token), body: JSON.stringify(body)}); }

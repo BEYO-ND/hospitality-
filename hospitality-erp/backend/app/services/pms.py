@@ -790,6 +790,8 @@ async def create_accommodation_unit(
     created_by: uuid.UUID,
     name: str | None = None,
     floor: str | None = None,
+    building_id: uuid.UUID | None = None,
+    floor_id: uuid.UUID | None = None,
     area_sqm: Decimal | None = None,
 ) -> AccommodationUnit:
     row = AccommodationUnit(
@@ -799,6 +801,8 @@ async def create_accommodation_unit(
         code=code,
         name=name,
         floor=floor,
+        building_id=building_id,
+        floor_id=floor_id,
         area_sqm=area_sqm,
         created_by=created_by,
     )

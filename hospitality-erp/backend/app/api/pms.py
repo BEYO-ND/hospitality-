@@ -12,11 +12,12 @@ from app.concurrency import ensure_version
 from app.dependencies import TenantPrincipal, get_tenant_session, require_permission
 from app.models.guests import GuestProfile
 from app.models.organization import Property
-from app.models.pms import Rate, RatePlan
+from app.models.pms import AccommodationUnit, Rate, RatePlan
 from app.models.pms_reservation import Reservation
 from app.schemas.pms import (
     AccommodationCategoryCreate,
     AccommodationUnitCreate,
+    AccommodationUnitUpdate,
     AvailabilityBlockCreate,
     RateCreate,
     RatePlanCreate,
@@ -507,6 +508,9 @@ async def list_accommodation_units(
             "code": row.code,
             "name": row.name,
             "status": row.status,
+            "floor": row.floor,
+            "building_id": str(row.building_id) if row.building_id else None,
+            "floor_id": str(row.floor_id) if row.floor_id else None,
         }
         for row in rows
     ]
@@ -524,4 +528,20 @@ async def create_accommodation_unit(
         )
     except IntegrityError:
         raise _conflict(IntegrityError)
+    return {"id": str(row.id), "code": row.code}
+
+
+@router.patch("/accommodation-units/{unit_id}")
+async def update_accommodation_unit(
+    unit_id: uuid.UUID,
+    payload: AccommodationUnitUpdate,
+    principal: Annotated[TenantPrincipal, Depends(require_permission("pms.unit.update"))],
+    session: Annotated[AsyncSession, Depends(get_tenant_session)],
+) -> dict:
+    row = await session.get(AccommodationUnit, unit_id)
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unit not found")
+    for k, v in payload.model_dump(exclude_unset=True).items():
+        setattr(row, k, v)
+    await session.flush()
     return {"id": str(row.id), "code": row.code}
