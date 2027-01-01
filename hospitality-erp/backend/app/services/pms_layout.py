@@ -79,6 +79,10 @@ async def update_floor(session: AsyncSession, *, floor_id: uuid.UUID, data: dict
     version = data.pop("version", None)
     if version is not None and row.version != version:
         raise HTTPException(status_code=409, detail="Floor was updated by another user")
+    if "building_id" in data and data["building_id"] is not None:
+        b = await session.get(Building, data["building_id"])
+        if b is None or b.property_id != row.property_id:
+            raise HTTPException(status_code=400, detail="Building does not belong to this property")
     for k, v in data.items():
         if v is not None:
             setattr(row, k, v)
@@ -99,6 +103,16 @@ async def list_facilities(session: AsyncSession, *, property_id: uuid.UUID, buil
 
 async def create_facility(session: AsyncSession, *, tenant_id: uuid.UUID, created_by: uuid.UUID, **data) -> HotelFacility:
     await _ensure_property(session, data["property_id"])
+    if data.get("building_id"):
+        b = await session.get(Building, data["building_id"])
+        if b is None or b.property_id != data["property_id"]:
+            raise HTTPException(status_code=400, detail="Building does not belong to this property")
+    if data.get("floor_id"):
+        f = await session.get(Floor, data["floor_id"])
+        if f is None or f.property_id != data["property_id"]:
+            raise HTTPException(status_code=400, detail="Floor does not belong to this property")
+        if data.get("building_id") and f.building_id != data["building_id"]:
+            raise HTTPException(status_code=400, detail="Floor does not belong to the selected building")
     row = HotelFacility(tenant_id=tenant_id, created_by=created_by, **data)
     session.add(row)
     await session.flush()
@@ -112,6 +126,17 @@ async def update_facility(session: AsyncSession, *, facility_id: uuid.UUID, data
     version = data.pop("version", None)
     if version is not None and row.version != version:
         raise HTTPException(status_code=409, detail="Facility was updated by another user")
+    if "building_id" in data and data["building_id"] is not None:
+        b = await session.get(Building, data["building_id"])
+        if b is None or b.property_id != row.property_id:
+            raise HTTPException(status_code=400, detail="Building does not belong to this property")
+    if "floor_id" in data and data["floor_id"] is not None:
+        f = await session.get(Floor, data["floor_id"])
+        if f is None or f.property_id != row.property_id:
+            raise HTTPException(status_code=400, detail="Floor does not belong to this property")
+        building_id = data.get("building_id", row.building_id)
+        if building_id and f.building_id != building_id:
+            raise HTTPException(status_code=400, detail="Floor does not belong to the selected building")
     for k, v in data.items():
         setattr(row, k, v)  # allow nulling building/floor
     await session.flush()
@@ -193,6 +218,17 @@ async def save_layout(session: AsyncSession, *, tenant_id: uuid.UUID, user_id: u
         layout.published_at = now
 
     elements = payload.get("elements", [])
+    # validate building/floor scope
+    if payload.get("building_id"):
+        b = await session.get(Building, payload["building_id"])
+        if b is None or b.property_id != payload["property_id"]:
+            raise HTTPException(status_code=400, detail="Building does not belong to this property")
+    if payload.get("floor_id"):
+        f = await session.get(Floor, payload["floor_id"])
+        if f is None or f.property_id != payload["property_id"]:
+            raise HTTPException(status_code=400, detail="Floor does not belong to this property")
+        if payload.get("building_id") and f.building_id != payload["building_id"]:
+            raise HTTPException(status_code=400, detail="Floor does not belong to the selected building")
     # prevent duplicate physical room placement in same layout
     seen_rooms: set[uuid.UUID] = set()
     for el in elements:
@@ -202,6 +238,17 @@ async def save_layout(session: AsyncSession, *, tenant_id: uuid.UUID, user_id: u
             if ref_id in seen_rooms:
                 raise HTTPException(status_code=409, detail="The same room cannot be placed twice in one layout")
             seen_rooms.add(ref_id)
+    # validate referenced entities belong to property
+    room_ref_ids = {el.get("ref_id") for el in elements if el.get("ref_type") == "room" and el.get("ref_id")}
+    if room_ref_ids:
+        found = set((await session.execute(select(AccommodationUnit.id).where(AccommodationUnit.property_id == payload["property_id"], AccommodationUnit.id.in_(room_ref_ids)))).scalars().all())
+        if room_ref_ids - found:
+            raise HTTPException(status_code=400, detail="One or more rooms do not belong to this property")
+    facility_ref_ids = {el.get("ref_id") for el in elements if el.get("ref_type") == "facility" and el.get("ref_id")}
+    if facility_ref_ids:
+        found = set((await session.execute(select(HotelFacility.id).where(HotelFacility.property_id == payload["property_id"], HotelFacility.id.in_(facility_ref_ids)))).scalars().all())
+        if facility_ref_ids - found:
+            raise HTTPException(status_code=400, detail="One or more facilities do not belong to this property")
     for el in elements:
         session.add(RoomLayoutElement(tenant_id=tenant_id, layout_id=layout.id, **el))
     await session.flush()
