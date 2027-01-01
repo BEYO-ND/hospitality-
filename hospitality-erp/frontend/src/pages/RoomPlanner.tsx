@@ -13,7 +13,7 @@ import { Select } from "../components/ui/select";
 import { toast } from "../components/ui/toast";
 import {
   createBuilding, createFacility, createFloor, getPlannerBoard, getRoomLayout, listBuildings, listFacilities, listFloors,
-  listProperties, saveRoomLayout, listLayoutVersions, restoreLayoutVersion, updateReservation, getReservation, reservationAction,
+  listProperties, saveRoomLayout, listLayoutVersions, restoreLayoutVersion, updateReservation, getReservation, reservationAction, updateAccommodationUnit,
   type FacilityRow, type LayoutElementRow, type PlannerReservationRow, type PlannerRoomRow,
 } from "../api";
 
@@ -93,6 +93,7 @@ export function RoomPlanner({ token }: { token: string }) {
   const canvasRef = useRef<SVGSVGElement | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [roomPlaceFilter, setRoomPlaceFilter] = useState<"all"|"placed"|"unplaced">("all");
 
   const propsQ = useQuery({ queryKey: ["properties"], queryFn: () => listProperties(token) });
   useEffect(() => { if (!propertyId && propsQ.data?.[0]) setPropertyId(propsQ.data[0].id); }, [propsQ.data, propertyId]);
@@ -157,6 +158,12 @@ export function RoomPlanner({ token }: { token: string }) {
     mutationFn: ({ id, action }: { id: string; action: "confirm"|"check-in"|"check-out"|"cancel"|"no-show" }) => reservationAction(token, id, action),
     onSuccess: () => { toast("Reservation updated"); qc.invalidateQueries({ queryKey: ["planner-board"] }); qc.invalidateQueries({ queryKey: ["planner-rack"] }); },
     onError: (e: any) => toast(e.message || "Action failed", "error"),
+  });
+
+  const assignRoomMut = useMutation({
+    mutationFn: ({ roomId, building_id, floor_id }: { roomId: string; building_id: string | null; floor_id: string | null }) => updateAccommodationUnit(token, roomId, { building_id, floor_id }),
+    onSuccess: () => { toast("Room assignment updated"); qc.invalidateQueries({ queryKey: ["planner-board"] }); qc.invalidateQueries({ queryKey: ["planner-rack"] }); },
+    onError: (e: any) => toast(e.message || "Could not update room assignment", "error"),
   });
 
   // Autosave draft when editing layout (debounced).
@@ -335,7 +342,7 @@ export function RoomPlanner({ token }: { token: string }) {
           <div className="rounded-xl border border-line bg-surface p-3">
             <div className="mb-3 flex items-center justify-between">
               <div className="font-medium text-ink">Hotel items</div>
-              {mode==="layout" && <span className="text-xs text-muted">{elements.length} placed</span>}
+              {mode==="layout" && <span className="text-xs text-muted">{elements.filter(e=>e.ref_type==='room').length}/{(board?.rooms||[]).length} rooms placed</span>}
             </div>
             {mode === "layout" && (
               <div className="space-y-3">
@@ -347,9 +354,14 @@ export function RoomPlanner({ token }: { token: string }) {
                   </div>
                 </div>
                 <div>
-                  <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Rooms (drag to place)</div>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-muted">Rooms (click to place)</div>
+                    <select className="rounded border border-line bg-surface px-1 py-0.5 text-[11px]" value={roomPlaceFilter} onChange={e=>setRoomPlaceFilter(e.target.value as any)}>
+                      <option value="all">All</option><option value="unplaced">Unplaced</option><option value="placed">Placed</option>
+                    </select>
+                  </div>
                   <div className="max-h-48 space-y-1 overflow-auto pr-1">
-                    {(board?.rooms||[]).map(r => {
+                    {(board?.rooms||[]).filter(r=>{ const placed=elements.some(e=>e.ref_type==='room'&&e.ref_id===r.id); return roomPlaceFilter==='all' ? true : roomPlaceFilter==='placed'?placed:!placed; }).map(r => {
                       const placed = elements.some(e=>e.ref_type==='room' && e.ref_id===r.id);
                       return (
                         <button key={r.id} onClick={()=>placeRoom(r)} className={`flex w-full items-center justify-between rounded-lg border px-2 py-1.5 text-left text-sm ${placed?"border-emerald-300 bg-emerald-50 text-emerald-800":"border-line bg-surface hover:bg-surface2"}`}>
@@ -501,6 +513,28 @@ export function RoomPlanner({ token }: { token: string }) {
                 <div className="mt-2 rounded-lg bg-surface2 p-2 text-xs text-muted">
                   Type: {selected.element_type}{selected.ref_type !== 'none' ? ` · linked ${selected.ref_type}` : ' · decorative'}
                 </div>
+                {selected.ref_type === 'room' && selected.ref_id && (() => {
+                  const room = (board?.rooms||[]).find(r=>r.id===selected.ref_id);
+                  if (!room) return null;
+                  return (
+                    <div className="mt-3 border-t border-line pt-3 space-y-2">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-muted">Physical room assignment</div>
+                      <label className="block text-sm"><div className="mb-1 text-xs text-muted">Building</div>
+                        <select className="w-full rounded-lg border border-line bg-surface px-3 py-2" value={room.building_id || ""} onChange={e=>assignRoomMut.mutate({roomId: room.id, building_id: e.target.value || null, floor_id: room.floor_id || null})}>
+                          <option value="">Unassigned</option>
+                          {(buildingsQ.data||[]).map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
+                        </select>
+                      </label>
+                      <label className="block text-sm"><div className="mb-1 text-xs text-muted">Floor</div>
+                        <select className="w-full rounded-lg border border-line bg-surface px-3 py-2" value={room.floor_id || ""} onChange={e=>assignRoomMut.mutate({roomId: room.id, building_id: room.building_id || null, floor_id: e.target.value || null})}>
+                          <option value="">Unassigned</option>
+                          {(floorsQ.data||[]).filter(f=>!room.building_id || f.building_id===room.building_id).map(f=><option key={f.id} value={f.id}>{f.name}</option>)}
+                        </select>
+                      </label>
+                      <div className="text-xs text-muted">This changes the room's actual building/floor assignment (not just layout position).</div>
+                    </div>
+                  );
+                })()}
               </div>
             ) : mode==='layout' ? (
               <div className="text-sm text-muted">Select an element on the canvas to edit its properties. You can place rooms and facilities from the left panel, then arrange them to match the real building.</div>
