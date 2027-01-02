@@ -579,7 +579,20 @@ export function RoomPlanner({ token }: { token: string }) {
                 </div>
               </div>
             )}
-            <div className={isFullscreen ? "min-h-0 flex-1 overflow-auto rounded-xl border border-line bg-[#fbfbfc]" : "overflow-auto rounded-xl border border-line bg-[#fbfbfc]"}>
+            {mode === "layout" && elements.length > 0 && (
+              <div className="mb-2 flex justify-end">
+                <div className="rounded border border-line bg-white p-1 shadow-sm">
+                  <div className="mb-1 text-[10px] text-muted">Minimap</div>
+                  <svg width={180} height={101} viewBox="0 0 1600 900" className="block">
+                    <rect x={0} y={0} width={1600} height={900} fill="#fafafa" stroke="#e5e7eb" />
+                    {elements.filter(e=>e.visible!==false).map(el => (
+                      <rect key={el.id || `${el.ref_type}-${el.ref_id}-${el.x}-${el.y}`} x={el.x} y={el.y} width={el.width} height={el.height} fill={el.id===selectedId?"#93c5fd":"#d1d5db"} stroke={el.id===selectedId?"#2563eb":"#9ca3af"} strokeWidth={8} />
+                    ))}
+                  </svg>
+                </div>
+              </div>
+            )}
+            <div className={(isFullscreen ? "min-h-0 flex-1 overflow-auto rounded-xl border border-line bg-[#fbfbfc]" : "overflow-auto rounded-xl border border-line bg-[#fbfbfc]") + " relative"}>
               <svg ref={canvasRef} viewBox={`0 0 ${1600*zoom} ${900*zoom}`} style={{width: 1600*zoom, height: 900*zoom, minWidth: 800}} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={onPointerUp} onPointerDown={()=>setSelectedId(null)}>
                 <defs>
                   <pattern id="gridp" width={20*zoom} height={20*zoom} patternUnits="userSpaceOnUse">
