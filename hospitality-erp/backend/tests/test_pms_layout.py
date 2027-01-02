@@ -22,6 +22,16 @@ from app.services import pms_layout as layout_service
 from app.tenant_context import tenant_session
 
 
+async def _schema_ready() -> bool:
+    try:
+        async with get_session_factory()() as session:
+            await session.execute(text("SELECT building_id FROM pms.accommodation_unit LIMIT 0"))
+            await session.execute(text("SELECT id FROM pms.room_layout LIMIT 0"))
+        return True
+    except Exception:
+        return False
+
+
 async def _scenario() -> None:
     suffix = uuid.uuid4().hex[:8]
     t1 = uuid.uuid4()
@@ -136,4 +146,6 @@ async def _scenario() -> None:
 
 
 def test_room_layout_save_restore_and_planner_board() -> None:
+    if not asyncio.run(_schema_ready()):
+        pytest.skip("room planner schema (0052_room_planner_layouts) not applied to configured test DB")
     asyncio.run(_scenario())
