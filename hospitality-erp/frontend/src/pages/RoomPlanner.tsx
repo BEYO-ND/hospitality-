@@ -523,7 +523,13 @@ export function RoomPlanner({ token }: { token: string }) {
                   ) : <div className="text-xs text-muted">Select an element on the canvas to align or reorder.</div>}
                 </div>
                 <div>
-                  <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Layers ({elements.length})</div>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-muted">Layers ({elements.length})</div>
+                    {elements.length>0 && <div className="flex gap-1">
+                      <button className="text-[10px] text-muted hover:text-ink" onClick={()=>{ pushUndo(); setElements(els=>els.map(e=>({...e,visible:true}))); setDirty(true); }}>Show all</button>
+                      <button className="text-[10px] text-muted hover:text-ink" onClick={()=>{ pushUndo(); setElements(els=>els.map(e=>({...e,locked:false}))); setDirty(true); }}>Unlock all</button>
+                    </div>}
+                  </div>
                   <div className="max-h-40 space-y-1 overflow-auto pr-1">
                     {[...elements].sort((a,b)=>(b.z_index||0)-(a.z_index||0)).map(el => (
                       <button key={el.id} onClick={()=>setSelectedId(el.id||null)} className={`flex w-full items-center justify-between rounded border px-2 py-1 text-left text-xs ${selectedId===el.id?"border-accent bg-accent/5":"border-line hover:bg-surface2"}`}>
