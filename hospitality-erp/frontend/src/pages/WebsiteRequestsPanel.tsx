@@ -32,16 +32,16 @@ interface Props {
 
 const STATUS_OPTIONS = [
   ["", t("websiteRequests.allStatuses")],
-  ["received", "Received"],
-  ["under_review", "Under review"],
-  ["awaiting_deposit", "Awaiting deposit"],
-  ["additional_information_required", "Additional information required"],
-  ["alternative_proposed", "Alternative proposed"],
-  ["awaiting_guest_acceptance", "Awaiting guest acceptance"],
-  ["confirmed", "Confirmed"],
-  ["declined", "Declined"],
-  ["cancelled", "Cancelled"],
-  ["expired", "Expired"],
+  ["received", t("websiteRequests.status.received")],
+  ["under_review", t("websiteRequests.status.underReview")],
+  ["awaiting_deposit", t("websiteRequests.status.awaitingDeposit")],
+  ["additional_information_required", t("websiteRequests.status.additionalInfoRequired")],
+  ["alternative_proposed", t("websiteRequests.status.alternativeProposed")],
+  ["awaiting_guest_acceptance", t("websiteRequests.status.awaitingGuestAcceptance")],
+  ["confirmed", t("websiteRequests.status.confirmed")],
+  ["declined", t("websiteRequests.status.declined")],
+  ["cancelled", t("websiteRequests.status.cancelled")],
+  ["expired", t("websiteRequests.status.expired")],
 ] as const;
 
 export function WebsiteRequestsPanel({ token }: Props) {
