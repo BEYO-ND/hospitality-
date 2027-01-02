@@ -540,6 +540,21 @@ export function RoomPlanner({ token }: { token: string }) {
               <div className="space-y-2">
                 <div className="text-xs font-semibold uppercase tracking-wide text-muted">Status legend</div>
                 {statusLegend.map(k=>{ const s=STATUS_COLORS[k]; return <div key={k} className="flex items-center gap-2 text-sm"><span className="inline-flex h-5 w-5 items-center justify-center rounded border text-[10px]" style={{background:s.bg,borderColor:s.border,color:s.text}}>{s.icon}</span><span>{s.label}</span></div>; })}
+                {(() => {
+                  const unassigned = (reservations||[]).filter(r => !r.accommodation_unit_id && r.check_in_date <= date && r.check_out_date > date && !['cancelled','no_show'].includes(r.status_code));
+                  if (unassigned.length === 0) return null;
+                  return (
+                    <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-amber-800">Unassigned reservations ({unassigned.length})</div>
+                      <div className="mt-2 space-y-1">
+                        {unassigned.slice(0,8).map(r => (
+                          <div key={r.id} className="text-xs text-amber-900"><span className="font-medium">{r.guest_name || r.code}</span> · {r.check_in_date}→{r.check_out_date}</div>
+                        ))}
+                      </div>
+                      <div className="mt-2 text-[11px] text-amber-800">Assign from Reservations / Front Desk.</div>
+                    </div>
+                  );
+                })()}
                 <div className="mt-4 rounded-lg bg-surface2 p-3 text-xs text-muted">Click a room on the layout to see reservation details, guest info, and actions. Use date navigation to view past and future occupancy.</div>
               </div>
             )}
