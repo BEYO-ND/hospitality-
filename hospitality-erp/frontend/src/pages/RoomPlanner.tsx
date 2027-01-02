@@ -119,11 +119,13 @@ export function RoomPlanner({ token }: { token: string }) {
     queryKey: ["planner-board", propertyId, date, buildingId, floorId],
     queryFn: () => getPlannerBoard(token, { property_id: propertyId, date_from: addDays(date, -1), date_to: addDays(date, 2), building_id: buildingId || undefined, floor_id: floorId || undefined }),
     enabled: !!propertyId,
+    refetchInterval: mode === "layout" ? false : 30000,
   });
   const rackQ = useQuery({
     queryKey: ["planner-rack", propertyId, rackFrom, rackDays, buildingId, floorId],
     queryFn: () => getPlannerBoard(token, { property_id: propertyId, date_from: rackFrom, date_to: addDays(rackFrom, rackDays), building_id: buildingId || undefined, floor_id: floorId || undefined }),
     enabled: !!propertyId && (mode === "rack" || mode === "timeline"),
+    refetchInterval: mode === "layout" ? false : 30000,
   });
 
   const layoutScope = floorId ? { scope_type: "floor", building_id: buildingId || undefined, floor_id: floorId } : buildingId ? { scope_type: "building", building_id: buildingId, floor_id: undefined } : { scope_type: "property", building_id: undefined, floor_id: undefined };
@@ -410,6 +412,7 @@ export function RoomPlanner({ token }: { token: string }) {
               <Button variant="ghost" onClick={()=>setDate(addDays(date,-1))}><ChevronLeft className="h-4 w-4"/></Button>
               <Button variant="ghost" onClick={()=>setDate(today)}>Today</Button>
               <Button variant="ghost" onClick={()=>setDate(addDays(date,1))}><ChevronRight className="h-4 w-4"/></Button>
+              <Button variant="ghost" onClick={()=>{ qc.invalidateQueries({queryKey:["planner-board"]}); qc.invalidateQueries({queryKey:["planner-rack"]}); }} title="Refresh planner data">Refresh</Button>
             </div>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
