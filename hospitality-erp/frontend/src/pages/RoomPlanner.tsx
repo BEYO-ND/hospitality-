@@ -101,6 +101,8 @@ export function RoomPlanner({ token }: { token: string }) {
   const canvasRef = useRef<SVGSVGElement | null>(null);
   const selectedIdRef = useRef<string | null>(null);
   useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
+  const saveDraftRef = useRef<() => void>(() => {});
+  useEffect(() => { saveDraftRef.current = () => { if (propertyId && !saveMut.isPending) saveMut.mutate("draft"); }; });
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [roomPlaceFilter, setRoomPlaceFilter] = useState<"all"|"placed"|"unplaced">("all");
@@ -247,6 +249,7 @@ export function RoomPlanner({ token }: { token: string }) {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select" || (e.target as HTMLElement)?.isContentEditable) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveDraftRef.current(); return; }
       const id = selectedIdRef.current;
       if (!id) return;
       const step = e.shiftKey ? 10 : 1;
