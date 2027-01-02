@@ -80,13 +80,16 @@ export function RoomPlanner({ token }: { token: string }) {
   const [rackFrom, setRackFrom] = useState(today);
   const [rackDays, setRackDays] = useState(14);
   const [zoom, setZoom] = useState(1);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const selectedId = selectedIds[0] ?? null;
+  const setSelectedId = (id: string | null) => setSelectedIds(id ? [id] : []);
+  const toggleSelectId = (id: string) => setSelectedIds(prev => prev.includes(id) ? (prev.length === 1 ? [] : prev.filter(x=>x!==id)) : [...prev, id]);
   const [elements, setElements] = useState<LayoutElementRow[]>([]);
   const [layoutName, setLayoutName] = useState("Floor layout");
   const [layoutId, setLayoutId] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [showRoomModal, setShowRoomModal] = useState<PlannerRoomRow | null>(null);
-  const [drag, setDrag] = useState<{ id: string; ox: number; oy: number; sx: number; sy: number; mode: "move"|"resize" } | null>(null);
+  const [drag, setDrag] = useState<{ id: string; ids: string[]; ox: number; oy: number; sx: number; sy: number; mode: "move"|"resize"; starts: Record<string,{x:number;y:number;w:number;h:number}> } | null>(null);
   const [pendingMove, setPendingMove] = useState<{ reservation: PlannerReservationRow; toRoomId: string; toRoomCode: string; newCheckIn: string; newCheckOut: string } | null>(null);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [editRes, setEditRes] = useState<{id:string; roomId:string; checkIn:string; checkOut:string; version?:number} | null>(null);
@@ -99,8 +102,8 @@ export function RoomPlanner({ token }: { token: string }) {
   const [maintTitle, setMaintTitle] = useState("");
   const [maintPriority, setMaintPriority] = useState("medium");
   const canvasRef = useRef<SVGSVGElement | null>(null);
-  const selectedIdRef = useRef<string | null>(null);
-  useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
+  const selectedIdsRef = useRef<string[]>([]);
+  useEffect(() => { selectedIdsRef.current = selectedIds; }, [selectedIds]);
   const saveDraftRef = useRef<() => void>(() => {});
   useEffect(() => { saveDraftRef.current = () => { if (propertyId && !saveMut.isPending) saveMut.mutate("draft"); }; });
   const [search, setSearch] = useState("");
@@ -250,8 +253,8 @@ export function RoomPlanner({ token }: { token: string }) {
       const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select" || (e.target as HTMLElement)?.isContentEditable) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveDraftRef.current(); return; }
-      const id = selectedIdRef.current;
-      if (!id) return;
+      const ids = selectedIdsRef.current;
+      if (!ids.length) return;
       const step = e.shiftKey ? 10 : 1;
       let dx = 0, dy = 0;
       if (e.key === "ArrowLeft") dx = -step;
@@ -260,7 +263,7 @@ export function RoomPlanner({ token }: { token: string }) {
       else if (e.key === "ArrowDown") dy = step;
       else return;
       e.preventDefault();
-      setElements(els => els.map(el => (el.id === id && !el.locked) ? { ...el, x: el.x + dx, y: el.y + dy } : el));
+      setElements(els => els.map(el => (ids.includes(el.id||"") && !el.locked) ? { ...el, x: el.x + dx, y: el.y + dy } : el));
       setDirty(true);
     };
     window.addEventListener("keydown", onKey);
@@ -309,16 +312,27 @@ export function RoomPlanner({ token }: { token: string }) {
   function onPointerDownEl(e: React.PointerEvent, el: LayoutElementRow, mode: "move"|"resize") {
     if (mode === "move" && el.locked) return;
     e.stopPropagation(); (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    if (mode === "move" && (e.shiftKey || e.ctrlKey || e.metaKey)) { toggleSelectId(el.id!); return; }
     pushUndo();
-    const p = canvasPoint(e); setSelectedId(el.id || null); setDrag({ id: el.id!, ox: el.x, oy: el.y, sx: p.x, sy: p.y, mode });
+    const p = canvasPoint(e);
+    const ids = (mode === "move" && selectedIds.includes(el.id!)) ? selectedIds : [el.id!];
+    if (!(mode === "move" && selectedIds.includes(el.id!))) setSelectedId(el.id || null);
+    const starts: Record<string,{x:number;y:number;w:number;h:number}> = {};
+    for (const it of elements) { if (it.id && ids.includes(it.id)) starts[it.id] = {x: it.x, y: it.y, w: it.width, h: it.height}; }
+    setDrag({ id: el.id!, ids, ox: el.x, oy: el.y, sx: p.x, sy: p.y, mode, starts });
   }
   function onPointerMove(e: React.PointerEvent) {
     if (!drag) return;
     const p = canvasPoint(e); const dx = p.x - drag.sx; const dy = p.y - drag.sy;
     setElements(els => els.map(el => {
-      if (el.id !== drag.id) return el;
-      if (drag.mode === "move") return { ...el, x: Math.round((drag.ox + dx)/10)*10, y: Math.round((drag.oy + dy)/10)*10 };
-      return { ...el, width: Math.max(40, Math.round((drag.ox + dx)/10)*10), height: Math.max(30, Math.round((drag.oy + dy)/10)*10) }; // ox/oy reused as start w/h
+      if (drag.mode === "resize") {
+        if (el.id !== drag.id) return el;
+        return { ...el, width: Math.max(40, Math.round((drag.ox + dx)/10)*10), height: Math.max(30, Math.round((drag.oy + dy)/10)*10) };
+      }
+      if (!el.id || !drag.ids.includes(el.id)) return el;
+      const s = drag.starts[el.id]; if (!s) return el;
+      if (el.locked) return el;
+      return { ...el, x: Math.round((s.x + dx)/10)*10, y: Math.round((s.y + dy)/10)*10 };
     }));
     setDirty(true);
   }
@@ -326,7 +340,7 @@ export function RoomPlanner({ token }: { token: string }) {
   function onPointerDownResize(e: React.PointerEvent, el: LayoutElementRow) {
     e.stopPropagation(); (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
     pushUndo();
-    const p = canvasPoint(e); setSelectedId(el.id!); setDrag({ id: el.id!, ox: el.width, oy: el.height, sx: p.x, sy: p.y, mode: "resize" });
+    const p = canvasPoint(e); setSelectedId(el.id!); setDrag({ id: el.id!, ids: [el.id!], ox: el.width, oy: el.height, sx: p.x, sy: p.y, mode: "resize", starts: { [el.id!]: {x: el.x, y: el.y, w: el.width, h: el.height} } });
   }
   function pushUndo() { setUndoStack(s => [...s.slice(-30), elements.map(e=>({...e}))]); setRedoStack([]); }
   function undo() { setUndoStack(s => { if(!s.length) return s; const prev=s[s.length-1]; setRedoStack(r=>[elements.map(e=>({...e})), ...r].slice(0,30)); setElements(prev); setDirty(true); return s.slice(0,-1); }); }
@@ -348,16 +362,20 @@ export function RoomPlanner({ token }: { token: string }) {
   function updateSelected(patch: Partial<LayoutElementRow>) {
     if (!selectedId) return; pushUndo(); setElements(els => els.map(el => el.id === selectedId ? { ...el, ...patch } : el)); setDirty(true);
   }
-  function deleteSelected() { if (!selectedId) return; pushUndo(); setElements(els => els.filter(el => el.id !== selectedId)); setSelectedId(null); setDirty(true); }
-  function duplicateSelected() { const el = elements.find(e=>e.id===selectedId); if (!el) return; addElement({ ...el, id: undefined, x: el.x+20, y: el.y+20, label: (el.label||'') + ' copy', ref_type:'none', ref_id:null }); }
-  function bringForward() { if(!selectedId) return; pushUndo(); setElements(els=>{ const max=Math.max(...els.map(e=>e.z_index||0),0); return els.map(e=>e.id===selectedId?{...e,z_index:max+1}:e); }); setDirty(true); }
-  function sendBackward() { if(!selectedId) return; pushUndo(); setElements(els=>{ const min=Math.min(...els.map(e=>e.z_index||0),0); return els.map(e=>e.id===selectedId?{...e,z_index:min-1}:e); }); setDirty(true); }
+  function deleteSelected() { if (!selectedIds.length) return; pushUndo(); const s = new Set(selectedIds); setElements(els => els.filter(el => !s.has(el.id||""))); setSelectedIds([]); setDirty(true); }
+  function duplicateSelected() { const sels = elements.filter(e=>selectedIds.includes(e.id||"")); if (!sels.length) return; pushUndo(); const copies = sels.map((el, i) => newElement({ ...el, id: `tmp-${Date.now()}-${i}-${Math.random().toString(36).slice(2,7)}`, x: el.x+20, y: el.y+20, label: (el.label||'') + ' copy', ref_type:'none', ref_id:null, z_index: elements.length + i + 1 })); setElements(prev => [...prev, ...copies]); setSelectedIds(copies.map(c=>c.id!).filter(Boolean)); setDirty(true); }
+  function bringForward() { if(!selectedIds.length) return; pushUndo(); setElements(els=>{ const max=Math.max(...els.map(e=>e.z_index||0),0); const s=new Set(selectedIds); return els.map(e=>s.has(e.id||"")?{...e,z_index:max+1}:e); }); setDirty(true); }
+  function sendBackward() { if(!selectedIds.length) return; pushUndo(); setElements(els=>{ const min=Math.min(...els.map(e=>e.z_index||0),0); const s=new Set(selectedIds); return els.map(e=>s.has(e.id||"")?{...e,z_index:min-1}:e); }); setDirty(true); }
   function alignSelected(where: 'left'|'center'|'right'|'top'|'middle'|'bottom') {
-    const el = elements.find(e=>e.id===selectedId); if(!el) return; pushUndo();
-    const W=1600,H=900; const patch: Partial<LayoutElementRow> = {};
-    if(where==='left') patch.x=20; if(where==='center') patch.x=Math.round((W-el.width)/2); if(where==='right') patch.x=W-el.width-20;
-    if(where==='top') patch.y=20; if(where==='middle') patch.y=Math.round((H-el.height)/2); if(where==='bottom') patch.y=H-el.height-20;
-    setElements(els=>els.map(e=>e.id===selectedId?{...e,...patch}:e)); setDirty(true);
+    if(!selectedIds.length) return; pushUndo();
+    const W=1600,H=900; const s=new Set(selectedIds);
+    setElements(els=>els.map(el=>{
+      if(!s.has(el.id||"")) return el;
+      const patch: Partial<LayoutElementRow> = {};
+      if(where==='left') patch.x=20; if(where==='center') patch.x=Math.round((W-el.width)/2); if(where==='right') patch.x=W-el.width-20;
+      if(where==='top') patch.y=20; if(where==='middle') patch.y=Math.round((H-el.height)/2); if(where==='bottom') patch.y=H-el.height-20;
+      return {...el,...patch};
+    })); setDirty(true);
   }
 
   const selected = elements.find(e => e.id === selectedId);
@@ -501,7 +519,7 @@ export function RoomPlanner({ token }: { token: string }) {
                   </div>
                 </div>
                 <div>
-                  <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Selected element</div>
+                  <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Selected element{selectedIds.length>1 ? `s (${selectedIds.length})` : ""}</div>
                   {selected ? (
                     <div className="space-y-2">
                       <div className="text-xs text-muted truncate">{selected.label || selected.element_type} · z {selected.z_index ?? 0}</div>
@@ -532,7 +550,7 @@ export function RoomPlanner({ token }: { token: string }) {
                   </div>
                   <div className="max-h-40 space-y-1 overflow-auto pr-1">
                     {[...elements].sort((a,b)=>(b.z_index||0)-(a.z_index||0)).map(el => (
-                      <button key={el.id} onClick={()=>setSelectedId(el.id||null)} className={`flex w-full items-center justify-between rounded border px-2 py-1 text-left text-xs ${selectedId===el.id?"border-accent bg-accent/5":"border-line hover:bg-surface2"}`}>
+                      <button key={el.id} onClick={(e)=>{ if(e.shiftKey || e.ctrlKey || e.metaKey) toggleSelectId(el.id!); else setSelectedId(el.id||null); }} className={`flex w-full items-center justify-between rounded border px-2 py-1 text-left text-xs ${selectedIds.includes(el.id||"")?"border-accent bg-accent/5":"border-line hover:bg-surface2"}`}>
                         <span className="truncate">{el.label || el.element_type}{el.ref_type==='room' ? ' (room)' : el.ref_type==='facility' ? ' (facility)' : ''}</span>
                         <span className="ml-2 shrink-0 text-muted">{el.visible===false ? 'hidden' : ''}{el.locked ? '🔒' : ''}</span>
                       </button>
@@ -610,7 +628,7 @@ export function RoomPlanner({ token }: { token: string }) {
                   <svg width={180} height={101} viewBox="0 0 1600 900" className="block">
                     <rect x={0} y={0} width={1600} height={900} fill="#fafafa" stroke="#e5e7eb" />
                     {elements.filter(e=>e.visible!==false).map(el => (
-                      <rect key={el.id || `${el.ref_type}-${el.ref_id}-${el.x}-${el.y}`} x={el.x} y={el.y} width={el.width} height={el.height} fill={el.id===selectedId?"#93c5fd":"#d1d5db"} stroke={el.id===selectedId?"#2563eb":"#9ca3af"} strokeWidth={8} />
+                      <rect key={el.id || `${el.ref_type}-${el.ref_id}-${el.x}-${el.y}`} x={el.x} y={el.y} width={el.width} height={el.height} fill={selectedIds.includes(el.id||"")?"#93c5fd":"#d1d5db"} stroke={selectedIds.includes(el.id||"")?"#2563eb":"#9ca3af"} strokeWidth={8} />
                     ))}
                   </svg>
                 </div>
@@ -631,7 +649,7 @@ export function RoomPlanner({ token }: { token: string }) {
                   const fill = mode==='operations' && colors ? colors.bg : (el.style?.fill as string) || '#e5e7eb';
                   const stroke = mode==='operations' && colors ? colors.border : (el.style?.stroke as string) || '#94a3b8';
                   const text = mode==='operations' && colors ? colors.text : '#1f2937';
-                  const isSel = selectedId === el.id;
+                  const isSel = selectedIds.includes(el.id || "");
                   const x=el.x*zoom, y=el.y*zoom, w=el.width*zoom, h=el.height*zoom;
                   return (
                     <g key={el.id} transform={`rotate(${el.rotation||0} ${x+w/2} ${y+h/2})`} onPointerDown={(e)=>{ if(mode==='layout') onPointerDownEl(e,el,'move'); else { e.stopPropagation(); if(room) setShowRoomModal(room); setSelectedId(el.id||null); } }} style={{cursor: mode==='layout' ? (el.locked?'not-allowed':'move') : (room?'pointer':'default')}}>
