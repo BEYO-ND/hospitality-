@@ -541,7 +541,21 @@ async def update_accommodation_unit(
     row = await session.get(AccommodationUnit, unit_id)
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unit not found")
-    for k, v in payload.model_dump(exclude_unset=True).items():
+    data = payload.model_dump(exclude_unset=True)
+    if "building_id" in data and data["building_id"] is not None:
+        from app.models.pms_layout import Building
+        b = await session.get(Building, data["building_id"])
+        if b is None or b.property_id != row.property_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Building does not belong to this property")
+    if "floor_id" in data and data["floor_id"] is not None:
+        from app.models.pms_layout import Floor
+        f = await session.get(Floor, data["floor_id"])
+        if f is None or f.property_id != row.property_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Floor does not belong to this property")
+        building_id = data.get("building_id", row.building_id)
+        if building_id and f.building_id != building_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Floor does not belong to the selected building")
+    for k, v in data.items():
         setattr(row, k, v)
     await session.flush()
     return {"id": str(row.id), "code": row.code}

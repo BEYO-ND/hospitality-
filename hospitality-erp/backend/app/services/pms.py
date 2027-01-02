@@ -794,6 +794,20 @@ async def create_accommodation_unit(
     floor_id: uuid.UUID | None = None,
     area_sqm: Decimal | None = None,
 ) -> AccommodationUnit:
+    if building_id is not None:
+        from app.models.pms_layout import Building
+        from fastapi import HTTPException
+        b = await session.get(Building, building_id)
+        if b is None or b.property_id != property_id:
+            raise HTTPException(status_code=400, detail="Building does not belong to this property")
+    if floor_id is not None:
+        from app.models.pms_layout import Floor
+        from fastapi import HTTPException
+        f = await session.get(Floor, floor_id)
+        if f is None or f.property_id != property_id:
+            raise HTTPException(status_code=400, detail="Floor does not belong to this property")
+        if building_id and f.building_id != building_id:
+            raise HTTPException(status_code=400, detail="Floor does not belong to the selected building")
     row = AccommodationUnit(
         tenant_id=tenant_id,
         property_id=property_id,
