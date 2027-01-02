@@ -244,19 +244,19 @@ export function WebsiteRequestsPanel({ token }: Props) {
 
               {selected.special_requests && (
                 <div className="rounded-control border border-line p-3">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted">Special requests</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted">{t("websiteRequests.specialRequests")}</p>
                   <p className="mt-2 text-sm text-ink whitespace-pre-wrap">{selected.special_requests}</p>
                 </div>
               )}
               {selected.decline_reason && (
                 <div className="rounded-control border border-danger/20 bg-danger/5 p-3">
-                  <p className="text-xs font-medium uppercase tracking-wide text-danger">Decline reason</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-danger">{t("websiteRequests.declineReason")}</p>
                   <p className="mt-2 text-sm text-ink whitespace-pre-wrap">{selected.decline_reason}</p>
                 </div>
               )}
               {selected.reservation_code && (
                 <div className="rounded-control bg-brand-soft/40 px-3 py-2 text-sm ring-1 ring-brand/15">
-                  <span className="text-muted">Linked reservation: </span>
+                  <span className="text-muted">{t("websiteRequests.linkedReservation")}</span>
                   {selected.reservation_id ? (
                     <a href={`#reservations?reservation=${selected.reservation_id}`} className="font-semibold text-brand-strong underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">{selected.reservation_code}</a>
                   ) : (
@@ -267,30 +267,30 @@ export function WebsiteRequestsPanel({ token }: Props) {
               )}
 
               <div className="border-t border-line pt-4">
-                <Field label="Management note / reason">
-                  <Input id="br-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional note for staff or guest communication" />
+                <Field label={t("websiteRequests.managementNote")}>
+                  <Input id="br-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("websiteRequests.managementNotePlaceholder")} />
                 </Field>
 
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {["received"].includes(selected.request_status) && <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "review", note })}>Mark under review</Button>}
+                  {["received"].includes(selected.request_status) && <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "review", note })}>{t("websiteRequests.markUnderReview")}</Button>}
                   {["received", "under_review", "additional_information_required", "awaiting_guest_acceptance"].includes(selected.request_status) && <Button disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "approve", note })}>{t("websiteRequests.approveNext")}</Button>}
                   {["received", "under_review", "awaiting_deposit", "awaiting_guest_acceptance", "additional_information_required"].includes(selected.request_status) && <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "confirm", note })}>{t("websiteRequests.confirmNow")}</Button>}
                   {selected.request_status === "awaiting_deposit" && <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "deposit-paid", note })}>{t("websiteRequests.markDepositPaid")}</Button>}
                   {!["declined", "cancelled", "expired", "confirmed"].includes(selected.request_status) && <Button variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "decline", reason: note || "Declined by management" })}><XCircle size={14} /> {t("websiteRequests.decline")}</Button>}
-                  {!["cancelled", "declined", "expired"].includes(selected.request_status) && <Button variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "cancel", reason: note || "Cancelled" })}>Cancel</Button>}
+                  {!["cancelled", "declined", "expired"].includes(selected.request_status) && <Button variant="ghost" disabled={act.isPending} onClick={() => act.mutate({ id: selected.id, action: "cancel", reason: note || "Cancelled" })}>{t("websiteRequests.cancel")}</Button>}
                 </div>
                 {act.error && <InlineError error={act.error} className="mt-3" />}
               </div>
 
               <div className="border-t border-line pt-4">
-                <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Activity</p>
+                <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">{t("websiteRequests.activity")}</p>
                 {events.isLoading ? (
                   <Skeleton className="h-20 w-full" />
                 ) : events.error ? (
                   <InlineError error={events.error} onRetry={() => void events.refetch()} />
                 ) : (
                   <div className="max-h-56 space-y-3 overflow-auto pr-1">
-                    {(events.data ?? []).length === 0 ? <p className="text-sm text-muted">No activity yet.</p> : (events.data ?? []).map((ev) => (
+                    {(events.data ?? []).length === 0 ? <p className="text-sm text-muted">{t("websiteRequests.noActivity")}</p> : (events.data ?? []).map((ev) => (
                       <div key={ev.id} className="relative border-l-2 border-line pl-3 text-sm">
                         <p className="font-medium capitalize text-ink">{ev.message || ev.event_type.replaceAll("_", " ")}</p>
                         <p className="mt-0.5 text-xs text-muted">{ev.from_status ? ev.from_status.replaceAll("_", " ") : "—"} → {ev.to_status ? ev.to_status.replaceAll("_", " ") : "—"} · {formatDateTime(ev.created_at)}</p>
