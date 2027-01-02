@@ -99,6 +99,8 @@ export function RoomPlanner({ token }: { token: string }) {
   const [maintTitle, setMaintTitle] = useState("");
   const [maintPriority, setMaintPriority] = useState("medium");
   const canvasRef = useRef<SVGSVGElement | null>(null);
+  const selectedIdRef = useRef<string | null>(null);
+  useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [roomPlaceFilter, setRoomPlaceFilter] = useState<"all"|"placed"|"unplaced">("all");
@@ -237,6 +239,28 @@ export function RoomPlanner({ token }: { token: string }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [isFullscreen]);
+
+  useEffect(() => {
+    if (mode !== "layout") return;
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || (e.target as HTMLElement)?.isContentEditable) return;
+      const id = selectedIdRef.current;
+      if (!id) return;
+      const step = e.shiftKey ? 10 : 1;
+      let dx = 0, dy = 0;
+      if (e.key === "ArrowLeft") dx = -step;
+      else if (e.key === "ArrowRight") dx = step;
+      else if (e.key === "ArrowUp") dy = -step;
+      else if (e.key === "ArrowDown") dy = step;
+      else return;
+      e.preventDefault();
+      setElements(els => els.map(el => (el.id === id && !el.locked) ? { ...el, x: el.x + dx, y: el.y + dy } : el));
+      setDirty(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mode]);
 
   const createBuildingMut = useMutation({ mutationFn: () => createBuilding(token, { property_id: propertyId, code: `BLD-${(buildingsQ.data?.length||0)+1}`, name: `Building ${(buildingsQ.data?.length||0)+1}` }), onSuccess: () => { qc.invalidateQueries({queryKey:["buildings"]}); toast("Building created"); } });
   const createFloorMut = useMutation({ mutationFn: () => buildingId ? createFloor(token, { property_id: propertyId, building_id: buildingId, code: `FL-${(floorsQ.data?.length||0)+1}`, name: `Floor ${(floorsQ.data?.length||0)+1}`, level: floorsQ.data?.length||0, sort_order: floorsQ.data?.length||0 }) : Promise.reject(new Error("Select a building first")), onSuccess: () => { qc.invalidateQueries({queryKey:["floors"]}); toast("Floor created"); }, onError: (e:any)=>toast(e.message,"error") });
