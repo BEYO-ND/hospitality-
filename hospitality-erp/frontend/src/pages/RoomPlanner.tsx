@@ -381,6 +381,21 @@ export function RoomPlanner({ token }: { token: string }) {
       return {...el,...patch};
     })); setDirty(true);
   }
+  function distributeSelected(axis: 'x'|'y') {
+    if (selectedIds.length < 3) return;
+    pushUndo();
+    const sels = elements.filter(e=>selectedIds.includes(e.id||""));
+    const sorted = [...sels].sort((a,b)=> axis==='x' ? a.x-b.x : a.y-b.y);
+    const first = sorted[0], last = sorted[sorted.length-1];
+    const span = axis==='x' ? (last.x - first.x) : (last.y - first.y);
+    const step = span / (sorted.length - 1);
+    const pos = new Map(sorted.map((el,i)=>[el.id!, Math.round((axis==='x'?first.x:first.y) + step*i)]));
+    setElements(els=>els.map(el=>{
+      if(!el.id || !pos.has(el.id)) return el;
+      return axis==='x' ? {...el, x: pos.get(el.id)!} : {...el, y: pos.get(el.id)!};
+    }));
+    setDirty(true);
+  }
 
   const selected = elements.find(e => e.id === selectedId);
 
@@ -541,6 +556,8 @@ export function RoomPlanner({ token }: { token: string }) {
                         <Button variant="ghost" className="px-2 py-1 text-xs" onClick={()=>alignSelected('top')}>Top</Button>
                         <Button variant="ghost" className="px-2 py-1 text-xs" onClick={()=>alignSelected('middle')}>Middle</Button>
                         <Button variant="ghost" className="px-2 py-1 text-xs" onClick={()=>alignSelected('bottom')}>Bottom</Button>
+                        <Button variant="ghost" className="px-2 py-1 text-xs" onClick={()=>distributeSelected('x')} disabled={selectedIds.length<3}>Distribute H</Button>
+                        <Button variant="ghost" className="px-2 py-1 text-xs" onClick={()=>distributeSelected('y')} disabled={selectedIds.length<3}>Distribute V</Button>
                       </div>
                     </div>
                   ) : <div className="text-xs text-muted">Select an element on the canvas to align or reorder.</div>}
